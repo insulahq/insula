@@ -338,6 +338,13 @@ Configure trusted proxies on **Security → Network Trust → Trusted Proxies**:
 the CIDRs of your CDN / LB / gateway. Insula then trusts `X-Forwarded-For` from
 those sources and propagates the real client IP through to web defense and logs.
 
+The card lists two kinds of range. The **system** ranges (the private networks)
+are built in and apply only to the admin and tenant panels, which run behind
+Traefik inside the cluster. The **operator** ranges are the ones you add: only
+these, and loopback, are trusted by Traefik, the cluster's edge. The cluster's
+own pod and service networks are never trusted there, because tenants'
+workloads run in them and could otherwise claim any visitor's address.
+
 !!! warning "Only add proxies you actually run"
     Trusting a CIDR means Insula believes the `X-Forwarded-For` header from any
     IP in it. List only your real upstream proxy ranges — never a broad public

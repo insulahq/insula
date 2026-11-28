@@ -57,6 +57,11 @@ database you have stopped is marked **Stopped**: it is not backed up while it
 is stopped, and it is not reported overdue. A bundle in which not every
 database dumped says so under its status.
 
+Only your apps' SQLite databases are dumped. SQLite files in dependency folders
+(`node_modules`, `vendor`, `bower_components`, `.git`) and the files your
+Nextcloud users keep in their own storage are not treated as databases: they
+are backed up as ordinary files, like everything else on your storage.
+
 !!! warning "A database without a good dump is not reliably backed up"
     A bundle also copies your databases' own data files, but it copies them
     while the database is running, so that copy may not restore. The dump is
