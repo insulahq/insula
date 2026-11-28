@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.11.18-rc.1] - 2026-11-28
+
 ### Fixed
 
 - **Applications → Repositories: Sync and Delete stay on the card.** The table had seven columns
