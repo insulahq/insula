@@ -12,6 +12,17 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+> **Measured on lab staging** (three servers, 2026.11.17 → 2026.11.18-rc.1, applied from the
+> Upgrades API). The upgrade took under five minutes and runs no host migrations. Only the platform
+> API and the two panels restarted: the platform database, Traefik, mail and every tenant workload
+> kept running, and a probe every two seconds of each server's ingress, the API and SMTP saw no
+> failed request. On this dual-stack cluster Traefik trusted loopback only before and after. A
+> bundle before the upgrade skipped three of the five SQLite databases planted for the test (two
+> with a transaction left behind, one with a finished PERSIST journal) and dumped a Nextcloud
+> user's file and a `vendor` fixture; the first bundle afterwards dumped all five and left the other
+> two out, and their backup-status entries went with them. Of the warnings fixed here, four
+> appeared on 2026.11.17 within minutes of its start and none on the new API in its first 13 minutes.
+
 ### Fixed
 
 - **Applications → Repositories: Sync and Delete stay on the card.** The table had seven columns
