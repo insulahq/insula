@@ -83,7 +83,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   read-write in place as root: a tenant who made its journal hot at the right moment had root
   replay a journal of their making, and SQLite deletes the "super-journal" file such a journal
   names. A WAL database's `-shm` and `-wal` files, when the dump creates them, now belong to the
-  file's owner, not root, so a non-root app can still open them.
+  file's owner, not root, so a non-root app can still open them. A WAL database in a folder its
+  owner may not write to is now reported as a failed dump; root used to create the files there,
+  which the app then could not open.
 - **Traefik no longer believes a pod about the client's address.** The trusted-proxies reconciler
   entered the cluster's pod and service networks as trusted proxies, and every trusted proxy goes
   into Traefik's `forwardedHeaders.trustedIPs`: where the value parsed (single-stack clusters),
