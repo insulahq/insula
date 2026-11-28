@@ -30,6 +30,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - **A restore stopped by that cap now says why.** A restore that changes files takes a snapshot
   first; at the cap it failed with "Pre-restore snapshot failed". It now says that no files were
   changed and that a snapshot has to be deleted first.
+- **The Expires column rounds to the nearest hour or day.** It rounded up at every unit, so a
+  snapshot that expires in 30 days read "in 31d" right after it was taken whenever the browser's
+  clock was a second behind the server's (and a 48-hour one read "in 3d"). Both panels.
 
 ## [2026.11.18] - 2026-11-28
 
