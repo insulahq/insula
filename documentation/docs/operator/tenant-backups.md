@@ -32,8 +32,21 @@ Every bundle is split into four **components**:
 | `secrets` | The tenant's TLS Secrets, encrypted |
 
 Before the `files` capture, each database deployment is dumped onto the
-tenant's volume, and any SQLite file is dumped next to it, so the snapshot
-holds a portable copy as well as the raw data files. The SQLite dump and the
+tenant's volume, and each SQLite database of the tenant's apps is dumped next
+to it, so the snapshot holds a portable copy as well as the raw data files.
+
+The SQLite search leaves out files that are not the apps' databases:
+dependency folders (`node_modules`, `vendor`, `bower_components`, `.git`) and,
+in a Nextcloud or ownCloud data directory (the one holding `.ocdata`), the
+users' files, versions, trash and uploads, group folders and the updater's
+backups. Nextcloud's own database and its apps' data are still dumped. What is
+left out stays in the `files` snapshot as ordinary files. Each dump runs as the
+file's owner and read-only. A database whose transaction was left unfinished
+(its journal and the database unchanged for 10 minutes) is dumped from a copy
+rolled back to its last commit; the tenant's own files are not touched. One
+still being written is skipped until the next bundle.
+
+The SQLite dump and the
 removal of the dumps after the capture run in the tenant's **file manager**:
 a bundle starts it if it is stopped, holds it so its idle shutdown cannot stop
 it mid-step, and stops it again when finished — straight after the SQLite step
