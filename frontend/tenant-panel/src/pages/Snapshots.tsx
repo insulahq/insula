@@ -6,7 +6,7 @@ import {
   useDeleteSnapshot,
   useRestoreSnapshot,
 } from '@/hooks/use-snapshots';
-import type { TenantSnapshot } from '@insula/api-contracts';
+import { DEFAULT_SNAPSHOT_EXPIRY_HOURS, formatSnapshotExpiry, type TenantSnapshot } from '@insula/api-contracts';
 import { useRefreshTaskCenter } from '@/hooks/use-task-center';
 import SnapshotCreateProgressModal from '@/components/SnapshotCreateProgressModal';
 import SnapshotRestoreProgressModal from '@/components/SnapshotRestoreProgressModal';
@@ -40,7 +40,7 @@ export default function Snapshots() {
   const restoreSnap = useRestoreSnapshot();
 
   const snapshots = snapsQ.data?.data?.snapshots ?? [];
-  const expiryHours = snapsQ.data?.data?.expiryHours ?? 48;
+  const expiry = formatSnapshotExpiry(snapsQ.data?.data?.expiryHours ?? DEFAULT_SNAPSHOT_EXPIRY_HOURS);
   // Top-level (Rules of Hooks) — the table renders conditionally below.
   const { sortedData: sortedSnapshots, sortKey, sortDirection, onSort } = useSortable(snapshots, 'createdAt', 'desc');
   // SortableHeader defaults to px-5/py-3 — override to this table's px-6.
@@ -140,7 +140,7 @@ export default function Snapshots() {
       <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800/60 dark:bg-amber-900/20 dark:text-amber-300" data-testid="snapshots-notice">
         <Info size={16} className="mt-0.5 flex-shrink-0" />
         <span>
-          Snapshots auto-delete after <strong>{expiryHours} hours</strong> and are stored on the same server — they are not
+          Snapshots auto-delete after <strong>{expiry}</strong> and are stored on the same server — they are not
           off-site backups. For durable backups, use the <strong>Backups</strong> page.
         </span>
       </div>
@@ -239,7 +239,7 @@ export default function Snapshots() {
       {createOpen && (
         <Modal title="Take a snapshot" onClose={() => setCreateOpen(false)}>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Captures the current state of your files. It will auto-delete in {expiryHours} hours.
+            Captures the current state of your files. It will auto-delete in {expiry}.
           </p>
           <label className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300" htmlFor="snap-label">
             Label <span className="font-normal text-gray-400">(optional)</span>

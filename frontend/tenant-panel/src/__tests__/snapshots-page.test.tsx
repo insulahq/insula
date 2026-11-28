@@ -59,8 +59,15 @@ describe('Snapshots page', () => {
   it('renders the heading + the on-server / expiry notice', () => {
     render(<Snapshots />, { wrapper });
     expect(screen.getByTestId('snapshots-heading')).toBeInTheDocument();
-    // The notice must surface the admin-configured retention.
-    expect(screen.getByTestId('snapshots-notice').textContent).toMatch(/48 hours/);
+    // The notice must surface the admin-configured retention, in days when
+    // it is a whole number of them.
+    expect(screen.getByTestId('snapshots-notice').textContent).toMatch(/after 2 days/);
+  });
+
+  it('states a retention that is not whole days in hours', () => {
+    listData = { data: { snapshots: [], expiryHours: 36 } };
+    render(<Snapshots />, { wrapper });
+    expect(screen.getByTestId('snapshots-notice').textContent).toMatch(/after 36 hours/);
   });
 
   it('shows the empty state with no snapshots', () => {

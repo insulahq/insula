@@ -12,6 +12,25 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **Tenant volume snapshots are kept 30 days by default on a new install,** instead of 48 hours.
+  An install that is upgraded keeps the value it has. Change it under **Platform → Limits &
+  Regional → Snapshot Retention**, which now takes days or hours (1 hour to 30 days). A change
+  applies to snapshots taken after it; existing ones keep their expiry. A snapshot holds every
+  block the tenant changes after it was taken, on each Longhorn replica and outside the tenant's
+  disk limit, so a longer window uses more server disk. Both panels now state the retention in
+  days when it is whole days ("auto-delete after 30 days").
+
+### Fixed
+
+- **Snapshots taken at the same moment could pass the cap of 20 per tenant.** Each create counted
+  the tenant's snapshots before any of the others had saved theirs; on Postgres 18, 30 creates sent
+  at once left 24. The count and the insert now hold a per-tenant lock, and the same 30 leave 20.
+- **A restore stopped by that cap now says why.** A restore that changes files takes a snapshot
+  first; at the cap it failed with "Pre-restore snapshot failed". It now says that no files were
+  changed and that a snapshot has to be deleted first.
+
 ## [2026.11.18] - 2026-11-28
 
 > **Measured on lab staging** (three servers, 2026.11.17 → 2026.11.18-rc.1, applied from the
