@@ -49,7 +49,7 @@ import {
   toItemInfo,
 } from './shared.js';
 import { browseFilesTree } from './browse-files-restic.js';
-import { createSnapshot, restoreSnapshot, waitForSnapshotReady } from '../tenant-snapshots/service.js';
+import { createSnapshot, restoreSnapshot, snapshotCapBlocksRestore, waitForSnapshotReady } from '../tenant-snapshots/service.js';
 import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
 import { formatUtcMinute } from '../../shared/format-utc.js';
 
@@ -303,8 +303,9 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
         // ADR's safety guarantee. Mark the cart failed and surface a
         // clear error.
         app.log.error({ err, cartId, tenantId: job.tenantId }, 'tenant-backup-restore: pre-restore snapshot failed');
+        const capped = snapshotCapBlocksRestore(err);
         await app.db.update(restoreJobs)
-          .set({ status: 'failed', finishedAt: new Date(), lastError: 'PRE_RESTORE_SNAPSHOT_FAILED: see server logs' })
+          .set({ status: 'failed', finishedAt: new Date(), lastError: capped ? `${capped.code}: ${capped.message}` : 'PRE_RESTORE_SNAPSHOT_FAILED: see server logs' })
           .where(eq(restoreJobs.id, cartId));
         // Finalize the chip task before re-throwing — otherwise the
         // task row sticks at status='running' until the orphan reaper
@@ -315,14 +316,14 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
             const { finishByRef } = await import('../tasks/service.js');
             await finishByRef(app.db, 'restore.cart', cartId, {
               status: 'failed',
-              error: 'PRE_RESTORE_SNAPSHOT_FAILED',
+              error: capped?.code ?? 'PRE_RESTORE_SNAPSHOT_FAILED',
             });
           } catch (taskErr) {
             const msg = taskErr instanceof Error ? taskErr.message : String(taskErr);
             request.log.warn(`[restore-cart] task tracker finish (snapshot-failed) failed: ${msg}`);
           }
         }
-        throw new ApiError('SNAPSHOT_FAILED', 'Pre-restore snapshot failed; cart aborted to preserve current state', 500);
+        throw capped ?? new ApiError('SNAPSHOT_FAILED', 'Pre-restore snapshot failed; cart aborted to preserve current state', 500);
       }
     }
 

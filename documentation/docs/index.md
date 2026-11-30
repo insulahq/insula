@@ -2,6 +2,13 @@
 
 **Your servers. Your platform. Their websites.**
 
+<figure class="hero-screenshot" markdown>
+
+[![The Operator Console in the Insula admin panel: cluster CPU, memory and storage capacity, a table of nodes, and tiles for traffic, mail, web defence, tenants and backups](assets/insula-operator-dashboard.jpg){ width="1915" height="923" }](assets/insula-operator-dashboard.jpg){ .lightbox title="View full screen" }
+
+<figcaption markdown="span">The [Operator Console](admin/index.md#the-operator-console), the admin panel's home page. Click the image to view it full screen.</figcaption>
+</figure>
+
 Insula is an **open-source hosting platform** that turns a handful of Linux
 servers into a complete hosting business — websites, databases, a full mail
 server, backups, and two polished control panels — for **zero license fees,

@@ -61,7 +61,7 @@ import {
   filterConfigTableNames,
   validateRestoreItemForTenant,
 } from './tenant-restore-policy.js';
-import { createSnapshot, restoreSnapshot, waitForSnapshotReady } from '../tenant-snapshots/service.js';
+import { createSnapshot, restoreSnapshot, snapshotCapBlocksRestore, waitForSnapshotReady } from '../tenant-snapshots/service.js';
 import { runBundle } from '../tenant-bundles/orchestrator.js';
 import { resolveShimBackupStore } from '../tenant-bundles/shim-backup-store.js';
 import { resolveDirectStoreForBundle } from './shared.js';
@@ -511,10 +511,11 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
           .where(eq(restoreJobs.id, cartId));
       } catch (err) {
         app.log.error({ err, cartId, tenantId }, 'tenant-restore: pre-restore snapshot failed');
+        const capped = snapshotCapBlocksRestore(err);
         await app.db.update(restoreJobs)
-          .set({ status: 'failed', finishedAt: new Date(), lastError: 'PRE_RESTORE_SNAPSHOT_FAILED', updatedAt: new Date() })
+          .set({ status: 'failed', finishedAt: new Date(), lastError: capped ? `${capped.code}: ${capped.message}` : 'PRE_RESTORE_SNAPSHOT_FAILED', updatedAt: new Date() })
           .where(eq(restoreJobs.id, cartId));
-        throw new ApiError('SNAPSHOT_FAILED', 'Pre-restore snapshot failed; cart aborted to preserve current state', 500);
+        throw capped ?? new ApiError('SNAPSHOT_FAILED', 'Pre-restore snapshot failed; cart aborted to preserve current state', 500);
       }
     }
 

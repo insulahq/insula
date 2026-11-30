@@ -59,8 +59,15 @@ describe('Snapshots page', () => {
   it('renders the heading + the on-server / expiry notice', () => {
     render(<Snapshots />, { wrapper });
     expect(screen.getByTestId('snapshots-heading')).toBeInTheDocument();
-    // The notice must surface the admin-configured retention.
-    expect(screen.getByTestId('snapshots-notice').textContent).toMatch(/48 hours/);
+    // The notice must surface the admin-configured retention, in days when
+    // it is a whole number of them.
+    expect(screen.getByTestId('snapshots-notice').textContent).toMatch(/after 2 days/);
+  });
+
+  it('states a retention that is not whole days in hours', () => {
+    listData = { data: { snapshots: [], expiryHours: 36 } };
+    render(<Snapshots />, { wrapper });
+    expect(screen.getByTestId('snapshots-notice').textContent).toMatch(/after 36 hours/);
   });
 
   it('shows the empty state with no snapshots', () => {
@@ -81,7 +88,7 @@ describe('Snapshots page', () => {
     render(<Snapshots />, { wrapper });
     expect(screen.getByTestId('snapshot-row-snap-1')).toBeInTheDocument();
     // TimeCell (shared with the admin panel) rolls to a day tier at >= 24h,
-    // so a 40h TTL renders "in 2d" (ceil), not "in 40h".
+    // so a 40h TTL renders "in 2d" (nearest day), not "in 40h".
     expect(screen.getByTestId('snapshot-row-snap-1').textContent).toMatch(/in 2d/);
     fireEvent.click(screen.getByTestId('delete-snapshot-snap-1'));
     fireEvent.click(screen.getByTestId('confirm-delete-snapshot'));

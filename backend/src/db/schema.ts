@@ -3322,8 +3322,9 @@ export const systemSettings = pgTable('system_settings', {
   // On-server tenant volume snapshots (Longhorn VolumeSnapshot, type=snap)
   // are short-term PVC recovery points — NOT off-site backups. They expire
   // after this many hours so they don't accumulate Longhorn space. Admin-
-  // adjustable; the tenant panel surfaces the limit. Default 48h.
-  snapshotExpiryHours: integer('snapshot_expiry_hours').notNull().default(48),
+  // adjustable; the tenant panel surfaces the limit. Default 30 days for new
+  // installs (migration 0196; it was 48h, which existing installs keep).
+  snapshotExpiryHours: integer('snapshot_expiry_hours').notNull().default(720),
   // Off-site backup-bundle retention for a DELETED tenant (migration 0071).
   // When a tenant is deleted its bundles are RETAINED (not purged) so they
   // remain the tenant's only DR / cross-cluster-migration recovery path; the

@@ -12,6 +12,80 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **Tenant volume snapshots are kept 30 days by default on a new install,** instead of 48 hours.
+  An install that is upgraded keeps the value it has. Change it under **Platform → Limits &
+  Regional → Snapshot Retention**, which now takes days or hours (1 hour to 30 days). A change
+  applies to snapshots taken after it; existing ones keep their expiry. A snapshot holds every
+  block the tenant changes after it was taken, on each Longhorn replica and outside the tenant's
+  disk limit, so a longer window uses more server disk. Both panels now state the retention in
+  days when it is whole days ("auto-delete after 30 days").
+- **The WAF runs the OWASP Core Rule Set 4.31.0, up from 4.30.0** (image build
+  `4.31.0-nginx-alpine-202611300111`, nginx 1.30.8; libmodsecurity 3.0.17 unchanged). What a
+  tenant may notice: requests for `.lock` files (`composer.lock`, `yarn.lock`, …) are now blocked
+  like other restricted files; a few shell-command rules match a command word followed by `$`
+  more strictly; several remote-code-execution rules raise fewer false alarms (two of them no
+  longer inspect the URL path). The rule set now expects its list of allowed HTTP methods in a
+  new format; the image converts the platform's list itself, and with it GET, HEAD, POST, PUT,
+  PATCH, DELETE and OPTIONS pass while other methods are refused, as before. No rule that the
+  platform's exclusions name was removed, renumbered or given new targets, and both exclusion
+  files load. On lab DEV both WAF replicas started without an error; the false-positive probe
+  passed all 41 checks (legitimate API calls reach the API, an exclusion still unblocks and its
+  removal blocks again, and SQL injection, path traversal and shell payloads are still blocked),
+  and requests with each allowed method reached the API while PROPFIND was refused.
+- **Traefik's chart moves to 42.4.2, up from 42.4.1; Traefik itself stays 3.7.19.** The chart no
+  longer puts its own version on the pods, so a later chart update no longer restarts Traefik
+  for its version number alone. Rendered with the platform's values, the two versions differ
+  only in that pod label and the version labels. Existing clusters get it from host migration
+  `2026.11.19/0001`, the same procedure as `2026.11.15/0001`: Traefik restarts one server at a
+  time, once more for this change. On lab DEV the migration took 25 seconds and every pod loaded
+  its plugins; 4 of 145 requests to the admin panel, one a second, failed during the restart;
+  a second run changed nothing. (Traefik 3.7.20,
+  in chart 42.4.3, is still in its 7-day soak. None of its three advisories applies here: the
+  platform's Compress middleware offers gzip only, never Brotli; the platform writes route hosts
+  without a trailing dot; and it uses none of the Docker, Swarm, Knative or HTTP providers.)
+- **VictoriaMetrics moves to 1.157.0, up from 1.156.0.** Every flag and scrape setting the
+  platform uses is unchanged; the release's two upgrade notes concern vmctl and the Vultr
+  service discovery, which the platform does not use. It is built with Go 1.27.4. On lab DEV all
+  14 scrape targets were up after the restart, and a tenant's resource usage still came back
+  measured.
+
+### Fixed
+
+- **Snapshots taken at the same moment could pass the cap of 20 per tenant.** Each create counted
+  the tenant's snapshots before any of the others had saved theirs; on Postgres 18, 30 creates sent
+  at once left 24. The count and the insert now hold a per-tenant lock, and the same 30 leave 20.
+- **A restore stopped by that cap now says why.** A restore that changes files takes a snapshot
+  first; at the cap it failed with "Pre-restore snapshot failed". It now says that no files were
+  changed and that a snapshot has to be deleted first.
+- **The Expires column rounds to the nearest hour or day.** It rounded up at every unit, so a
+  snapshot that expires in 30 days read "in 31d" right after it was taken whenever the browser's
+  clock was a second behind the server's (and a 48-hour one read "in 3d"). Both panels.
+- **Dashboard hover cards open where they can be seen.** Whether a card opened above or below its
+  tile was decided once, when the page loaded, so after scrolling a card often opened off the top
+  of the page, under the header, or off the bottom. It is now decided each time the card shows,
+  from where the tile is then and from the part of the page that is actually visible, and a card
+  shown by keyboard focus follows the page as it scrolls. Admin and tenant dashboards.
+
+### Security
+
+- **Roundcube moves to 1.7.7, up from 1.7.6, a security release.** It closes ways around the
+  scoping of a message's CSS (through HTML comments, and by calling the CSS proxy directly), a
+  way for CSS to load an SVG from the internet past remote-content blocking, PDF, PostScript and
+  SVG attachments reaching ImageMagick (the image ships the `imagick` extension), and a denial of
+  service in the `winmail.dat` decoder. No database or configuration change; the image is the
+  `1.7.7-fpm-alpine` build with PHP 8.4.28. On lab DEV the panel's webmail sign-in opened the
+  mailbox, and a message sent to the mailbox itself arrived.
+- **The snapshot-controller moves to v8.7.1, up from v8.7.0.** The release changes no controller
+  code: it is built with Go 1.26.11 and golang.org/x/net 0.62.0, which clears the three fixable
+  HIGH CVEs the image scan reported (CVE-2026-78661 and CVE-2026-78669 in x/net, CVE-2026-111943
+  in crypto/x509). The controller serves no HTTP or gRPC and only talks to the Kubernetes API, so
+  they were not reachable. Its CRDs and RBAC are unchanged. Existing clusters get it from host
+  migration `2026.11.19/0002`; the controller restarts and snapshot handling pauses for those
+  seconds. On lab DEV the migration took 56 seconds, a tenant snapshot taken afterwards was ready
+  in 5 seconds, and a second run changed nothing.
+
 ## [2026.11.18] - 2026-11-28
 
 > **Measured on lab staging** (three servers, 2026.11.17 → 2026.11.18-rc.1, applied from the

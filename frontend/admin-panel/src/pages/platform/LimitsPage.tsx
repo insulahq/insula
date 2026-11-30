@@ -12,7 +12,22 @@ import {
   DEFAULT_TENANT_DATABASE_DISK_LIMIT_MB,
   MIN_TENANT_DISK_LIMIT_MB,
   MAX_TENANT_DISK_LIMIT_MB,
+  DEFAULT_SNAPSHOT_EXPIRY_HOURS,
+  MIN_SNAPSHOT_EXPIRY_HOURS,
+  MAX_SNAPSHOT_EXPIRY_HOURS,
+  formatSnapshotExpiry,
 } from '@insula/api-contracts';
+
+type ExpiryUnit = 'days' | 'hours';
+
+function isWholeDays(hours: number): boolean {
+  return hours >= 24 && hours % 24 === 0;
+}
+
+/** A stored value that is a whole number of days opens in days. */
+function expiryUnitFor(hours: number): ExpiryUnit {
+  return isWholeDays(hours) ? 'days' : 'hours';
+}
 
 const INPUT_CLASS =
   'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
@@ -27,7 +42,8 @@ export default function LimitsPage() {
   const settings = response?.data;
 
   const [apiRateLimit, setApiRateLimit] = useState(100);
-  const [snapshotExpiryHours, setSnapshotExpiryHours] = useState(48);
+  const [snapshotExpiryHours, setSnapshotExpiryHours] = useState(DEFAULT_SNAPSHOT_EXPIRY_HOURS);
+  const [snapshotExpiryUnit, setSnapshotExpiryUnit] = useState<ExpiryUnit>(expiryUnitFor(DEFAULT_SNAPSHOT_EXPIRY_HOURS));
   const [deletedTenantBundleRetentionDays, setDeletedTenantBundleRetentionDays] = useState(30);
   const [fileTrashRetentionDays, setFileTrashRetentionDays] = useState(DEFAULT_TRASH_RETENTION_DAYS);
   const [tenantAppDiskLimitMb, setTenantAppDiskLimitMb] = useState(DEFAULT_TENANT_APP_DISK_LIMIT_MB);
@@ -41,6 +57,7 @@ export default function LimitsPage() {
     if (settings) {
       setApiRateLimit(settings.apiRateLimit);
       setSnapshotExpiryHours(settings.snapshotExpiryHours);
+      setSnapshotExpiryUnit(expiryUnitFor(settings.snapshotExpiryHours));
       setDeletedTenantBundleRetentionDays(settings.deletedTenantBundleRetentionDays ?? 30);
       setFileTrashRetentionDays(settings.fileTrashRetentionDays ?? DEFAULT_TRASH_RETENTION_DAYS);
       setTenantAppDiskLimitMb(settings.tenantAppDiskLimitMb ?? DEFAULT_TENANT_APP_DISK_LIMIT_MB);
@@ -120,24 +137,12 @@ export default function LimitsPage() {
               <span className="shrink-0 text-sm text-gray-500 dark:text-gray-400">req/min</span>
             </div>
           </div>
-          <div>
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Snapshot Retention</label>
-            <div className="flex items-center gap-2">
-              <input
-                type="number"
-                value={snapshotExpiryHours}
-                onChange={(e) => setSnapshotExpiryHours(Math.max(1, Math.min(720, Number(e.target.value) || 1)))}
-                className={INPUT_CLASS}
-                min={1}
-                max={720}
-                data-testid="snapshot-expiry-input"
-              />
-              <span className="shrink-0 text-sm text-gray-500 dark:text-gray-400">hours</span>
-            </div>
-            <p className="text-xs text-gray-400 mt-1">
-              How long on-server tenant volume snapshots are kept before auto-deletion. These are short-term PVC recovery points, not backups (1–720 h).
-            </p>
-          </div>
+          <SnapshotExpiryInput
+            hours={snapshotExpiryHours}
+            unit={snapshotExpiryUnit}
+            onHoursChange={setSnapshotExpiryHours}
+            onUnitChange={setSnapshotExpiryUnit}
+          />
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Deleted-Tenant Backup Retention</label>
             <div className="flex items-center gap-2">
@@ -227,6 +232,67 @@ export default function LimitsPage() {
           Save
         </button>
       </div>
+    </div>
+  );
+}
+
+const MAX_SNAPSHOT_EXPIRY_DAYS = MAX_SNAPSHOT_EXPIRY_HOURS / 24;
+
+function clampExpiryHours(hours: number): number {
+  return Math.max(MIN_SNAPSHOT_EXPIRY_HOURS, Math.min(MAX_SNAPSHOT_EXPIRY_HOURS, hours));
+}
+
+interface SnapshotExpiryInputProps {
+  readonly hours: number;
+  readonly unit: ExpiryUnit;
+  readonly onHoursChange: (hours: number) => void;
+  readonly onUnitChange: (unit: ExpiryUnit) => void;
+}
+
+/** Stored in hours; edited in days or hours. */
+function SnapshotExpiryInput({ hours, unit, onHoursChange, onUnitChange }: SnapshotExpiryInputProps) {
+  const inDays = unit === 'days';
+  // Clamped in the field's own unit: -3 days is 1 day, not 1 hour.
+  const handleValue = (raw: string) => {
+    const n = Math.max(1, Math.floor(Number(raw)) || 1);
+    onHoursChange(clampExpiryHours(inDays ? n * 24 : n));
+  };
+  // Days are offered only for a whole number of them: switching units never
+  // changes the value.
+  const wholeDays = isWholeDays(hours);
+  return (
+    <div>
+      <label htmlFor="snapshot-expiry-input" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">Snapshot Retention</label>
+      <div className="flex items-center gap-2">
+        <input
+          id="snapshot-expiry-input"
+          type="number"
+          value={inDays ? hours / 24 : hours}
+          onChange={(e) => handleValue(e.target.value)}
+          className={INPUT_CLASS}
+          min={1}
+          max={inDays ? MAX_SNAPSHOT_EXPIRY_DAYS : MAX_SNAPSHOT_EXPIRY_HOURS}
+          step={1}
+          data-testid="snapshot-expiry-input"
+        />
+        <select
+          value={unit}
+          onChange={(e) => onUnitChange(e.target.value as ExpiryUnit)}
+          aria-label="Snapshot retention unit"
+          className="shrink-0 rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+          data-testid="snapshot-expiry-unit"
+        >
+          <option value="days" disabled={!wholeDays}>days</option>
+          <option value="hours">hours</option>
+        </select>
+      </div>
+      <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
+        How long a tenant volume snapshot is kept before it is deleted. Snapshots are short-term recovery points on the
+        tenant&apos;s own server, not backups. A snapshot keeps every block the tenant changes after it was taken, outside
+        their disk limit, so a longer window uses more server disk. A change applies to new snapshots; existing ones keep
+        their expiry ({formatSnapshotExpiry(MIN_SNAPSHOT_EXPIRY_HOURS)} to {formatSnapshotExpiry(MAX_SNAPSHOT_EXPIRY_HOURS)},
+        default {formatSnapshotExpiry(DEFAULT_SNAPSHOT_EXPIRY_HOURS)}).
+      </p>
     </div>
   );
 }
