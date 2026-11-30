@@ -12,7 +12,16 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
-## [2026.11.19-rc.1] - 2026-11-30
+> **Measured on lab staging** (three servers, 2026.11.18 → 2026.11.19-rc.1, applied from the
+> Upgrades API). The upgrade took six minutes. Both host migrations ran on every server. Restarted:
+> the platform API, the two panels, Traefik (one server at a time), the two WAF replicas,
+> VictoriaMetrics and the snapshot-controller. The platform database, mail and every tenant workload
+> kept running. A probe every two seconds of each server's ingress, the API and SMTP failed 5 of
+> 342 times, all in the 40 seconds of the Traefik roll: each server's ingress was out for 2 to 4
+> seconds in turn, and SMTP never failed. Every Traefik pod loaded its plugins on the new chart.
+> The snapshot retention the cluster had stored (48 hours) was kept; a tenant snapshot taken
+> afterwards was ready in 5 seconds, with that expiry. The WAF's false-positive probe passed all
+> 41 checks.
 
 ### Changed
 
