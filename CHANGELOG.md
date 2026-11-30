@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.11.19-rc.1] - 2026-11-30
+
 ### Changed
 
 - **Tenant volume snapshots are kept 30 days by default on a new install,** instead of 48 hours.
