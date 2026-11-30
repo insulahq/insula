@@ -21,6 +21,30 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   block the tenant changes after it was taken, on each Longhorn replica and outside the tenant's
   disk limit, so a longer window uses more server disk. Both panels now state the retention in
   days when it is whole days ("auto-delete after 30 days").
+- **The WAF runs the OWASP Core Rule Set 4.31.0, up from 4.30.0** (image build
+  `4.31.0-nginx-alpine-202611300111`, nginx 1.30.8; libmodsecurity 3.0.17 unchanged). What a
+  tenant may notice: requests for `.lock` files (`composer.lock`, `yarn.lock`, …) are now blocked
+  like other restricted files; a few shell-command rules match a command word followed by `$`
+  more strictly; several remote-code-execution rules raise fewer false alarms (two of them no
+  longer inspect the URL path). The rule set now expects its list of allowed HTTP methods in a
+  new format; the image converts the platform's list itself, and with it GET, HEAD, POST, PUT,
+  PATCH, DELETE and OPTIONS pass while other methods are refused, as before. No rule that the
+  platform's exclusions name was removed, renumbered or given new targets, and both exclusion
+  files load.
+- **Traefik's chart moves to 42.4.2, up from 42.4.1; Traefik itself stays 3.7.19.** The chart no
+  longer puts its own version on the pods, so a later chart update no longer restarts Traefik
+  for its version number alone. Rendered with the platform's values, the two versions differ
+  only in that pod label and the version labels. Existing clusters get it from host migration
+  `2026.11.19/0001`, the same procedure as `2026.11.15/0001`: Traefik restarts one server at a
+  time, once more for this change. On lab DEV the migration took 25 seconds and every pod loaded
+  its plugins; 4 of 145 requests to the admin panel, one a second, failed during the restart;
+  a second run changed nothing. (Traefik 3.7.20,
+  in chart 42.4.3, is still in its 7-day soak. None of its three advisories applies here: the
+  platform's Compress middleware offers gzip only, never Brotli; the platform writes route hosts
+  without a trailing dot; and it uses none of the Docker, Swarm, Knative or HTTP providers.)
+- **VictoriaMetrics moves to 1.157.0, up from 1.156.0.** Every flag and scrape setting the
+  platform uses is unchanged; the release's two upgrade notes concern vmctl and the Vultr
+  service discovery, which the platform does not use. It is built with Go 1.27.4.
 
 ### Fixed
 
@@ -38,6 +62,23 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   of the page, under the header, or off the bottom. It is now decided each time the card shows,
   from where the tile is then and from the part of the page that is actually visible, and a card
   shown by keyboard focus follows the page as it scrolls. Admin and tenant dashboards.
+
+### Security
+
+- **Roundcube moves to 1.7.7, up from 1.7.6, a security release.** It closes ways around the
+  scoping of a message's CSS (through HTML comments, and by calling the CSS proxy directly), a
+  way for CSS to load an SVG from the internet past remote-content blocking, PDF, PostScript and
+  SVG attachments reaching ImageMagick (the image ships the `imagick` extension), and a denial of
+  service in the `winmail.dat` decoder. No database or configuration change; the image is the
+  `1.7.7-fpm-alpine` build with PHP 8.4.28.
+- **The snapshot-controller moves to v8.7.1, up from v8.7.0.** The release changes no controller
+  code: it is built with Go 1.26.11 and golang.org/x/net 0.62.0, which clears the three fixable
+  HIGH CVEs the image scan reported (CVE-2026-78661 and CVE-2026-78669 in x/net, CVE-2026-111943
+  in crypto/x509). The controller serves no HTTP or gRPC and only talks to the Kubernetes API, so
+  they were not reachable. Its CRDs and RBAC are unchanged. Existing clusters get it from host
+  migration `2026.11.19/0002`; the controller restarts and snapshot handling pauses for those
+  seconds. On lab DEV the migration took 56 seconds, a tenant snapshot taken afterwards was ready
+  in 5 seconds, and a second run changed nothing.
 
 ## [2026.11.18] - 2026-11-28
 

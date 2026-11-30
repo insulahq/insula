@@ -526,8 +526,8 @@ LONGHORN_VERSION="v1.13.0"               # V1 engine only (no V2/SPDK). 1.13 add
 # unpinned drift is how the ssa-policy surprise class happens).
 # Existing clusters: host-migration 2026.11.16/0002.
 FLUX_VERSION="2.10.1"
-# Existing clusters: host-migration 2026.11.15/0001.
-TRAEFIK_CHART_VERSION="42.4.1"           # app v3.7.19; verify: helm search repo traefik/traefik
+# Existing clusters: host-migration 2026.11.19/0001.
+TRAEFIK_CHART_VERSION="42.4.2"           # app v3.7.19; verify: helm search repo traefik/traefik
 
 # ─── Remote installer script integrity ──────────
 # k3s, Helm and Flux are installed by piping an upstream shell script into a
@@ -7311,7 +7311,7 @@ install_longhorn() {
   #   - CNPG bootstrap.recovery.volumeSnapshots — the Postgres PITR
   #     auto-promote endpoint depends on this to wrap an existing
   #     Longhorn snapshot for CNPG to recover from.
-  # Pinned to v8.7.0 (latest stable). v8 requires k8s >= 1.25 (CRD CEL
+  # Pinned to v8.7.1 (latest stable). v8 requires k8s >= 1.25 (CRD CEL
   # validation rules) — we run >= 1.35, so this is satisfied. The
   # VolumeSnapshot storage version is v1 (since external-snapshotter
   # v4.1); no v1beta1 objects exist on our clusters, so the CRD bump is
@@ -7319,17 +7319,17 @@ install_longhorn() {
   #
   # Two things the tag alone does not give you:
   #   * The controller IMAGE. Upstream's setup-snapshot-controller.yaml at a
-  #     tag deploys the PREVIOUS release's image (v8.7.0's names v8.6.0, and
-  #     v8.6.0's named v8.5.0 — what clusters on the v8.6.0 pin actually ran),
+  #     tag deploys the PREVIOUS release's image (v8.7.1's still names v8.6.0,
+  #     and v8.6.0's named v8.5.0 — what clusters on the v8.6.0 pin ran),
   #     so the image is rewritten to snap_ver below.
   #   * The VolumeGroupSnapshot CRDs. From v8.7.0 the group-snapshot feature
   #     is GA and on: without its CRDs the controller logs list errors for up
   #     to 30s at every start, then a warning, and runs without it. They are
   #     upstream's standard CRD set (client/config/crd/kustomization.yaml);
   #     Longhorn does not create group snapshots, so nothing uses them.
-  # Existing clusters: host-migration 2026.10.23/0003.
+  # Existing clusters: host-migration 2026.11.19/0002.
   log "Installing external-snapshotter CRDs + controller (CNPG PITR + VolumeSnapshotClass dep)…"
-  local snap_ver="v8.7.0"
+  local snap_ver="v8.7.1"
   local snap_base="https://raw.githubusercontent.com/kubernetes-csi/external-snapshotter/${snap_ver}"
 
   # external-snapshotter v7+ renamed the snapshot-controller pod selector

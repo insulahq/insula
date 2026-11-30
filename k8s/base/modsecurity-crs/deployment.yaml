@@ -55,9 +55,9 @@ spec:
         - name: modsec
           # OWASP CRS pre-loaded nginx + libmodsecurity image. The
           # `-alpine` variant is tiny (~150MB final image). Pinned to
-          # CRS 4.30.0, the newest nginx-alpine build of it. Bump via PR
+          # CRS 4.31.0, the newest nginx-alpine build of it. Bump via PR
           # after running the live block-test smoke.
-          image: docker.io/owasp/modsecurity-crs:4.30.0-nginx-alpine-202611190211
+          image: docker.io/owasp/modsecurity-crs:4.31.0-nginx-alpine-202611300111
           imagePullPolicy: IfNotPresent
           env:
             - name: BACKEND
@@ -230,7 +230,7 @@ spec:
         # patch. Redaction is a value-only substitution, so the record stays
         # valid JSON (verified against a real blocked request).
         - name: audit-redactor
-          image: docker.io/owasp/modsecurity-crs:4.30.0-nginx-alpine-202611190211
+          image: docker.io/owasp/modsecurity-crs:4.31.0-nginx-alpine-202611300111
           imagePullPolicy: IfNotPresent
           command:
             - /bin/sh
