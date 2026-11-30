@@ -230,8 +230,9 @@ The cluster-wide **Secrets bundle** lives on the
         restore is mid-flight writing into the tenant's live namespace.
 - **Snapshots** — one row per snapshot across all tenants. Snapshots are
   **temporary** on-cluster block copies: each is reaped automatically
-  after the configured snapshot expiry (default 48 hours, Settings →
-  System), which the tab states along with a per-row **Expires** column.
+  after the configured snapshot expiry (30 days on a new install,
+  Platform → Limits & Regional → Snapshot Retention), which the tab
+  states along with a per-row **Expires** column.
   Per-row **Restore…** (opens the Restoration Wizard) and **Delete**. A
   global **Snapshot all eligible tenants** button at the top, plus
   per-tenant snapshot triggers.

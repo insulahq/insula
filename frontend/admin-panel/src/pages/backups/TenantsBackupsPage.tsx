@@ -27,7 +27,7 @@ import { Download,
 } from 'lucide-react';
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import { MAX_PAGE_LIMIT } from '@insula/api-contracts';
+import { MAX_PAGE_LIMIT, formatSnapshotExpiry } from '@insula/api-contracts';
 import type {
   BundleSummary,
   TenantsBackupsOverviewResponse,
@@ -317,8 +317,8 @@ function SnapshotsTab(p: SnapshotsTabProps) {
         <Clock size={13} className="mt-0.5 flex-shrink-0" />
         <span>
           Snapshots are <strong>temporary</strong> on-cluster block copies for quick rollback — each one is
-          automatically reaped {p.expiryHours != null ? `${p.expiryHours} hours` : 'a configured number of hours'} after
-          it was taken (Settings → System → snapshot expiry). For durable, off-site copies use <strong>Backups</strong>.
+          automatically reaped {p.expiryHours != null ? formatSnapshotExpiry(p.expiryHours) : 'a configured time'} after
+          it was taken (Platform → Limits &amp; Regional → Snapshot Retention). For durable, off-site copies use <strong>Backups</strong>.
         </span>
       </div>
       <div className="flex items-center justify-end gap-2">

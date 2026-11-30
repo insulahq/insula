@@ -22,7 +22,7 @@ import {
   useDeleteTenantSnapshot,
   useRestoreTenantSnapshot,
 } from '@/hooks/use-tenant-snapshots';
-import type { TenantSnapshot } from '@insula/api-contracts';
+import { DEFAULT_SNAPSHOT_EXPIRY_HOURS, formatSnapshotExpiry, type TenantSnapshot } from '@insula/api-contracts';
 import { useRefreshTaskCenter } from '@/hooks/use-task-center';
 import SnapshotCreateProgressModal from './SnapshotCreateProgressModal';
 import SnapshotRestoreProgressModal from './SnapshotRestoreProgressModal';
@@ -66,7 +66,7 @@ export default function TenantSnapshotsPanel({ tenantId, variant = 'full', onMan
   const restoreSnap = useRestoreTenantSnapshot(tenantId);
 
   const allSnapshots = snapsQ.data?.data?.snapshots ?? [];
-  const expiryHours = snapsQ.data?.data?.expiryHours ?? 48;
+  const expiry = formatSnapshotExpiry(snapsQ.data?.data?.expiryHours ?? DEFAULT_SNAPSHOT_EXPIRY_HOURS);
   const compact = variant === 'compact';
   const snapshots = compact ? allSnapshots.slice(0, 3) : allSnapshots;
   const { sortedData: sortedSnapshots, sortKey, sortDirection, onSort } = useSortable(snapshots, 'createdAt', 'desc');
@@ -148,7 +148,7 @@ export default function TenantSnapshotsPanel({ tenantId, variant = 'full', onMan
         <div className="flex items-start gap-2 rounded-lg border border-amber-200 bg-amber-50 px-3 py-2 text-sm text-amber-800 dark:border-amber-800/60 dark:bg-amber-900/20 dark:text-amber-300">
           <Info size={16} className="mt-0.5 flex-shrink-0" />
           <span>
-            Snapshots auto-delete after <strong>{expiryHours} hours</strong> and are stored on the same server — they are not
+            Snapshots auto-delete after <strong>{expiry}</strong> and are stored on the same server — they are not
             off-site backups. Restore reverts the live volume in place (Longhorn snapshotRevert).
           </span>
         </div>
@@ -250,7 +250,7 @@ export default function TenantSnapshotsPanel({ tenantId, variant = 'full', onMan
       {createOpen && (
         <Modal title="Take a snapshot" onClose={() => setCreateOpen(false)}>
           <p className="text-sm text-gray-600 dark:text-gray-400">
-            Captures the current state of this tenant's storage volume. It will auto-delete in {expiryHours} hours.
+            Captures the current state of this tenant's storage volume. It will auto-delete in {expiry}.
           </p>
           <label className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300" htmlFor="admin-snap-label">
             Label <span className="font-normal text-gray-400">(optional)</span>

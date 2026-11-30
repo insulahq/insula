@@ -1,5 +1,6 @@
 import { describe, it, expect } from 'vitest';
-import { buildVolumeSnapshotManifest, __test } from './service.js';
+import { buildVolumeSnapshotManifest, snapshotCapBlocksRestore, __test } from './service.js';
+import { ApiError } from '../../shared/errors.js';
 
 describe('buildVolumeSnapshotManifest', () => {
   const m = buildVolumeSnapshotManifest({
@@ -44,5 +45,21 @@ describe('parseQuantityToBytes', () => {
     expect(p(undefined)).toBe(0);
     expect(p('')).toBe(0);
     expect(p('garbage')).toBe(0);
+  });
+});
+
+describe('snapshotCapBlocksRestore', () => {
+  it('turns the cap into a restore error that says nothing changed and what to do', () => {
+    const e = snapshotCapBlocksRestore(new ApiError('SNAPSHOT_LIMIT_REACHED', 'You already have 20 snapshots (max 20).', 409));
+    expect(e).toMatchObject({ code: 'SNAPSHOT_LIMIT_REACHED', status: 409 });
+    expect(e?.message).toMatch(/no files were changed/);
+    expect(e?.message).toContain(String(__test.MAX_SNAPSHOTS_PER_TENANT));
+    expect(e?.remediation).toMatch(/Delete a snapshot/);
+  });
+
+  it('leaves every other failure to the generic path', () => {
+    expect(snapshotCapBlocksRestore(new ApiError('SNAPSHOT_TIMEOUT', 'never ready', 504))).toBeNull();
+    expect(snapshotCapBlocksRestore(new Error('SNAPSHOT_LIMIT_REACHED'))).toBeNull();
+    expect(snapshotCapBlocksRestore(undefined)).toBeNull();
   });
 });

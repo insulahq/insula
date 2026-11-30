@@ -32,9 +32,17 @@ point" before a risky change (plugin update, bulk edit).
 - **List:** `GET …/snapshots` → snapshots + `expiryHours`.
 - **Delete:** `DELETE …/snapshots/:snapshotId`.
 - **Auto-expiry:** each snapshot expires after `system_settings.snapshot_expiry_hours`
-  (**48 h** by default). A reaper runs every ~30 min and deletes the
-  VolumeSnapshot CR + row past expiry.
-- **Cap:** a per-tenant ceiling (20 by default) prevents snapshot sprawl.
+  (**30 days** on a new install; an install upgraded past migration `0196` keeps its value,
+  48 h before that). `expires_at` is fixed when the snapshot is taken, so a change applies to
+  new snapshots only. A reaper runs every ~30 min and deletes the VolumeSnapshot CR + row past
+  expiry. Set it under **Platform → Limits & Regional → Snapshot Retention** (1 h to 30 days).
+- **Disk cost:** a snapshot holds every block the tenant changes after it was taken, on each
+  Longhorn replica and outside the tenant's disk limit. A longer window, with up to 20 snapshots
+  per tenant, keeps more of a busy tenant's changes on the server's disk.
+- **Cap:** a per-tenant ceiling (20) prevents snapshot sprawl. The count and the insert hold a
+  per-tenant advisory lock, so creates sent at once can't pass it together. A restore cart's
+  pre-restore snapshot counts too: at the cap the cart fails with `SNAPSHOT_LIMIT_REACHED`
+  (409), having changed nothing, until a snapshot is deleted.
 
 Status badges: `creating` → `ready` (green) / `error` (red, shows the reason) /
 `deleting`. `sizeBytes` is 0 until `ready`.
@@ -136,7 +144,7 @@ the chosen snapshot → rebind the PVC to it by static `volumeName` (raising
 > **Reaper safety.** The orphaned-volumes reaper will **not** auto-purge a
 > `Released` volume that still holds a restorable (non-`volume-head`) snapshot —
 > it's a deliberately-retained fallback. It only becomes an ordinary stale orphan
-> once its snapshots expire (the 48h snapshot reaper), after which it ages out
+> once its snapshots expire (the snapshot reaper, after `snapshot_expiry_hours`), after which it ages out
 > normally. So a freshly-retained volume can't be reaped out from under you.
 
 ## Destructive resize / shrink (operator)
@@ -219,8 +227,8 @@ confirm the marker is back and the site serves.
 | `storage_operations` | every lifecycle op: `op_type`, `state`, `progress_pct/message`, `params` (incl. the quiesce snapshot), `progress_steps` (snapshot-restore step timeline), `last_error` |
 | `tenants.storage_lifecycle_state` / `active_storage_op_id` | the tenant's current phase + in-flight op guard |
 
-`system_settings.snapshot_expiry_hours` (default 48) controls on-server snapshot
-TTL. Migration `0067` adds `tenant_volume_snapshots` + the expiry setting;
+`system_settings.snapshot_expiry_hours` (default 720, 30 days, since migration `0196`; 48
+before) controls on-server snapshot TTL. Migration `0067` adds `tenant_volume_snapshots` + the expiry setting;
 `0140` adds `storage_operations.progress_steps` and the two Longhorn name columns.
 
 ## Where things live

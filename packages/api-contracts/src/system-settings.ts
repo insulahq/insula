@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { MIN_TRASH_RETENTION_DAYS, MAX_TRASH_RETENTION_DAYS } from './file-trash.js';
 import { MIN_TENANT_DISK_LIMIT_MB, MAX_TENANT_DISK_LIMIT_MB } from './tenant-disk.js';
+import { MIN_SNAPSHOT_EXPIRY_HOURS, MAX_SNAPSHOT_EXPIRY_HOURS } from './tenant-snapshots.js';
 
 /**
  * PATCH /admin/system-settings.
@@ -28,7 +29,7 @@ export const updateSystemSettingsSchema = z.object({
   // end a storm from the admin panel instead of editing production rows.
   notificationsEnabled: z.boolean().optional(),
   // On-server tenant volume-snapshot retention (hours). 1h..720h (30d).
-  snapshotExpiryHours: z.number().int().min(1).max(720).optional(),
+  snapshotExpiryHours: z.number().int().min(MIN_SNAPSHOT_EXPIRY_HOURS).max(MAX_SNAPSHOT_EXPIRY_HOURS).optional(),
   // Off-site backup-bundle retention (grace window) for a DELETED tenant, in
   // days (migration 0071). 1..3650 days (10y). Read by the
   // tenant-bundles-cleanup lifecycle hook to floor each retained bundle's

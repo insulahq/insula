@@ -15,7 +15,7 @@
  */
 
 import { randomUUID } from 'node:crypto';
-import { eq, and, ne, lt, desc } from 'drizzle-orm';
+import { eq, and, ne, lt, desc, sql } from 'drizzle-orm';
 import { tenants, tenantVolumeSnapshots, storageOperations, type TenantVolumeSnapshot } from '../../db/schema.js';
 import type { Database } from '../../db/index.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
@@ -155,23 +155,6 @@ export async function createSnapshot(
   const namespace = tenant.kubernetesNamespace!;
   const pvcName = `${namespace}-storage`;
 
-  // Burst guard: count the tenant's USABLE snapshots. `error` rows hold no
-  // snapshot data — excluding them means a k8s outage that fails N creates
-  // can't lock the tenant out of their own quota until expiry.
-  const existing = await db.select({ id: tenantVolumeSnapshots.id })
-    .from(tenantVolumeSnapshots)
-    .where(and(
-      eq(tenantVolumeSnapshots.tenantId, tenantId),
-      ne(tenantVolumeSnapshots.status, 'error'),
-    ));
-  if (existing.length >= MAX_SNAPSHOTS_PER_TENANT) {
-    throw new ApiError(
-      'SNAPSHOT_LIMIT_REACHED',
-      `You already have ${existing.length} snapshots (max ${MAX_SNAPSHOTS_PER_TENANT}). Delete some, or wait for the oldest to expire.`,
-      409,
-    );
-  }
-
   const settings = await getSettings(db);
   const expiryHours = settings.snapshotExpiryHours;
   const id = randomUUID();
@@ -179,17 +162,39 @@ export async function createSnapshot(
   const now = new Date();
   const expiresAt = new Date(now.getTime() + expiryHours * 60 * 60 * 1000);
 
-  await db.insert(tenantVolumeSnapshots).values({
-    id,
-    tenantId,
-    namespace,
-    pvcName,
-    volumeSnapshotName: vsName,
-    label: opts.label ?? null,
-    status: 'creating',
-    triggeredByUserId: opts.triggeredByUserId ?? null,
-    createdAt: now,
-    expiresAt,
+  // The count and the insert hold one per-tenant lock: without it, creates
+  // sent at once each counted the same rows and all passed the cap.
+  await db.transaction(async (txRaw) => {
+    const tx = txRaw as unknown as Database;
+    await tx.execute(sql`SELECT pg_advisory_xact_lock(hashtextextended(${`tenant-snapshot-cap/${tenantId}`}, 0))`);
+    // Burst guard: count the tenant's USABLE snapshots. `error` rows hold no
+    // snapshot data — excluding them means a k8s outage that fails N creates
+    // can't lock the tenant out of their own quota until expiry.
+    const existing = await tx.select({ id: tenantVolumeSnapshots.id })
+      .from(tenantVolumeSnapshots)
+      .where(and(
+        eq(tenantVolumeSnapshots.tenantId, tenantId),
+        ne(tenantVolumeSnapshots.status, 'error'),
+      ));
+    if (existing.length >= MAX_SNAPSHOTS_PER_TENANT) {
+      throw new ApiError(
+        'SNAPSHOT_LIMIT_REACHED',
+        `You already have ${existing.length} snapshots (max ${MAX_SNAPSHOTS_PER_TENANT}). Delete some, or wait for the oldest to expire.`,
+        409,
+      );
+    }
+    await tx.insert(tenantVolumeSnapshots).values({
+      id,
+      tenantId,
+      namespace,
+      pvcName,
+      volumeSnapshotName: vsName,
+      label: opts.label ?? null,
+      status: 'creating',
+      triggeredByUserId: opts.triggeredByUserId ?? null,
+      createdAt: now,
+      expiresAt,
+    });
   });
 
   try {
@@ -504,6 +509,22 @@ export async function reapExpiredSnapshots(deps: Deps, now: Date = new Date()): 
     }
   }
   return reaped;
+}
+
+/**
+ * A restore cart takes a snapshot before it changes any files, so a tenant at
+ * the snapshot cap cannot restore. Says that, and what to do, instead of a
+ * bare "pre-restore snapshot failed". Null for any other failure.
+ */
+export function snapshotCapBlocksRestore(err: unknown): ApiError | null {
+  if (!(err instanceof ApiError) || err.code !== 'SNAPSHOT_LIMIT_REACHED') return null;
+  return new ApiError(
+    'SNAPSHOT_LIMIT_REACHED',
+    `The restore did not start and no files were changed: it takes a snapshot first, and this tenant already has the most snapshots allowed (${MAX_SNAPSHOTS_PER_TENANT}).`,
+    409,
+    undefined,
+    'Delete a snapshot you no longer need on the Snapshots page, then run the restore again.',
+  );
 }
 
 export const __test = { parseQuantityToBytes, MAX_SNAPSHOTS_PER_TENANT };

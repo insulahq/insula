@@ -26,10 +26,12 @@ export function formatRelativeUntil(iso: string | null | undefined): string {
   if (ms <= 0) return 'expired';
   const min = Math.ceil(ms / 60_000);
   if (min < 60) return `in ${min}m`;
-  const hr = Math.ceil(min / 60);
+  // Hours and days round to the nearest, from the time left itself. Rounding
+  // up at every step turned a 30-day expiry, read by a browser a second behind
+  // the server, into "in 31d".
+  const hr = Math.round(ms / 3_600_000);
   if (hr < 24) return `in ${hr}h`;
-  const d = Math.ceil(hr / 24);
-  return `in ${d}d`;
+  return `in ${Math.round(ms / 86_400_000)}d`;
 }
 
 interface TimeCellProps {

@@ -11,6 +11,29 @@ import { operatorErrorSchema } from './operator-error.js';
  * validates with them and the tenant panel infers its types from them.
  */
 
+/**
+ * Bounds and default of `system_settings.snapshot_expiry_hours`, edited on the
+ * admin Limits page. The default is only the column default (migration 0196):
+ * an install that already has a value keeps it.
+ *
+ * The ceiling stays at 30 days because a snapshot holds every block the tenant
+ * changes after it was taken, on each Longhorn replica and outside the
+ * tenant's disk limit, and a tenant may hold 20 of them (MAX_SNAPSHOTS_PER_TENANT
+ * in backend/src/modules/tenant-snapshots/service.ts).
+ */
+export const DEFAULT_SNAPSHOT_EXPIRY_HOURS = 720;
+export const MIN_SNAPSHOT_EXPIRY_HOURS = 1;
+export const MAX_SNAPSHOT_EXPIRY_HOURS = 720;
+
+/** "30 days", "1 day", "36 hours", "1 hour": a whole number of days reads as days. */
+export function formatSnapshotExpiry(hours: number): string {
+  if (hours >= 24 && hours % 24 === 0) {
+    const days = hours / 24;
+    return days === 1 ? '1 day' : `${days} days`;
+  }
+  return hours === 1 ? '1 hour' : `${hours} hours`;
+}
+
 export const tenantSnapshotStatusSchema = z.enum(['creating', 'ready', 'error', 'deleting']);
 export type TenantSnapshotStatus = z.infer<typeof tenantSnapshotStatusSchema>;
 
@@ -49,7 +72,7 @@ export type CreateTenantSnapshotInput = z.infer<typeof createTenantSnapshotSchem
 /** GET /api/v1/tenants/:tenantId/snapshots — list + the active retention window. */
 export const listTenantSnapshotsResponseSchema = z.object({
   snapshots: z.array(tenantSnapshotSchema),
-  /** Admin-configured retention; the UI shows "auto-deletes after N hours". */
+  /** Admin-configured retention; the UI shows it with formatSnapshotExpiry. */
   expiryHours: z.number(),
 });
 export type ListTenantSnapshotsResponse = z.infer<typeof listTenantSnapshotsResponseSchema>;

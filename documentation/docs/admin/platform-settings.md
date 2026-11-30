@@ -81,7 +81,7 @@ plus three retention windows:
 
 | Setting | What it controls |
 |---|---|
-| **Snapshot Retention** | How long on-server tenant volume snapshots are kept (1–720 hours). |
+| **Snapshot Retention** | How long on-server tenant volume snapshots are kept, in days or hours (1 hour to 30 days; 30 days on a new install). A change applies to snapshots taken after it. A snapshot holds every block the tenant changes after it was taken, outside their disk limit, so a longer window uses more server disk. |
 | **Deleted-Tenant Backup Retention** | Grace window before a deleted tenant's off-site bundles are reaped (1–3650 days). |
 | **File Manager Recycle Bin** | How long a tenant's deleted files are recoverable (1–365 days, default 14). |
 

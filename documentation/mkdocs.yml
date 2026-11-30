@@ -71,6 +71,12 @@ markdown_extensions:
 extra_css:
   - stylesheets/extra.css
 
+# Click-to-enlarge screenshots: a link with the class "lightbox" opens its
+# image full window. A small script rather than a lightbox plugin, to stay
+# within the Zensical-compatible subset.
+extra_javascript:
+  - javascripts/lightbox.js
+
 nav:
   - Home: index.md
   - Concepts:

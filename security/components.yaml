@@ -102,7 +102,7 @@ components:
     name: Traefik (ingress / TLS termination / WAF plugin host)
     tier: "0"
     kind: chart
-    pinned: "42.4.1"
+    pinned: "42.4.2"
     app_version: "v3.7.19"
     pin_source: scripts/bootstrap.sh
     pin_check: true
@@ -219,7 +219,7 @@ components:
     name: OWASP ModSecurity Core Rule Set (WAF sidecar)
     tier: "0"
     kind: image
-    pinned: "4.30.0-nginx-alpine-202611190211"
+    pinned: "4.31.0-nginx-alpine-202611300111"
     pin_source: k8s/base/modsecurity-crs/deployment.yaml
     pin_check: true
     repos: [owasp/modsecurity-crs]
@@ -329,11 +329,11 @@ components:
     name: Roundcube webmail
     tier: "0"
     kind: image
-    pinned: "sha256:6b73274335551e2c41b8dbfda74121ca3fa69142f9550cc6f1958a7d4e70fe74"
+    pinned: "sha256:c544fd26f4faa059b6daa35bcf843b9b742d43d92b0580e521345a1947df0b10"
     pin_source: k8s/base/roundcube/deployment.yaml
     pin_check: true
     repos: [roundcube/roundcubemail]
-    watch: { type: github_releases, repo: roundcube/roundcubemail, advisories: roundcube/roundcubemail, pinned_version: "1.7.6" }
+    watch: { type: github_releases, repo: roundcube/roundcubemail, advisories: roundcube/roundcubemail, pinned_version: "1.7.7" }
     scan: trivy
     owner: platform
     notes: >-
@@ -390,7 +390,7 @@ components:
     name: VictoriaMetrics vmsingle (metrics TSDB + scraper + VMUI)
     tier: "1"
     kind: image
-    pinned: "v1.156.0"
+    pinned: "v1.157.0"
     pin_source: k8s/base/monitoring/vmsingle.yaml
     pin_check: true
     repos: [victoriametrics/victoria-metrics]
@@ -690,7 +690,7 @@ components:
     name: external-snapshotter (CSI VolumeSnapshot CRDs + controller)
     tier: "1"
     kind: binary
-    pinned: "v8.7.0"
+    pinned: "v8.7.1"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     watch: { type: github_releases, repo: kubernetes-csi/external-snapshotter, advisories: kubernetes-csi/external-snapshotter }
