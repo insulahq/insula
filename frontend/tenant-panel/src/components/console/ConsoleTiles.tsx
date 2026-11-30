@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { ArrowUpRight, RefreshCw } from 'lucide-react';
 import clsx from 'clsx';
 import type { DashboardAlert, DashboardAlertAction, DashboardSection, ResourceTriad } from '@insula/api-contracts';
+import { HOVER_CARD_GAP, computeHoverCardPlacement, visibleArea, type HoverCardPlacement } from './hover-card-position';
 
 /**
  * The console's tile vocabulary.
@@ -32,6 +33,14 @@ import type { DashboardAlert, DashboardAlertAction, DashboardSection, ResourceTr
  * vertical flip stays — a card that always opens downward is off-screen for
  * any tile near the bottom of the window, which is most of them once you have
  * scrolled.
+ *
+ * The flip is decided when the card is shown, from where its tile is then.
+ * It used to be decided on mount and on resize only: the card's own
+ * onMouseEnter never fired (it is pointer-events-none), and the page scrolls
+ * inside the layout's <main>, which nothing watched. So every card kept the
+ * direction it got at page load, and once you had scrolled, cards opened off
+ * the bottom of the window or up under the header. The room on each side is
+ * measured inside <main> (hover-card-position.ts), not the whole window.
  */
 export function HoverCard({ title, rows, note }: {
   title: string;
@@ -39,35 +48,32 @@ export function HoverCard({ title, rows, note }: {
   note?: string | null;
 }) {
   const ref = useRef<HTMLDivElement | null>(null);
+  const placed = useRef<HoverCardPlacement | null>(null);
   const [style, setStyle] = useState<React.CSSProperties>({});
 
-  const place = useCallback(() => {
+  // keepSide: the card is showing and the page moved under it, so it stays on
+  // the side it opened on while that still fits.
+  const place = useCallback((keepSide = false) => {
     const el = ref.current;
     const host = el?.parentElement;
     if (!el || !host) return;
-    const hr = host.getBoundingClientRect();
-    const needed = el.scrollHeight;
-    const GAP = 8;
-    const below = window.innerHeight - hr.bottom - GAP;
-    const above = hr.top - GAP;
-    const useAbove = below < needed && above > below;
-    const room = useAbove ? above : below;
-
-    // Horizontal: start flush with the tile, then pull back if the card would
-    // leave the viewport. Measurable because the card is opacity-0 rather than
-    // hidden — it has real dimensions before it is ever shown.
-    const width = el.offsetWidth;
-    let left = 0;
-    const overflowRight = hr.left + width - (window.innerWidth - GAP);
-    if (overflowRight > 0) left = -overflowRight;
-    if (hr.left + left < GAP) left = GAP - hr.left;
-
+    // Measurable because the card is opacity-0 rather than hidden — it has
+    // real dimensions before it is ever shown.
+    const p = computeHoverCardPlacement(
+      host.getBoundingClientRect(),
+      { width: el.offsetWidth, height: el.scrollHeight },
+      visibleArea(host),
+      keepSide ? placed.current?.side : undefined,
+    );
+    const last = placed.current;
+    if (last && last.side === p.side && last.left === p.left && last.maxHeight === p.maxHeight) return;
+    placed.current = p;
     setStyle({
-      left,
-      ...(useAbove
-        ? { bottom: `calc(100% + ${GAP}px)`, top: 'auto' }
-        : { top: `calc(100% + ${GAP}px)`, bottom: 'auto' }),
-      ...(needed > room ? { maxHeight: Math.max(140, room), overflowY: 'auto' } : {}),
+      left: p.left,
+      ...(p.side === 'above'
+        ? { bottom: `calc(100% + ${HOVER_CARD_GAP}px)`, top: 'auto' }
+        : { top: `calc(100% + ${HOVER_CARD_GAP}px)`, bottom: 'auto' }),
+      ...(p.maxHeight === null ? {} : { maxHeight: p.maxHeight, overflowY: 'auto' }),
     });
   }, []);
 
@@ -77,17 +83,63 @@ export function HoverCard({ title, rows, note }: {
   // measured at 109px on the rightmost dashboard tile, which is the
   // horizontal scrollbar that was there on every page load. Hovering fixed
   // it, which is why it looked intermittent.
+  //
+  // Then decided afresh each time it is about to show — its tile (the `group`
+  // whose hover or focus reveals it) is entered or focused — and, only while
+  // it shows, followed as the page scrolls under it. Scroll and resize are
+  // folded into one placement per frame.
   useLayoutEffect(() => {
     place();
-    window.addEventListener('resize', place);
-    return () => window.removeEventListener('resize', place);
+    const trigger = ref.current?.closest('.group') ?? ref.current?.parentElement ?? null;
+    if (!trigger) return undefined;
+    let hovered = false;
+    let focused = false;
+    let frame = 0;
+    const schedule = (keepSide: boolean) => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => {
+        frame = 0;
+        place(keepSide);
+      });
+    };
+    const onScroll = () => schedule(true);
+    const onResize = () => schedule(hovered || focused);
+    const show = (set: () => void) => {
+      const wasShowing = hovered || focused;
+      set();
+      if (wasShowing) return;
+      place();
+      // Capture: scroll does not bubble, and the scroller is an ancestor (<main>).
+      document.addEventListener('scroll', onScroll, { capture: true, passive: true });
+    };
+    const hide = (set: () => void) => {
+      set();
+      if (!hovered && !focused) document.removeEventListener('scroll', onScroll, { capture: true });
+    };
+    const onPointerEnter = () => show(() => { hovered = true; });
+    const onPointerLeave = () => hide(() => { hovered = false; });
+    const onFocusIn = () => show(() => { focused = true; });
+    const onFocusOut = (e: FocusEvent) => hide(() => { focused = trigger.contains(e.relatedTarget as Node | null); });
+    trigger.addEventListener('pointerenter', onPointerEnter);
+    trigger.addEventListener('pointerleave', onPointerLeave);
+    trigger.addEventListener('focusin', onFocusIn);
+    trigger.addEventListener('focusout', onFocusOut as EventListener);
+    window.addEventListener('resize', onResize);
+    return () => {
+      trigger.removeEventListener('pointerenter', onPointerEnter);
+      trigger.removeEventListener('pointerleave', onPointerLeave);
+      trigger.removeEventListener('focusin', onFocusIn);
+      trigger.removeEventListener('focusout', onFocusOut as EventListener);
+      document.removeEventListener('scroll', onScroll, { capture: true });
+      window.removeEventListener('resize', onResize);
+      if (frame) window.cancelAnimationFrame(frame);
+    };
   }, [place]);
 
   return (
     <div
       ref={ref}
       style={style}
-      onMouseEnter={place}
       className={clsx(
         // w-max sizes to the content; the bounds stop a long note from
         // stretching to the page width or collapsing to the tile's column.

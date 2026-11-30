@@ -33,6 +33,11 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - **The Expires column rounds to the nearest hour or day.** It rounded up at every unit, so a
   snapshot that expires in 30 days read "in 31d" right after it was taken whenever the browser's
   clock was a second behind the server's (and a 48-hour one read "in 3d"). Both panels.
+- **Dashboard hover cards open where they can be seen.** Whether a card opened above or below its
+  tile was decided once, when the page loaded, so after scrolling a card often opened off the top
+  of the page, under the header, or off the bottom. It is now decided each time the card shows,
+  from where the tile is then and from the part of the page that is actually visible, and a card
+  shown by keyboard focus follows the page as it scrolls. Admin and tenant dashboards.
 
 ## [2026.11.18] - 2026-11-28
 
