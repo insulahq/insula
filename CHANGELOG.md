@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.11.19] - 2026-11-30
+
 > **Measured on lab staging** (three servers, 2026.11.18 → 2026.11.19-rc.1, applied from the
 > Upgrades API). The upgrade took six minutes. Both host migrations ran on every server. Restarted:
 > the platform API, the two panels, Traefik (one server at a time), the two WAF replicas,
