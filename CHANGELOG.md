@@ -30,7 +30,10 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   new format; the image converts the platform's list itself, and with it GET, HEAD, POST, PUT,
   PATCH, DELETE and OPTIONS pass while other methods are refused, as before. No rule that the
   platform's exclusions name was removed, renumbered or given new targets, and both exclusion
-  files load.
+  files load. On lab DEV both WAF replicas started without an error; the false-positive probe
+  passed all 41 checks (legitimate API calls reach the API, an exclusion still unblocks and its
+  removal blocks again, and SQL injection, path traversal and shell payloads are still blocked),
+  and requests with each allowed method reached the API while PROPFIND was refused.
 - **Traefik's chart moves to 42.4.2, up from 42.4.1; Traefik itself stays 3.7.19.** The chart no
   longer puts its own version on the pods, so a later chart update no longer restarts Traefik
   for its version number alone. Rendered with the platform's values, the two versions differ
@@ -44,7 +47,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   without a trailing dot; and it uses none of the Docker, Swarm, Knative or HTTP providers.)
 - **VictoriaMetrics moves to 1.157.0, up from 1.156.0.** Every flag and scrape setting the
   platform uses is unchanged; the release's two upgrade notes concern vmctl and the Vultr
-  service discovery, which the platform does not use. It is built with Go 1.27.4.
+  service discovery, which the platform does not use. It is built with Go 1.27.4. On lab DEV all
+  14 scrape targets were up after the restart, and a tenant's resource usage still came back
+  measured.
 
 ### Fixed
 
@@ -70,7 +75,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   way for CSS to load an SVG from the internet past remote-content blocking, PDF, PostScript and
   SVG attachments reaching ImageMagick (the image ships the `imagick` extension), and a denial of
   service in the `winmail.dat` decoder. No database or configuration change; the image is the
-  `1.7.7-fpm-alpine` build with PHP 8.4.28.
+  `1.7.7-fpm-alpine` build with PHP 8.4.28. On lab DEV the panel's webmail sign-in opened the
+  mailbox, and a message sent to the mailbox itself arrived.
 - **The snapshot-controller moves to v8.7.1, up from v8.7.0.** The release changes no controller
   code: it is built with Go 1.26.11 and golang.org/x/net 0.62.0, which clears the three fixable
   HIGH CVEs the image scan reported (CVE-2026-78661 and CVE-2026-78669 in x/net, CVE-2026-111943
