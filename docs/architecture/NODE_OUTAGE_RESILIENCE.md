@@ -835,3 +835,29 @@ Every dispatcher the pool makes now carries two things:
 A dead connection is replaced about 25 s after the first request stalls on it.
 client-go solves the same problem the same way (an HTTP/2 health check:
 `ReadIdleTimeout` + `PingTimeout`).
+
+### Measured on lab staging
+
+The setup:
+- one platform-api replica on server 2, with its pooled connection (the one
+  carrying 5 MB, found through conntrack) on server 3's API server;
+- an HA tenant pinned to server 3, with complete copies on servers 3 and 1;
+- server 3 cut off for 450 s: everything on its cluster interface dropped.
+
+What happened:
+- **35 s in:** the pool logged the drop. The requests waiting on the dead
+  connection failed together, and both watch caches fell back to a LIST. The
+  replacement connection went to server 2; by then the `kubernetes` Service had
+  already left server 3 out of its endpoints. No Kubernetes request failed after
+  that, for the rest of the cut or at the heal.
+- **During the cut:** the auto re-pin ran every minute. It logged the wait at
+  NotReady 4 s … 244 s, and re-pinned the tenant onto server 1 at NotReady
+  304 s. That was 48 s before the link returned, and the notice went out under
+  the per-outage key.
+- **After the heal:** the tenant's pod on server 1 started once the volume
+  could be attached, after server 3 was back. Server 3's copy was rebuilt and
+  complete 100 s after the heal.
+
+For comparison, the 8-minute cut in §8.11, on a build without this change:
+every Kubernetes request of the replica failed after 300 s, for the whole cut,
+and the re-pin's one log line in those 8 minutes was a skipped tick.

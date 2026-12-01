@@ -38,6 +38,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   - A request with no answer after 15 seconds has its connection checked. If the API server does
     not answer that check within 10 seconds, the connection is dropped and the next request opens
     a new one. A slow request on a connection that still answers is left alone.
+  - On lab staging, with the server behind that connection cut off for 7½ minutes, the connection
+    was replaced 35 seconds in and no Kubernetes request failed after that. The automatic re-pin
+    moved an HA tenant off the cut server while it was still cut off, after its five-minute wait.
 
 ## [2026.11.19] - 2026-11-30
 
