@@ -12,6 +12,30 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **Traefik moves to 3.7.20, in chart 42.4.3, up from 3.7.19 in chart 42.4.2.** A security
+  release. None of its three advisories reaches this platform, which is why it waited out its 7-day
+  soak:
+  - The Compress middleware's Brotli writer could hold megabytes per response. The platform's
+    Compress middleware offers gzip only.
+  - Docker, Swarm, Knative and HTTP provider credentials appeared in debug logs. The platform uses
+    none of those providers.
+  - A host with a trailing dot escaped the TLS-option conflict check. The platform writes route
+    hosts without one.
+
+  The chart adds a switch to turn an entrypoint off. Rendered with the platform's values, the two
+  chart versions differ only in the version labels and the image. The WAF plugin, run inside
+  Traefik 3.7.20, passed all 12 of its live checks.
+
+  Existing clusters get it from host migration `2026.12.1/0001`, the same procedure as
+  `2026.11.19/0001`: Traefik restarts one server at a time. On lab DEV:
+  - The migration took 29 seconds and the pod loaded its plugins.
+  - Ingress was out for 13 seconds, 10.6 of them spent pulling the new image: 13 of 148 requests
+    to the admin panel, one a second, failed.
+  - A second run, and the `2026.11.19/0001` migration, changed nothing.
+  - The WAF's false-positive probe passed all 41 checks and the API smoke test 46.
+
 ### Fixed
 
 - **A brief network blip no longer moves an HA tenant off its server.** The automatic re-pin acted
