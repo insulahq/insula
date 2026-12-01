@@ -28,6 +28,16 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   only. A second move of the same tenant off the same server within 30 days was not reported at all:
   in production, a move 22 days after the first went unannounced. Migration 0197 switches on email
   and push for installs that kept the old default; channels you changed yourself stay as they are.
+- **The platform keeps reading the cluster while one server is cut off.** Each platform API replica
+  sends all its Kubernetes requests over one shared connection to one API server. When the network
+  to that server went down, nothing noticed: every request waited 300 seconds and failed, for as
+  long as the cut lasted. On lab staging an 8-minute cut blinded every scheduler that reads the
+  cluster, the automatic re-pin included, until the link came back.
+  - Each request now has a deadline: 65 seconds, past the API server's own 60. Set
+    `K8S_REQUEST_TIMEOUT_SECONDS` (5–300) on the platform API to change it.
+  - A request with no answer after 15 seconds has its connection checked. If the API server does
+    not answer that check within 10 seconds, the connection is dropped and the next request opens
+    a new one. A slow request on a connection that still answers is left alone.
 
 ## [2026.11.19] - 2026-11-30
 

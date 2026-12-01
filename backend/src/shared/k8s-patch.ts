@@ -39,6 +39,7 @@
  */
 
 import type { ConfigurationOptions } from '@kubernetes/client-node';
+import { k8sRequestTimeoutMs } from './k8s-connection-pool.js';
 
 type RequestContextLike = {
   setHeaderParam(name: string, value: string): void;
@@ -389,6 +390,15 @@ export async function applyRaw(
       },
     );
     req.on('error', reject);
+    // The deadline every pooled request has (k8s-connection-pool.ts): a
+    // kept-alive socket to a server that has been cut off would otherwise
+    // hold this until TCP gives up.
+    const timeoutMs = k8sRequestTimeoutMs();
+    req.setTimeout(timeoutMs, () => {
+      req.destroy(new Error(
+        `k8s-patch.applyRaw: ${target.kind}/${target.name} → no answer within ${timeoutMs / 1000} s`,
+      ));
+    });
     req.write(bodyBuf);
     req.end();
   });

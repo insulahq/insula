@@ -784,16 +784,54 @@ copies.
   unknown: the map read `null` in every outage. That is why gate 4 cannot require
   `RW`.
 
-### What the network cuts showed, and this change does not fix
+### What the network cuts showed
 
 While a server that runs an API server is cut off, the platform API's Kubernetes
-reads hang: the client sets no request timeout, so a request on a kept-alive
-connection to that server waits until the TCP stack gives up. The tick cannot
+reads hang: the client set no request timeout, so a request on a kept-alive
+connection to that server waited until the TCP stack gave up. The tick cannot
 finish. An 8-minute cut produced one "skipping tick — incomplete cluster read"
-and nothing else. So during a partition the re-pin cannot act; the first tick
+and nothing else. So during a partition the re-pin could not act; the first tick
 after the link returns can, while the node is still NotReady — exactly when both
 the production move and the staging control happened. The wait makes that tick
 a no-op after a short cut. Kubernetes' own 300 s eviction still restarts the
 pods of a node cut off for longer than that, on the same node once it is back.
-A request timeout in the Kubernetes client, which every scheduler that reads the
-cluster would feel, is a separate change.
+§8.12 fixes the client.
+
+## 8.12 The Kubernetes client drops a dead connection
+
+Why every request hung, not some: the platform API pools one undici dispatcher
+per API endpoint (`shared/k8s-connection-pool.ts`, to stop a TLS handshake per
+request), and undici 8 speaks HTTP/2, so **one connection carries every
+Kubernetes request of a replica** — typed calls, the watch caches, logs.
+kube-proxy sends that connection to one API server. When that server is cut off,
+nothing on the client notices: undici pings the session every 60 s but never
+times a ping out, its 300 s headers timeout resets only the stream that missed
+it, and TCP gives up on a connection with unacknowledged data after about 15
+minutes. In the 8-minute staging cut, the replica on a healthy server failed
+every Kubernetes request after exactly 300 s (`HTTP/2: "headers timeout after
+300000"`) from the start of the cut to its end.
+
+Every dispatcher the pool makes now carries two things:
+
+- **A deadline per request.** Response headers within
+  `K8S_REQUEST_TIMEOUT_SECONDS` (default 65, 5–300), and no longer gap than
+  that inside the body. 65 s is past the API server's own 60 s limit for an
+  ordinary request, so a request it is still working on ends with its answer
+  (a 504 at worst), not ours. Streams — watches, followed logs,
+  proxy/exec/attach/portforward subresources — keep undici's own 300 s: a
+  followed log of a quiet container sends no headers until its first line.
+- **A liveness check.** Any request — streams included — still without
+  response headers after 15 s, or one that times out, has its dispatcher asked
+  for `/livez/ping`
+  on the same connection. Any HTTP answer — a 401 where anonymous requests are
+  refused is one — means the connection is alive and nothing is touched: a slow
+  request (a big LIST, a write during an etcd stall) is not a dead connection.
+  No answer within 10 s drops the dispatcher from the pool and destroys it:
+  whatever waited on it fails at once, the watch caches resume on a new
+  connection, and kube-proxy picks a server again. The log says
+  `[k8s-connection-pool] …: a request had no answer after 15 s and /livez/ping
+  none within 10 s — dropped the connection`.
+
+A dead connection is replaced about 25 s after the first request stalls on it.
+client-go solves the same problem the same way (an HTTP/2 health check:
+`ReadIdleTimeout` + `PingTimeout`).
