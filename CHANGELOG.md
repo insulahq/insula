@@ -19,7 +19,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   for about 20 seconds; the re-pin moved an HA tenant off it five seconds before it was back, and
   restarted all eight of its apps on another server. It now waits until the server has been NotReady
   for five minutes, the same wait the mail failover uses. Set `AUTO_REPIN_MIN_DOWN_SECONDS`
-  (0–3600) on the platform API to change it.
+  (0–3600) on the platform API to change it. On lab staging the release moved a tenant after a
+  110-second cut; with this change the same cut left it in place, and a server down for 5½ minutes
+  moved it to the server holding its complete copy.
 - **The re-pin moves a tenant only onto a complete copy of its data.** It counted any copy on a live
   server, including one still being rebuilt, one dropped during the outage or one not yet filled.
 - **You are told every time a tenant is re-pinned, by email and push.** The notice went to the panel

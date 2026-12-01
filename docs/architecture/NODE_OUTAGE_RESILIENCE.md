@@ -761,3 +761,39 @@ would record a dropped copy is the one that cannot reach the API. Gate 4 sees
 copies that were incomplete *before* the outage; it cannot see one that fell
 behind during it. The wait keeps a short partition from reaching that case at
 all.
+
+### Measured on lab staging
+
+Three servers, an HA tenant with one app pinned to server 1, its volume with two
+copies.
+
+- **Control, on the release without this change.** A 110 s network cut of
+  server 1 (everything dropped but SSH) left it NotReady for about a minute. The
+  release re-pinned the tenant 12 s after the cut had healed and 7 s before the
+  server was Ready again, and its list of live copies named one that was still
+  being built.
+- **The same cut with the change** (NotReady 95 s): the tenant stayed, on the
+  same pod.
+- **k3s stopped on server 1 for 7.5 minutes.** The tick logged the wait every
+  minute (NotReady 39 s … 279 s, "re-pinned once it has been down 300 s") and
+  re-pinned at 339 s onto server 2, which held the complete copy. A copy being
+  built on server 3 (`healthyAt` empty) was left out. A notice went out under the
+  new key, 32 minutes after the control had notified about the same tenant and
+  server.
+- Longhorn clears the engine's `replicaModeMap` as soon as the engine's node is
+  unknown: the map read `null` in every outage. That is why gate 4 cannot require
+  `RW`.
+
+### What the network cuts showed, and this change does not fix
+
+While a server that runs an API server is cut off, the platform API's Kubernetes
+reads hang: the client sets no request timeout, so a request on a kept-alive
+connection to that server waits until the TCP stack gives up. The tick cannot
+finish. An 8-minute cut produced one "skipping tick — incomplete cluster read"
+and nothing else. So during a partition the re-pin cannot act; the first tick
+after the link returns can, while the node is still NotReady — exactly when both
+the production move and the staging control happened. The wait makes that tick
+a no-op after a short cut. Kubernetes' own 300 s eviction still restarts the
+pods of a node cut off for longer than that, on the same node once it is back.
+A request timeout in the Kubernetes client, which every scheduler that reads the
+cluster would feel, is a separate change.
