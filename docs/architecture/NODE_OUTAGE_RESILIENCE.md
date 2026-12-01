@@ -245,7 +245,7 @@ recoverable — the one single point of failure that replication cannot address.
 | B11 | Derive standby nodes from non-active candidates | **done** |
 | B12 | Decommission residue: Longhorn node CR, placement refs, orphaned mail PVC dirs | **done** |
 | D1 | Reap orphaned mail-store directories left by failovers (§3.2) | **done** |
-| D3 | Auto re-pin HA-tier tenants off a downed node | **done** |
+| D3 | Auto re-pin HA-tier tenants off a downed node | **done** (waits 5 min since §8.11) |
 | D2 | Restoration wizard for degraded tenants | **done** |
 | C1 | Exact DR drill procedure, executed and recorded | **done** (validate + dind run and logged; `bootstrap` RTO still unmeasured) |
 | C2 | Correct the runbooks (see below) | **done** |
@@ -715,3 +715,49 @@ the API server: a node-level heartbeat writing to Postgres directly. The
 database demonstrably survives quorum loss (§8.8 — it served operator logins
 throughout), so the substrate exists. That is a new subsystem and a design
 decision rather than a fix, and is **not** built.
+
+## 8.11 The auto re-pin waits for the node to be gone
+
+§8.4 sized the auto re-pin for speed: it fired 49 s after the kill. In
+production the same speed made a network blip expensive. A provider cut of 57 s
+isolated one server; the API saw it NotReady for about 20 s, and the 60 s tick
+that happened to land inside that window re-pinned an HA-tier tenant off it five
+seconds before it was Ready again. The re-pin force-deleted the tenant's eight
+pods and restarted them on another server: apps down for up to 88 s over a cut
+that would otherwise have cost them nothing, a full rebuild of its volume, and
+the operator's placement gone. The force-delete is safe only on a node that is
+really gone (§8.5); this one was back.
+
+Three changes followed, all in `tenant-health/auto-repin.ts`:
+
+- **The wait.** A tenant moves only once its node has been NotReady for
+  `AUTO_REPIN_MIN_DOWN_MS`, 5 minutes, measured from the Ready condition's
+  `lastTransitionTime`. That is the mail failover's default threshold and the
+  time Kubernetes gives an unreachable node before it evicts its pods. The
+  production blips it is sized against left a server NotReady for 4 s to
+  2 min 43 s; a reboot takes about as long. A node with no readable transition
+  time never comes due. Until then the tick logs each tenant it is holding and
+  how long the node has been down. `AUTO_REPIN_MIN_DOWN_SECONDS` (0-3600)
+  overrides the wait; 0 acts on the first tick after the node goes NotReady.
+- **A complete copy, not any copy.** Gate 4 counted replicas by node only, so a
+  copy still being rebuilt, one its engine had dropped, or one created and not
+  yet filled counted as the surviving data. Now it needs a copy on a live node
+  that has been complete (`spec.healthyAt`), has not failed since, and is not
+  listed `WO` or `ERR` by its engine. The engine's mode map cannot be required:
+  the engine ran on the node that is down. A tenant refused here is logged as
+  blocked on every tick instead of being skipped in silence.
+- **The notice.** `admin.tenant_auto_repinned` was class `ambient` ("the reader
+  was there"), so it was delivered in-app only, and its dedupe key was tenant +
+  node, which the dispatcher holds for 30 days: the production move above came
+  22 days after the same tenant was moved off the same server and was not
+  reported at all. It is now class `incident` (in-app, email, ntfy), like
+  `admin.tenant_storage_failover`, migration 0197 updates databases that seeded
+  the old channels, and the key carries the node's NotReady time: one notice
+  per outage.
+
+What the wait does not change: during a partition the API's view of replica
+health is frozen at the moment the node was cut off, because the node that
+would record a dropped copy is the one that cannot reach the API. Gate 4 sees
+copies that were incomplete *before* the outage; it cannot see one that fell
+behind during it. The wait keeps a short partition from reaching that case at
+all.

@@ -12,6 +12,21 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Fixed
+
+- **A brief network blip no longer moves an HA tenant off its server.** The automatic re-pin acted
+  the moment a server was NotReady. In production a 57-second network cut left one server NotReady
+  for about 20 seconds; the re-pin moved an HA tenant off it five seconds before it was back, and
+  restarted all eight of its apps on another server. It now waits until the server has been NotReady
+  for five minutes, the same wait the mail failover uses. Set `AUTO_REPIN_MIN_DOWN_SECONDS`
+  (0–3600) on the platform API to change it.
+- **The re-pin moves a tenant only onto a complete copy of its data.** It counted any copy on a live
+  server, including one still being rebuilt, one dropped during the outage or one not yet filled.
+- **You are told every time a tenant is re-pinned, by email and push.** The notice went to the panel
+  only. A second move of the same tenant off the same server within 30 days was not reported at all:
+  in production, a move 22 days after the first went unannounced. Migration 0197 switches on email
+  and push for installs that kept the old default; channels you changed yourself stay as they are.
+
 ## [2026.11.19] - 2026-11-30
 
 > **Measured on lab staging** (three servers, 2026.11.18 → 2026.11.19-rc.1, applied from the
