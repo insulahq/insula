@@ -343,7 +343,7 @@ the tenant is tied to one node:
 
 | Tier | What happens | What you do |
 |---|---|---|
-| **HA** | Its data has a copy on another node, so it reschedules. If it had been pinned to the offline node, Insula clears that pin automatically and tells you. | Usually nothing. |
+| **HA** | Its data has a copy on another node, so it reschedules. If it had been pinned to the offline node and that node stays offline for **five minutes**, Insula clears the pin, its apps restart on a node holding a complete copy of its data, and you are notified in the panel, by email and by push (where those are set up). A node back sooner keeps its tenants where they were. | Usually nothing. Pin it back once the node returns if you want it there. |
 | **Local** | Its single copy of the data lives on the offline node, and its workloads are pinned there. The tenant is down. | Wait for the node to come back, or restore the tenant from its latest backup. |
 
 A tenant can be hit on both fronts at once — sites down *and* mail down — or on

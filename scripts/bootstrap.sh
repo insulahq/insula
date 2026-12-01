@@ -526,8 +526,8 @@ LONGHORN_VERSION="v1.13.0"               # V1 engine only (no V2/SPDK). 1.13 add
 # unpinned drift is how the ssa-policy surprise class happens).
 # Existing clusters: host-migration 2026.11.16/0002.
 FLUX_VERSION="2.10.1"
-# Existing clusters: host-migration 2026.11.19/0001.
-TRAEFIK_CHART_VERSION="42.4.2"           # app v3.7.19; verify: helm search repo traefik/traefik
+# Existing clusters: host-migration 2026.12.1/0001.
+TRAEFIK_CHART_VERSION="42.4.3"          # app v3.7.20; verify: helm search repo traefik/traefik
 
 # ─── Remote installer script integrity ──────────
 # k3s, Helm and Flux are installed by piping an upstream shell script into a

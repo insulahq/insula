@@ -12,6 +12,60 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **Traefik moves to 3.7.20, in chart 42.4.3, up from 3.7.19 in chart 42.4.2.** A security
+  release. None of its three advisories reaches this platform, which is why it waited out its 7-day
+  soak:
+  - The Compress middleware's Brotli writer could hold megabytes per response. The platform's
+    Compress middleware offers gzip only.
+  - Docker, Swarm, Knative and HTTP provider credentials appeared in debug logs. The platform uses
+    none of those providers.
+  - A host with a trailing dot escaped the TLS-option conflict check. The platform writes route
+    hosts without one.
+
+  The chart adds a switch to turn an entrypoint off. Rendered with the platform's values, the two
+  chart versions differ only in the version labels and the image. The WAF plugin, run inside
+  Traefik 3.7.20, passed all 12 of its live checks.
+
+  Existing clusters get it from host migration `2026.12.1/0001`, the same procedure as
+  `2026.11.19/0001`: Traefik restarts one server at a time. On lab DEV:
+  - The migration took 29 seconds and the pod loaded its plugins.
+  - Ingress was out for 13 seconds, 10.6 of them spent pulling the new image: 13 of 148 requests
+    to the admin panel, one a second, failed.
+  - A second run, and the `2026.11.19/0001` migration, changed nothing.
+  - The WAF's false-positive probe passed all 41 checks and the API smoke test 46.
+
+### Fixed
+
+- **A brief network blip no longer moves an HA tenant off its server.** The automatic re-pin acted
+  the moment a server was NotReady. In production a 57-second network cut left one server NotReady
+  for about 20 seconds; the re-pin moved an HA tenant off it five seconds before it was back, and
+  restarted all eight of its apps on another server. It now waits until the server has been NotReady
+  for five minutes, the same wait the mail failover uses. Set `AUTO_REPIN_MIN_DOWN_SECONDS`
+  (0–3600) on the platform API to change it. On lab staging the release moved a tenant after a
+  110-second cut; with this change the same cut left it in place, and a server down for 5½ minutes
+  moved it to the server holding its complete copy.
+- **The re-pin moves a tenant only onto a complete copy of its data.** It counted any copy on a live
+  server, including one still being rebuilt, one dropped during the outage or one not yet filled.
+- **You are told every time a tenant is re-pinned, by email and push.** The notice went to the panel
+  only. A second move of the same tenant off the same server within 30 days was not reported at all:
+  in production, a move 22 days after the first went unannounced. Migration 0197 switches on email
+  and push for installs that kept the old default; channels you changed yourself stay as they are.
+- **The platform keeps reading the cluster while one server is cut off.** Each platform API replica
+  sends all its Kubernetes requests over one shared connection to one API server. When the network
+  to that server went down, nothing noticed: every request waited 300 seconds and failed, for as
+  long as the cut lasted. On lab staging an 8-minute cut blinded every scheduler that reads the
+  cluster, the automatic re-pin included, until the link came back.
+  - Each request now has a deadline: 65 seconds, past the API server's own 60. Set
+    `K8S_REQUEST_TIMEOUT_SECONDS` (5–300) on the platform API to change it.
+  - A request with no answer after 15 seconds has its connection checked. If the API server does
+    not answer that check within 10 seconds, the connection is dropped and the next request opens
+    a new one. A slow request on a connection that still answers is left alone.
+  - On lab staging, with the server behind that connection cut off for 7½ minutes, the connection
+    was replaced 35 seconds in and no Kubernetes request failed after that. The automatic re-pin
+    moved an HA tenant off the cut server while it was still cut off, after its five-minute wait.
+
 ## [2026.11.19] - 2026-11-30
 
 > **Measured on lab staging** (three servers, 2026.11.18 → 2026.11.19-rc.1, applied from the

@@ -475,10 +475,14 @@ const ADMIN_CATEGORIES: readonly CategoryDefinition[] = [
   },
   {
     id: 'admin.tenant_auto_repinned',
-    cls: 'ambient',
+    // Not `ambient`: that class is for events the reader was there for, and
+    // this one happens unattended, usually at night. It restarts every app of
+    // the tenant on another node and drops the placement the operator chose,
+    // like its sibling admin.tenant_storage_failover.
+    cls: 'incident',
     reportsOn: 'compute',
     displayName: 'Tenant automatically re-pinned',
-    description: 'An HA-tier tenant was pinned to a node that went offline. Because its data has a replica on a healthy node, the platform cleared the pin so the tenant could reschedule. Local-tier tenants are never moved automatically.',
+    description: 'An HA-tier tenant was pinned to a node that had been offline for five minutes (by default). Because its data has a complete copy on a healthy node, the platform cleared the pin and its apps restarted elsewhere. Local-tier tenants are never moved automatically.',
     audience: 'admin',
     defaultSeverity: 'warning',
     defaultChannels: ALL_NOTIFICATION_CHANNELS,

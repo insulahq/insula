@@ -87,6 +87,12 @@ export interface ReplicaFact {
    * read, which proves nothing either way.
    */
   readonly engineMode?: 'RW' | 'WO' | 'ERR' | 'none';
+  /**
+   * Longhorn `spec.healthyAt`: set when the copy first became complete (RW),
+   * empty while it is being built — the only sign of that left once its volume
+   * detaches and no engine lists it. Null when empty; absent when not read.
+   */
+  readonly healthyAt?: string | null;
 }
 
 export interface VolumeFact {
