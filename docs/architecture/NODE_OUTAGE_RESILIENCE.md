@@ -245,7 +245,7 @@ recoverable — the one single point of failure that replication cannot address.
 | B11 | Derive standby nodes from non-active candidates | **done** |
 | B12 | Decommission residue: Longhorn node CR, placement refs, orphaned mail PVC dirs | **done** |
 | D1 | Reap orphaned mail-store directories left by failovers (§3.2) | **done** |
-| D3 | Auto re-pin HA-tier tenants off a downed node | **done** |
+| D3 | Auto re-pin HA-tier tenants off a downed node | **done** (waits 5 min since §8.11) |
 | D2 | Restoration wizard for degraded tenants | **done** |
 | C1 | Exact DR drill procedure, executed and recorded | **done** (validate + dind run and logged; `bootstrap` RTO still unmeasured) |
 | C2 | Correct the runbooks (see below) | **done** |
@@ -715,3 +715,149 @@ the API server: a node-level heartbeat writing to Postgres directly. The
 database demonstrably survives quorum loss (§8.8 — it served operator logins
 throughout), so the substrate exists. That is a new subsystem and a design
 decision rather than a fix, and is **not** built.
+
+## 8.11 The auto re-pin waits for the node to be gone
+
+§8.4 sized the auto re-pin for speed: it fired 49 s after the kill. In
+production the same speed made a network blip expensive. A provider cut of 57 s
+isolated one server; the API saw it NotReady for about 20 s, and the 60 s tick
+that happened to land inside that window re-pinned an HA-tier tenant off it five
+seconds before it was Ready again. The re-pin force-deleted the tenant's eight
+pods and restarted them on another server: apps down for up to 88 s over a cut
+that would otherwise have cost them nothing, a full rebuild of its volume, and
+the operator's placement gone. The force-delete is safe only on a node that is
+really gone (§8.5); this one was back.
+
+Three changes followed, all in `tenant-health/auto-repin.ts`:
+
+- **The wait.** A tenant moves only once its node has been NotReady for
+  `AUTO_REPIN_MIN_DOWN_MS`, 5 minutes, measured from the Ready condition's
+  `lastTransitionTime`. That is the mail failover's default threshold and the
+  time Kubernetes gives an unreachable node before it evicts its pods. The
+  production blips it is sized against left a server NotReady for 4 s to
+  2 min 43 s; a reboot takes about as long. A node with no readable transition
+  time never comes due. Until then the tick logs each tenant it is holding and
+  how long the node has been down. `AUTO_REPIN_MIN_DOWN_SECONDS` (0-3600)
+  overrides the wait; 0 acts on the first tick after the node goes NotReady.
+- **A complete copy, not any copy.** Gate 4 counted replicas by node only, so a
+  copy still being rebuilt, one its engine had dropped, or one created and not
+  yet filled counted as the surviving data. Now it needs a copy on a live node
+  that has been complete (`spec.healthyAt`), has not failed since, and is not
+  listed `WO` or `ERR` by its engine. The engine's mode map cannot be required:
+  the engine ran on the node that is down. A tenant refused here is logged as
+  blocked on every tick instead of being skipped in silence.
+- **The notice.** `admin.tenant_auto_repinned` was class `ambient` ("the reader
+  was there"), so it was delivered in-app only, and its dedupe key was tenant +
+  node, which the dispatcher holds for 30 days: the production move above came
+  22 days after the same tenant was moved off the same server and was not
+  reported at all. It is now class `incident` (in-app, email, ntfy), like
+  `admin.tenant_storage_failover`, migration 0197 updates databases that seeded
+  the old channels, and the key carries the node's NotReady time: one notice
+  per outage.
+
+What the wait does not change: during a partition the API's view of replica
+health is frozen at the moment the node was cut off, because the node that
+would record a dropped copy is the one that cannot reach the API. Gate 4 sees
+copies that were incomplete *before* the outage; it cannot see one that fell
+behind during it. The wait keeps a short partition from reaching that case at
+all.
+
+### Measured on lab staging
+
+Three servers, an HA tenant with one app pinned to server 1, its volume with two
+copies.
+
+- **Control, on the release without this change.** A 110 s network cut of
+  server 1 (everything dropped but SSH) left it NotReady for about a minute. The
+  release re-pinned the tenant 12 s after the cut had healed and 7 s before the
+  server was Ready again, and its list of live copies named one that was still
+  being built.
+- **The same cut with the change** (NotReady 95 s): the tenant stayed, on the
+  same pod.
+- **k3s stopped on server 1 for 7.5 minutes.** The tick logged the wait every
+  minute (NotReady 39 s … 279 s, "re-pinned once it has been down 300 s") and
+  re-pinned at 339 s onto server 2, which held the complete copy. A copy being
+  built on server 3 (`healthyAt` empty) was left out. A notice went out under the
+  new key, 32 minutes after the control had notified about the same tenant and
+  server.
+- Longhorn clears the engine's `replicaModeMap` as soon as the engine's node is
+  unknown: the map read `null` in every outage. That is why gate 4 cannot require
+  `RW`.
+
+### What the network cuts showed
+
+While a server that runs an API server is cut off, the platform API's Kubernetes
+reads hang: the client set no request timeout, so a request on a kept-alive
+connection to that server waited until the TCP stack gave up. The tick cannot
+finish. An 8-minute cut produced one "skipping tick — incomplete cluster read"
+and nothing else. So during a partition the re-pin could not act; the first tick
+after the link returns can, while the node is still NotReady — exactly when both
+the production move and the staging control happened. The wait makes that tick
+a no-op after a short cut. Kubernetes' own 300 s eviction still restarts the
+pods of a node cut off for longer than that, on the same node once it is back.
+§8.12 fixes the client.
+
+## 8.12 The Kubernetes client drops a dead connection
+
+Why every request hung, not some: the platform API pools one undici dispatcher
+per API endpoint (`shared/k8s-connection-pool.ts`, to stop a TLS handshake per
+request), and undici 8 speaks HTTP/2, so **one connection carries every
+Kubernetes request of a replica** — typed calls, the watch caches, logs.
+kube-proxy sends that connection to one API server. When that server is cut off,
+nothing on the client notices: undici pings the session every 60 s but never
+times a ping out, its 300 s headers timeout resets only the stream that missed
+it, and TCP gives up on a connection with unacknowledged data after about 15
+minutes. In the 8-minute staging cut, the replica on a healthy server failed
+every Kubernetes request after exactly 300 s (`HTTP/2: "headers timeout after
+300000"`) from the start of the cut to its end.
+
+Every dispatcher the pool makes now carries two things:
+
+- **A deadline per request.** Response headers within
+  `K8S_REQUEST_TIMEOUT_SECONDS` (default 65, 5–300), and no longer gap than
+  that inside the body. 65 s is past the API server's own 60 s limit for an
+  ordinary request, so a request it is still working on ends with its answer
+  (a 504 at worst), not ours. Streams — watches, followed logs,
+  proxy/exec/attach/portforward subresources — keep undici's own 300 s: a
+  followed log of a quiet container sends no headers until its first line.
+- **A liveness check.** Any request — streams included — still without
+  response headers after 15 s, or one that times out, has its dispatcher asked
+  for `/livez/ping`
+  on the same connection. Any HTTP answer — a 401 where anonymous requests are
+  refused is one — means the connection is alive and nothing is touched: a slow
+  request (a big LIST, a write during an etcd stall) is not a dead connection.
+  No answer within 10 s drops the dispatcher from the pool and destroys it:
+  whatever waited on it fails at once, the watch caches resume on a new
+  connection, and kube-proxy picks a server again. The log says
+  `[k8s-connection-pool] …: a request had no answer after 15 s and /livez/ping
+  none within 10 s — dropped the connection`.
+
+A dead connection is replaced about 25 s after the first request stalls on it.
+client-go solves the same problem the same way (an HTTP/2 health check:
+`ReadIdleTimeout` + `PingTimeout`).
+
+### Measured on lab staging
+
+The setup:
+- one platform-api replica on server 2, with its pooled connection (the one
+  carrying 5 MB, found through conntrack) on server 3's API server;
+- an HA tenant pinned to server 3, with complete copies on servers 3 and 1;
+- server 3 cut off for 450 s: everything on its cluster interface dropped.
+
+What happened:
+- **35 s in:** the pool logged the drop. The requests waiting on the dead
+  connection failed together, and both watch caches fell back to a LIST. The
+  replacement connection went to server 2; by then the `kubernetes` Service had
+  already left server 3 out of its endpoints. No Kubernetes request failed after
+  that, for the rest of the cut or at the heal.
+- **During the cut:** the auto re-pin ran every minute. It logged the wait at
+  NotReady 4 s … 244 s, and re-pinned the tenant onto server 1 at NotReady
+  304 s. That was 48 s before the link returned, and the notice went out under
+  the per-outage key.
+- **After the heal:** the tenant's pod on server 1 started once the volume
+  could be attached, after server 3 was back. Server 3's copy was rebuilt and
+  complete 100 s after the heal.
+
+For comparison, the 8-minute cut in §8.11, on a build without this change:
+every Kubernetes request of the replica failed after 300 s, for the whole cut,
+and the re-pin's one log line in those 8 minutes was a skipped tick.

@@ -66,7 +66,7 @@ interface RawPod {
 }
 interface LhReplica {
   metadata?: { name?: string };
-  spec?: { volumeName?: string; nodeID?: string; failedAt?: string };
+  spec?: { volumeName?: string; nodeID?: string; failedAt?: string; healthyAt?: string };
   status?: { currentState?: string };
 }
 interface LhEngine {
@@ -384,6 +384,7 @@ export async function collectFacts(
     failed: !!r.spec?.failedAt || r.status?.currentState === 'error',
     rebuilding: engineModeOf(engineModes, r.metadata?.name ?? '') === 'WO',
     engineMode: engineModeOf(engineModes, r.metadata?.name ?? ''),
+    healthyAt: r.spec?.healthyAt || null,
   })).filter((r) => r.volumeName !== '');
 
   const volumes: VolumeFact[] = (volumeResp.items ?? []).map((v) => ({
