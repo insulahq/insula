@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.1] - 2026-12-01
+
 > **Measured on lab staging** (three servers, 2026.11.19 → 2026.12.1-rc.1, applied from the
 > Upgrades API). The upgrade took five minutes. The Traefik migration ran once, from one server; the
 > other two found it done.
