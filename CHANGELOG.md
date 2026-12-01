@@ -12,7 +12,17 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
-## [2026.12.1-rc.1] - 2026-12-01
+> **Measured on lab staging** (three servers, 2026.11.19 → 2026.12.1-rc.1, applied from the
+> Upgrades API). The upgrade took five minutes. The Traefik migration ran once, from one server; the
+> other two found it done.
+> - Restarted: the platform API, the two panels, and Traefik one server at a time.
+> - The platform database, mail and every tenant workload kept running.
+> - A probe every two seconds of each server's ingress and the API failed 8 of 375 times, all in the
+>   45 seconds of the Traefik roll. Each server's ingress was out for under 10 seconds in turn.
+> - Staging's servers took the new Traefik image from the lab's registry cache. On lab DEV, which
+>   pulled it from Docker Hub, the pull took 10.6 of the 13 seconds that server's ingress was out.
+> - Every Traefik pod loaded its plugins, the WAF's false-positive probe passed all 41 checks and
+>   the API smoke test all 46.
 
 ### Changed
 
