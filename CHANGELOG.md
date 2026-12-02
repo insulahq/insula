@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.2-rc.1] - 2026-12-02
+
 ### Security
 
 - **Bulwark webmail 1.22.1, up from 1.21.3.** Two of its fixes reach the platform's webmail, so it
