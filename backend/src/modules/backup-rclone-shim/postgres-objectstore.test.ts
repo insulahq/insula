@@ -20,6 +20,9 @@
  */
 
 import { describe, expect, it, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as yaml from 'js-yaml';
 
 // ─── Mock the BACKUP_TARGET_KEY loader ───────────────────────────
 // The reconciler imports loadBackupTargetKey from ./service.js.
@@ -48,6 +51,7 @@ import {
   SHIM_S3_CREDS_SECRET_NAME,
   SHIM_S3_ENDPOINT_URL,
   BARMAN_PLUGIN_NAME,
+  BASE_BACKUP_DATA_CONFIGURATION,
   reconcilePostgresObjectStore,
 } from './postgres-objectstore.js';
 import { ShimKeyMissingError } from './service.js';
@@ -349,7 +353,7 @@ describe('reconcilePostgresObjectStore — happy path', () => {
         secretAccessKey: { name: SHIM_S3_CREDS_SECRET_NAME, key: 'secret_key' },
       },
       wal: { compression: 'gzip', maxParallel: 2 },
-      data: { compression: 'gzip' },
+      data: { compression: 'gzip', immediateCheckpoint: true },
     });
     expect((body.spec as Record<string, unknown>).retentionPolicy).toBe('30d');
   });
@@ -588,5 +592,109 @@ describe('reconcilePostgresObjectStore — idempotency', () => {
     // 3 patches: ObjectStore + ScheduledBackup + Cluster (the barman
     // plugin ensure-present merge-patch — absent in the default mock → added).
     expect(clients.custom.patchNamespacedCustomObject).toHaveBeenCalledTimes(3);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Base backup settings (spec.configuration.data)
+// ---------------------------------------------------------------------------
+
+describe('base backup settings', () => {
+  it('ask the standby for an immediate restartpoint', () => {
+    expect(BASE_BACKUP_DATA_CONFIGURATION).toEqual({ compression: 'gzip', immediateCheckpoint: true });
+  });
+
+  it('the stub ObjectStore in database.yaml carries the same block', () => {
+    // A fresh cluster runs on the stub until a SYSTEM target is bound.
+    const docs = yaml.loadAll(readFileSync(join(import.meta.dirname, '../../../../k8s/base/database.yaml'), 'utf8')) as Array<
+      { kind?: string; spec?: { configuration?: { data?: unknown } } } | null
+    >;
+    const stub = docs.find((d) => d?.kind === 'ObjectStore');
+    expect(stub?.spec?.configuration?.data).toEqual(BASE_BACKUP_DATA_CONFIGURATION);
+  });
+
+  // wal-archive writes the ObjectStore only on enable; the periodic pass
+  // brings the data block of an ObjectStore enabled before it up to date.
+  const OWNED = (): Database => fakeDb([{ targetId: 't-1', storageType: 's3', enabled: 1 }], [{ ns: 'platform' }]);
+  const liveObjectStore = (data: Record<string, unknown>) => ({
+    spec: {
+      configuration: { destinationPath: 's3://system/wal-archive/platform-system-db', data },
+      retentionPolicy: '14d',
+    },
+  });
+  const objectStorePatches = (clients: ReturnType<typeof fakeClients>) =>
+    clients.custom.patchNamespacedCustomObject.mock.calls.filter(
+      (c) => (c[0] as { plural?: string }).plural === 'objectstores',
+    );
+
+  it('wal-archive owns: patches ONLY the data block of an ObjectStore that lacks the setting', async () => {
+    const clients = fakeClients();
+    clients.custom.getNamespacedCustomObject.mockImplementation(async (args: { plural?: string }) => {
+      if (args.plural === 'objectstores') return liveObjectStore({ compression: 'gzip' });
+      if (args.plural === 'clusters') return { spec: { plugins: [] } };
+      throw { statusCode: 404 };
+    });
+    const log = silentLog();
+    const r = await reconcilePostgresObjectStore(OWNED(), clients as never, log);
+
+    expect(r.state).toBe('STATE_OK');
+    const patches = objectStorePatches(clients);
+    expect(patches).toHaveLength(1);
+    const [args, opts] = patches[0]! as [{ name: string; namespace: string; body: unknown }, unknown];
+    expect(args.name).toBe(POSTGRES_OBJECT_STORE_NAME);
+    expect(args.namespace).toBe(POSTGRES_NAMESPACE);
+    // The operator's destination and retention are not in the body, so a
+    // merge-patch leaves them as they are.
+    expect(args.body).toEqual({ spec: { configuration: { data: { compression: 'gzip', immediateCheckpoint: true } } } });
+    expect(opts).toBeDefined();
+    expect(clients.custom.createNamespacedCustomObject.mock.calls.find(
+      (c) => (c[0] as { plural?: string }).plural === 'objectstores',
+    )).toBeUndefined();
+    expect(log.info.mock.calls.some((c) => String(c[1]).includes('backup settings updated'))).toBe(true);
+  });
+
+  it('wal-archive owns: an ObjectStore that already has the setting is not patched', async () => {
+    const clients = fakeClients();
+    clients.custom.getNamespacedCustomObject.mockImplementation(async (args: { plural?: string }) => {
+      if (args.plural === 'objectstores') return liveObjectStore({ compression: 'gzip', immediateCheckpoint: true, jobs: 2 });
+      if (args.plural === 'clusters') return { spec: { plugins: [] } };
+      throw { statusCode: 404 };
+    });
+    await reconcilePostgresObjectStore(OWNED(), clients as never, silentLog());
+    expect(objectStorePatches(clients)).toHaveLength(0);
+  });
+
+  it('wal-archive owns: an explicit immediateCheckpoint false is corrected', async () => {
+    const clients = fakeClients();
+    clients.custom.getNamespacedCustomObject.mockImplementation(async (args: { plural?: string }) => {
+      if (args.plural === 'objectstores') return liveObjectStore({ compression: 'gzip', immediateCheckpoint: false });
+      if (args.plural === 'clusters') return { spec: { plugins: [] } };
+      throw { statusCode: 404 };
+    });
+    await reconcilePostgresObjectStore(OWNED(), clients as never, silentLog());
+    expect(objectStorePatches(clients)).toHaveLength(1);
+  });
+
+  it('wal-archive owns: an absent ObjectStore is neither created nor patched', async () => {
+    const clients = fakeClients(); // default: objectstores → 404
+    await reconcilePostgresObjectStore(OWNED(), clients as never, silentLog());
+    expect(objectStorePatches(clients)).toHaveLength(0);
+    expect(clients.custom.createNamespacedCustomObject.mock.calls.find(
+      (c) => (c[0] as { plural?: string }).plural === 'objectstores',
+    )).toBeUndefined();
+  });
+
+  it('wal-archive owns: a failed assert is logged and the pass carries on', async () => {
+    const clients = fakeClients();
+    clients.custom.getNamespacedCustomObject.mockImplementation(async (args: { plural?: string }) => {
+      if (args.plural === 'objectstores') throw { statusCode: 503 };
+      if (args.plural === 'clusters') return { spec: { plugins: [] } };
+      throw { statusCode: 404 };
+    });
+    const log = silentLog();
+    const r = await reconcilePostgresObjectStore(OWNED(), clients as never, log);
+    expect(r.state).toBe('STATE_OK');
+    expect(r.credentialsSecretApplied).toBe(true);
+    expect(log.warn.mock.calls.some((c) => String(c[1]).includes('backup settings failed'))).toBe(true);
   });
 });

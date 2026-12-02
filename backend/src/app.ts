@@ -2657,6 +2657,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
         const cnpgBackupHealthStop = startCnpgBackupHealthScheduler({
           db: app.db,
           custom: k8sForImapsync.custom,
+          core: k8sForImapsync.core,
         });
         app.addHook('onClose', () => cnpgBackupHealthStop());
 

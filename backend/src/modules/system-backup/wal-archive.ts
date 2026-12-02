@@ -60,6 +60,7 @@ import { randomUUID } from 'node:crypto';
 import type { Logger } from 'pino';
 import { readCircuitBreaker } from '../wal-archive-health/breaker.js';
 import {
+  BASE_BACKUP_DATA_CONFIGURATION,
   SHIM_S3_ENDPOINT_URL,
   SHIM_S3_CREDS_SECRET_NAME,
 } from '../backup-rclone-shim/postgres-objectstore.js';
@@ -304,7 +305,7 @@ interface ObjectStoreSpecConfig {
     secretAccessKey: { name: string; key: string };
   };
   wal: { compression: 'gzip' };
-  data: { compression: 'gzip' };
+  data: typeof BASE_BACKUP_DATA_CONFIGURATION;
 }
 
 interface ObjectStoreBody {
@@ -333,7 +334,7 @@ function buildObjectStoreBody(
       secretAccessKey: { name: SHIM_S3_CREDS_SECRET_NAME, key: 'secret_key' },
     },
     wal: { compression: 'gzip' },
-    data: { compression: 'gzip' },
+    data: { ...BASE_BACKUP_DATA_CONFIGURATION },
   };
   return {
     apiVersion: `${BARMAN_GROUP}/${BARMAN_VERSION}`,

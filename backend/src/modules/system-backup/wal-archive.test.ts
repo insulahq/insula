@@ -289,6 +289,9 @@ describe('enableWalArchive — plugin model', () => {
     expect(osBody.spec.configuration.s3Credentials.accessKeyId.key).toBe('access_key');
     expect(osBody.spec.configuration.s3Credentials.secretAccessKey.key).toBe('secret_key');
     expect(osBody.spec.retentionPolicy).toBe('30d');
+    // Base backups ask the standby for an immediate restartpoint, so
+    // pg_backup_start does not hold its snapshot through a paced one.
+    expect(osBody.spec.configuration.data).toEqual({ compression: 'gzip', immediateCheckpoint: true });
 
     // 3. Cluster PATCH with spec.plugins[]
     const clusterPatch = calls.find((c) => c.verb === 'patch' && c.plural === 'clusters');
