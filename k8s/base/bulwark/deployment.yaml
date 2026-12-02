@@ -291,7 +291,7 @@ spec:
         - name: feature-css-injector
           # Same digest as the `bulwark` container below — see the note there
           # for the version and how to re-resolve it. Both must move together.
-          image: ghcr.io/bulwarkmail/webmail@sha256:54e914a229529fe90fd8f0ae3e9e97d671806ac09fbfe3f421a1c4fb14495a74
+          image: ghcr.io/bulwarkmail/webmail@sha256:fa3f75716ebce58fdea0fe31d0202b5d42c5396ad943c774ff311556c433c307
           imagePullPolicy: IfNotPresent
           # busybox-style sh is available in the Bulwark image (Alpine
           # base). The script is intentionally tiny + has no error
@@ -331,7 +331,7 @@ spec:
               readOnly: true
       containers:
         - name: bulwark
-          # Bulwark 1.21.3 stable. Bump per ADR-039; the digest is
+          # Bulwark 1.22.1 stable. Bump per ADR-039; the digest is
           # also recorded in security/components.yaml (component `bulwark`),
           # which ci-component-watch-check.sh asserts against this file.
           #
@@ -360,7 +360,7 @@ spec:
           #
           # Digest provenance: `gh attestation verify oci://…@<digest> --owner
           # bulwarkmail` — SLSA v1, built by the upstream release workflow
-          # from tag 1.21.3.
+          # from tag 1.22.1.
           #
           # 1.16.0 stops an HTML attachment preview from running the sender's
           # script in the webmail origin, and makes delete/move act on the
@@ -425,8 +425,23 @@ spec:
           # request bodies held at once (REQUEST_BODY_BUDGET_MB, default 128) and
           # runs on Node 26.13.1. The impersonation route, the app-password name
           # and /api/health are unchanged. Rolling back to 1.21.2 is safe.
-          # Do not roll back past 1.21.2.
-          image: ghcr.io/bulwarkmail/webmail@sha256:54e914a229529fe90fd8f0ae3e9e97d671806ac09fbfe3f421a1c4fb14495a74
+          #
+          # 1.22.0 runs Next.js 16.4.6, past GHSA-pc58-hwjq-p385 (a forwarded
+          # response desynchronises clients behind a proxy that pipelines
+          # HTTP/1.1; Traefik's Go client does not). 1.22.1 is taken inside its
+          # soak for two fixes that reach this Deployment: settings sync
+          # (SETTINGS_SYNC_ENABLED) accepted a stored password after the mail
+          # server stopped accepting it (GHSA-pgpj-r2xr-985r), and Safari
+          # skipped the link checks in mail (GHSA-6rf3-m93r-mrwg). The new
+          # features stay off until set: team
+          # mailboxes, remote pictures through the server, an internal JMAP
+          # URL, PLUGIN_FRAME_SUBDOMAIN, ICAL_ALLOWED_LOCAL_ORIGINS. The server
+          # talks to no outside host 1.21.3 did not. The impersonation route,
+          # its app password (no permission limit, "Support session <jti>"),
+          # /api/health, the image's user, port and static CSS path, and the
+          # /contacts, /calendar and /files nav links are unchanged.
+          # Do not roll back past 1.22.1.
+          image: ghcr.io/bulwarkmail/webmail@sha256:fa3f75716ebce58fdea0fe31d0202b5d42c5396ad943c774ff311556c433c307
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

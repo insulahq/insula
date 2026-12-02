@@ -12,6 +12,20 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Security
+
+- **Bulwark webmail 1.22.1, up from 1.21.3.** Two of its fixes reach the platform's webmail, so it
+  is taken before the usual 7-day wait:
+  - settings sync kept accepting a remembered password after the mail server had stopped accepting
+    it, so a revoked app password still opened that mailbox's synced settings;
+  - in Safari, links in mail skipped the link warning and the other link checks.
+
+  1.22.0 also moves to Next.js 16.4.6. Its advisory (GHSA-pc58-hwjq-p385) needs a proxy that
+  pipelines HTTP/1.1, which Traefik does not. The new features (team mailboxes, remote pictures
+  through the server, an internal mail-server address) stay off until an admin turns them on in
+  Bulwark's own console. The webmail talks to no outside host it did not talk to before. Rolling
+  back to 1.21.3 keeps the stored settings but brings the two problems back.
+
 ### Fixed
 
 - **A system database backup no longer fails when it starts behind a slow checkpoint.** The backup
