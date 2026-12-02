@@ -12,6 +12,50 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Security
+
+- **Bulwark webmail 1.22.1, up from 1.21.3.** Two of its fixes reach the platform's webmail, so it
+  is taken before the usual 7-day wait:
+  - settings sync kept accepting a remembered password after the mail server had stopped accepting
+    it, so a revoked app password still opened that mailbox's synced settings;
+  - in Safari, links in mail skipped the link warning and the other link checks.
+
+  1.22.0 also moves to Next.js 16.4.6. Its advisory (GHSA-pc58-hwjq-p385) needs a proxy that
+  pipelines HTTP/1.1, which Traefik does not. The new features (team mailboxes, remote pictures
+  through the server, an internal mail-server address) stay off until an admin turns them on in
+  Bulwark's own console. The webmail talks to no outside host it did not talk to before. Rolling
+  back to 1.21.3 keeps the stored settings but brings the two problems back.
+
+  > **Checked on lab DEV in a real browser:** two mailboxes signed in with login passwords, one
+  > sent the other a message, which arrived and opened. The panels' "Open webmail" landed in the
+  > mailbox, signed in. Contacts, Calendar and Files stayed hidden where the platform turns them
+  > off, with no server or script errors. The webmail used 114 MiB of its 512 MiB limit.
+
+### Fixed
+
+- **A system database backup no longer fails when it starts behind a slow checkpoint.** The backup
+  runs on a standby and first waits for a checkpoint there. That checkpoint is normally finished in
+  seconds, but after a burst of writes (such as a large cleanup of CrowdSec's event table) it is
+  spread over about 4½ minutes. In production a backup waited more than two minutes, and Postgres
+  cancelled it because replication needed rows its query might still read: *"canceling statement
+  due to conflict with recovery"*. Backups now ask for an immediate checkpoint
+  (`immediateCheckpoint` on the barman-cloud object store), which also hurries one already under
+  way. Existing clusters get the setting from the platform API within minutes of the upgrade,
+  including those where an operator enabled WAL archiving.
+
+  > **Reproduced on lab staging** with a standby and WAL archiving set up as in production. After a
+  > burst of writes, the standby's checkpoint was paced over 270 seconds. A backup started into it
+  > failed after 33 seconds with production's error, word for word. With `immediateCheckpoint`, the
+  > same checkpoint finished 3 seconds after the backup asked for it, and the backup completed in
+  > 13 seconds. The new platform API added the setting to the object store on its first pass and
+  > left the operator's destination and 14-day retention as they were.
+- **The backup-failure notification says why a system database backup failed.** It said only
+  `rpc error: code = Unknown desc = exit status 1`. It now quotes barman-cloud-backup's own error
+  line from the backup sidecar's log, and names the database instance it ran on. On lab staging
+  the failed backup above was reported as *"barman-cloud on system-db-1: Backup failed uploading
+  data (pg_backup_start command: canceling statement due to conflict with recovery). CNPG
+  reported: rpc error: code = Unknown desc = exit status 1."*
+
 ## [2026.12.1] - 2026-12-01
 
 > **Measured on lab staging** (three servers, 2026.11.19 → 2026.12.1-rc.1, applied from the

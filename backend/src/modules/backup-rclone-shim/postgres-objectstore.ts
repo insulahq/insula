@@ -108,6 +108,29 @@ export const DEFAULT_BACKUP_SCHEDULE = '0 0 3 * * *';
 /** Retention policy for barman-cloud (RFC §12 — 30 days). */
 export const DEFAULT_RETENTION_POLICY = '30d';
 
+/**
+ * `spec.configuration.data` of the system ObjectStore — how a base backup
+ * runs. Both writers of the ObjectStore (this module and
+ * system-backup/wal-archive.ts) and the stub in k8s/base/database.yaml use it.
+ *
+ * immediateCheckpoint: CNPG takes the base backup on a standby, where
+ * barman-cloud-backup's `pg_backup_start(label, fast)` waits for a
+ * restartpoint. Without `fast` that restartpoint is paced over
+ * checkpoint_completion_target × checkpoint_timeout — about 4½ minutes
+ * after a burst of writes such as a large autovacuum — and the statement
+ * holds its snapshot all that time. With hot_standby_feedback off, replaying
+ * the primary's next cleanup of rows that snapshot could see cancels it
+ * after max_standby_streaming_delay (30 s): "canceling statement due to
+ * conflict with recovery", and the backup fails. An immediate request also
+ * makes a restartpoint already in progress write its remaining buffers
+ * without pausing, so the snapshot is held for seconds. The cost is that
+ * write burst on the standby — the pages dirtied since its last restartpoint.
+ */
+export const BASE_BACKUP_DATA_CONFIGURATION = {
+  compression: 'gzip',
+  immediateCheckpoint: true,
+} as const;
+
 /** Annotation on every reconciler-owned resource so operators can
  *  identify what platform-api manages. */
 export const POSTGRES_FIELD_MANAGER = 'platform-api-postgres-objectstore';
@@ -243,6 +266,20 @@ export async function reconcilePostgresObjectStore(
       { cluster: `${POSTGRES_NAMESPACE}/${POSTGRES_CLUSTER_NAME}` },
       'postgres-objectstore: wal-archive owns ObjectStore — skipping reconciliation',
     );
+    // Except its `data` block. wal-archive writes the ObjectStore only when
+    // an operator enables archiving, so a backup setting added later would
+    // never reach a cluster enabled before it. Nothing in the platform lets
+    // an operator set these keys — both writers write the same constant —
+    // and keys outside it survive the merge-patch. Not a STATE_ERROR: the
+    // rest of the pass stands.
+    try {
+      await assertBaseBackupDataConfiguration(clients.custom, log);
+    } catch (err) {
+      log.warn(
+        { err: err instanceof Error ? err.message : String(err) },
+        'postgres-objectstore: asserting the ObjectStore backup settings failed (will retry)',
+      );
+    }
   } else {
     try {
       await materializeObjectStore(clients.custom, log, await getClusterId(db));
@@ -588,7 +625,7 @@ function buildObjectStoreSpec(clusterId: string): Record<string, unknown> {
       // sidecar's resource limit. Surfaced during staging
       // E2E destructive round-trip.
       wal: { compression: 'gzip', maxParallel: 2 },
-      data: { compression: 'gzip' },
+      data: { ...BASE_BACKUP_DATA_CONFIGURATION },
     },
     // Bump the sidecar memory ceiling. The default 384Mi limit OOM-kills
     // the barman-cloud sidecar mid-base-backup: it streams the cluster's
@@ -685,6 +722,51 @@ async function materializeObjectStore(
     } as unknown as Parameters<typeof custom.patchNamespacedCustomObject>[0],
     MERGE_PATCH,
   );
+}
+
+/**
+ * Merge-patch {@link BASE_BACKUP_DATA_CONFIGURATION} into the live
+ * ObjectStore's `spec.configuration.data` when any of its keys differ.
+ * Touches nothing else. An absent ObjectStore is left absent: the writer
+ * that owns it creates it with the same block.
+ */
+export async function assertBaseBackupDataConfiguration(
+  custom: k8s.CustomObjectsApi,
+  log: Pick<Logger, 'info'>,
+): Promise<'patched' | 'unchanged' | 'absent'> {
+  const ref = {
+    group: OBJECTSTORE_API_GROUP,
+    version: OBJECTSTORE_API_VERSION,
+    namespace: POSTGRES_NAMESPACE,
+    plural: OBJECTSTORE_PLURAL,
+    name: POSTGRES_OBJECT_STORE_NAME,
+  };
+  let live: { spec?: { configuration?: { data?: Record<string, unknown> } } };
+  try {
+    live = await custom.getNamespacedCustomObject(
+      ref as unknown as Parameters<typeof custom.getNamespacedCustomObject>[0],
+    ) as typeof live;
+  } catch (err) {
+    const code = (err as { statusCode?: number; code?: number })?.statusCode
+      ?? (err as { code?: number })?.code;
+    if (code === 404) return 'absent';
+    throw err;
+  }
+  const data = live.spec?.configuration?.data ?? {};
+  const differs = Object.entries(BASE_BACKUP_DATA_CONFIGURATION).some(([k, v]) => data[k] !== v);
+  if (!differs) return 'unchanged';
+  await custom.patchNamespacedCustomObject(
+    {
+      ...ref,
+      body: { spec: { configuration: { data: { ...BASE_BACKUP_DATA_CONFIGURATION } } } },
+    } as unknown as Parameters<typeof custom.patchNamespacedCustomObject>[0],
+    MERGE_PATCH,
+  );
+  log.info(
+    { name: POSTGRES_OBJECT_STORE_NAME, data: BASE_BACKUP_DATA_CONFIGURATION },
+    'postgres-objectstore: ObjectStore backup settings updated',
+  );
+  return 'patched';
 }
 
 // ---------------------------------------------------------------------------

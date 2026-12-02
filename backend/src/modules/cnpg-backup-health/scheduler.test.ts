@@ -7,6 +7,7 @@
  */
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { runTick } from './scheduler.js';
+import { __test as failureReason } from './failure-reason.js';
 
 // These fan-outs are dispatched now, not written per-admin. The legacy mock
 // below stays only so the module graph resolves; the assertions read the
@@ -103,6 +104,7 @@ describe('cnpg-backup-health scheduler runTick', () => {
     readHealthMock.mockReset();
     NOOP_LOG.warn.mockClear();
     NOOP_LOG.info.mockClear();
+    failureReason.clearCache();
   });
 
   it('healthy snapshot → no notifications', async () => {
@@ -198,5 +200,93 @@ describe('cnpg-backup-health scheduler runTick', () => {
 
     expect(NOOP_LOG.warn).toHaveBeenCalled();
     expect(notifyBackupFailedMock).not.toHaveBeenCalled();
+  });
+  // A plugin backup's CR says only "exit status 1"; the notification carries
+  // barman's own line from the sidecar log of the instance that ran it.
+  const PLUGIN_FAILING: ClusterBackupHealth = {
+    ...FAILING,
+    mostRecentFailure: {
+      ...FAILING.mostRecentFailure!,
+      name: 'system-db-scheduled-backup-20261202000000',
+      method: 'plugin',
+      error: 'rpc error: code = Unknown desc = exit status 1',
+    },
+  };
+  const backupCr = {
+    status: {
+      instanceID: { podName: 'system-db-1' },
+      reconciliationStartedAt: '2026-12-02T00:00:00Z',
+      reconciliationTerminatedAt: '2026-12-02T00:02:15Z',
+    },
+  };
+  const sidecarLog = [
+    '{"level":"info","ts":"2026-12-02T00:02:14.437Z","logger":"barman-cloud-backup","msg":"2026-12-02 00:02:14,435 [3881] ERROR: Backup failed uploading data (pg_backup_start command: canceling statement due to conflict with recovery)","pipe":"stderr"}',
+    '{"level":"error","ts":"2026-12-02T00:02:15.855Z","msg":"while taking backup","error":"exit status 1"}',
+  ].join('\n');
+
+  it("a plugin backup's notification names barman's error and the pod it came from", async () => {
+    readHealthMock.mockResolvedValue([PLUGIN_FAILING]);
+    resolveRecipientsMock.mockResolvedValue(['admin-1']);
+    const custom = { getNamespacedCustomObject: vi.fn(async () => backupCr) };
+    const core = { readNamespacedPodLog: vi.fn(async () => sidecarLog) };
+
+    await runTick(mockDb(), custom as never, NOOP_LOG, core as never);
+
+    const p = notifyBackupFailedMock.mock.calls[0]![1] as unknown as Record<string, string>;
+    expect(p.errorMessage).toMatch(
+      /^barman-cloud on system-db-1: Backup failed uploading data \(pg_backup_start command: canceling statement due to conflict with recovery\)\. CNPG reported: rpc error: code = Unknown desc = exit status 1\. Last successful backup 17h ago\. /,
+    );
+    expect((core.readNamespacedPodLog.mock.calls[0] as unknown[])[0]).toMatchObject({ name: 'system-db-1', container: 'plugin-barman-cloud' });
+  });
+
+  it('when the log cannot be read, the notification still goes out with the CR error', async () => {
+    readHealthMock.mockResolvedValue([PLUGIN_FAILING]);
+    resolveRecipientsMock.mockResolvedValue(['admin-1']);
+    const custom = { getNamespacedCustomObject: vi.fn(async () => backupCr) };
+    const core = { readNamespacedPodLog: vi.fn(async () => { throw new Error('pods "system-db-1" not found'); }) };
+
+    await runTick(mockDb(), custom as never, NOOP_LOG, core as never);
+
+    expect(notifyBackupFailedMock).toHaveBeenCalledOnce();
+    const p = notifyBackupFailedMock.mock.calls[0]![1] as unknown as Record<string, string>;
+    expect(p.errorMessage).toMatch(/^rpc error: code = Unknown desc = exit status 1\. Last successful backup 17h ago\. /);
+    expect(NOOP_LOG.warn).toHaveBeenCalled();
+  });
+
+  it('no reason in the log → the CR error alone, as a sentence', async () => {
+    readHealthMock.mockResolvedValue([PLUGIN_FAILING]);
+    resolveRecipientsMock.mockResolvedValue(['admin-1']);
+    const custom = { getNamespacedCustomObject: vi.fn(async () => backupCr) };
+    const core = { readNamespacedPodLog: vi.fn(async () => sidecarLog.split('\n')[1]!) };
+
+    await runTick(mockDb(), custom as never, NOOP_LOG, core as never);
+
+    const p = notifyBackupFailedMock.mock.calls[0]![1] as unknown as Record<string, string>;
+    expect(p.errorMessage).toMatch(/^rpc error: code = Unknown desc = exit status 1\. Last successful/);
+  });
+
+  it('a backup that is not a plugin backup → no sidecar to read', async () => {
+    readHealthMock.mockResolvedValue([FAILING]); // method barmanObjectStore
+    resolveRecipientsMock.mockResolvedValue(['admin-1']);
+    const custom = { getNamespacedCustomObject: vi.fn(async () => backupCr) };
+    const core = { readNamespacedPodLog: vi.fn(async () => sidecarLog) };
+
+    await runTick(mockDb(), custom as never, NOOP_LOG, core as never);
+
+    expect(core.readNamespacedPodLog).not.toHaveBeenCalled();
+    const p = notifyBackupFailedMock.mock.calls[0]![1] as unknown as Record<string, string>;
+    expect(p.errorMessage).toMatch(/^cannot proceed with the backup as the cluster has no backup section\. Last successful/);
+  });
+
+  it('nobody to tell → the log is not read', async () => {
+    readHealthMock.mockResolvedValue([PLUGIN_FAILING]);
+    resolveRecipientsMock.mockResolvedValue([]);
+    const custom = { getNamespacedCustomObject: vi.fn(async () => backupCr) };
+    const core = { readNamespacedPodLog: vi.fn(async () => sidecarLog) };
+
+    await runTick(mockDb(), custom as never, NOOP_LOG, core as never);
+
+    expect(custom.getNamespacedCustomObject).not.toHaveBeenCalled();
+    expect(core.readNamespacedPodLog).not.toHaveBeenCalled();
   });
 });

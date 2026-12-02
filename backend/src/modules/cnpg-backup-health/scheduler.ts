@@ -32,6 +32,7 @@
 import * as k8s from '@kubernetes/client-node';
 import { resolveRecipients } from '../notifications/recipients.js';
 import { readBackupHealth, type ClusterBackupHealth, type BackupRecord } from './service.js';
+import { readBackupFailureReason } from './failure-reason.js';
 import { recordSystemLastSuccess } from '../system-backup/footprint-store.js';
 import type { Database } from '../../db/index.js';
 import { safeTick } from '../../shared/safe-tick.js';
@@ -48,6 +49,8 @@ export const CNPG_BACKUP_HEALTH_TICK_MS = 5 * 60 * 1000;
 export interface CnpgBackupHealthSchedulerDeps {
   readonly db: Database;
   readonly custom: k8s.CustomObjectsApi;
+  /** Reads the barman-cloud sidecar log for the reason a backup failed. */
+  readonly core?: k8s.CoreV1Api;
   readonly tickMs?: number;
   readonly logger?: { warn: (msg: string, err?: unknown) => void; info?: (msg: string) => void };
 }
@@ -67,7 +70,7 @@ export function startCnpgBackupHealthScheduler(
   // not a constraint, so replicas ticking together each send it.
   const tick = (): void => safeTick(
     'cnpg-backup-health',
-    () => withSchedulerLease(deps.db, 'cnpg-backup-health', tickMs * 1.5, () => runTick(deps.db, deps.custom, log)),
+    () => withSchedulerLease(deps.db, 'cnpg-backup-health', tickMs * 1.5, () => runTick(deps.db, deps.custom, log, deps.core)),
     log,
   );
   tick();
@@ -86,6 +89,7 @@ export async function runTick(
   db: Database,
   custom: k8s.CustomObjectsApi,
   log: { warn: (msg: string, err?: unknown) => void; info?: (msg: string) => void },
+  core?: k8s.CoreV1Api,
 ): Promise<void> {
   let snapshot: ReadonlyArray<ClusterBackupHealth>;
   try {
@@ -102,7 +106,7 @@ export async function runTick(
   for (const cluster of snapshot) {
     if (cluster.mostRecentFailure === null) continue;
     // eslint-disable-next-line no-await-in-loop
-    await notifyForFailure(db, cluster, cluster.mostRecentFailure, log);
+    await notifyForFailure(db, cluster, cluster.mostRecentFailure, log, core ? { custom, core } : null);
   }
 }
 
@@ -111,6 +115,7 @@ async function notifyForFailure(
   cluster: ClusterBackupHealth,
   backup: BackupRecord,
   log: { warn: (msg: string, err?: unknown) => void; info?: (msg: string) => void },
+  clients: { readonly custom: k8s.CustomObjectsApi; readonly core: k8s.CoreV1Api } | null,
 ): Promise<void> {
   // CNPG backups are platform-level (not tenant-scoped) — every CNPG
   // cluster is shared infrastructure. Always notify admin recipients.
@@ -122,9 +127,24 @@ async function notifyForFailure(
     return;
   }
 
-  const reason = backup.error
+  const crError = backup.error
     ? backup.error.slice(0, 500)
     : 'Backup CR entered Failed phase without an error message.';
+  // A plugin backup's CR error is barman's exit status; the reason is in the
+  // sidecar's log. Best effort — without it the CR error stands alone, and a
+  // read that fails does not hold the notification back: the alert goes out
+  // on this tick either way.
+  let diagnosed: { text: string; pod: string } | null = null;
+  if (clients && backup.method === 'plugin') {
+    try {
+      diagnosed = await readBackupFailureReason(clients, backup.namespace, backup.name);
+    } catch (err) {
+      log.warn(`reading why ${backup.namespace}/${backup.name} failed`, err);
+    }
+  }
+  const reason = diagnosed
+    ? `barman-cloud on ${diagnosed.pod}: ${endSentence(diagnosed.text)} CNPG reported: ${endSentence(crError)}`
+    : endSentence(crError);
 
   // Add useful context: how long since last successful backup, what
   // recovery flow exists. Keep the body short — the admin UI surfaces
@@ -151,6 +171,12 @@ async function notifyForFailure(
       `notified admins about failed backup ${backup.namespace}/${backup.name} (cluster ${cluster.namespace}/${cluster.clusterName})`,
     );
   }
+}
+
+/** The reason runs on into the recovery hint, so it must end a sentence. */
+function endSentence(s: string): string {
+  const t = s.trim();
+  return /[.!?…]$/.test(t) ? t : `${t}.`;
 }
 
 function formatAge(seconds: number): string {
