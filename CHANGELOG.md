@@ -12,6 +12,21 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Fixed
+
+- **A system database backup no longer fails when it starts behind a slow checkpoint.** The backup
+  runs on a standby and first waits for a checkpoint there. That checkpoint is normally finished in
+  seconds, but after a burst of writes (such as a large cleanup of CrowdSec's event table) it is
+  spread over about 4½ minutes. In production a backup waited more than two minutes, and Postgres
+  cancelled it because replication needed rows its query might still read: *"canceling statement
+  due to conflict with recovery"*. Backups now ask for an immediate checkpoint
+  (`immediateCheckpoint` on the barman-cloud object store), which also hurries one already under
+  way. Existing clusters get the setting from the platform API within minutes of the upgrade,
+  including those where an operator enabled WAL archiving.
+- **The backup-failure notification says why a system database backup failed.** It said only
+  `rpc error: code = Unknown desc = exit status 1`. It now quotes barman-cloud-backup's own error
+  line from the backup sidecar's log, and names the database instance it ran on.
+
 ## [2026.12.1] - 2026-12-01
 
 > **Measured on lab staging** (three servers, 2026.11.19 → 2026.12.1-rc.1, applied from the

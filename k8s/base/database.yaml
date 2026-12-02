@@ -403,6 +403,10 @@ spec:
       maxParallel: 2
     data:
       compression: gzip
+      # The standby's restartpoint behind pg_backup_start runs unpaced, so the
+      # backup's snapshot is not held long enough for a recovery conflict to
+      # cancel it (BASE_BACKUP_DATA_CONFIGURATION in postgres-objectstore.ts).
+      immediateCheckpoint: true
   instanceSidecarConfiguration:
     resources:
       requests:
