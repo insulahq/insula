@@ -23,9 +23,19 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   (`immediateCheckpoint` on the barman-cloud object store), which also hurries one already under
   way. Existing clusters get the setting from the platform API within minutes of the upgrade,
   including those where an operator enabled WAL archiving.
+
+  > **Reproduced on lab staging** with a standby and WAL archiving set up as in production. After a
+  > burst of writes, the standby's checkpoint was paced over 270 seconds. A backup started into it
+  > failed after 33 seconds with production's error, word for word. With `immediateCheckpoint`, the
+  > same checkpoint finished 3 seconds after the backup asked for it, and the backup completed in
+  > 13 seconds. The new platform API added the setting to the object store on its first pass and
+  > left the operator's destination and 14-day retention as they were.
 - **The backup-failure notification says why a system database backup failed.** It said only
   `rpc error: code = Unknown desc = exit status 1`. It now quotes barman-cloud-backup's own error
-  line from the backup sidecar's log, and names the database instance it ran on.
+  line from the backup sidecar's log, and names the database instance it ran on. On lab staging
+  the failed backup above was reported as *"barman-cloud on system-db-1: Backup failed uploading
+  data (pg_backup_start command: canceling statement due to conflict with recovery). CNPG
+  reported: rpc error: code = Unknown desc = exit status 1."*
 
 ## [2026.12.1] - 2026-12-01
 
