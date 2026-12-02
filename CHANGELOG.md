@@ -12,6 +12,19 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+> **Measured on lab staging** (three servers, 2026.12.1 → 2026.12.2-rc.1, applied from the Upgrades
+> API). The upgrade took under four minutes.
+> - Restarted: the platform API, the two panels and the webmail. The platform database, mail,
+>   Traefik and every tenant workload kept running.
+> - A probe every two seconds of each server's ingress, the API and SMTP failed 0 of 432 times.
+> - The system database's object store had `immediateCheckpoint` when the upgrade finished, with
+>   its destination and 30-day retention unchanged. An on-demand backup then asked for an immediate
+>   checkpoint (162 buffers written in 0.03 seconds) and took 11 seconds; the same backup on
+>   2026.12.1 waited for a spread checkpoint (63 buffers over 6.3 seconds) and took 16.
+> - Webmail in a real browser: sign-in, a message sent and read between two mailboxes, the panels'
+>   "Open webmail", and Contacts, Calendar and Files hidden where the platform turns them off.
+> - The WAF's false-positive probe passed all 41 checks and the API smoke test all 46.
+
 ### Security
 
 - **Bulwark webmail 1.22.1, up from 1.21.3.** Two of its fixes reach the platform's webmail, so it
