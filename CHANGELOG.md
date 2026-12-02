@@ -26,6 +26,11 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   Bulwark's own console. The webmail talks to no outside host it did not talk to before. Rolling
   back to 1.21.3 keeps the stored settings but brings the two problems back.
 
+  > **Checked on lab DEV in a real browser:** two mailboxes signed in with login passwords, one
+  > sent the other a message, which arrived and opened. The panels' "Open webmail" landed in the
+  > mailbox, signed in. Contacts, Calendar and Files stayed hidden where the platform turns them
+  > off, with no server or script errors. The webmail used 114 MiB of its 512 MiB limit.
+
 ### Fixed
 
 - **A system database backup no longer fails when it starts behind a slow checkpoint.** The backup
