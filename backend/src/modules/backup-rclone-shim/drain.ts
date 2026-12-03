@@ -56,6 +56,11 @@ export const SHIM_CONSUMER_TASK_KINDS = [
   'storage.restore',
   // PITR restore from barman-cloud (R-X11 will use the shim).
   'postgres.pitr',
+  // An operator's "Backup now" of a system database: barman-cloud uploads
+  // through the shim's object store. Not heartbeating: its row moves only on
+  // a phase change, and the CNPG backup-health tick ends it when the Backup
+  // has ended, even after the API restarted.
+  'postgres.backup',
   // ─── TENANT class consumers ──────────────────────────────────────
   // Tenant bundle export/restore (R-X9 wires this through the shim).
   'backup.bundle',
@@ -90,6 +95,7 @@ const SHIM_TASK_KIND_TO_CLASS: Record<string, BackupShimClass | null> = {
   // SYSTEM
   'backup.run': 'system',
   'postgres.pitr': 'system',
+  'postgres.backup': 'system',
   'storage.snapshot': null, // class depends on subject
   'storage.restore': null,
   // TENANT

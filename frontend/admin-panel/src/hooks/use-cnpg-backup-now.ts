@@ -10,11 +10,12 @@
  * last-backup-age line as soon as CNPG writes the first status update.
  */
 
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
   CnpgBackupNowRequest,
   CnpgBackupNowResponse,
+  CnpgBackupRunStatus,
 } from '@insula/api-contracts';
 
 export function useCnpgBackupNow() {
@@ -33,5 +34,25 @@ export function useCnpgBackupNow() {
       void qc.invalidateQueries({ queryKey: ['cnpg-backup-health'] });
       void qc.invalidateQueries({ queryKey: ['cnpg-backup-catalogue'] });
     },
+  });
+}
+
+/** How often a running backup is re-read for its progress modal. */
+const RUN_POLL_MS = 2_000;
+
+/**
+ * One on-demand backup's progress (GET /admin/cnpg-backup-now/:ns/:name),
+ * polled until it has ended. The modal "Backup now" opens reads this, and
+ * so does the same modal re-opened from the task center.
+ */
+export function useCnpgBackupRun(namespace: string, backupName: string) {
+  return useQuery({
+    queryKey: ['cnpg-backup-run', namespace, backupName],
+    queryFn: () => apiFetch<{ data: CnpgBackupRunStatus }>(
+      `/api/v1/admin/cnpg-backup-now/${encodeURIComponent(namespace)}/${encodeURIComponent(backupName)}`,
+    ),
+    // Slower after a failed read (an expired session, a Kubernetes outage)
+    // instead of every 2 s for as long as the modal stays open.
+    refetchInterval: (q) => (q.state.data?.data?.terminal ? false : q.state.status === 'error' ? RUN_POLL_MS * 5 : RUN_POLL_MS),
   });
 }

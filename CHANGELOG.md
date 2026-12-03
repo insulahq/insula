@@ -14,6 +14,21 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Changed
 
+- **System Backups → Backup Now opens a progress window, and the task center brings it back.**
+  "Backup Now" created the backup and flashed "Queued"; whether it worked was found in the backup
+  list, or from the failure notification up to five minutes later. Now a window opens straight
+  away and follows the backup: the instance it runs on, how long it has been running, and when it
+  is done the backup id and its WAL range. When it fails, the window shows barman-cloud's own error
+  line next to CNPG's. The backup is a task in the task center of whoever started it, and clicking
+  the task opens the same window. The platform API follows the backup to its end. If the API
+  restarts while a backup runs, the backup-health check (every 5 minutes) closes the task. A
+  backup-target switch now waits for a running "Backup Now", which uploads through the backup
+  shim.
+
+  > **Measured on lab DEV:** a barman-cloud plugin backup of the system database goes from
+  > `started` straight to `completed`, about 11 seconds for the lab's database, so the window shows
+  > it as one "Back up and upload" step rather than steps that would never move.
+
 - **Every restore cart run opens a progress window, and the task center brings it back.** Executing
   a cart, in the operator or the tenant panel, opens a step-by-step view: each item with its state,
   how long it took or has been running, and everything it reported. A cart that restores files

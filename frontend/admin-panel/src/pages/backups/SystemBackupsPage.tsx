@@ -25,7 +25,7 @@
 
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
-import { KeyRound, RotateCw, PlayCircle, Loader2, CheckCircle2, AlertCircle } from 'lucide-react';
+import { KeyRound, RotateCw, PlayCircle, Loader2, AlertCircle } from 'lucide-react';
 import BackupClassPage from './BackupClassPage';
 import SystemSnapshotsSection from '@/components/SystemSnapshotsSection';
 import ReleasedSystemPvsCard from '@/components/backups/ReleasedSystemPvsCard';
@@ -35,6 +35,7 @@ import ClassStorageTotal from '@/components/backups/ClassStorageTotal';
 import SystemBackupListSection from '@/components/system-backup/SystemBackupListSection';
 import BarmanRestoreWizard from '@/components/backups/BarmanRestoreWizard';
 import { useCnpgBackupNow } from '@/hooks/use-cnpg-backup-now';
+import PostgresBackupProgressModal from '@/components/backups/PostgresBackupProgressModal';
 
 export default function SystemBackupsPage() {
   const [wizardOpen, setWizardOpen] = useState(false);
@@ -143,21 +144,20 @@ export default function SystemBackupsPage() {
  * UX:
  *   - idle      → outline button "Backup Now"
  *   - pending   → button spinner + disabled (one in-flight at a time)
- *   - success   → button flashes green + caption "queued — see catalogue"
+ *   - success   → the backup's progress modal opens (the `postgres.backup`
+ *                 task re-opens it from the task center); it used to flash
+ *                 "Queued" and leave the operator to find the result in the
+ *                 catalogue
  *   - error     → inline red caption below button with the error message
- *
- * Auto-resets the success/error state after 6s so the operator can
- * trigger another run without a manual dismiss.
+ *                 (auto-resets after 8s)
  */
 function BackupNowButton() {
   const mutate = useCnpgBackupNow();
   const [modalOpen, setModalOpen] = useState(false);
   const [description, setDescription] = useState('');
-  const [resultBanner, setResultBanner] = useState<
-    | null
-    | { kind: 'ok'; backupName: string; description: string }
-    | { kind: 'err'; message: string }
-  >(null);
+  const [resultBanner, setResultBanner] = useState<null | { kind: 'err'; message: string }>(null);
+  // The backup just created: its progress modal.
+  const [progress, setProgress] = useState<{ namespace: string; backupName: string } | null>(null);
 
   // Phase 7c: description stored as annotation (not label)
   // so the charset is unrestricted — only the length cap of 200 chars
@@ -174,14 +174,9 @@ function BackupNowButton() {
           clusterName: 'system-db',
           ...(description ? { description } : {}),
         });
-        setResultBanner({
-          kind: 'ok',
-          backupName: r.data.backupName,
-          description,
-        });
         setModalOpen(false);
         setDescription('');
-        window.setTimeout(() => setResultBanner(null), 6000);
+        setProgress({ namespace: r.data.namespace, backupName: r.data.backupName });
       } catch (err) {
         setResultBanner({
           kind: 'err',
@@ -192,35 +187,24 @@ function BackupNowButton() {
     })();
   };
 
-  const okFlash = resultBanner?.kind === 'ok';
   return (
     <div className="flex flex-col items-end gap-1">
       <button
         type="button"
         onClick={() => setModalOpen(true)}
         disabled={mutate.isPending}
-        className={`inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition-colors ${
-          okFlash
-            ? 'border border-emerald-300 bg-emerald-50 text-emerald-800 dark:border-emerald-700 dark:bg-emerald-900/30 dark:text-emerald-200'
-            : 'border border-brand-300 bg-brand-50 text-brand-800 hover:bg-brand-100 dark:border-brand-600 dark:bg-brand-900/30 dark:text-brand-200 dark:hover:bg-brand-900/50'
-        } disabled:opacity-60`}
+        className="inline-flex items-center gap-1.5 rounded-lg border border-brand-300 bg-brand-50 px-3 py-1.5 text-sm font-medium text-brand-800 transition-colors hover:bg-brand-100 disabled:opacity-60 dark:border-brand-600 dark:bg-brand-900/30 dark:text-brand-200 dark:hover:bg-brand-900/50"
         data-testid="system-backup-now"
       >
-        {mutate.isPending ? (
-          <Loader2 size={14} className="animate-spin" />
-        ) : okFlash ? (
-          <CheckCircle2 size={14} />
-        ) : (
-          <PlayCircle size={14} />
-        )}
-        {mutate.isPending ? 'Triggering…' : okFlash ? 'Queued' : 'Backup Now'}
+        {mutate.isPending ? <Loader2 size={14} className="animate-spin" /> : <PlayCircle size={14} />}
+        {mutate.isPending ? 'Triggering…' : 'Backup Now'}
       </button>
-      {resultBanner?.kind === 'ok' && (
-        <span className="text-xs text-emerald-700 dark:text-emerald-300">
-          {resultBanner.backupName}
-          {resultBanner.description && ` "${resultBanner.description}"`}
-          {' '}— appears in the list once CNPG completes the upload.
-        </span>
+      {progress && (
+        <PostgresBackupProgressModal
+          namespace={progress.namespace}
+          backupName={progress.backupName}
+          onClose={() => setProgress(null)}
+        />
       )}
       {resultBanner?.kind === 'err' && (
         <span className="inline-flex items-center gap-1 text-xs text-rose-700 dark:text-rose-300" data-testid="system-backup-now-error">

@@ -34,6 +34,7 @@ import { resolveRecipients } from '../notifications/recipients.js';
 import { readBackupHealth, type ClusterBackupHealth, type BackupRecord } from './service.js';
 import { readBackupFailureReason } from './failure-reason.js';
 import { recordSystemLastSuccess } from '../system-backup/footprint-store.js';
+import { reconcileBackupTasks } from '../cnpg-backup-now/progress.js';
 import type { Database } from '../../db/index.js';
 import { safeTick } from '../../shared/safe-tick.js';
 import { withSchedulerLease } from '../../shared/scheduler-lease.js';
@@ -91,6 +92,13 @@ export async function runTick(
   log: { warn: (msg: string, err?: unknown) => void; info?: (msg: string) => void },
   core?: k8s.CoreV1Api,
 ): Promise<void> {
+  // An operator's "Backup now" task whose watcher died with its process
+  // (cnpg-backup-now/progress.ts) is brought in line with its Backup here —
+  // first, so a health read that fails does not hold it back.
+  await reconcileBackupTasks(db, { custom, ...(core ? { core } : {}) }, {
+    warn: (obj, msg) => log.warn(msg ?? 'reconciling backup tasks', obj),
+  }).catch((err: unknown) => log.warn('reconciling "Backup now" tasks failed', err));
+
   let snapshot: ReadonlyArray<ClusterBackupHealth>;
   try {
     snapshot = await readBackupHealth({ custom });

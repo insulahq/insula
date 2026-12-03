@@ -66,6 +66,9 @@ const TlsReissueTaskModal = lazy(() => import('@/components/TlsReissueTaskModal'
 // re-opens the step-by-step view, so closing it never abandons a recovery.
 const DrRecoverProgressModal = lazy(() => import('@/components/DrRecoverProgressModal'));
 const DrRecoverAllProgressModal = lazy(() => import('@/components/DrRecoverAllProgressModal'));
+// an operator's "Backup now" of a system database (`postgres.backup`). The
+// chip re-opens its step view until the Backup completes or fails.
+const PostgresBackupProgressModal = lazy(() => import('@/components/backups/PostgresBackupProgressModal'));
 // a restore cart's run (`restore.cart`). /execute runs the whole cart before it
 // answers; the chip re-opens the item-by-item view, so leaving the cart page
 // never loses sight of a restore.
@@ -90,6 +93,7 @@ const RestoreCartProgressTaskModal = lazy(() => import('@/components/RestoreCart
 //   dr-recover            → DrRecoverProgressModal      (dr.recover)
 //   dr-recover-all        → DrRecoverAllProgressModal   (dr.recover-all)
 //   restore-cart-progress → RestoreCartProgressTaskModal (restore.cart)
+//   postgres-backup-progress → PostgresBackupProgressModal (postgres.backup)
 //
 // Surfaces without a dedicated modal use `target.type = 'route'`
 // instead.
@@ -147,6 +151,9 @@ const REGISTRY: Record<string, RegistryEntry> = {
   },
   'restore-cart-progress': {
     Component: RestoreCartProgressTaskModal as unknown as ComponentType<Record<string, unknown> & ModalCloseProps>,
+  },
+  'postgres-backup-progress': {
+    Component: PostgresBackupProgressModal as unknown as ComponentType<Record<string, unknown> & ModalCloseProps>,
   },
 };
 
