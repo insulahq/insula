@@ -49,6 +49,9 @@ import {
   toItemInfo,
 } from './shared.js';
 import { browseFilesTree } from './browse-files-restic.js';
+import { enrollCartTask, failInterruptedRun, finishCartTask, reportCartProgress } from './cart-task.js';
+import { operatorNotificationText } from '../../shared/operator-only-text.js';
+import { redactCredentialsForUi } from '../tenant-bundles/start-async.js';
 import { createSnapshot, restoreSnapshot, snapshotCapBlocksRestore, waitForSnapshotReady } from '../tenant-snapshots/service.js';
 import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
 import { formatUtcMinute } from '../../shared/format-utc.js';
@@ -227,7 +230,9 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
     const claim = await app.db.execute(sql`
       UPDATE restore_jobs
       SET status = 'executing',
-          started_at = COALESCE(started_at, now()),
+          -- When THIS run started: a retry hours later is not "running for hours".
+          started_at = now(),
+          finished_at = NULL,
           updated_at = now()
       WHERE id = ${cartId}
         AND status != 'executing'
@@ -241,121 +246,125 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
     const [job] = await app.db.select().from(restoreJobs).where(eq(restoreJobs.id, cartId)).limit(1);
     if (!job) throw new ApiError('NOT_FOUND', 'Restore cart vanished mid-claim', 404);
 
-    // Register the chip task — idempotent on (kind, ref_id) so
-    // re-/execute from a partial failure refreshes the same row.
-    if (job.initiatorUserId) {
-      try {
-        const { start: startTask } = await import('../tasks/service.js');
-        const { toSafeText } = await import('@insula/api-contracts');
-        await startTask(app.db, {
-          kind: 'restore.cart',
-          refId: cartId,
-          scope: 'admin',
-          userId: job.initiatorUserId,
-          tenantId: job.tenantId,
-          label: toSafeText(`Restore cart (${job.tenantId.slice(0, 8)})`),
-          target: { type: 'route', href: `/tenants/${job.tenantId}/storage` },
-          details: { cartId },
-        });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        request.log.warn(`[restore-cart] task tracker enroll failed: ${msg}`);
-      }
-    }
-
     const items = await app.db.select().from(restoreItems)
       .where(eq(restoreItems.restoreJobId, cartId))
       .orderBy(asc(restoreItems.seq));
+    const alreadyDone = items.filter((it) => it.status === 'done' || it.status === 'skipped').length;
 
-    // Pre-restore snapshot (ADR-034 §2). Only relevant when at least
-    // one item touches the tenant PVC (files-paths). For DB-only
-    // restores (config-tables, deployments-by-id, domains-by-id) and
-    // mail-namespace restores (mailboxes-by-address), there is no
-    // convenient rollback target today; the operator's safety net is
-    // a fresh capture bundle taken before the restore.
-    //
-    // Idempotent: skip if the cart already recorded a snapshot id
-    // (operator retried /execute after a partial failure).
-    if (!job.preRestoreSnapshotId && items.some((it) => it.status !== 'done' && it.type === 'files-paths')) {
-      try {
-        const k8s = (app as unknown as { k8s?: ReturnType<typeof createK8sClients> }).k8s
-          ?? createK8sClients((app.config as Record<string, unknown>).KUBECONFIG_PATH as string | undefined);
-        // Pre-restore rollback safety = an on-server Longhorn snapshot
-        // (instant, in-place revertable), NOT the retired off-site tar
-        // snapshot. Create it and wait for `ready` so it's a valid
-        // rollback target before the destructive files-paths restore runs.
-        const created = await createSnapshot(
-          { db: app.db, k8s },
-          job.tenantId,
-          { label: `pre-restore cart ${cartId}`, triggeredByUserId: job.initiatorUserId ?? null },
-        );
-        // Block /execute until the rollback target is ready. Longhorn is
-        // usually <5s; 120s headroom covers a controller restart (nginx
-        // proxy_read_timeout is 3600s, so it won't cut this short).
-        const snap = await waitForSnapshotReady({ db: app.db, k8s }, job.tenantId, created.id, { timeoutMs: 120_000 });
-        await app.db.update(restoreJobs)
-          .set({ preRestoreSnapshotId: snap.id })
-          .where(eq(restoreJobs.id, cartId));
-        app.log.info({ cartId, snapshotId: snap.id, tenantId: job.tenantId }, 'tenant-backup-restore: pre-restore Longhorn snapshot ready');
-      } catch (err) {
-        // Snapshot failure is fatal for the cart — proceeding without
-        // a rollback target on a files-paths item would violate the
-        // ADR's safety guarantee. Mark the cart failed and surface a
-        // clear error.
-        app.log.error({ err, cartId, tenantId: job.tenantId }, 'tenant-backup-restore: pre-restore snapshot failed');
-        const capped = snapshotCapBlocksRestore(err);
-        await app.db.update(restoreJobs)
-          .set({ status: 'failed', finishedAt: new Date(), lastError: capped ? `${capped.code}: ${capped.message}` : 'PRE_RESTORE_SNAPSHOT_FAILED: see server logs' })
-          .where(eq(restoreJobs.id, cartId));
-        // Finalize the chip task before re-throwing — otherwise the
-        // task row sticks at status='running' until the orphan reaper
-        // catches it 24h later. Best-effort (tracker errors must not
-        // mask the snapshot error the operator needs to see).
-        if (job.initiatorUserId) {
-          try {
-            const { finishByRef } = await import('../tasks/service.js');
-            await finishByRef(app.db, 'restore.cart', cartId, {
-              status: 'failed',
-              error: capped?.code ?? 'PRE_RESTORE_SNAPSHOT_FAILED',
-            });
-          } catch (taskErr) {
-            const msg = taskErr instanceof Error ? taskErr.message : String(taskErr);
-            request.log.warn(`[restore-cart] task tracker finish (snapshot-failed) failed: ${msg}`);
-          }
-        }
-        throw capped ?? new ApiError('SNAPSHOT_FAILED', 'Pre-restore snapshot failed; cart aborted to preserve current state', 500);
-      }
-    }
-
+    // Set when a step has already recorded its own failure on the cart and
+    // the task; anything else thrown below is an interrupted run.
+    let settled = false;
     let firstFailureMsg: string | null = null;
-    for (const item of items) {
-      if (item.status === 'done' || item.status === 'skipped') continue;
-      // Mark applying.
-      await app.db.update(restoreItems)
-        .set({ status: 'applying', startedAt: new Date(), lastError: null })
-        .where(eq(restoreItems.id, item.id));
-      try {
-        const store = await resolveStoreForBundle(app, item.bundleId);
-        await dispatchExecutor(app, item, store);
-        await app.db.update(restoreItems)
-          .set({ status: 'done', finishedAt: new Date() })
-          .where(eq(restoreItems.id, item.id));
-      } catch (err) {
-        // Sanitise the executor error before persisting + returning.
-        // Raw errors from S3/SSH/Drizzle can include hostnames, IPs,
-        // bucket paths, or partial credential context. Only the
-        // ApiError code (or a generic class label) goes into
-        // last_error; the raw error stays in the server log.
-        const apiErr = err as ApiError & { code?: string };
-        const safeCode = (typeof apiErr.code === 'string' && apiErr.code.length <= 64) ? apiErr.code : 'EXECUTOR_FAILED';
-        const safeMsg = `${safeCode}: restore item failed (see server logs)`;
-        app.log.error({ err, itemId: item.id, type: item.type, cartId }, 'tenant-backup-restore: executor threw');
-        await app.db.update(restoreItems)
-          .set({ status: 'failed', finishedAt: new Date(), lastError: safeMsg })
-          .where(eq(restoreItems.id, item.id));
-        firstFailureMsg = `item ${item.id} (${item.type}): ${safeMsg}`;
-        break;
+    let ran = 0;
+    try {
+      // The run in the task center, re-opening its progress modal. The row goes
+      // to whoever pressed Execute (the cart's creator when the call carries no
+      // user); idempotent on (kind, ref_id), so a retry re-opens the same row.
+      const taskUserId = request.user?.sub ?? job.initiatorUserId;
+      if (taskUserId) {
+        const [tenant] = await app.db.select({ name: tenants.name }).from(tenants).where(eq(tenants.id, job.tenantId)).limit(1);
+        await enrollCartTask(app.db, request.log, {
+          cartId, tenantId: job.tenantId, userId: taskUserId, scope: 'admin', tenantName: tenant?.name ?? null,
+          done: alreadyDone, total: items.length,
+        });
       }
+
+      // Pre-restore snapshot (ADR-034 §2). Only relevant when at least
+      // one item touches the tenant PVC (files-paths). For DB-only
+      // restores (config-tables, deployments-by-id, domains-by-id) and
+      // mail-namespace restores (mailboxes-by-address), there is no
+      // convenient rollback target today; the operator's safety net is
+      // a fresh capture bundle taken before the restore.
+      //
+      // Idempotent: skip if the cart already recorded a snapshot id
+      // (operator retried /execute after a partial failure).
+      if (!job.preRestoreSnapshotId && items.some((it) => it.status !== 'done' && it.type === 'files-paths')) {
+        try {
+          const k8s = (app as unknown as { k8s?: ReturnType<typeof createK8sClients> }).k8s
+            ?? createK8sClients((app.config as Record<string, unknown>).KUBECONFIG_PATH as string | undefined);
+          // Pre-restore rollback safety = an on-server Longhorn snapshot
+          // (instant, in-place revertable), NOT the retired off-site tar
+          // snapshot. Create it and wait for `ready` so it's a valid
+          // rollback target before the destructive files-paths restore runs.
+          const created = await createSnapshot(
+            { db: app.db, k8s },
+            job.tenantId,
+            { label: `pre-restore cart ${cartId}`, triggeredByUserId: job.initiatorUserId ?? null },
+          );
+          // Block /execute until the rollback target is ready. Longhorn is
+          // usually <5s; 120s headroom covers a controller restart (nginx
+          // proxy_read_timeout is 3600s, so it won't cut this short).
+          const snap = await waitForSnapshotReady({ db: app.db, k8s }, job.tenantId, created.id, { timeoutMs: 120_000 });
+          await app.db.update(restoreJobs)
+            .set({ preRestoreSnapshotId: snap.id })
+            .where(eq(restoreJobs.id, cartId));
+          app.log.info({ cartId, snapshotId: snap.id, tenantId: job.tenantId }, 'tenant-backup-restore: pre-restore Longhorn snapshot ready');
+        } catch (err) {
+          // Snapshot failure is fatal for the cart — proceeding without
+          // a rollback target on a files-paths item would violate the
+          // ADR's safety guarantee. Mark the cart failed and surface a
+          // clear error.
+          app.log.error({ err, cartId, tenantId: job.tenantId }, 'tenant-backup-restore: pre-restore snapshot failed');
+          const capped = snapshotCapBlocksRestore(err);
+          await app.db.update(restoreJobs)
+            .set({ status: 'failed', finishedAt: new Date(), lastError: capped ? `${capped.code}: ${capped.message}` : 'PRE_RESTORE_SNAPSHOT_FAILED: see server logs' })
+            .where(eq(restoreJobs.id, cartId));
+          // Finalize the chip task before re-throwing — otherwise the
+          // task row sticks at status='running' until the orphan reaper
+          // catches it 24h later. Best-effort (tracker errors must not
+          // mask the snapshot error the operator needs to see).
+          await finishCartTask(app.db, request.log, cartId, {
+            ok: false,
+            error: capped ? `${capped.code}: ${capped.message}` : 'PRE_RESTORE_SNAPSHOT_FAILED: the safety snapshot before the restore could not be taken',
+          });
+          settled = true;
+          throw capped ?? new ApiError('SNAPSHOT_FAILED', 'Pre-restore snapshot failed; cart aborted to preserve current state', 500);
+        }
+      }
+
+      for (const item of items) {
+        if (item.status === 'done' || item.status === 'skipped') continue;
+        // Mark applying.
+        await app.db.update(restoreItems)
+          .set({ status: 'applying', startedAt: new Date(), finishedAt: null, lastError: null })
+          .where(eq(restoreItems.id, item.id));
+        try {
+          const store = await resolveStoreForBundle(app, item.bundleId);
+          await dispatchExecutor(app, item, store);
+          await app.db.update(restoreItems)
+            .set({ status: 'done', finishedAt: new Date() })
+            .where(eq(restoreItems.id, item.id));
+          ran += 1;
+          await reportCartProgress(app.db, request.log, cartId, alreadyDone + ran, items.length);
+        } catch (err) {
+          // Sanitise the executor error before persisting + returning.
+          // Raw errors from S3/SSH/Drizzle can include hostnames, IPs,
+          // bucket paths, or partial credential context: those keep a
+          // generic label, and the raw error stays in the server log. An
+          // ApiError is the platform's own account of what failed and is
+          // shown, without a Job's pod logs (operatorNotificationText) — it
+          // used to be cut to its code, so the cart said "see server logs"
+          // where the reason was already known.
+          const apiErr = err as ApiError & { code?: string };
+          const safeCode = (typeof apiErr.code === 'string' && apiErr.code.length <= 64) ? apiErr.code : 'EXECUTOR_FAILED';
+          const detail = err instanceof ApiError
+          ? redactCredentialsForUi(operatorNotificationText(err.message))
+          : 'restore item failed (see server logs)';
+          const safeMsg = `${safeCode}: ${detail}`;
+          app.log.error({ err, itemId: item.id, type: item.type, cartId }, 'tenant-backup-restore: executor threw');
+          await app.db.update(restoreItems)
+            .set({ status: 'failed', finishedAt: new Date(), lastError: safeMsg })
+            .where(eq(restoreItems.id, item.id));
+          firstFailureMsg = `item ${item.seq} (${item.label ?? item.type}): ${safeMsg}`;
+          break;
+        }
+      }
+    } catch (err) {
+      if (!settled) {
+        app.log.error({ err, cartId }, 'tenant-backup-restore: run interrupted');
+        await failInterruptedRun(app.db, request.log, cartId, 'INTERRUPTED: the restore stopped on an unexpected error (see server logs); run the cart again to continue');
+      }
+      throw err;
     }
 
     const finalStatus = firstFailureMsg ? 'failed' : 'done';
@@ -368,18 +377,11 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
       .where(eq(restoreJobs.id, cartId));
 
     // Mirror terminal state to the chip.
-    if (job.initiatorUserId) {
-      try {
-        const { finishByRef } = await import('../tasks/service.js');
-        await finishByRef(app.db, 'restore.cart', cartId, {
-          status: finalStatus === 'done' ? 'succeeded' : 'failed',
-          error: firstFailureMsg,
-        });
-      } catch (err) {
-        const msg = err instanceof Error ? err.message : String(err);
-        request.log.warn(`[restore-cart] task tracker finish failed: ${msg}`);
-      }
-    }
+    await finishCartTask(app.db, request.log, cartId, {
+      ok: finalStatus === 'done',
+      error: firstFailureMsg,
+      text: `${alreadyDone + ran} of ${items.length} item(s) restored`,
+    });
 
     // Notify platform operators on cart failure so a stuck restore
     // is page-able. Fire-and-forget. We don't notify on success —

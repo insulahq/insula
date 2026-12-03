@@ -55,3 +55,9 @@ export type {
 
 export { RestoreCartLayout } from './RestoreCartLayout.js';
 export type { RestoreCartLayoutProps, Tab } from './RestoreCartLayout.js';
+
+// A cart run's step-by-step view: opened by Execute on the cart page and by
+// each panel's task center (`restore-cart-progress` in its modal registry).
+export { RestoreCartProgressModal, snapshotStep } from './RestoreCartProgressModal.js';
+export type { RestoreCartProgressModalProps } from './RestoreCartProgressModal.js';
+export { CartStatusBadge, ItemOutput, formatDuration } from './cart-status.js';

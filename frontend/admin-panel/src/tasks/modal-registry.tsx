@@ -66,6 +66,10 @@ const TlsReissueTaskModal = lazy(() => import('@/components/TlsReissueTaskModal'
 // re-opens the step-by-step view, so closing it never abandons a recovery.
 const DrRecoverProgressModal = lazy(() => import('@/components/DrRecoverProgressModal'));
 const DrRecoverAllProgressModal = lazy(() => import('@/components/DrRecoverAllProgressModal'));
+// a restore cart's run (`restore.cart`). /execute runs the whole cart before it
+// answers; the chip re-opens the item-by-item view, so leaving the cart page
+// never loses sight of a restore.
+const RestoreCartProgressTaskModal = lazy(() => import('@/components/RestoreCartProgressTaskModal'));
 
 // Registry: modal key (matches `TaskTarget.modal`) → component. The
 // chip wraps the rendered component in <Suspense> so the lazy import
@@ -85,6 +89,7 @@ const DrRecoverAllProgressModal = lazy(() => import('@/components/DrRecoverAllPr
 //   mail-migration        → MailMigrationProgressModal  (mail.migration)
 //   dr-recover            → DrRecoverProgressModal      (dr.recover)
 //   dr-recover-all        → DrRecoverAllProgressModal   (dr.recover-all)
+//   restore-cart-progress → RestoreCartProgressTaskModal (restore.cart)
 //
 // Surfaces without a dedicated modal use `target.type = 'route'`
 // instead.
@@ -139,6 +144,9 @@ const REGISTRY: Record<string, RegistryEntry> = {
   },
   'dr-recover-all': {
     Component: DrRecoverAllProgressModal as unknown as ComponentType<Record<string, unknown> & ModalCloseProps>,
+  },
+  'restore-cart-progress': {
+    Component: RestoreCartProgressTaskModal as unknown as ComponentType<Record<string, unknown> & ModalCloseProps>,
   },
 };
 

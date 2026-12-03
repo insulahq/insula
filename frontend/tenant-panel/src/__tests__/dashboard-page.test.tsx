@@ -1,4 +1,4 @@
-import { render, screen, fireEvent } from '@testing-library/react';
+import { render, screen, fireEvent, within } from '@testing-library/react';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
@@ -163,6 +163,33 @@ describe('Hosting overview — plan', () => {
     expect(free).toBeInTheDocument();
     expect(free.className).toMatch(/amber/);
     expect(screen.queryByText(/has to fit in that, not in what is idle/i)).toBeNull();
+  });
+
+  // A plan whose apps reserve all of it is a plan in use, not an emergency:
+  // the bar is red only when the memory itself is nearly all used.
+  function memoryTile(memory: { inUse: number; committed: number; total: number }) {
+    liveFn.mockReturnValue({
+      data: { data: live({ resources: ok({
+        cpu: { inUse: 0.1, committed: 0.5, total: 2, unit: 'cores', kind: 'reserve' as const },
+        memory: { ...memory, unit: 'GiB', kind: 'reserve' as const },
+        storage: { inUse: 1, committed: 1, total: 10, unit: 'GiB', kind: 'consume' as const },
+      }) }) }, isLoading: false,
+    });
+    show();
+    return screen.getByText('Memory').closest('a')!;
+  }
+
+  it('a fully reserved plan with idle memory is not drawn red', () => {
+    const tile = memoryTile({ inUse: 0.3, committed: 2, total: 2 });
+    expect(tile.querySelector('[class*="red-"]')).toBeNull();
+    // The free figure still says there is no room for another app — in amber.
+    expect(within(tile).getByText(/ free$/).className).toMatch(/amber/);
+  });
+
+  it('memory nearly all used is drawn red', () => {
+    const tile = memoryTile({ inUse: 1.95, committed: 2, total: 2 });
+    expect(tile.querySelector('.bg-red-700')).not.toBeNull();
+    expect(within(tile).getByText(/ free$/).className).toMatch(/red/);
   });
 
   it('treats storage as consumed, not reserved — no reserved band', () => {

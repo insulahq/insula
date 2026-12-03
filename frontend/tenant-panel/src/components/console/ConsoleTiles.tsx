@@ -361,8 +361,22 @@ export function TriadBar({ triad, label, to, vocab = 'committed', extraRows = []
    */
   const claimFrac = total > 0 ? claimed / total : 0;
   const warnAt = vocab === 'reserved' ? 0.75 : 0.9;
-  const tone: BarTone = claimFrac >= 0.95 ? 'crit' : claimFrac >= warnAt ? 'warn' : 'ok';
-  const tight = tone !== 'ok';
+  const toneAt = (frac: number): BarTone => (frac >= 0.95 ? 'crit' : frac >= warnAt ? 'warn' : 'ok');
+  const claimTone = toneAt(claimFrac);
+  /**
+   * On a tenant's plan (`reserved`) the bar is coloured by USE. Its apps
+   * reserving the whole plan is the normal state of a plan that is used
+   * well, and painting that red read as an emergency while the memory sat
+   * idle. Only use near the limit is one. The free figure still warns that
+   * a reservation leaves no room for another app, in amber; it turns red
+   * only with the use. A cluster (`committed`) keeps the claim: requests past
+   * allocatable are what stop scheduling there.
+   */
+  const usedTone = toneAt(total > 0 ? inUse / total : 0);
+  const tone: BarTone = vocab === 'reserved' ? usedTone : claimTone;
+  const freeTone: BarTone = vocab === 'reserved'
+    ? (usedTone === 'crit' ? 'crit' : claimTone !== 'ok' || usedTone !== 'ok' ? 'warn' : 'ok')
+    : claimTone;
   const band = BAND[tone];
 
   return (
@@ -398,8 +412,8 @@ export function TriadBar({ triad, label, to, vocab = 'committed', extraRows = []
         </span>
         <span className={clsx(
           'ml-auto whitespace-nowrap font-mono text-xs tabular-nums',
-          tone === 'crit' ? 'font-semibold text-red-700 dark:text-red-400'
-            : tone === 'warn' ? 'font-semibold text-amber-700 dark:text-amber-400'
+          freeTone === 'crit' ? 'font-semibold text-red-700 dark:text-red-400'
+            : freeTone === 'warn' ? 'font-semibold text-amber-700 dark:text-amber-400'
             : 'text-gray-500 dark:text-gray-400',
         )}>
           {fmt(free, unit, dec)} free

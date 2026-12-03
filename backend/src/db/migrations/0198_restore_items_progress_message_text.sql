@@ -1,0 +1,14 @@
+-- restore_items.progress_message: varchar(500) → text.
+--
+-- The column holds what a restore item did, and the executors had to cut
+-- their own output to fit it: a database restore's summary (one line per
+-- instance, and the reason for each database that failed) was sliced at 500
+-- characters, so the end of the list, usually the failures, never reached
+-- the reader. A deployments item appended its re-apply summary to the
+-- message already there, which could overflow the column and fail the
+-- update.
+--
+-- varchar(n) → text needs no table rewrite in PostgreSQL (the two are
+-- binary-coercible); it takes the ACCESS EXCLUSIVE lock only for the
+-- catalog change.
+ALTER TABLE "restore_items" ALTER COLUMN "progress_message" TYPE text;

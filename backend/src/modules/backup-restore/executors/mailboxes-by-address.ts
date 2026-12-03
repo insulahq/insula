@@ -464,10 +464,9 @@ export async function execMailboxesByAddressItem(args: {
     } = parseMailboxRestoreSummary(log);
     await app.db.update(restoreItems)
       .set({
-        progressMessage:
-          `restored ${addresses.length} mailbox(es) (mode=${mode}, imported=${imported}, ` +
-          `skipped=${skippedTotal}, failed=${failed}, mailboxesCreated=${mailboxesCreated}, ` +
-          `prePurged=${prePurged}, elapsedMs=${elapsedMs})`,
+        progressMessage: formatMailboxRestoreResult({
+          addresses: addresses.length, mode, imported, skippedTotal, failed, mailboxesCreated, prePurged, elapsedMs,
+        }),
       })
       .where(eq(restoreItems.id, item.id));
   } finally {
@@ -536,6 +535,37 @@ export function parseMailboxRestoreSummary(log: string): {
     }
   }
   return { imported, skippedTotal, failed, mailboxesCreated, prePurged, elapsedMs };
+}
+
+const MAILBOX_MODE_LABEL: Readonly<Record<MailboxRestoreMode, string>> = {
+  'merge-skip-duplicates': 'merge, keep existing messages',
+  'merge-overwrite': 'merge, overwrite existing messages',
+  replace: 'replace folder contents',
+};
+
+/**
+ * The item's result for its progress_message, one fact per line. It was a
+ * single run of `key=value` pairs (`mailboxesCreated=0, prePurged=0,
+ * elapsedMs=48211`) that the cart drew cut off at the panel's width.
+ */
+export function formatMailboxRestoreResult(r: {
+  addresses: number;
+  mode: MailboxRestoreMode;
+  imported: number;
+  skippedTotal: number;
+  failed: number;
+  mailboxesCreated: number;
+  prePurged: number;
+  elapsedMs: number;
+}): string {
+  const lines = [
+    `Restored ${r.addresses} mailbox(es) (${MAILBOX_MODE_LABEL[r.mode] ?? r.mode})`,
+    `Messages: ${r.imported} imported, ${r.skippedTotal} skipped, ${r.failed} failed`,
+  ];
+  if (r.mailboxesCreated > 0) lines.push(`Mailboxes created: ${r.mailboxesCreated}`);
+  if (r.prePurged > 0) lines.push(`Messages removed before the restore: ${r.prePurged}`);
+  lines.push(`Took ${(r.elapsedMs / 1000).toFixed(1)} s`);
+  return lines.join('\n');
 }
 
 export function buildMailboxesByAddressJobSpec(input: {

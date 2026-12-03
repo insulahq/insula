@@ -49,7 +49,9 @@ centrally by your admins.
 
 Each backup also dumps every database you have (MariaDB, MySQL, PostgreSQL,
 MongoDB, and SQLite files on your storage). The **Database backups** card on the
-Backups page lists each one with its **last good backup**, its **last attempt**
+Backups page starts collapsed; its header says how many databases you have and
+how many are failed or overdue. Opened, it lists each one with its **last good
+backup**, its **last attempt**
 and, when that attempt failed, **what kind of failure** it was (for example,
 the database was not running, or the volume was full). A database marked
 **Overdue** was not backed up by the latest scheduled nightly backup. A
@@ -148,9 +150,15 @@ exact items you want back to a cart, then run the restore.
     | **Mailboxes** | Individual email accounts, by address. |
     | **Files** | Files and folders from your storage. |
 
-3. When the cart has what you need, click **Execute cart**.
+3. When the cart has what you need, click **Execute cart**. A progress window
+   opens: each item with its state, how long it has been running, and
+   everything it reported. A cart with files in it first takes a safety
+   snapshot, shown as its own step.
 4. Items restore one at a time. If one fails, the cart pauses so you can review
    and retry — it won't silently skip ahead.
+5. You can close the progress window: the restore keeps running. It is listed
+   in the task center at the top of the panel, which opens the window again,
+   and **View results** on the cart shows it once the restore is over.
 
 !!! tip "Restore only what you need"
     You don't have to restore the whole account. If you only deleted one

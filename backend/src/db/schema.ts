@@ -4638,7 +4638,9 @@ export const restoreItems = pgTable('restore_items', {
   label: varchar('label', { length: 255 }),
   seq: integer('seq').notNull(),
   status: restoreItemStatusEnum('status').notNull().default('pending'),
-  progressMessage: varchar('progress_message', { length: 500 }),
+  // text (migration 0198): what the item did, in full — it was varchar(500)
+  // and the executors cut their summaries to fit.
+  progressMessage: text('progress_message'),
   sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull().default(0),
   startedAt: timestamp('started_at'),
   finishedAt: timestamp('finished_at'),

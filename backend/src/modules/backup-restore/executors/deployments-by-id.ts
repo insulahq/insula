@@ -132,11 +132,13 @@ async function reapplyCustomDeployments(
     }
   }
 
-  const parts = [`re-applied ${redeployed}/${custom.length} custom workload(s)`];
+  const parts = [`Re-applied ${redeployed}/${custom.length} custom workload(s)`];
   if (secretsRepaired > 0) parts.push(`${secretsRepaired} pull secret(s) rebuilt`);
   if (skipped > 0) parts.push(`${skipped} left stopped`);
-  if (failures.length > 0) parts.push(`${failures.length} failed: ${failures.slice(0, 3).join('; ')}`);
-  return parts.join(', ');
+  if (failures.length > 0) parts.push(`${failures.length} failed:`);
+  // Every failure on its own line: it names the workload and what the tenant
+  // has to do about it (a token to re-enter), and only the first three were kept.
+  return [parts.join(', '), ...failures.map((f) => `    ${f}`)].join('\n');
 }
 
 export async function execDeploymentsByIdItem(args: {
@@ -187,7 +189,9 @@ export async function execDeploymentsByIdItem(args: {
   if (summary) {
     await app.db.execute(sql`
       UPDATE restore_items
-      SET progress_message = COALESCE(progress_message, '') || ${`; ${summary}`}
+      SET progress_message = CASE WHEN progress_message IS NULL OR progress_message = ''
+                                  THEN ${summary}
+                                  ELSE progress_message || ${`\n${summary}`} END
       WHERE id = ${item.id}
     `);
   }

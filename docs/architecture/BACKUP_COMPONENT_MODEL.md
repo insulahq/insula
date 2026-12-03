@@ -187,7 +187,7 @@ new top-level component is added (ADR-048 Primitive 3):
      `/data/.backup-sqlite-dumps/` (`components/sqlite-predump.ts`). Not
      searched, so kept as plain files: dependency folders (`node_modules`,
      `vendor`, `bower_components`, `.git`) and, in a Nextcloud/ownCloud data
-     directory (the one holding `.ocdata`), the users' files, versions, trash
+     directory (the one holding `.ncdata` or `.ocdata`), the users' files, versions, trash
      and uploads, group folders and the updater's backups. A database with an
      unfinished transaction left behind (a hot rollback journal untouched for
      10 minutes) is dumped from a copy of it and its journal, which SQLite

@@ -175,9 +175,11 @@ const CAPTURE_BUDGET_S = 1800;
  *     Nextcloud or ownCloud user uploads, their old versions and their trash.
  *   - `nextcloudData`: `<data directory>/<folder>`, group folders and the
  *     updater's backups of Nextcloud's own code.
- * A Nextcloud data directory is the one holding `.ocdata`, the marker
- * Nextcloud itself checks for, so a `files` folder anywhere else (Drupal keeps
- * its database in `sites/default/files/.ht.sqlite`) is still searched.
+ * A Nextcloud data directory is the one holding the marker Nextcloud itself
+ * checks for: `.ncdata` in current releases, `.ocdata` in ownCloud and older
+ * Nextcloud. Either is accepted; a directory set up by current Nextcloud has
+ * only `.ncdata`. A `files` folder anywhere else (Drupal keeps its database
+ * in `sites/default/files/.ht.sqlite`) is still searched.
  * Nextcloud's own database (`<data directory>/<name>.db`) and its apps' data
  * (`appdata_*`) are still found.
  */
@@ -187,14 +189,20 @@ export const NOT_DATABASE_FOLDERS = {
   nextcloudData: ['__groupfolders', 'updater-*'],
 } as const;
 
+/** The files that mark a Nextcloud or ownCloud data directory (see NOT_DATABASE_FOLDERS). */
+export const NEXTCLOUD_DATA_MARKERS = ['.ncdata', '.ocdata'] as const;
+
 /** find(1) operands that match a NOT_DATABASE_FOLDERS folder, for `\( … \) -prune`. */
 function notDatabaseFolders(): string {
   const names = (list: readonly string[]): string => list.map((n) => `-name "${n}"`).join(' -o ');
+  // True when `<folder>/<up>` holds a data-directory marker.
+  const inDataDir = (up: string): string =>
+    `\\( ${NEXTCLOUD_DATA_MARKERS.map((m) => `-exec test -e {}/${up}${m} \\;`).join(' -o ')} \\)`;
   const { dependencies, nextcloudUser, nextcloudData } = NOT_DATABASE_FOLDERS;
   return [
     `-type d \\( ${names(dependencies)} \\)`,
-    `-type d \\( ${names(nextcloudUser)} \\) -exec test -e {}/../../.ocdata \\;`,
-    `-type d \\( ${names(nextcloudData)} \\) -exec test -e {}/../.ocdata \\;`,
+    `-type d \\( ${names(nextcloudUser)} \\) ${inDataDir('../../')}`,
+    `-type d \\( ${names(nextcloudData)} \\) ${inDataDir('../')}`,
   ].join(' -o ');
 }
 

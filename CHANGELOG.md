@@ -12,6 +12,50 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **Every restore cart run opens a progress window, and the task center brings it back.** Executing
+  a cart, in the operator or the tenant panel, opens a step-by-step view: each item with its state,
+  how long it took or has been running, and everything it reported. A cart that restores files
+  first shows the safety snapshot as its own step. Closing the window leaves the restore running.
+  The run is a task in the task center of whoever started it, and clicking the task opens the same
+  view, with a way back to the cart. Before, the tenant's run had no task at all, and the operator's
+  task opened the tenant's Storage tab, which does not show the cart. The cart also did not show
+  progress on the operator side until the whole run had finished.
+- **A restore item's output is shown in full.** The cart drew each item's output and error on one
+  line cut off at the edge of the panel. The database restore's summary was also cut at 500
+  characters, so the failures, which come last, were the part that went missing. Output now keeps
+  its line breaks and wraps. A database restore lists one line per instance and one per database
+  that failed or was skipped, with the reason. A mailbox restore puts its counts on separate lines
+  in words. A deployments restore lists every custom workload it could not re-apply, not just the
+  first three. Before a tenant sees a cart's errors and output, anything operator-only is removed:
+  node names, pod events and pod logs, which are hidden the same way from the tenant's backup list.
+- **Tenant Backups: the Database backups list starts collapsed.** Its header still shows how many
+  databases there are and how many are failed or overdue.
+- **Tenant dashboard: a fully reserved CPU or memory bar is no longer red.** A plan whose apps
+  reserve all of it was drawn as an emergency while the memory sat idle. The bar is now coloured by
+  use: amber from 75%, red from 95%. The free figure still turns amber when the reservation leaves
+  no room for another app.
+
+### Fixed
+
+- **A tenant's "Run backup now" opens its progress window straight away.** The request waited for
+  the whole bundle before it answered, and the window is opened from that answer, so it appeared
+  only once the backup was over, or not at all when a long backup outlived the request. The
+  request now answers as soon as the bundle is reserved, as the operator's "Backup now" does. The
+  window is the one the task center re-opens. The operator's request also had a gap: a bundle that
+  failed before it was reserved left the request waiting forever. It now answers with the error.
+- **Backups no longer dump a Nextcloud user's own SQLite files as databases.** Since 2026.11.18 the
+  search skips the files Nextcloud users keep, but only in a data directory holding `.ocdata`. That
+  marker comes from ownCloud and older Nextcloud releases. Current Nextcloud writes `.ncdata`, so on
+  production a user's music-project files (`…/files/…/Ableton Project Info/IndexWin.db`) were still
+  dumped and listed under Database backups every night. Both markers are recognised now. Entries
+  already listed for such files are removed by the first nightly backup after the upgrade.
+- **The restore cart's status badges are readable in dark mode.** The panels' styles never
+  included classes used only by the shared restore-cart page. In dark mode the "done" badge kept
+  its light-green background under light-green text. The same gap made the cart a single column on
+  wide screens and left the paused badge uncoloured.
+
 ## [2026.12.2] - 2026-12-02
 
 > **Measured on lab staging** (three servers, 2026.12.1 → 2026.12.2-rc.1, applied from the Upgrades

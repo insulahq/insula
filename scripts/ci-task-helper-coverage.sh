@@ -40,7 +40,9 @@ SURFACE_FILE_MARKERS=(
   # postgres PITR finalize
   "backend/src/modules/postgres-restore/service.ts|tasks"
   # restore-cart execute
-  "backend/src/modules/backup-restore/routes.ts|tasks/service.js"
+  "backend/src/modules/backup-restore/cart-task.ts|tasks/service.js"
+  "backend/src/modules/backup-restore/routes.ts|enrollCartTask"
+  "backend/src/modules/backup-restore/tenant-routes.ts|enrollCartTask"
   # cache purge
   "backend/src/modules/storage/routes.ts|tracked"
   # DNS verify (per-client domain verify)
