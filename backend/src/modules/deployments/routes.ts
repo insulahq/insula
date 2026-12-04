@@ -27,6 +27,7 @@ import { databaseAdminMode, reconcileDatabaseAdminFor } from './db-admin-reconci
 import { ensureTenantAdmin, setTenantAdminPassword, tenantAdminLogsIn } from './tenant-admin.js';
 import { loadTenantAdminAccount, newTenantAdminPassword, saveTenantAdminAccount, tenantAdminReady } from './tenant-admin-store.js';
 import { describeTermination, isReplacedPodRecord } from '../../lib/container-termination.js';
+import { resourceUsageFrom, type QuotaStatus } from './resource-usage.js';
 
 export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
   // Phase 6: method-aware role guard — read for all tenant roles,
@@ -464,7 +465,8 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
       await service.clearDeploymentError(app.db, id);
     }
 
-    return success({ message: 'Rolling restart initiated' });
+    // Not rolling: the pods are deleted and replaced (Recreate — the volume is single-writer).
+    return success({ message: 'Restart initiated: the pods are being replaced' });
   });
 
   // GET /api/v1/tenants/:tenantId/deployments/:id/logs?lines=100
@@ -1114,43 +1116,21 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const namespace = await service.getTenantNamespace(app.db, tenantId);
-    const quotaName = `${namespace}-quota`;
-
-    try {
-      const quota = await k8s.core.readNamespacedResourceQuota({ name: quotaName, namespace });
-      const quotaObj = quota as {
-        status?: {
-          used?: Record<string, string>;
-          hard?: Record<string, string>;
-        };
-      };
-
-      const used = quotaObj.status?.used ?? {};
-      const hard = quotaObj.status?.hard ?? {};
-
-      return success({
-        // ★ `requests.cpu`. The namespace quota no longer carries a
-        // `limits.cpu` — it charged every container its whole ceiling and
-        // became a cap on how many a tenant could run. Reading the gone key
-        // would report 0 of 0 CPU to whoever calls this.
-        cpu: {
-          used: used['requests.cpu'] ?? used['limits.cpu'] ?? '0',
-          limit: hard['requests.cpu'] ?? hard['limits.cpu'] ?? '0',
-        },
-        memory: { used: used['limits.memory'] ?? '0', limit: hard['limits.memory'] ?? '0' },
-        storage: { used: used['requests.storage'] ?? '0', limit: hard['requests.storage'] ?? '0' },
-      });
-    } catch (err: unknown) {
-      // If quota doesn't exist yet, return zeroes
-      if (err instanceof Error && err.message.includes('HTTP-Code: 404')) {
-        return success({
-          cpu: { used: '0', limit: '0' },
-          memory: { used: '0', limit: '0' },
-          storage: { used: '0', limit: '0' },
-        });
+    // A quota that does not exist yet reads as zeros: no quota, not no use.
+    const readQuota = async (name: string): Promise<QuotaStatus | null> => {
+      try {
+        const quota = await k8s.core.readNamespacedResourceQuota({ name, namespace });
+        return (quota as { status?: QuotaStatus }).status ?? {};
+      } catch (err: unknown) {
+        if (err instanceof Error && err.message.includes('HTTP-Code: 404')) return null;
+        throw err;
       }
-      throw err;
-    }
+    };
+    const [pods, storage] = await Promise.all([
+      readQuota(`${namespace}-quota`),
+      readQuota(`${namespace}-storage-quota`),
+    ]);
+    return success(resourceUsageFrom(pods, storage));
   });
 
   // GET /api/v1/admin/deployments — list all deployments across all tenants (admin)

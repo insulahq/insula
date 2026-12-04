@@ -14,6 +14,22 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Changed
 
+- **AI agents (MCP): every named tool says what it does beyond its name.** The descriptions now
+  carry each route's limits and side effects, taken from the code:
+  - **Tenants:** `create_tenant` registers the tenant without provisioning it, and its answer holds
+    the only copy of the admin's password. `delete_tenant` is done when the call answers, and only
+    the off-site backup bundles survive it. `update_tenant_subscription` changes stored values only;
+    an expiry in the past suspends the tenant within the hour.
+  - **Files:** the 10 MB read and write cap; a write replaces a file without keeping it; the recycle
+    bin's retention.
+  - **Other tools:** a restart takes the application down until its new pods are ready; a cron
+    run-now waits for the job, and a failed run is still a successful call.
+  - **Limits of the agent path itself:** a file read or a listing that answers more than 200,000
+    characters comes back cut, and `get_traffic` keeps only 30 days for the views its rollups do
+    not cover.
+
+  Where a number is a shared constant (trash retention, cron timeouts, traffic limits, the
+  200,000-character cut), the description reads it from that constant.
 - **AI agents (MCP): the named tools show their inputs, and say whether they only read or can
   delete.** Fifteen routes behind the named tools read their query or body inside the handler
   without declaring it. An agent saw an empty object and had to guess the names. Examples: the
@@ -65,6 +81,23 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **File manager: a write over 10 MB no longer crashes it.** The sidecar answered every JSON
+  request through a router that did not wait for the handler. A body over its 10 MB cap was
+  refused before the handler's own error handling, which was an unhandled rejection, and Node
+  exits on one. One oversized save from the file editor or an AI agent took the tenant's file
+  manager down until Kubernetes restarted it. The cap also cut the connection, so even a caught
+  error could not answer. The router now waits for every handler, and an oversized body is read
+  to its end and answered 413.
+- **File manager: moving a file into a folder that does not exist says so.** Rename answered
+  "Source not found" for a missing destination folder as well. It now answers "Destination folder
+  not found" when the file is there.
+- **Resource usage (`GET /tenants/:id/resource-usage`) reports storage again.** Storage was read
+  from the CPU and memory quota, but current namespaces keep it in a separate storage quota, so
+  it read 0 of 0. The endpoint now reads the storage quota (and the combined one on older
+  namespaces). The AI agents' `get_resource_usage` was its only caller.
+- **A deployment restart no longer calls itself rolling.** It deletes the pods and the deployment
+  recreates them, because a tenant volume has one writer, so the application is down until they
+  are ready. The API answer and the database restart dialog said "Rolling restart".
 - **A tenant's "Run backup now" opens its progress window straight away.** The request waited for
   the whole bundle before it answered, and the window is opened from that answer, so it appeared
   only once the backup was over, or not at all when a long backup outlived the request. The

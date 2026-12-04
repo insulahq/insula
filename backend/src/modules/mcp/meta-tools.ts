@@ -5,8 +5,16 @@
  * never takes one. Kept apart from server.ts so the endpoint file registers
  * routes and nothing else.
  */
+import { MAX_RESULT_TEXT } from './limits.js';
+
 /** MCP hint: finding and describing operations changes nothing. */
 const READ_ONLY = { readOnlyHint: true } as const;
+
+/** What call_operation answers, on both endpoints. */
+const CALL_RESULT = 'Returns { status, ok, body } with the HTTP status and response body; a status of 400 or more '
+  + `comes back as a tool error in the same shape. A response over ${MAX_RESULT_TEXT} `
+  + 'characters is cut: truncated is true and body is the raw text prefix, not parsed JSON, so narrow the '
+  + 'request (filters, a smaller limit) to get it whole.';
 
 /** The tenant endpoint's generic tools: the same three, without `asTenant` and admin wording. */
 export const TENANT_META_TOOLS = [
@@ -40,10 +48,7 @@ export const TENANT_META_TOOLS = [
     name: 'call_operation',
     description: 'Run an operation of the tenant panel\'s API as you (your role applies). Needs the scope the '
       + 'operation requires (read: GET; write: changes; delete: anything irreversible). Leave the tenant id out: '
-      + 'it is always your own tenant. Returns { status, ok, body } with the HTTP status and response body; '
-      + 'a status of 400 or more comes back as a tool error in the same shape. A response over 200,000 '
-      + 'characters is cut: truncated is true and body is the raw text prefix, not parsed JSON, so narrow '
-      + 'the request (filters, a smaller limit) to get it whole.',
+      + `it is always your own tenant. ${CALL_RESULT}`,
     inputSchema: {
       type: 'object',
       properties: {
@@ -92,10 +97,7 @@ export const META_TOOLS = [
     name: 'call_operation',
     description: 'Run any operation of the platform API. Needs the scope the operation requires '
       + '(read: GET; write: changes; delete: anything irreversible). Set asTenant to act as a tenant '
-      + '(impersonation, audited) — required for tenant-panel-only operations. Returns { status, ok, body } '
-      + 'with the HTTP status and response body; a status of 400 or more comes back as a tool error in the '
-      + 'same shape. A response over 200,000 characters is cut: truncated is true and body is the raw text '
-      + 'prefix, not parsed JSON, so narrow the request (filters, a smaller limit) to get it whole.',
+      + `(impersonation, audited) — required for tenant-panel-only operations. ${CALL_RESULT}`,
     inputSchema: {
       type: 'object',
       properties: {

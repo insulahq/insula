@@ -165,3 +165,10 @@ don't normally enter connection details by hand. When you do need them (for a
 custom app), the host, name, user, and password live in the **Configuration**
 section of the database deployment's **Details** panel — see
 [Deployments & applications](deployments-and-applications.md#the-details-panel).
+
+## Restart a database engine
+
+The database deployment's management window (open its **Details** panel, then
+**Manage Database**) has **Restart Database**. A restart replaces the engine's pod rather
+than restarting it in place, so the database — and every app that uses it — is
+unavailable until the new pod is ready.
