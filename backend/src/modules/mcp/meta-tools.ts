@@ -6,6 +6,7 @@
  * routes and nothing else.
  */
 import { MAX_RESULT_TEXT } from './limits.js';
+import { EDGE_LIMITS } from './tools.js';
 
 /** MCP hint: finding and describing operations changes nothing. */
 const READ_ONLY = { readOnlyHint: true } as const;
@@ -14,7 +15,7 @@ const READ_ONLY = { readOnlyHint: true } as const;
 const CALL_RESULT = 'Returns { status, ok, body } with the HTTP status and response body; a status of 400 or more '
   + `comes back as a tool error in the same shape. A response over ${MAX_RESULT_TEXT} `
   + 'characters is cut: truncated is true and body is the raw text prefix, not parsed JSON, so narrow the '
-  + 'request (filters, a smaller limit) to get it whole.';
+  + `request (filters, a smaller limit) to get it whole. ${EDGE_LIMITS}`;
 
 /** The tenant endpoint's generic tools: the same three, without `asTenant` and admin wording. */
 export const TENANT_META_TOOLS = [

@@ -36,13 +36,22 @@ export interface CoreTool {
 }
 
 /**
+ * What the platform's WAF (in front of the MCP endpoint by default) does to a
+ * tool call: the JSON body is inspected like any request body, with the
+ * 128 KiB no-files limit (SecRequestBodyNoFilesLimit, middlewares-waf.yaml).
+ * The content exclusion the panel's own file-write route has does not cover
+ * /api/v1/mcp. Measured on lab DEV.
+ */
+export const EDGE_LIMITS = 'Through this endpoint, with the platform\'s WAF in front of it (the default), a tool call larger than 128 KiB is refused before it reaches the platform (a bare 400), and so is one whose arguments look like HTML with script, PHP or SQL (a bare 403).';
+
+/**
  * What a file tool says on both endpoints — the same route, so the same
  * contract. Only the owner differs: "the tenant's" files or "your" files.
  */
 const FILE_CONTRACT = {
   list: `One directory, whole (not recursive, not paged): directories first, then by name, each with its type, size, modification time, permissions and owner. A listing longer than ${MAX_RESULT_TEXT} characters comes back cut (truncated: true).`,
   read: `Decoded as UTF-8, so a binary file comes back garbled: not for binary files. The file manager reads at most 10 MB (larger: 413), but an answer longer than ${MAX_RESULT_TEXT} characters comes back cut, as raw text (truncated: true), so a file near that size or larger cannot be read whole through this tool. Returns the content, size and modification time.`,
-  write: 'UTF-8 text, at most 10 MB (larger: 413). Creates missing parent directories. An existing file is replaced and its old content is not kept, not even in the recycle bin. The file ends up owned by the web server user (www-data).',
+  write: `UTF-8 text. Creates missing parent directories. An existing file is replaced and its old content is not kept, not even in the recycle bin. The file ends up owned by the web server user (www-data). ${EDGE_LIMITS} Write HTML, PHP and scripts through the panel's file manager or SFTP instead, and a file over 128 KiB through an upload (the file manager's Upload, or SFTP). Behind the edge the file manager takes up to 10 MB.`,
   mkdir: 'Missing parent directories are created too; a directory that already exists is not an error.',
   rename: 'A file already at the new path is replaced and not kept; renaming onto a directory that is not empty fails. The destination folder must already exist (404 "Destination folder not found"). Ownership and permissions are kept.',
   trash: `A directory moves whole. It can be restored until the recycle bin's retention runs out (${DEFAULT_TRASH_RETENTION_DAYS} days unless the platform admin changed it), and it still uses disk space until then.`,

@@ -26,7 +26,11 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
     run-now waits for the job, and a failed run is still a successful call.
   - **Limits of the agent path itself:** a file read or a listing that answers more than 200,000
     characters comes back cut, and `get_traffic` keeps only 30 days for the views its rollups do
-    not cover.
+    not cover. With the platform's WAF in front of the MCP endpoint (the default), a tool call over
+    128 KiB is refused at the edge with a bare 400, and one whose arguments look like HTML with
+    script, PHP or SQL with a bare 403. Measured on a lab cluster, this means an agent cannot write
+    a website's HTML or PHP files through MCP. The panel's own file-write route has a WAF content
+    exclusion; the MCP endpoint has none.
 
   Where a number is a shared constant (trash retention, cron timeouts, traffic limits, the
   200,000-character cut), the description reads it from that constant.
