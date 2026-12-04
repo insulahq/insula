@@ -1609,6 +1609,9 @@ export async function notifyTenantBackupEvent(
 
 export interface AdminClusterCapacityPayload {
   readonly level: string;
+  /** The fullest node — the one whose commitment set `level`. */
+  readonly nodeName: string;
+  readonly nodePct: string;
   readonly clusterPct: string;
   readonly clusterDetail: string;
   readonly worstNode: string;

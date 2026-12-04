@@ -844,19 +844,29 @@ const TENANT_TEMPLATES: readonly SeedTemplate[] = [
   },
 
   // ── admin.cluster_storage_capacity ─────────────────────────────────
+  //
+  // The node first, the cluster second. The severity is the fullest node's;
+  // a subject showing only the cluster figure read "warning — 48.7%" while a
+  // node sat at 82%, and looked like a threshold set far too low.
   {
     categoryId: 'admin.cluster_storage_capacity',
     channel: 'email',
     locale: 'en',
-    subjectTemplate: 'Cluster storage {{level}} — {{clusterPct}}% committed',
+    subjectTemplate: 'Cluster storage {{level}} — {{nodeName}} is {{nodePct}}% committed (cluster {{clusterPct}}%)',
     bodyTemplate: emailMjml(
       'Cluster storage capacity',
-      '{{clusterDetail}} Worst node: {{worstNode}}. As of {{occurredAt}}. {{recommendedAction}}',
+      '{{clusterDetail}} As of {{occurredAt}}. '
+      + 'Committed is the full size of the volume replicas placed on a disk, not what has been written '
+      + 'to them. Longhorn places replicas disk by disk, so a node near its limit refuses new replicas '
+      + 'and volume growth there however much room the rest of the cluster has. '
+      + '{{recommendedAction}}',
     ),
     bodyFormat: 'mjml',
     variablesSchema: [
       ...COMMON_VARS,
       { name: 'level', type: 'string', required: false },
+      { name: 'nodeName', type: 'string', required: false },
+      { name: 'nodePct', type: 'string', required: false },
       { name: 'clusterPct', type: 'string', required: false },
       { name: 'clusterDetail', type: 'string', required: false },
       { name: 'worstNode', type: 'string', required: false },
@@ -867,12 +877,14 @@ const TENANT_TEMPLATES: readonly SeedTemplate[] = [
     categoryId: 'admin.cluster_storage_capacity',
     channel: 'in_app',
     locale: 'en',
-    subjectTemplate: 'Cluster storage {{level}} — {{clusterPct}}%',
-    bodyTemplate: '{{clusterDetail}} Worst node: {{worstNode}}. As of {{occurredAt}}. {{recommendedAction}}',
+    subjectTemplate: 'Cluster storage {{level}} — {{nodeName}} is {{nodePct}}% committed (cluster {{clusterPct}}%)',
+    bodyTemplate: '{{clusterDetail}} As of {{occurredAt}}. {{recommendedAction}}',
     bodyFormat: 'plaintext',
     variablesSchema: [
       ...COMMON_VARS,
       { name: 'level', type: 'string', required: false },
+      { name: 'nodeName', type: 'string', required: false },
+      { name: 'nodePct', type: 'string', required: false },
       { name: 'clusterPct', type: 'string', required: false },
       { name: 'clusterDetail', type: 'string', required: false },
       { name: 'worstNode', type: 'string', required: false },

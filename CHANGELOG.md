@@ -114,6 +114,15 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   included classes used only by the shared restore-cart page. In dark mode the "done" badge kept
   its light-green background under light-green text. The same gap made the cart a single column on
   wide screens and left the paused badge uncoloured.
+- **The cluster-storage warning names the node that set it off.** The warning fires when a
+  Longhorn node is 80% committed, but its subject showed only the cluster average. On production
+  it read "Cluster storage warning — 48.7% committed" while one node was at 82%, which looked like
+  a threshold set far too low. The subject now leads with the node: "Cluster storage warning —
+  `<node>` is 82% committed (cluster 48.7%)". The email explains why one node matters: Longhorn
+  places replicas one disk at a time, so a node near 100% refuses new replicas and volume growth
+  however much room the rest of the cluster has. The body no longer repeats the fullest node and
+  the recommended action twice. Templates an operator has edited keep their text, and the
+  `worstNode` variable is still passed for them.
 
 ## [2026.12.2] - 2026-12-02
 

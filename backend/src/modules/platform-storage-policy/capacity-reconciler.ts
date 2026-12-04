@@ -6,10 +6,17 @@
  * per-node commit% AND a cluster-wide commit%. Emits admin
  * notifications on transitions:
  *
- *   normal → warning      (any node ≥ 80% OR cluster ≥ 80%)
- *   warning → critical    (any node ≥ 95% OR cluster ≥ 95%)
+ *   normal → warning      (any node ≥ 80%)
+ *   warning → critical    (any node ≥ 95%)
  *   critical → critical   (suppressed; throttled to 1× per 24 h)
  *   any → normal          (recovery)
+ *
+ * The node decides, never the cluster: the cluster figure is the
+ * capacity-weighted average of the node figures, so it cannot pass a
+ * threshold before the fullest node has. That is also why the alert names the
+ * node first — Longhorn places replicas disk by disk, so a node near 100%
+ * refuses new replicas and volume growth there while the cluster average still
+ * reads half full.
  *
  * The state-transition memory lives in `platform_settings` so a
  * platform-api restart doesn't re-spam admins on the next tick. Single
@@ -23,10 +30,11 @@
  */
 
 import { withSchedulerLease } from '../../shared/scheduler-lease.js';
-import { eq, inArray } from 'drizzle-orm';
+import { eq } from 'drizzle-orm';
 import type { Database } from '../../db/index.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
-import { notifications, users, platformSettings } from '../../db/schema.js';
+import { platformSettings } from '../../db/schema.js';
+import type { AdminClusterCapacityPayload } from '../notifications/events.js';
 
 const TICK_MS = 5 * 60 * 1000;
 const INITIAL_DELAY_MS = 90_000;
@@ -35,7 +43,7 @@ const STATE_KEY = 'platform_capacity_state';
 const WARNING_PCT = 80;
 const CRITICAL_PCT = 95;
 
-type Severity = 'normal' | 'warning' | 'critical';
+export type Severity = 'normal' | 'warning' | 'critical';
 
 interface PersistedState {
   readonly severity: Severity;
@@ -135,6 +143,18 @@ export async function readClusterCapacity(k8s: K8sClients): Promise<ClusterCapac
   };
 }
 
+function fullestNode(snap: ClusterCapacitySnapshot): NodeFact | null {
+  return snap.nodes.reduce<NodeFact | null>(
+    (a, b) => (a === null || b.commitPct > a.commitPct ? b : a),
+    null,
+  );
+}
+
+/** Severity of a snapshot: the fullest node's, see the header. */
+export function capacitySeverity(snap: ClusterCapacitySnapshot): Severity {
+  return severityFor(fullestNode(snap)?.commitPct ?? 0);
+}
+
 /** Start the 5-min capacity reconciler. Caller passes the platform-api
  * `app.db` and a `K8sClients`. Returns a `stop()` for graceful shutdown. */
 export function startCapacityReconciler(db: Database, k8s: K8sClients): { stop: () => void } {
@@ -150,11 +170,8 @@ export function startCapacityReconciler(db: Database, k8s: K8sClients): { stop: 
       // severity and both alert.
       await withSchedulerLease(db, 'storage-capacity-watch', TICK_MS * 1.5, async () => {
         const snap = await readClusterCapacity(k8s);
-        const worst = snap.nodes.reduce<NodeFact | null>(
-          (a, b) => (a === null || b.commitPct > a.commitPct ? b : a),
-          null,
-        );
-        const newSeverity: Severity = severityFor(Math.max(snap.clusterCommitPct, worst?.commitPct ?? 0));
+        const worst = fullestNode(snap);
+        const newSeverity = capacitySeverity(snap);
         const prev = await readState(db);
         const prevSeverity: Severity = prev?.severity ?? 'normal';
         const now = new Date();
@@ -170,7 +187,7 @@ export function startCapacityReconciler(db: Database, k8s: K8sClients): { stop: 
           || (newSeverity === 'warning' && sinceLastMs >= dailyThrottleMs);
 
         if (shouldNotify) {
-          await fanoutNotification(db, snap, worst, newSeverity);
+          await fanoutNotification(db, snap, newSeverity);
         }
 
         await writeState(db, {
@@ -191,30 +208,56 @@ export function startCapacityReconciler(db: Database, k8s: K8sClients): { stop: 
   return { stop: () => { stopped = true; if (timer) clearTimeout(timer); } };
 }
 
+const RECOMMENDED_ACTION: Record<Severity, string> = {
+  critical: 'Longhorn is about to refuse new replicas and volume growth on that node. Free space there '
+    + '(unused tenants, orphaned volumes, old snapshots), move a tenant’s storage to a node with room, '
+    + 'or add a server node.',
+  warning: 'At 100% Longhorn refuses new replicas and volume growth on that node, so storage resizes and '
+    + 'Apply HA scale-up there start failing. Plan to free space, move a tenant’s storage to a node with '
+    + 'room, or add capacity.',
+  normal: 'No action required.',
+};
+
+function gib(bytes: number): string {
+  return (bytes / 2 ** 30).toFixed(1);
+}
+
+/**
+ * The notification variables for one snapshot. `nodeName`/`nodePct` lead the
+ * subject because the fullest node is what set the severity; `clusterPct`
+ * follows as context. `worstNode` is no longer used by the stock templates and
+ * stays for operator-edited copies that still reference it.
+ */
+export function buildCapacityPayload(
+  snap: ClusterCapacitySnapshot,
+  severity: Severity,
+  occurredAt: string,
+): AdminClusterCapacityPayload {
+  const node = fullestNode(snap);
+  const lines: string[] = [];
+  if (node) {
+    lines.push(`${node.name} is ${node.commitPct}% committed (${gib(node.scheduledBytes)} of ${gib(node.capacityBytes)} GiB), the fullest node.`);
+  }
+  lines.push(`Cluster ${snap.clusterCommitPct}% committed (${gib(snap.clusterScheduledBytes)} of ${gib(snap.clusterCapacityBytes)} GiB).`);
+  return {
+    level: severity,
+    nodeName: node?.name ?? 'no schedulable node',
+    nodePct: String(node?.commitPct ?? 0),
+    clusterPct: String(snap.clusterCommitPct),
+    clusterDetail: lines.join(' '),
+    worstNode: node ? `${node.name} at ${node.commitPct}%` : 'none',
+    recommendedAction: RECOMMENDED_ACTION[severity],
+    occurredAt,
+  };
+}
+
 async function fanoutNotification(
   db: Database,
   snap: ClusterCapacitySnapshot,
-  worst: NodeFact | null,
   severity: Severity,
 ): Promise<void> {
-  const adminRows = await db.select({ id: users.id }).from(users).where(inArray(users.roleName, ['super_admin', 'admin']));
-  const titleByLevel: Record<Severity, string> = {
-    normal: 'Storage capacity recovered to normal',
-    warning: `Storage capacity at ${snap.clusterCommitPct}% — approaching limit`,
-    critical: `Storage capacity at ${snap.clusterCommitPct}% — provisioning may fail`,
-  };
-  const title = titleByLevel[severity];
-  const lines: string[] = [];
-  lines.push(`Cluster ${snap.clusterCommitPct}% committed (${(snap.clusterScheduledBytes / 1024 / 1024 / 1024).toFixed(1)} of ${(snap.clusterCapacityBytes / 1024 / 1024 / 1024).toFixed(1)} GiB).`);
-  if (worst) {
-    lines.push(`Worst node: ${worst.name} at ${worst.commitPct}% (${(worst.scheduledBytes / 1024 / 1024 / 1024).toFixed(1)} of ${(worst.capacityBytes / 1024 / 1024 / 1024).toFixed(1)} GiB).`);
-  }
-  if (severity === 'critical') {
-    lines.push('Action: free space (delete unused tenants / orphan PVs / unused snapshots) OR add a server node.');
-  } else if (severity === 'warning') {
-    lines.push('Heads-up: new tenant provisioning + Apply HA scale-up will start failing soon. Plan to free space or add capacity.');
-  }
-  const message = lines.join(' ');
+  const now = new Date().toISOString();
+  const payload = buildCapacityPayload(snap, severity, now);
   // Dispatched, not inserted. This used to write straight into the
   // `notifications` table, which reaches no template, no email, no push, no
   // preference gate and no delivery audit — and `category_id` is nullable, so
@@ -222,17 +265,6 @@ async function fanoutNotification(
   // warning and the 95% critical were in-app only, forever: an operator found
   // out the cluster was nearly full by happening to open a browser tab.
   const { notifyAdminClusterCapacity } = await import('../notifications/events.js');
-  await notifyAdminClusterCapacity(db, {
-    level: severity,
-    clusterPct: String(snap.clusterCommitPct),
-    clusterDetail: message,
-    worstNode: worst ? `${worst.name} at ${worst.commitPct}%` : 'none',
-    recommendedAction: severity === 'critical'
-      ? 'Free space (unused tenants, orphan PVs, old snapshots) or add a server node.'
-      : severity === 'warning'
-        ? 'Plan to free space or add capacity before provisioning starts failing.'
-        : 'No action required.',
-    occurredAt: new Date().toISOString(),
-  }, `cluster-capacity:${severity}:${new Date().toISOString().slice(0, 13)}`);
-  console.log(`[capacity-reconciler] ${severity}: cluster=${snap.clusterCommitPct}% worst=${worst?.name ?? '(none)'}@${worst?.commitPct ?? 0}% — dispatched to admins`);
+  await notifyAdminClusterCapacity(db, payload, `cluster-capacity:${severity}:${now.slice(0, 13)}`);
+  console.log(`[capacity-reconciler] ${severity}: cluster=${payload.clusterPct}% fullest=${payload.worstNode} — dispatched to admins`);
 }
