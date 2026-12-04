@@ -750,7 +750,11 @@ async function handleRename(req, res) {
     await rename(fullOld, fullNew);
     sendJson(res, 200, { oldPath, newPath, renamed: true });
   } catch (err) {
-    if (err.code === 'ENOENT') return sendError(res, 404, 'Source not found');
+    // rename(2) says ENOENT for a missing source AND for a missing destination folder.
+    if (err.code === 'ENOENT') {
+      const sourceExists = await stat(fullOld).then(() => true, () => false);
+      return sendError(res, 404, sourceExists ? 'Destination folder not found' : 'Source not found');
+    }
     console.error('[handleRename]', err.message);
     if (!res.headersSent) sendError(res, 500, 'Failed to rename');
   }
@@ -1289,12 +1293,12 @@ async function readBody(req) {
   let totalLength = 0;
   for await (const chunk of req) {
     totalLength += chunk.length;
-    if (totalLength > MAX_JSON_BODY) {
-      // Drain the rest of the stream so the connection closes cleanly
-      req.destroy();
-      throw Object.assign(new Error('Request body exceeds 10 MB limit'), { code: 'BODY_TOO_LARGE' });
-    }
-    chunks.push(chunk);
+    // Past the cap, keep reading but drop the bytes: destroying the request
+    // would take the socket with it, and the router's 413 could never be sent.
+    if (totalLength <= MAX_JSON_BODY) chunks.push(chunk);
+  }
+  if (totalLength > MAX_JSON_BODY) {
+    throw Object.assign(new Error('Request body exceeds 10 MB limit'), { code: 'BODY_TOO_LARGE' });
   }
   const raw = Buffer.concat(chunks).toString();
   try { return JSON.parse(raw); } catch { return {}; }
@@ -1981,29 +1985,29 @@ const server = createServer(async (req, res) => {
       console.warn('[file-manager] PLATFORM_INTERNAL_SECRET is not set — request authentication is DISABLED; relying on NetworkPolicy only');
     }
 
-    if (path === '/ls' && method === 'GET') return handleLs(req, res);
-    if (path === '/read' && method === 'GET') return handleRead(req, res);
-    if (path === '/download' && method === 'GET') return handleDownload(req, res);
-    if (path === '/mkdir' && method === 'POST') return handleMkdir(req, res);
-    if (path === '/upload' && method === 'POST') return handleUpload(req, res);
-    if (path === '/write' && method === 'POST') return handleWrite(req, res);
-    if (path === '/rename' && method === 'POST') return handleRename(req, res);
-    if (path === '/rm' && (method === 'DELETE' || method === 'POST')) return handleRm(req, res);
-    if (path === '/trash/list' && method === 'GET') return handleTrashList(req, res);
-    if (path === '/trash/summary' && method === 'GET') return handleTrashSummary(req, res);
-    if (path === '/trash/restore' && method === 'POST') return handleTrashRestore(req, res);
-    if (path === '/trash/purge' && method === 'POST') return handleTrashPurge(req, res);
-    if (path === '/write-raw' && method === 'POST') return handleWriteRaw(req, res);
-    if (path === '/copy' && method === 'POST') return handleCopy(req, res);
-    if (path === '/archive' && method === 'POST') return handleArchive(req, res);
-    if (path === '/extract' && method === 'POST') return handleExtract(req, res);
-    if (path === '/git-clone' && method === 'POST') return handleGitClone(req, res);
-    if (path === '/disk-usage' && method === 'GET') return handleDiskUsage(req, res);
-    if (path === '/folder-size' && method === 'GET') return handleFolderSize(req, res);
-    if (path === '/chmod' && method === 'POST') return handleChmod(req, res);
-    if (path === '/chown' && method === 'POST') return handleChown(req, res);
-    if (path === '/fetch-url' && method === 'POST') return handleFetchUrl(req, res);
-    if (path === '/clone-site' && method === 'POST') return handleCloneSite(req, res);
+    if (path === '/ls' && method === 'GET') return await handleLs(req, res);
+    if (path === '/read' && method === 'GET') return await handleRead(req, res);
+    if (path === '/download' && method === 'GET') return await handleDownload(req, res);
+    if (path === '/mkdir' && method === 'POST') return await handleMkdir(req, res);
+    if (path === '/upload' && method === 'POST') return await handleUpload(req, res);
+    if (path === '/write' && method === 'POST') return await handleWrite(req, res);
+    if (path === '/rename' && method === 'POST') return await handleRename(req, res);
+    if (path === '/rm' && (method === 'DELETE' || method === 'POST')) return await handleRm(req, res);
+    if (path === '/trash/list' && method === 'GET') return await handleTrashList(req, res);
+    if (path === '/trash/summary' && method === 'GET') return await handleTrashSummary(req, res);
+    if (path === '/trash/restore' && method === 'POST') return await handleTrashRestore(req, res);
+    if (path === '/trash/purge' && method === 'POST') return await handleTrashPurge(req, res);
+    if (path === '/write-raw' && method === 'POST') return await handleWriteRaw(req, res);
+    if (path === '/copy' && method === 'POST') return await handleCopy(req, res);
+    if (path === '/archive' && method === 'POST') return await handleArchive(req, res);
+    if (path === '/extract' && method === 'POST') return await handleExtract(req, res);
+    if (path === '/git-clone' && method === 'POST') return await handleGitClone(req, res);
+    if (path === '/disk-usage' && method === 'GET') return await handleDiskUsage(req, res);
+    if (path === '/folder-size' && method === 'GET') return await handleFolderSize(req, res);
+    if (path === '/chmod' && method === 'POST') return await handleChmod(req, res);
+    if (path === '/chown' && method === 'POST') return await handleChown(req, res);
+    if (path === '/fetch-url' && method === 'POST') return await handleFetchUrl(req, res);
+    if (path === '/clone-site' && method === 'POST') return await handleCloneSite(req, res);
 
     sendError(res, 404, 'Not found');
   } catch (err) {
@@ -2014,6 +2018,11 @@ const server = createServer(async (req, res) => {
         console.error('[router]', err.message);
         sendError(res, 500, 'Internal error');
       }
+    } else if (!res.writableEnded) {
+      // Failed mid-response (a stream already started): end the connection
+      // instead of leaving the caller waiting for the rest.
+      console.error('[router] after headers:', err.message);
+      res.destroy();
     }
   }
 });
