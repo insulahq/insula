@@ -18,7 +18,7 @@ data:
   public-url: "https://admin.${DOMAIN}"
   cors-origins: "https://admin.${DOMAIN},https://tenant.${DOMAIN}"
   # Per-tenant sidecar image — pull from GHCR on real clusters.
-  file-manager-image: "ghcr.io/insulahq/insula/file-manager:4b5bee7@sha256:6f47f669cdab9c25e5b07060481d3f73edf201b06d742fbc276c703616c4770e"
+  file-manager-image: "ghcr.io/insulahq/insula/file-manager:5ad08ac@sha256:f72129af98b66ffd152377d801e6ca5023fbac725c7de3b0ed6135b5dafc15a7"
   # Private Worker — clients dial in to this WSS host with their token.
   # The wildcard A record `tunnels.${DOMAIN}` must point at cluster
   # ingress (set up at install time, no per-tenant DNS work needed).
