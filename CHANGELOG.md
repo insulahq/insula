@@ -87,7 +87,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   exits on one. One oversized save from the file editor or an AI agent took the tenant's file
   manager down until Kubernetes restarted it. The cap also cut the connection, so even a caught
   error could not answer. The router now waits for every handler, and an oversized body is read
-  to its end and answered 413.
+  to its end and answered 413. The image no longer carries npm, npx, corepack or yarn, which the sidecar
+  never runs; npm's bundled cross-spawn (CVE-2026-137199) had blocked the image's build.
 - **File manager: moving a file into a folder that does not exist says so.** Rename answered
   "Source not found" for a missing destination folder as well. It now answers "Destination folder
   not found" when the file is there.

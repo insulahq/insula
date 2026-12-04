@@ -32,6 +32,13 @@ FROM node:22-alpine@sha256:fe4f6d74e20370acb04ad889077d14d0f64a9c8ea6a42bc60cddf
 RUN apk upgrade --no-cache \
  && apk add --no-cache git tar zip unzip sqlite openssh-sftp-server openssh-client rsync setpriv findutils \
  && find --version | grep -q 'GNU findutils'
+# npm, npx, corepack and yarn come with the Node base image, but nothing here
+# runs them: the sidecar is `node server.mjs` with no dependencies. Removing
+# them removes the packages they bundle, and the scanner findings that come
+# with them (cross-spawn CVE-2026-137199 blocked this image's build).
+RUN rm -rf /usr/local/lib/node_modules/npm /usr/local/lib/node_modules/corepack /opt/yarn-v* \
+      /usr/local/bin/npm /usr/local/bin/npx /usr/local/bin/corepack /usr/local/bin/yarn /usr/local/bin/yarnpkg \
+ && node --version
 COPY --from=chroot-builder /build/sftp-serve /usr/local/bin/sftp-serve
 COPY entrypoint.sh /usr/local/bin/entrypoint.sh
 RUN chmod +x /usr/local/bin/entrypoint.sh /usr/local/bin/sftp-serve
