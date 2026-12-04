@@ -1,6 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { authenticate, requireRole, requireTenantAccess } from '../../middleware/auth.js';
-import { createEmailAliasSchema, updateEmailAliasSchema } from '@insula/api-contracts';
+import { createEmailAliasSchema, emailAliasListQuerySchema, updateEmailAliasSchema } from '@insula/api-contracts';
 import * as service from './service.js';
 import { success } from '../../shared/response.js';
 import { ApiError } from '../../shared/errors.js';
@@ -11,7 +11,9 @@ export async function emailAliasRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('onRequest', requireTenantAccess());
 
   // GET /api/v1/tenants/:tenantId/email/aliases
-  app.get('/tenants/:tenantId/email/aliases', async (request) => {
+  app.get('/tenants/:tenantId/email/aliases', {
+    config: { apiQuery: emailAliasListQuerySchema },
+  }, async (request) => {
     const { tenantId } = request.params as { tenantId: string };
     const query = request.query as Record<string, unknown>;
     const emailDomainId = typeof query.email_domain_id === 'string' ? query.email_domain_id : undefined;

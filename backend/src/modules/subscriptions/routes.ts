@@ -38,6 +38,7 @@ export async function subscriptionRoutes(app: FastifyInstance): Promise<void> {
   // PATCH /api/v1/tenants/:id/subscription — admin + billing only.
   app.patch('/tenants/:id/subscription', {
     onRequest: [requireRole('super_admin', 'admin', 'billing')],
+    config: { apiBody: updateSubscriptionSchema },
   }, async (request) => {
     const { id } = request.params as { id: string };
     const parsed = updateSubscriptionSchema.safeParse(request.body);

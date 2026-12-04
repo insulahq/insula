@@ -14,6 +14,7 @@
  * admin-only operations. What an agent can actually do is still decided by
  * each route's own guards — the lists only decide what it is shown.
  */
+import type { ToolAnnotations } from '@modelcontextprotocol/sdk/types.js';
 import type { McpAudience, McpScope } from '@insula/api-contracts';
 import type { Operation, OperationCatalog } from './catalog.js';
 import { normalizeKey } from './catalog.js';
@@ -39,15 +40,15 @@ export const CORE_TOOLS: readonly CoreTool[] = [
   { name: 'update_tenant', operation: 'PATCH /tenants/:id', description: 'Change a tenant\'s details, limits or status. Archiving needs the delete scope.' },
   { name: 'suspend_tenant', operation: 'PATCH /tenants/:id', fixedBody: { status: 'suspended' }, description: 'Suspend a tenant: workloads scaled to 0, sites show the suspended page, mail and cron paused. Reversible with reactivate_tenant.' },
   { name: 'reactivate_tenant', operation: 'PATCH /tenants/:id', fixedBody: { status: 'active' }, description: 'Reactivate a suspended tenant.' },
-  { name: 'delete_tenant', operation: 'DELETE /tenants/:id', description: 'Permanently delete a tenant and everything it owns. Irreversible (delete scope).' },
+  { name: 'delete_tenant', operation: 'DELETE /tenants/:id', description: 'Permanently delete a tenant and everything it owns. Irreversible (delete scope). Runs in the background: answers with its transitionId. The tenant is emailed unless query.suppressTenantNotification is true.' },
   { name: 'get_tenant_subscription', operation: 'GET /tenants/:id/subscription', description: 'A tenant\'s subscription: plan and expiry.' },
   { name: 'update_tenant_subscription', operation: 'PATCH /tenants/:id/subscription', description: 'Change a tenant\'s subscription plan or expiry.' },
   { name: 'list_plans', operation: 'GET /plans', description: 'Hosting (subscription) plans.' },
   { name: 'get_tenant_placement', operation: 'GET /tenants/:id/placement', description: 'Which node a tenant runs on and where its data lives.' },
   { name: 'list_tenant_users', operation: 'GET /tenants/:tenantId/users', description: 'A tenant\'s panel users.' },
   // ── tenant files ─────────────────────────────────────────────────────────
-  { name: 'list_tenant_files', operation: 'GET /tenants/:tenantId/files', description: `List a directory of a tenant's files. ${TENANT_FILES}` },
-  { name: 'read_tenant_file', operation: 'GET /tenants/:tenantId/files/read', description: `Read a text file of a tenant. ${TENANT_FILES}` },
+  { name: 'list_tenant_files', operation: 'GET /tenants/:tenantId/files', description: `List a directory of a tenant's files (query.path). ${TENANT_FILES}` },
+  { name: 'read_tenant_file', operation: 'GET /tenants/:tenantId/files/read', description: `Read a text file of a tenant (query.path). ${TENANT_FILES}` },
   { name: 'write_tenant_file', operation: 'POST /tenants/:tenantId/files/write', description: `Create or overwrite a text file of a tenant. ${TENANT_FILES}` },
   { name: 'create_tenant_directory', operation: 'POST /tenants/:tenantId/files/mkdir', description: `Create a directory. ${TENANT_FILES}` },
   { name: 'rename_tenant_file', operation: 'POST /tenants/:tenantId/files/rename', description: `Rename or move a file or directory. ${TENANT_FILES}` },
@@ -58,8 +59,8 @@ export const CORE_TOOLS: readonly CoreTool[] = [
   // ── deployments ──────────────────────────────────────────────────────────
   { name: 'list_tenant_deployments', operation: 'GET /tenants/:tenantId/deployments', description: 'A tenant\'s applications and their status.' },
   { name: 'get_deployment', operation: 'GET /tenants/:tenantId/deployments/:id', description: 'One deployment in detail.' },
-  { name: 'restart_deployment', operation: 'POST /tenants/:tenantId/deployments/:id/restart', description: 'Restart a deployment\'s pods.' },
-  { name: 'get_deployment_logs', operation: 'GET /tenants/:tenantId/deployments/:id/logs', description: 'Recent container logs of a deployment.' },
+  { name: 'restart_deployment', operation: 'POST /tenants/:tenantId/deployments/:id/restart', description: 'Rolling restart of a deployment\'s pods. Answers once the restart has started, not when it has finished.' },
+  { name: 'get_deployment_logs', operation: 'GET /tenants/:tenantId/deployments/:id/logs', description: 'The end of a deployment\'s container log, from its running pod (query.lines).' },
   // ── domains ──────────────────────────────────────────────────────────────
   { name: 'list_tenant_domains', operation: 'GET /tenants/:tenantId/domains', description: 'A tenant\'s domains.' },
   { name: 'add_tenant_domain', operation: 'POST /tenants/:tenantId/domains', description: 'Add a domain to a tenant.' },
@@ -74,8 +75,8 @@ const MY_FILES = 'Paths are relative to your files root.';
 /** The tenant MCP endpoint's core tools — tenant-panel functions of the agent's own tenant. */
 export const TENANT_CORE_TOOLS: readonly CoreTool[] = [
   // ── files ────────────────────────────────────────────────────────────────
-  { name: 'list_files', operation: 'GET /tenants/:tenantId/files', description: `List a directory of your files. ${MY_FILES}` },
-  { name: 'read_file', operation: 'GET /tenants/:tenantId/files/read', description: `Read a text file. ${MY_FILES}` },
+  { name: 'list_files', operation: 'GET /tenants/:tenantId/files', description: `List a directory of your files (query.path). ${MY_FILES}` },
+  { name: 'read_file', operation: 'GET /tenants/:tenantId/files/read', description: `Read a text file (query.path). ${MY_FILES}` },
   { name: 'write_file', operation: 'POST /tenants/:tenantId/files/write', description: `Create or overwrite a text file. ${MY_FILES}` },
   { name: 'create_directory', operation: 'POST /tenants/:tenantId/files/mkdir', description: `Create a directory. ${MY_FILES}` },
   { name: 'rename_file', operation: 'POST /tenants/:tenantId/files/rename', description: `Rename or move a file or directory. ${MY_FILES}` },
@@ -86,8 +87,8 @@ export const TENANT_CORE_TOOLS: readonly CoreTool[] = [
   // ── applications ─────────────────────────────────────────────────────────
   { name: 'list_deployments', operation: 'GET /tenants/:tenantId/deployments', description: 'Your applications and their status.' },
   { name: 'get_deployment', operation: 'GET /tenants/:tenantId/deployments/:id', description: 'One application in detail.' },
-  { name: 'restart_deployment', operation: 'POST /tenants/:tenantId/deployments/:id/restart', description: 'Restart an application\'s pods.' },
-  { name: 'get_deployment_logs', operation: 'GET /tenants/:tenantId/deployments/:id/logs', description: 'Recent container logs of an application.' },
+  { name: 'restart_deployment', operation: 'POST /tenants/:tenantId/deployments/:id/restart', description: 'Rolling restart of an application\'s pods. Answers once the restart has started, not when it has finished.' },
+  { name: 'get_deployment_logs', operation: 'GET /tenants/:tenantId/deployments/:id/logs', description: 'The end of an application\'s container log, from its running pod (query.lines).' },
   // ── domains & mail ───────────────────────────────────────────────────────
   { name: 'list_domains', operation: 'GET /tenants/:tenantId/domains', description: 'Your domains.' },
   { name: 'list_dns_records', operation: 'GET /tenants/:tenantId/domains/:domainId/dns-records', description: 'DNS records of one of your domains.' },
@@ -133,6 +134,18 @@ function scopeOf(tool: CoreTool, op: Operation): McpScope | 'varies' {
   return 'varies';
 }
 
+/**
+ * MCP tool hints from the scope a tool needs, so a client can let reads run
+ * and ask before a delete. A write tool keeps the spec's defaults (it may
+ * overwrite or remove), and a tool whose scope varies says nothing.
+ */
+export function annotationsFor(scope: McpScope | 'varies'): ToolAnnotations | undefined {
+  if (scope === 'read') return { readOnlyHint: true };
+  if (scope === 'delete') return { readOnlyHint: false, destructiveHint: true };
+  if (scope === 'write') return { readOnlyHint: false };
+  return undefined;
+}
+
 function withoutFields(schema: Record<string, unknown> | null, fields: readonly string[]): Record<string, unknown> {
   if (!schema) return { type: 'object', additionalProperties: true };
   const props = { ...((schema.properties as Record<string, unknown> | undefined) ?? {}) };
@@ -144,6 +157,26 @@ function withoutFields(schema: Record<string, unknown> | null, fields: readonly 
 }
 
 /**
+ * What an id path parameter names: the collection segment in front of it
+ * (`/deployments/:id` → an entry of /deployments). Any other parameter (a
+ * namespace, an address, a name) is described by its name alone.
+ */
+function pathParamDescription(path: string, param: string): string {
+  const segments = path.split('/');
+  const before = segments[segments.indexOf(`:${param}`) - 1];
+  const isId = param === 'id' || param.endsWith('Id');
+  return isId && before && !before.startsWith(':')
+    ? `Path parameter "${param}": the id of an entry of /${before}.`
+    : `Path parameter "${param}".`;
+}
+
+/** A JSON schema with required members — then the object holding them is required too. */
+function hasRequired(schema: unknown): boolean {
+  const required = (schema as { required?: unknown } | undefined)?.required;
+  return Array.isArray(required) && required.length > 0;
+}
+
+/**
  * JSON schema of a tool's arguments: path params, `query`, `body`, and for the
  * admin endpoint `asTenant`. A tenant agent's tenant id is filled in for it.
  */
@@ -151,19 +184,23 @@ export function inputSchemaFor(op: Operation, tool?: CoreTool, audience: McpAudi
   const properties: Record<string, unknown> = {};
   const auto = audience === 'tenant' ? tenantParamOf(op) : null;
   const pathParams = op.pathParams.filter((p) => p !== auto);
-  for (const p of pathParams) properties[p] = { type: 'string', description: `Path parameter "${p}".` };
+  for (const p of pathParams) properties[p] = { type: 'string', description: pathParamDescription(op.path, p) };
   const fixedQuery = Object.keys(tool?.fixedQuery ?? {});
   const fixedBody = Object.keys(tool?.fixedBody ?? {});
-  if (op.querySchema || op.method === 'GET') properties.query = { ...withoutFields(op.querySchema, fixedQuery), description: 'Query-string parameters.' };
-  if (op.method !== 'GET' && op.method !== 'DELETE') properties.body = { ...withoutFields(op.bodySchema, fixedBody), description: 'JSON request body.' };
-  if (op.method === 'DELETE') properties.query = { type: 'object', additionalProperties: true, description: 'Query-string parameters.' };
+  const hasBody = op.method !== 'GET' && op.method !== 'DELETE';
+  if (op.querySchema || !hasBody) properties.query = { ...withoutFields(op.querySchema, fixedQuery), description: 'Query-string parameters.' };
+  if (hasBody) properties.body = { ...withoutFields(op.bodySchema, fixedBody), description: 'JSON request body.' };
   if (audience === 'admin') {
     properties.asTenant = {
       type: 'string',
       description: 'Tenant id: act as that tenant\'s admin user (impersonation, audited). Needed for tenant-panel-only operations.',
     };
   }
-  return { type: 'object', properties, required: pathParams, additionalProperties: false };
+  const required = [
+    ...pathParams,
+    ...(['query', 'body'] as const).filter((k) => hasRequired(properties[k])),
+  ];
+  return { type: 'object', properties, required, additionalProperties: false };
 }
 
 export interface ResolvedTool {
@@ -173,6 +210,7 @@ export interface ResolvedTool {
   readonly operation: Operation;
   readonly tool: CoreTool;
   readonly scope: McpScope | 'varies';
+  readonly annotations: ToolAnnotations | undefined;
 }
 
 /**
@@ -198,6 +236,7 @@ export function resolveCoreTools(
       operation: op,
       tool,
       scope,
+      annotations: annotationsFor(scope),
     });
   }
   return out;

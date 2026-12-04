@@ -84,6 +84,7 @@ export async function trafficRoutes(app: FastifyInstance): Promise<void> {
   // ── admin ────────────────────────────────────────────────────────────
   app.get('/admin/monitoring/traffic/series', {
     onRequest: [requireRole('super_admin', 'admin', 'billing', 'support', 'read_only')],
+    config: { apiQuery: trafficSeriesQuerySchema },
   }, async (request) => {
     const q = parseOrThrow(trafficSeriesQuerySchema, request.query);
     const subject = q.scope === 'tenant' || q.scope === 'pod'

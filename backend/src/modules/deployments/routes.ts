@@ -1,7 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { authenticate, requireRole, requireTenantAccess, requireTenantRoleByMethod } from '../../middleware/auth.js';
 import { createDeploymentSchema, updateDeploymentSchema, updateDeploymentResourcesSchema } from './schema.js';
-import { attachDatabaseDataSchema, triggerUpgradeSchema, batchUpgradeSchema, folderProblem, isUnderDatabaseRoot, type DeploymentCredentialsResponse } from '@insula/api-contracts';
+import { attachDatabaseDataSchema, triggerUpgradeSchema, batchUpgradeSchema, folderProblem, isUnderDatabaseRoot, deploymentListQuerySchema, deploymentLogsQuerySchema, type DeploymentCredentialsResponse } from '@insula/api-contracts';
 import { folderSizes, formatFolderBytes, withPlatformFiles } from './database-folders.js';
 import { attachDatabaseData, detachDatabaseData, listDatabaseFolders, refuseDetachedData, releaseOrphanFolders } from './database-data.js';
 
@@ -143,7 +143,9 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // GET /api/v1/tenants/:tenantId/deployments
-  app.get('/tenants/:tenantId/deployments', async (request) => {
+  app.get('/tenants/:tenantId/deployments', {
+    config: { apiQuery: deploymentListQuerySchema },
+  }, async (request) => {
     const { tenantId } = request.params as { tenantId: string };
     const query = request.query as Record<string, unknown>;
     const paginationParams = parsePaginationParams(query);
@@ -466,7 +468,9 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // GET /api/v1/tenants/:tenantId/deployments/:id/logs?lines=100
-  app.get('/tenants/:tenantId/deployments/:id/logs', async (request) => {
+  app.get('/tenants/:tenantId/deployments/:id/logs', {
+    config: { apiQuery: deploymentLogsQuerySchema },
+  }, async (request) => {
     const { tenantId, id } = request.params as { tenantId: string; id: string };
     const query = request.query as Record<string, unknown>;
     const tailLines = Math.min(parseInt(String(query.lines ?? '200'), 10) || 200, 1000);

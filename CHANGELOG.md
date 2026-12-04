@@ -14,6 +14,17 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Changed
 
+- **AI agents (MCP): the named tools show their inputs, and say whether they only read or can
+  delete.** Fifteen routes behind the named tools read their query or body inside the handler
+  without declaring it. An agent saw an empty object and had to guess the names. Examples: the
+  path for listing and reading files; the body of `write_file`, `create_directory`, `rename_file`,
+  `add_tenant_domain` and the subscription update; and the filters of the audit log, traffic,
+  deployment logs and the other lists. Those routes now declare them (description only, validation
+  unchanged), and `tools.test.ts` fails when a named tool's route reads input it does not declare.
+  It now checks the tenant endpoint's tools as well. Tools carry MCP read-only and destructive hints
+  from the scope they need, so clients run reads without asking and confirm deletes. Path
+  parameters say which collection they name. `call_operation` describes its result, including the
+  cut at 200,000 characters, after which the body is raw text.
 - **System Backups → Backup Now opens a progress window, and the task center brings it back.**
   "Backup Now" created the backup and flashed "Queued"; whether it worked was found in the backup
   list, or from the failure notification up to five minutes later. Now a window opens straight

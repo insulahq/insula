@@ -42,10 +42,16 @@ moment it exists.
 Hand-written references are only the **core tools** (`tools.ts`: a name, a description and the route
 they run, optionally fixed body fields) and the **exclusions** (`catalog.ts` `EXCLUSIONS`, or
 `config.apiTokenForbidden` on a route). `tools.test.ts` scans every `app.<method>('<path>'` in the
-source and fails when a core tool names a missing route or an exclusion no longer matches anything.
+source and fails when a core tool of either endpoint names a missing route, an exclusion no longer
+matches anything, or a core tool's route reads `request.query` / `request.body` without declaring it.
 
 Input schemas come from the route: its JSON `schema`, or `config.apiBody` / `config.apiQuery` (the same
-api-contracts Zod schema the handler validates with, converted by `z.toJSONSchema`).
+api-contracts Zod schema the handler validates with, converted by `z.toJSONSchema`). A route that
+parses its query by hand declares it with a description-only schema from
+`api-contracts/route-queries.ts`; the route's validation is unchanged. Without a declaration the agent
+sees an empty `query` / `body` object and guesses. A `query` or `body` with required members is
+itself required in the tool's schema. An id path parameter is described by the collection segment in
+front of it (`/deployments/:id` → "the id of an entry of /deployments").
 
 ## Scopes (`shared/api-scope.ts`)
 
@@ -134,6 +140,13 @@ last) — skipping the proxy never skips the ban list or the WAF:
 `POST /api/v1/mcp`, Streamable HTTP, stateless (`sessionIdGenerator: undefined`, JSON responses).
 401 + `WWW-Authenticate: Bearer resource_metadata=…` (that host's metadata) without a valid token for
 this host's endpoint. GET/DELETE → 405.
+
+Tools carry MCP annotations derived from the scope they need: `read` → `readOnlyHint: true`;
+`delete` → `destructiveHint: true`; `write` → `readOnlyHint: false` (destructive by the spec's
+default); `find_operations` / `describe_operation` are read-only; `call_operation` claims nothing,
+since its scope depends on the operation. Clients use them to run reads without asking and to confirm
+deletes. A tool result is `{ status, ok, body }`; a status of 400 or more is a tool error, and a
+response longer than `MAX_RESULT_CHARS` (200,000) comes back cut as raw text with `truncated: true`.
 
 A proxy-protected TENANT panel gets `platform-tenant-agent-endpoints` (`ingress-proxy-manager.ts`): the
 same self-authenticating exact paths on the tenant host, priority 100, with the panel's edge guards. No

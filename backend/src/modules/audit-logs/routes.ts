@@ -1,5 +1,6 @@
 import type { FastifyInstance } from 'fastify';
 import { eq, and, like, gte, lte, sql, getTableColumns } from 'drizzle-orm';
+import { auditLogListQuerySchema } from '@insula/api-contracts';
 import { authenticate, requireRole } from '../../middleware/auth.js';
 import { auditLogs } from '../../db/schema.js';
 import { parsePaginationParams } from '../../shared/pagination.js';
@@ -22,7 +23,9 @@ export async function auditLogRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('onRequest', requireRole('super_admin', 'admin'));
 
   // GET /api/v1/admin/audit-logs — filterable audit log entries
-  app.get('/admin/audit-logs', async (request) => {
+  app.get('/admin/audit-logs', {
+    config: { apiQuery: auditLogListQuerySchema },
+  }, async (request) => {
     const query = request.query as Record<string, string | undefined>;
     const { limit, cursor, sortParam } = parsePaginationParams(query);
     const sort = resolveListSort(sortParam, AUDIT_LOG_SORT_FIELDS, { field: 'createdAt', direction: 'desc' });

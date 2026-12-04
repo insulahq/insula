@@ -25,7 +25,7 @@ import { success, paginated } from '../../shared/response.js';
 import { parseBody } from '../../shared/validate-body.js';
 import { parsePaginationParams } from '../../shared/pagination.js';
 import { ApiError } from '../../shared/errors.js';
-import { tenantListFiltersSchema, type TenantPlacementDetail } from '@insula/api-contracts';
+import { deleteTenantQuerySchema, tenantListFiltersSchema, type TenantPlacementDetail } from '@insula/api-contracts';
 import { getPlacement, listPlacements, listStorageFailovers, type StoredPlacement } from '../tenant-placement/store.js';
 import { presentFailover, presentPlacement, presentPlacementSummary } from '../tenant-placement/present.js';
 import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
@@ -492,6 +492,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   // progress modal immediately by id (no polling-by-since race).
   app.delete('/tenants/:id', {
     onRequest: [requireRole('super_admin', 'admin')],
+    config: { apiQuery: deleteTenantQuerySchema },
   }, async (request) => {
     const { id } = request.params as { id: string };
     // The panel sends the choice as a QUERY parameter here, because DELETE
