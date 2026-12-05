@@ -12,6 +12,26 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Security
+
+- **The host firewall drops IPv6 fragments that could slip past it (CVE-2026-139281).** On unfixed
+  kernels, conntrack's IPv6 reassembly misread a fragment with a long chain of extension headers in
+  front of its Fragment header. It then tracked a different port from the one the packet reached,
+  so a packet could ride an established connection to a port the firewall keeps closed. When this
+  was written, the Debian 12/13 and Ubuntu 22.04/24.04 kernels still had the bug. The upstream fix
+  is in 6.12.119, 6.6.163, 6.1.193, 5.15.226 and 5.10.275.
+
+  A new `frag_guard` chain in the `inet filter` table runs before reassembly (prerouting, priority
+  -450). It drops IPv6 fragments with any extension header (Hop-by-Hop, Destination Options,
+  Routing, AH) in front of the Fragment header. Real fragments put the Fragment header first, so
+  ordinary fragmented traffic still passes; IPv4 and unfragmented IPv6 traffic never match. The few
+  fragments it drops, such as fragmented Mobile IPv6 or SRv6 packets, are dropped silently, and
+  only its counter shows them. Fresh installs get it from `bootstrap.sh`. Existing nodes get it
+  from host-migration `2026.12.3/0001-ipv6-fragment-guard`: one chain and one rule are added live,
+  without reloading the firewall, and the chain is then saved in `/etc/nftables.conf`.
+  `nft list chain inet filter frag_guard` shows its drop counter. CI guard `ci-firewall-check.sh`
+  (F10) fails a guard that would run after reassembly.
+
 ### Changed
 
 - **AI agents (MCP): every named tool says what it does beyond its name.** The descriptions now

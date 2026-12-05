@@ -324,6 +324,13 @@ jobs:
         run: |
           docker run --rm --cap-add=NET_ADMIN -v "$PWD":/src -w /src debian:trixie-slim \
             sh -c 'apt-get update -qq && apt-get install -y -qq nftables >/dev/null && bash scripts/test-host-migration-blacklist-nft.sh'
+      # Same isolation. Also sends real fragmented datagrams over the container's
+      # loopback: plain fragments must arrive, ones with a Hop-by-Hop header in
+      # front of the Fragment header must be dropped (CVE-2026-139281).
+      - name: host-migration IPv6 fragment guard (nftables, containerised)
+        run: |
+          docker run --rm --cap-add=NET_ADMIN -v "$PWD":/src -w /src debian:trixie-slim \
+            sh -c 'apt-get update -qq && apt-get install -y -qq nftables python3 iproute2 >/dev/null && bash scripts/test-host-migration-ipv6-frag-guard.sh'
 
   # platform-ops SEA build (Holistic plan W17): prove the binary build pipeline
   # stays green on every PR — bundles the backend graph, the binary runs, and a

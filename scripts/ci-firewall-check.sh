@@ -190,10 +190,27 @@ if ! grep -qE '^\s*ip6 saddr fe80::/10 udp sport 547 udp dport 546 accept' "$SCR
   failures=$((failures + 1))
 fi
 
+# F10 — the IPv6 fragment guard (CVE-2026-139281) must run BEFORE conntrack
+# reassembles fragments (nf_defrag_ipv6, prerouting priority -400): at -400 or
+# later it sees the reassembled packet and drops nothing.
+guard_block=$(awk '/^[[:space:]]*chain frag_guard \{/ {on=1} on {print} on && /^[[:space:]]*\}[[:space:]]*$/ {exit}' "$SCRIPT")
+guard_prio=$(grep -oE 'type filter hook prerouting priority -?[0-9]+;' <<<"$guard_block" | grep -oE -- '-?[0-9]+' || true)
+if [[ -z "$guard_block" ]] \
+   || ! grep -qE '^[[:space:]]*ip6 nexthdr != 44 exthdr frag exists counter drop[[:space:]]*$' <<<"$guard_block"; then
+  echo "FAIL F10: the IPv6 fragment guard chain (frag_guard) or the drop rule inside it is missing"
+  failures=$((failures + 1))
+elif [[ -z "$guard_prio" ]]; then
+  echo "FAIL F10: frag_guard must hook prerouting with a numeric priority below -400"
+  failures=$((failures + 1))
+elif (( guard_prio >= -400 )); then
+  echo "FAIL F10: frag_guard runs at prerouting priority $guard_prio — it must be below -400 to run before reassembly"
+  failures=$((failures + 1))
+fi
+
 if (( failures > 0 )); then
   echo
   echo "✗ $failures firewall-rule violation(s) in $SCRIPT"
   exit 1
 fi
 
-echo "✓ bootstrap.sh firewall rules: $v4_count v4 / $v6_count v6 scoped, all public ports documented, --ssh-via-mesh paths verified, F1 crowdsec_blocklist + F7 operator-blacklist drops ordered correctly."
+echo "✓ bootstrap.sh firewall rules: $v4_count v4 / $v6_count v6 scoped, all public ports documented, --ssh-via-mesh paths verified, F1 crowdsec_blocklist + F7 operator-blacklist drops ordered correctly, F10 IPv6 fragment guard before reassembly."

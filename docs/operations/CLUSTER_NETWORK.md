@@ -187,6 +187,54 @@ Cluster-internal control-plane ports — `6443` (kube-API), `8443`
 `2379-2380` (etcd peers), and CIDR-trusted `4789` (Calico VXLAN) — are
 **scoped** to `cluster_peers_v{4,6}` via the input chain.
 
+## IPv6 fragment guard (CVE-2026-139281)
+
+The firewall table carries one chain besides `input`, `forward` and `output`:
+
+```
+chain frag_guard {
+  type filter hook prerouting priority -450; policy accept;
+  ip6 nexthdr != 44 exthdr frag exists counter drop
+}
+```
+
+It drops IPv6 fragments that carry any extension header (Hop-by-Hop,
+Destination Options, Routing, AH) in front of the Fragment header. It runs
+before conntrack reassembles fragments (priority -400). It sees every packet
+that conntrack sees: traffic to the node, traffic forwarded to and from pods,
+and packets that Calico's VXLAN or WireGuard tunnels unwrap.
+
+**Why.** On unfixed kernels, conntrack's reassembly kept the offset of the
+header in front of the Fragment header in one byte. An extension-header chain
+that pushes that offset past byte 255 wraps it. Conntrack then tracks a
+different port from the one the packet is delivered to, so the input chain's
+`ct state established,related accept` can let it through to a port the
+firewall keeps closed. When the Fragment header comes first, the offset is the
+IPv6 header's own (byte 6) and cannot wrap.
+
+**What it costs.** Real fragments put the Fragment header first. RFC 8200
+does allow Hop-by-Hop, Destination Options and Routing headers in front of
+it, as Mobile IPv6 or Segment Routing (SRv6) traffic may use, and those
+fragments are now dropped. They are rare on the internet, and most networks
+drop them anyway. The drop is silent: no log line and no ICMP error, only the
+chain's counter. IPv4 traffic and unfragmented IPv6 traffic never match.
+
+**Kernels.** The upstream fix is in 6.12.119, 6.6.163, 6.1.193, 5.15.226 and
+5.10.275. Once a node runs a fixed kernel the chain is redundant, but it stays
+harmless and is kept.
+
+Fresh installs render the chain from `bootstrap.sh`. Existing nodes get it
+from host-migration `2026.12.3/0001-ipv6-fragment-guard`. The migration adds
+it live first, as one chain and one rule, never by reloading the file. It then
+saves it in `/etc/nftables.conf`. If the file cannot take it, because it fails
+`nft -c` or already has a different `frag_guard` chain, the migration fails
+and names the reason. The live guard stays in place until the next boot.
+A node installed with `--skip-hardening` has no platform firewall and gets no
+guard.
+
+Check a node: `nft list chain inet filter frag_guard`. The counter shows how
+many fragments it has dropped.
+
 > The sections below describe the **legacy** three-mode design that
 > shipped before the always-on refactor. Retained for historical
 > context; the always-on architecture above is the current one.
@@ -438,6 +486,9 @@ the build if:
   the documented public-surface allowlist.
 - An `ip saddr` rule is added without a parallel `ip6 saddr` sibling
   (or an explicit `# v4-only:` marker).
+- The IPv6 fragment guard (`frag_guard`) or its drop rule goes missing, or
+  its prerouting priority is no longer below -400, where it would see only
+  reassembled packets (F10).
 
 This forces every future webhook port to flow through one of the three
 scoped modes, not back into the always-open block.

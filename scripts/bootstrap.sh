@@ -2956,6 +2956,23 @@ flush ruleset
 
 table inet filter {
 ${set_decls}
+  # IPv6 fragment guard (CVE-2026-139281). Conntrack reassembles IPv6 fragments
+  # at prerouting priority -400 and, on unfixed kernels, kept the offset of the
+  # header in front of the Fragment header in one byte. An extension-header
+  # chain that pushes it past byte 255 wraps it, and conntrack then tracks a
+  # different port from the one the packet is delivered to, so an "established"
+  # flow can carry it to a port this firewall keeps closed. A fragment whose
+  # Fragment header comes first, as in nearly all real traffic, never takes
+  # that path. This chain runs before reassembly and drops the rest: fragments
+  # with any extension header (Hop-by-Hop, Destination Options, Routing) in
+  # front of the Fragment header. Drops are counted here, not logged. Kernels
+  # with the fix (6.12.119, 6.6.163, 6.1.193, 5.15.226, 5.10.275 and later) do
+  # not need it, and it stays harmless there.
+  chain frag_guard {
+    type filter hook prerouting priority -450; policy accept;
+    ip6 nexthdr != 44 exthdr frag exists counter drop
+  }
+
   chain input {
     type filter hook input priority filter; policy drop;
 

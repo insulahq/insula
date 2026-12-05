@@ -67,7 +67,8 @@ REQUIRED_UNITS="${FWSHAPE_REQUIRED_UNITS:-platform-ops-update.service platform-o
 REQUIRED_HELM_RELEASES="${FWSHAPE_REQUIRED_HELM_RELEASES:-traefik cert-manager sealed-secrets longhorn cnpg}"
 
 # Structural firewall lines: nft set declarations + the input-chain
-# drop/accept rules + chain policies. Comments are stripped FIRST (so a
+# drop/accept rules + chain hooks and policies + the prerouting IPv6 fragment
+# guard's extension-header drop. Comments are stripped FIRST (so a
 # comment that merely mentions a port can't churn the hash), then whitespace
 # normalised (so reindentation isn't a "change").
 #
@@ -80,7 +81,7 @@ REQUIRED_HELM_RELEASES="${FWSHAPE_REQUIRED_HELM_RELEASES:-traefik cert-manager s
 #     line-start would miss them.
 firewall_shape() {
   sed -E 's/#.*$//' "$BOOTSTRAP" \
-    | grep -E 'set (blacklist|crowdsec_blocklist|trusted_ranges|cluster_peers|tenant_ports)[a-z0-9_]* \{|saddr @[a-z0-9_]+ drop|dport [0-9]+ (accept|drop)|policy (drop|accept)|type filter hook' \
+    | grep -E 'set (blacklist|crowdsec_blocklist|trusted_ranges|cluster_peers|tenant_ports)[a-z0-9_]* \{|saddr @[a-z0-9_]+ drop|dport [0-9]+ (accept|drop)|policy (drop|accept)|type filter hook|exthdr [a-z]+ exists( counter)? drop' \
     | sed -E 's/[[:space:]]+/ /g; s/^[[:space:]]+//; s/[[:space:]]+$//' \
     | grep -v '^$'
 }
