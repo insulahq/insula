@@ -32,7 +32,7 @@ export const FAILOVER_REPEAT_QUIET_MS = 60 * 60_000;
 export function nodesInOutage(
   nodes: readonly Pick<NodeFact, 'name' | 'ready' | 'readySince'>[],
   now: Date,
-  settleMs: number = NODE_RECOVERY_SETTLE_MS,
+  recoverySettleMs: number = NODE_RECOVERY_SETTLE_MS,
 ): ReadonlySet<string> {
   const held = new Set<string>();
   for (const n of nodes) {
@@ -41,7 +41,7 @@ export function nodesInOutage(
       continue;
     }
     const since = n.readySince ? new Date(n.readySince).getTime() : Number.NaN;
-    if (Number.isFinite(since) && now.getTime() - since < settleMs) held.add(n.name);
+    if (Number.isFinite(since) && now.getTime() - since < recoverySettleMs) held.add(n.name);
   }
   return held;
 }
