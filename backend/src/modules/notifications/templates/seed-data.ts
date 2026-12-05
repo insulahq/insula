@@ -869,6 +869,9 @@ const TENANT_TEMPLATES: readonly SeedTemplate[] = [
       { name: 'nodePct', type: 'string', required: false },
       { name: 'clusterPct', type: 'string', required: false },
       { name: 'clusterDetail', type: 'string', required: false },
+      // `worstNode` is no longer sent (`nodeName` and `nodePct` replace it)
+      // but stays declared: an operator-edited template that still uses it
+      // keeps validating.
       { name: 'worstNode', type: 'string', required: false },
       { name: 'recommendedAction', type: 'string', required: false },
     ],
@@ -887,6 +890,9 @@ const TENANT_TEMPLATES: readonly SeedTemplate[] = [
       { name: 'nodePct', type: 'string', required: false },
       { name: 'clusterPct', type: 'string', required: false },
       { name: 'clusterDetail', type: 'string', required: false },
+      // `worstNode` is no longer sent (`nodeName` and `nodePct` replace it)
+      // but stays declared: an operator-edited template that still uses it
+      // keeps validating.
       { name: 'worstNode', type: 'string', required: false },
       { name: 'recommendedAction', type: 'string', required: false },
     ],

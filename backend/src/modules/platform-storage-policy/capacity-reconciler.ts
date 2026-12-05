@@ -225,8 +225,8 @@ function gib(bytes: number): string {
 /**
  * The notification variables for one snapshot. `nodeName`/`nodePct` lead the
  * subject because the fullest node is what set the severity; `clusterPct`
- * follows as context. `worstNode` is no longer used by the stock templates and
- * stays for operator-edited copies that still reference it.
+ * follows as context. `worstNode` is no longer sent; the templates still
+ * declare it, so an operator-edited copy that uses it keeps validating.
  */
 export function buildCapacityPayload(
   snap: ClusterCapacitySnapshot,
@@ -245,7 +245,6 @@ export function buildCapacityPayload(
     nodePct: String(node?.commitPct ?? 0),
     clusterPct: String(snap.clusterCommitPct),
     clusterDetail: lines.join(' '),
-    worstNode: node ? `${node.name} at ${node.commitPct}%` : 'none',
     recommendedAction: RECOMMENDED_ACTION[severity],
     occurredAt,
   };
@@ -266,5 +265,5 @@ async function fanoutNotification(
   // out the cluster was nearly full by happening to open a browser tab.
   const { notifyAdminClusterCapacity } = await import('../notifications/events.js');
   await notifyAdminClusterCapacity(db, payload, `cluster-capacity:${severity}:${now.slice(0, 13)}`);
-  console.log(`[capacity-reconciler] ${severity}: cluster=${payload.clusterPct}% fullest=${payload.worstNode} — dispatched to admins`);
+  console.log(`[capacity-reconciler] ${severity}: cluster=${payload.clusterPct}% fullest=${payload.nodeName} at ${payload.nodePct}% — dispatched to admins`);
 }

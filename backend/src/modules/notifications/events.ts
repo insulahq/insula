@@ -1614,7 +1614,6 @@ export interface AdminClusterCapacityPayload {
   readonly nodePct: string;
   readonly clusterPct: string;
   readonly clusterDetail: string;
-  readonly worstNode: string;
   readonly recommendedAction: string;
   readonly occurredAt: string;
 }

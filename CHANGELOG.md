@@ -126,8 +126,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   `<node>` is 82% committed (cluster 48.7%)". The email explains why one node matters: Longhorn
   places replicas one disk at a time, so a node near 100% refuses new replicas and volume growth
   however much room the rest of the cluster has. The body no longer repeats the fullest node and
-  the recommended action twice. Templates an operator has edited keep their text, and the
-  `worstNode` variable is still passed for them.
+  the recommended action twice. Templates an operator has edited keep their text. The
+  `worstNode` variable is no longer sent; `nodeName` and `nodePct` replace it.
 
 ## [2026.12.2] - 2026-12-02
 
