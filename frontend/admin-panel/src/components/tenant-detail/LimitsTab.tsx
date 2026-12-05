@@ -42,7 +42,16 @@ const GROUPS: readonly LimitGroup[] = ['Compute', 'Storage and traffic', 'Email'
 
 interface Usage { readonly value: number; readonly text: string }
 
-export default function LimitsTab({ tenant, tenantId }: { readonly tenant: Tenant; readonly tenantId: string }) {
+export default function LimitsTab({ tenant, tenantId, onPlanSwitchOperation }: {
+  readonly tenant: Tenant;
+  readonly tenantId: string;
+  /**
+   * A storage resize a plan switch started. Shown by the page, not here: the
+   * page keys this tab by the plan, so the switch remounts it and any state of
+   * its own, the progress modal included, is gone a moment later.
+   */
+  readonly onPlanSwitchOperation: (operationId: string, destructive: boolean) => void;
+}) {
   const qc = useQueryClient();
   const updateTenant = useUpdateTenant(tenantId);
   const { data: plansRes } = usePlans();
@@ -270,7 +279,7 @@ export default function LimitsTab({ tenant, tenantId }: { readonly tenant: Tenan
 
       <PlanCompare
         tenant={tenant} tenantId={tenantId} plans={plans} current={plan} usage={inUse} currency={currency}
-        onStorageOperation={(id, destructive) => { setOpDestructive(destructive); setOpId(id); }}
+        onStorageOperation={onPlanSwitchOperation}
       />
 
       {editing && (
