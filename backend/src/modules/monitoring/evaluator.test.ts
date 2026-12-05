@@ -419,6 +419,54 @@ describe('monitoring evaluator — a target that misses a scrape and recovers be
   });
 });
 
+describe('monitoring evaluator — pods on a server already reported down', () => {
+  // Production, a server outage: the database replica on the dead server
+  // paged "system-db instance down" and "Scrape target down" on top of the
+  // server's own "down", because its `up` series named no node. Every scrape target now
+  // names its pod's node (platform-api: `pod_node`).
+  const MIN = 60_000;
+  const t0 = new Date('2026-01-05T16:42:00Z');
+  const at = (m: number) => new Date(t0.getTime() + m * MIN);
+  const target = (labels: Record<string, string>) => ({
+    baseUrl: 'http://vm',
+    fetchFn: vi.fn(async (url: string | URL) => {
+      const hit = /query=up(\{job="(cnpg|platform-api)"\})? <=/.test(decodeURIComponent(String(url)));
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'success',
+          data: { resultType: 'vector', result: hit ? [{ metric: { __name__: 'up', ...labels }, value: [1, '0'] }] : [] },
+        }),
+      } as unknown as Response;
+    }) as never,
+  });
+  const nodeDDown = vi.fn(async () => new Map([['node-d', { until: at(200), reason: 'node-down' as const }]]));
+  const UP_RULES = ['cnpg-down', 'scrape-target-down'];
+  const fired = () => notifyFiringSpy.mock.calls.map((c) => c[1].ruleId).filter((id) => UP_RULES.includes(id));
+
+  it('★ holds both alerts for the database replica on the down server', async () => {
+    const db = dbStub();
+    const vm = target({ job: 'cnpg', instance: '10.42.248.253:9187', pod: 'system-db-3', node: 'node-d' });
+    for (const m of [0, 5, 6, 11, 30, 120]) await evaluateOnce(db as never, logger, vm, at(m), { joinGrace: nodeDDown });
+    expect(fired()).toEqual([]);
+  });
+
+  it('holds a platform-api target by its pod_node label', async () => {
+    const db = dbStub();
+    const vm = target({ job: 'platform-api', instance: '10.42.248.9:9090', pod: 'platform-api-x', pod_node: 'node-d' });
+    for (const m of [0, 6, 11, 30]) await evaluateOnce(db as never, logger, vm, at(m), { joinGrace: nodeDDown });
+    expect(fired()).toEqual([]);
+  });
+
+  it('still pages for a replica on a server that is up', async () => {
+    const db = dbStub();
+    const vm = target({ job: 'cnpg', instance: '10.42.94.16:9187', pod: 'system-db-2', node: 'node-b' });
+    for (const m of [0, 5, 6, 11]) await evaluateOnce(db as never, logger, vm, at(m), { joinGrace: nodeDDown });
+    expect(fired()).toEqual(['cnpg-down', 'scrape-target-down']);
+  });
+});
+
 describe('monitoring evaluator — nodes that are still joining', () => {
   // Operator requirement: a bootstrapping node must not page. node-health
   // already honours the 30-minute join grace; the SLO rules keyed by node

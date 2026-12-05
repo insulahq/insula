@@ -277,16 +277,18 @@ async function applyRuleState(
 
 /**
  * The hold verdict for a series, keyed by its `node` label — present on every
- * node-scoped rule (`by (node)`) and on the raw `up` series of the per-node
- * scrape jobs (kubelet, Traefik, Longhorn). That label is what keeps a down
- * node's scrape targets from announcing the outage a second time.
+ * node-scoped rule (`by (node)`) and on the raw `up` series of every scrape
+ * job (scrape-config.yaml names each pod's node). That label is what keeps a
+ * down node's scrape targets, and the database replica on it, from announcing
+ * the outage a second time. platform-api's targets say `pod_node`: its own
+ * series already use `node` for something else.
  */
 async function joiningNodeOf(
   rule: Pick<SloRule, 'reportsEvents'>,
   labels: Record<string, string>,
   loader: JoinGraceLoader | undefined,
 ): Promise<TransitionInput['joining']> {
-  const node = labels.node;
+  const node = labels.node ?? labels.pod_node;
   if (!node || !loader) return null;
   const verdict = (await loader()).get(node);
   if (!verdict) return null;
