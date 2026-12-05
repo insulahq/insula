@@ -8,7 +8,7 @@
  * one replica wins.
  */
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNull, lte, notInArray, sql } from 'drizzle-orm';
 import type { Database } from '../../db/index.js';
 import { tenantPlacementState, tenantStorageFailovers } from '../../db/schema.js';
 import type { PlacementStatus, StorageFailoverObservation, TenantPlacementObservation } from './compute.js';
@@ -172,6 +172,27 @@ export async function recordStorageFailovers(
     target: [tenantStorageFailovers.volumeName, tenantStorageFailovers.remountRequestedAt],
   }).returning();
   return rows.map(toStoredFailover);
+}
+
+/**
+ * Salvages of these volumes recorded at or after `since`, except the rows in
+ * `excludeIds` (this tick's own). For failover-notice.ts's repeat check.
+ */
+export async function listEarlierSalvages(
+  db: Database,
+  volumeNames: readonly string[],
+  since: Date,
+  excludeIds: readonly string[],
+): Promise<Array<{ volumeName: string; remountRequestedAt: Date }>> {
+  if (volumeNames.length === 0) return [];
+  return db.select({
+    volumeName: tenantStorageFailovers.volumeName,
+    remountRequestedAt: tenantStorageFailovers.remountRequestedAt,
+  }).from(tenantStorageFailovers).where(and(
+    inArray(tenantStorageFailovers.volumeName, [...volumeNames]),
+    gte(tenantStorageFailovers.remountRequestedAt, since),
+    excludeIds.length > 0 ? notInArray(tenantStorageFailovers.id, [...excludeIds]) : undefined,
+  ));
 }
 
 export async function listStorageFailovers(db: Database, tenantId: string, limit = 10): Promise<StoredFailover[]> {

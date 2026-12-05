@@ -25,6 +25,11 @@ export interface NodeFact {
   readonly role: string | null;
   /** Ready condition's lastTransitionTime — when it went NotReady. */
   readonly notReadySince: string | null;
+  /**
+   * Ready condition's lastTransitionTime while Ready — when it came back.
+   * Absent where the facts were not read live (tests, older callers).
+   */
+  readonly readySince?: string | null;
   /** `insula.host/ingress-mode`; absent label means 'all'. */
   readonly ingressMode: string | null;
   /** Public addresses, one per family — what DNS still points at. */

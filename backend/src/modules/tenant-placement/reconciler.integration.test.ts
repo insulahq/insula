@@ -152,6 +152,41 @@ describe.skipIf(!url)('placement reconciler tick (real Postgres)', () => {
     expect(rows[0].n).toBe(2);
   });
 
+  // Production, a server outage: the salvages that follow a server going down
+  // or coming back were announced on top of the outage's own notices — the
+  // same four volumes twice, a minute apart.
+  const nodeFact = (name: string, ready: boolean, readySince: string | null = null) => ({
+    name, ready, readySince, role: null, notReadySince: ready ? null : '2026-10-02T05:00:00Z',
+    ingressMode: 'all', ingressAddresses: [],
+  });
+
+  it('★ records but does not announce a salvage while its server is down', async () => {
+    const r = await tick('2026-10-02T05:10:30Z', incidentFacts({ nodes: [nodeFact('node-a', false), nodeFact('node-b', true, '2026-09-01T00:00:00Z')] }));
+    expect(r.newFailovers).toBe(2);
+    expect(r.failoversNotified).toBe(0);
+    expect(notify.failover).not.toHaveBeenCalled();
+  });
+
+  it('★ does not announce a salvage on a server back for less than ten minutes', async () => {
+    const facts = incidentFacts({ nodes: [nodeFact('node-a', true, '2026-10-02T05:08:00Z'), nodeFact('node-b', true, '2026-09-01T00:00:00Z')] });
+    await tick('2026-10-02T05:10:30Z', facts);
+    expect(notify.failover).not.toHaveBeenCalled();
+  });
+
+  it('★ announces the same volume salvaged twice a minute apart only once', async () => {
+    const settled = [nodeFact('node-a', true, '2026-09-01T00:00:00Z'), nodeFact('node-b', true, '2026-09-01T00:00:00Z')];
+    await tick('2026-10-02T05:10:30Z', incidentFacts({ nodes: settled }));
+    expect(notify.failover).toHaveBeenCalledTimes(1);
+    const again = incidentFacts({
+      nodes: settled,
+      volumes: [vol('tenant-acme', 'node-b', '2026-10-02T05:10:41Z'), vol('tenant-bright', 'node-b', '2026-10-02T05:10:41Z'), vol('tenant-cedar', 'node-a')],
+    });
+    const r = await tick('2026-10-02T05:11:30Z', again);
+    expect(r.newFailovers).toBe(2);
+    expect(r.failoversNotified).toBe(0);
+    expect(notify.failover).toHaveBeenCalledTimes(1);
+  });
+
   it('marks the moved tenants misplaced and notifies once, only after ten minutes', async () => {
     await tick('2026-10-02T05:10:30Z');
     const { rows } = await pool.query("SELECT tenant_id, status, actual_nodes FROM tenant_placement_state ORDER BY tenant_id");

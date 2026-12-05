@@ -353,6 +353,7 @@ export async function collectFacts(
     ingressMode: n.metadata?.labels?.[INGRESS_MODE_LABEL] ?? 'all',
     ingressAddresses: publicAddresses(n),
     notReadySince: nodeIsReady(n) ? null : readyTransition(n),
+    readySince: nodeIsReady(n) ? readyTransition(n) : null,
   }));
 
   const tenantNamespaces = new Set(
