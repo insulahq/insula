@@ -6,7 +6,7 @@ import { ApiError } from '../../shared/errors.js';
 
 import { getTenantById } from '../tenants/service.js';
 import { assertTenantActive } from '../tenants/guards.js';
-import { getActiveServersForDomain, getProviderForServer, getDefaultGroup, getPrimaryServersForGroup, getActiveServers, getProviderGroupById } from '../dns-servers/service.js';
+import { getActiveServersForDomain, getActiveServersForDomainGroup, getProviderForServer, getDefaultGroup, getPrimaryServersForGroup, getActiveServers, getProviderGroupById } from '../dns-servers/service.js';
 import { canManageDnsZone } from '../dns-servers/authority.js';
 import { getReservedPlatformHostnames } from '../system-tenant/reserved-subdomains.js';
 import { reconcileIngress } from './k8s-ingress.js';
@@ -289,8 +289,55 @@ export async function createDomain(
   }
 
   // Validate group exists if provided
-  if (dnsGroupId) {
-    await getProviderGroupById(db, dnsGroupId);
+  const group = dnsGroupId ? await getProviderGroupById(db, dnsGroupId) : null;
+
+  // Whether the platform will run this domain's zone, and with which apex NS
+  // set, is decided before the row is written: a refusal below used to leave
+  // the domain behind, so the retry it asked for failed as a duplicate.
+  const activeServers = await getActiveServersForDomainGroup(db, dnsGroupId).catch(() => []);
+  // Apex NS set for the new zone, from the domain's provider group.
+  // Deduped: PowerDNS rejects an RRset containing the same record twice with
+  // a 422, which silently took out zone provisioning for any group that had
+  // a hostname entered twice.
+  const groupNsHostnames = group
+    ? Array.from(new Set((group.nsHostnames ?? []).map((ns) => ns.trim()).filter(Boolean)))
+    : [];
+  const isSecondary = input.dns_mode === 'secondary' && Boolean(input.master_ip);
+  const platformOwnsZone = canManageDnsZone({
+    dnsMode: input.dns_mode,
+    activeServers: activeServers.map((s) => ({
+      id: s.id,
+      providerType: s.providerType,
+      enabled: s.enabled,
+      role: s.role,
+    })),
+  });
+
+  if (platformOwnsZone && groupNsHostnames.length === 0) {
+    // Refuse rather than mint a lame delegation. A primary zone whose NS
+    // records point at names that don't exist resolves for nobody, and the
+    // old code produced exactly that silently.
+    throw new ApiError(
+      'DNS_GROUP_MISSING_NAMESERVERS',
+      `Cannot provision a primary DNS zone for '${input.domain_name}': its DNS provider group has no nameserver hostnames configured.`,
+      400,
+      {
+        domain: input.domain_name,
+        dnsGroupId,
+        operatorError: {
+          code: 'DNS_GROUP_MISSING_NAMESERVERS',
+          title: 'DNS provider group has no nameservers',
+          detail:
+            `A primary zone needs an apex NS record set. The provider group assigned to '${input.domain_name}' ` +
+            `has an empty ns_hostnames list, so the zone would be created pointing at nameservers that do not exist.`,
+          remediation: [
+            'Open Settings → DNS → Provider Groups and set the nameserver hostnames (e.g. ns1./ns2. of your DNS servers).',
+            'Then create the domain again.',
+          ],
+          retryable: true,
+        },
+      },
+    );
   }
 
   const id = crypto.randomUUID();
@@ -345,55 +392,6 @@ export async function createDomain(
   // gates record CRUD on — which is why records were correctly skipped in
   // cname mode while the zone was created anyway. Now both agree.
   const encryptionKey = process.env.PLATFORM_ENCRYPTION_KEY ?? '0'.repeat(64) /* Dev-only fallback — production requires PLATFORM_ENCRYPTION_KEY env var */;
-  const activeServers = await getActiveServersForDomain(db, id).catch(() => []);
-
-  // Apex NS set for the new zone, from the domain's provider group.
-  // Deduped: PowerDNS rejects an RRset containing the same record twice with
-  // a 422, which silently took out zone provisioning for any group that had
-  // a hostname entered twice.
-  let groupNsHostnames: string[] = [];
-  if (dnsGroupId) {
-    const group = await getProviderGroupById(db, dnsGroupId);
-    groupNsHostnames = Array.from(new Set((group.nsHostnames ?? []).map((ns) => ns.trim()).filter(Boolean)));
-  }
-
-  const isSecondary = input.dns_mode === 'secondary' && Boolean(input.master_ip);
-  const platformOwnsZone = canManageDnsZone({
-    dnsMode: input.dns_mode,
-    activeServers: activeServers.map((s) => ({
-      id: s.id,
-      providerType: s.providerType,
-      enabled: s.enabled,
-      role: s.role,
-    })),
-  });
-
-  if (platformOwnsZone && groupNsHostnames.length === 0) {
-    // Refuse rather than mint a lame delegation. A primary zone whose NS
-    // records point at names that don't exist resolves for nobody, and the
-    // old code produced exactly that silently.
-    throw new ApiError(
-      'DNS_GROUP_MISSING_NAMESERVERS',
-      `Cannot provision a primary DNS zone for '${input.domain_name}': its DNS provider group has no nameserver hostnames configured.`,
-      400,
-      {
-        domain: input.domain_name,
-        dnsGroupId,
-        operatorError: {
-          code: 'DNS_GROUP_MISSING_NAMESERVERS',
-          title: 'DNS provider group has no nameservers',
-          detail:
-            `A primary zone needs an apex NS record set. The provider group assigned to '${input.domain_name}' ` +
-            `has an empty ns_hostnames list, so the zone would be created pointing at nameservers that do not exist.`,
-          remediation: [
-            'Open Settings → DNS → Provider Groups and set the nameserver hostnames (e.g. ns1./ns2. of your DNS servers).',
-            'Then create the domain again.',
-          ],
-          retryable: true,
-        },
-      },
-    );
-  }
 
   if (isSecondary || platformOwnsZone) {
     for (const server of activeServers) {

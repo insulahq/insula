@@ -1,11 +1,16 @@
 import type { FastifyInstance } from 'fastify';
 import { authenticate, requireRole, requireTenantAccess } from '../../middleware/auth.js';
+import { addAuditChanges } from '../../middleware/audit.js';
+import { bodyField } from '../../shared/api-scope.js';
 import { updateSubscriptionSchema } from './schema.js';
 import * as service from './service.js';
 import { suspendExpiredTenants } from './expiry-checker.js';
 import { success } from '../../shared/response.js';
-import { ApiError } from '../../shared/errors.js';
+import { ApiError, insufficientPermissions } from '../../shared/errors.js';
 import { runExclusiveOrBusy } from '../../shared/exclusive-run.js';
+
+/** What PATCH /tenants/:id allows: the lifecycle and a destructive shrink. */
+const LIFECYCLE_ROLES: readonly string[] = ['super_admin', 'admin'];
 
 export async function subscriptionRoutes(app: FastifyInstance): Promise<void> {
   // Round-4 Phase C: the previous incarnation applied
@@ -38,7 +43,12 @@ export async function subscriptionRoutes(app: FastifyInstance): Promise<void> {
   // PATCH /api/v1/tenants/:id/subscription — admin + billing only.
   app.patch('/tenants/:id/subscription', {
     onRequest: [requireRole('super_admin', 'admin', 'billing')],
-    config: { apiBody: updateSubscriptionSchema },
+    // As PATCH /tenants/:id: archiving removes the tenant's workloads and
+    // volumes (delete); every other change is write.
+    config: {
+      apiScope: (request) => (bodyField(request, 'status') === 'archived' ? 'delete' : 'write'),
+      apiBody: updateSubscriptionSchema,
+    },
   }, async (request) => {
     const { id } = request.params as { id: string };
     const parsed = updateSubscriptionSchema.safeParse(request.body);
@@ -51,7 +61,18 @@ export async function subscriptionRoutes(app: FastifyInstance): Promise<void> {
         { field: firstError.path.join('.') },
       );
     }
-    const updated = await service.updateSubscription(app.db, id, parsed.data);
+    // A status change runs the tenant lifecycle (suspend, archive, restore)
+    // and a confirmed shrink rebuilds the volume; PATCH /tenants/:id keeps both
+    // to the admin roles. Billing keeps plan and renewal date, and a plan with
+    // less storage is refused to it with the shrink's 409.
+    const lifecycle = parsed.data.status !== undefined || parsed.data.confirm_destructive_shrink === true;
+    if (lifecycle && !LIFECYCLE_ROLES.includes(request.user.role)) {
+      throw insufficientPermissions(LIFECYCLE_ROLES.join(', '));
+    }
+    if (parsed.data.notes !== undefined) addAuditChanges(request, { notes: parsed.data.notes });
+    const updated = await service.updateSubscription(app.db, id, parsed.data, {
+      triggeredByUserId: request.user.sub ?? null,
+    });
     return success(updated);
   });
 

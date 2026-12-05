@@ -157,9 +157,12 @@ Each tenant's subscription lives in the **Subscription** card on the
 - **Set or clear the expiry date** — a simple date field. Leave it blank
   for "no expiry" (e.g. an internal or perpetual account).
 
-Changing the plan here is the subscription-level equivalent of changing
-limits; if you only want to bend one limit for one tenant, use the
-[per-tenant overrides](tenants.md) on the tenant's **Plan & limits** section instead.
+Changing the plan here applies the new plan's limits right away, as
+**Switch to …** under **Plan & limits** does. A plan with less storage
+than the tenant's volume is refused here; move the tenant with **Switch to …**,
+which asks you to confirm the shrink. If you only want to bend one limit for
+one tenant, use the [per-tenant overrides](tenants.md) on the tenant's
+**Plan & limits** section instead.
 
 **Email the tenant about this change** is ticked by default — changing
 someone's plan or renewal date is normally something they should hear about.

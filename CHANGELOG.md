@@ -18,8 +18,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   carry each route's limits and side effects, taken from the code:
   - **Tenants:** `create_tenant` registers the tenant without provisioning it, and its answer holds
     the only copy of the admin's password. `delete_tenant` is done when the call answers, and only
-    the off-site backup bundles survive it. `update_tenant_subscription` changes stored values only;
-    an expiry in the past suspends the tenant within the hour.
+    the off-site backup bundles survive it. An expiry set with `update_tenant_subscription` that is
+    already past suspends the tenant within the hour.
   - **Files:** the 10 MB read and write cap; a write replaces a file without keeping it; the recycle
     bin's retention.
   - **Other tools:** a restart takes the application down until its new pods are ready; a cron
@@ -27,10 +27,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   - **Limits of the agent path itself:** a file read or a listing that answers more than 200,000
     characters comes back cut, and `get_traffic` keeps only 30 days for the views its rollups do
     not cover. With the platform's WAF in front of the MCP endpoint (the default), a tool call over
-    128 KiB is refused at the edge with a bare 400, and one whose arguments look like HTML with
-    script, PHP or SQL with a bare 403. Measured on a lab cluster, this means an agent cannot write
-    a website's HTML or PHP files through MCP. The panel's own file-write route has a WAF content
-    exclusion; the MCP endpoint has none.
+    12.5 MiB is refused at the edge, and so can be one whose arguments, other than a file's
+    content, look like HTML with script, PHP, SQL or shell commands.
 
   Where a number is a shared constant (trash retention, cron timeouts, traffic limits, the
   200,000-character cut), the description reads it from that constant.
@@ -85,6 +83,39 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **A plan change from the Limits tab, the Subscription card or a bulk change now applies the new
+  plan's limits.** These go through `PATCH /tenants/:id/subscription`, which wrote the plan id
+  into the tenant row and nothing else: the quota caught up only at the next API restart, and a
+  plan with more storage never grew the volume. They now take the same path as editing the tenant:
+  the quota is re-applied and the tenant re-provisioned in the background, a larger volume is
+  grown (with its progress shown), and a plan with less storage asks to confirm the destructive
+  shrink first. A `status` sent to the same endpoint was also only written to the row, so a
+  "suspended" tenant kept serving; it now runs the tenant lifecycle. Only the admin roles may send
+  a status or confirm a shrink, as on `PATCH /tenants/:id`; billing keeps plan and renewal date. The endpoint's `notes` memo, accepted and dropped
+  until now, is kept with the change in the audit log.
+- **Editing a tenant through the API stores the contact name, phone, billing address and time
+  zone.** `PATCH /tenants/:id` accepted all four and answered 200 without saving them. An unknown
+  time zone is refused (400); a new one reaches the tenant's applications as `TZ` on their next
+  deploy.
+- **Creating a tenant with an unknown plan or region answers 400 instead of 500.**
+- **Traffic graphs say when the metrics store is down.** The traffic series and subject lists
+  answered 500 when VictoriaMetrics did not answer; they now answer 503
+  `TRAFFIC_METRICS_UNAVAILABLE`, and only operators see the reason and where to look.
+- **A domain refused for a DNS group without nameservers is no longer created anyway.** The
+  refusal (400 `DNS_GROUP_MISSING_NAMESERVERS`) came after the domain row was written, so adding
+  it again after fixing the group failed as a duplicate.
+- **The audit log's tenant filter finds changes to the tenant itself.** A row's tenant was read
+  from the second path segment, so `PATCH /tenants/:id` carried none, and every
+  `/admin/tenants/:id/…` operation (provision, archive, storage resize) carried "tenants" as its
+  tenant and the tenant id as its type. Rows written before this release keep their old values.
+- **The file editor saves files over 128 KiB, and AI agents can write website files.** The WAF
+  refused any JSON body over 128 KiB with a bare 400, which capped the file editor's save at
+  128 KiB while the file manager takes 10 MB. An agent's file write through MCP was refused for
+  the same size, and with a bare 403 when its content looked like HTML with a script, PHP or SQL,
+  because the editor's content exclusion never covered the MCP endpoint. Exclusion `9000104` now
+  also lets an oversized save through, and the new `9000122` does the same for a file's content
+  in an MCP tool call, on the panel hosts only. Such an oversized body is not inspected
+  argument by argument; the URL, headers and size cap still apply (ADR-060).
 - **File manager: a write over 10 MB no longer crashes it.** The sidecar answered every JSON
   request through a router that did not wait for the handler. A body over its 10 MB cap was
   refused before the handler's own error handling, which was an unhandled rejection, and Node

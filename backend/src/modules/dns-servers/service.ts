@@ -291,8 +291,14 @@ export async function getPrimaryServersForGroup(db: Database, groupId: string) {
 export async function getActiveServersForDomain(db: Database, domainId: string) {
   const [domain] = await db.select().from(domains).where(eq(domains.id, domainId));
   if (!domain) return [];
+  return getActiveServersForDomainGroup(db, domain.dnsGroupId);
+}
 
-  const groupId = domain.dnsGroupId;
+/**
+ * The servers a domain in this group is served from (null: the default
+ * group). Lets a caller decide before the domain row exists.
+ */
+export async function getActiveServersForDomainGroup(db: Database, groupId: string | null) {
   if (groupId) {
     return getPrimaryServersForGroup(db, groupId);
   }

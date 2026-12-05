@@ -268,7 +268,10 @@ export default function LimitsTab({ tenant, tenantId }: { readonly tenant: Tenan
         </Card>
       ))}
 
-      <PlanCompare tenant={tenant} tenantId={tenantId} plans={plans} current={plan} usage={inUse} currency={currency} />
+      <PlanCompare
+        tenant={tenant} tenantId={tenantId} plans={plans} current={plan} usage={inUse} currency={currency}
+        onStorageOperation={(id, destructive) => { setOpDestructive(destructive); setOpId(id); }}
+      />
 
       {editing && (
         <div className="fixed inset-x-0 bottom-0 z-40 border-t border-gray-200 bg-white/95 shadow-[0_-6px_24px_rgba(0,0,0,0.08)] backdrop-blur dark:border-gray-700 dark:bg-gray-800/95" data-testid="limits-change-bar">
@@ -504,17 +507,43 @@ function LimitStatus({ row, tenantId, cpuTiered, cpuPending, live }: {
   return <span className="text-gray-400">—</span>;
 }
 
-function PlanCompare({ tenant, tenantId, plans, current, usage, currency }: {
+export function PlanCompare({ tenant, tenantId, plans, current, usage, currency, onStorageOperation }: {
   readonly tenant: Tenant;
   readonly tenantId: string;
   readonly plans: readonly Plan[];
   readonly current: Plan | undefined;
   readonly usage: Partial<Record<LimitId, number>>;
   readonly currency: string;
+  /** A storage resize the switch started, for the progress modal. */
+  readonly onStorageOperation: (operationId: string, destructive: boolean) => void;
 }) {
   const updateSub = useUpdateSubscription(tenantId);
   const [switching, setSwitching] = useState<Plan | null>(null);
   const [notify, setNotify] = useState(true);
+  // Set when the API refused the switch because it shrinks the volume.
+  const [shrink, setShrink] = useState<{ readonly currentGi: number; readonly targetGi: number } | null>(null);
+  const openSwitch = (p: Plan) => { setSwitching(p); setNotify(true); setShrink(null); updateSub.reset(); };
+  const moveTo = async (target: Plan) => {
+    const confirmed = shrink !== null;
+    try {
+      const res = await updateSub.mutateAsync({
+        plan_id: target.id,
+        notify_tenant: notify,
+        ...(confirmed ? { confirm_destructive_shrink: true } : {}),
+      });
+      const op = res.data.storage_operation_id;
+      setSwitching(null);
+      setShrink(null);
+      if (op) onStorageOperation(op, confirmed);
+    } catch (err) {
+      const apiErr = err as { code?: string; details?: { currentGi?: number; targetGi?: number } };
+      if (!confirmed && apiErr?.code === 'STORAGE_RESIZE_REQUIRED' && apiErr.details?.targetGi != null) {
+        updateSub.reset();
+        setShrink({ currentGi: apiErr.details.currentGi ?? 0, targetGi: apiErr.details.targetGi });
+      }
+      // Anything else is shown in the dialog.
+    }
+  };
   const shown = plans.filter((p) => p.status === 'active' || p.id === current?.id);
   if (shown.length === 0) return null;
   const rows: ReadonlyArray<{ readonly label: string; readonly id?: LimitId; readonly override: unknown; readonly value: (p: Plan) => string; readonly num?: (p: Plan) => number }> = [
@@ -574,7 +603,7 @@ function PlanCompare({ tenant, tenantId, plans, current, usage, currency }: {
               <td key={p.id} className={clsx('px-5 py-3', p.id === current?.id && 'bg-brand-50 dark:bg-brand-950')}>
                 {p.id === current?.id
                   ? <span className="text-xs text-gray-500 dark:text-gray-400">Current plan</span>
-                  : <button type="button" onClick={() => { setSwitching(p); setNotify(true); updateSub.reset(); }} className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700" data-testid={`switch-plan-${p.code}`}>Switch to {p.name}…</button>}
+                  : <button type="button" onClick={() => openSwitch(p)} className="rounded-lg border border-gray-200 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700" data-testid={`switch-plan-${p.code}`}>Switch to {p.name}…</button>}
               </td>
             ))}
           </tr>
@@ -589,6 +618,12 @@ function PlanCompare({ tenant, tenantId, plans, current, usage, currency }: {
             </div>
             <div className="space-y-3 p-5 text-sm text-gray-700 dark:text-gray-300">
               <p>Limits that follow the plan change with it. Its {rows.filter((r) => r.override != null).length} custom limits stay as they are.</p>
+              {shrink && (
+                <div className="rounded-lg border border-red-200 bg-red-50 p-3 text-red-800 dark:border-red-700/40 dark:bg-red-900/20 dark:text-red-200" data-testid="switch-plan-shrink">
+                  <p className="flex items-center gap-1.5 font-medium"><AlertCircle size={16} aria-hidden="true" /> This shrinks storage from {shrink.currentGi} GiB to {shrink.targetGi} GiB.</p>
+                  <p className="mt-1">The platform takes a snapshot, drops the volume, recreates it at the smaller size, and restores from the snapshot. <strong>Downtime: a few minutes per GiB.</strong></p>
+                </div>
+              )}
               <label className="flex items-start gap-2.5">
                 <input type="checkbox" checked={notify} onChange={(e) => setNotify(e.target.checked)} className="mt-0.5 h-4 w-4 rounded border-gray-300 dark:border-gray-600" />
                 <span>Email the tenant about this change</span>
@@ -599,18 +634,16 @@ function PlanCompare({ tenant, tenantId, plans, current, usage, currency }: {
               <button type="button" onClick={() => setSwitching(null)} disabled={updateSub.isPending} className="rounded-lg border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 disabled:opacity-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">Cancel</button>
               <button
                 type="button"
-                onClick={async () => {
-                  try {
-                    await updateSub.mutateAsync({ plan_id: switching.id, notify_tenant: notify });
-                    setSwitching(null);
-                  } catch { /* shown above */ }
-                }}
+                onClick={() => { void moveTo(switching); }}
                 disabled={updateSub.isPending}
-                className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-1.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50"
+                className={clsx(
+                  'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium text-white disabled:opacity-50',
+                  shrink ? 'bg-red-600 hover:bg-red-700' : 'bg-brand-500 hover:bg-brand-600',
+                )}
                 data-testid="switch-plan-confirm"
               >
                 {updateSub.isPending && <Loader2 size={14} className="animate-spin" aria-hidden="true" />}
-                Move to {switching.name}
+                {shrink ? `Shrink storage and move to ${switching.name}` : `Move to ${switching.name}`}
               </button>
             </div>
           </div>

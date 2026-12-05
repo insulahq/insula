@@ -35,6 +35,7 @@ import {
   belongsToNested, fetchTrafficFrame, fetchTrafficSubjects, nestedNamespaces,
 } from './service.js';
 import { isValidNamespace, UnsupportedTrafficQuery } from './promql.js';
+import { VmUnavailableError } from '../monitoring/vm-client.js';
 import { createLiveRouteSource, k8sIngressRouteLister } from './live-ingress-routes.js';
 
 /** Zod issues → one operator-readable 400, rather than a wall of JSON. */
@@ -60,13 +61,28 @@ async function namespaceOfTenant(app: FastifyInstance, tenantId: string): Promis
   return row.ns;
 }
 
-/** `UnsupportedTrafficQuery` is a 400 about the question, not a 500. */
-async function guard<T>(fn: () => Promise<T>): Promise<T> {
+/**
+ * `UnsupportedTrafficQuery` is a 400 about the question, not a 500. A metrics
+ * store that does not answer is a 503: nothing is wrong with the request, and
+ * a retry later can succeed. Only staff are told where to look.
+ */
+async function guard<T>(fn: () => Promise<T>, audience: 'admin' | 'tenant'): Promise<T> {
   try {
     return await fn();
   } catch (err) {
     if (err instanceof UnsupportedTrafficQuery) {
       throw new ApiError('TRAFFIC_QUERY_UNSUPPORTED', err.message, 400);
+    }
+    if (err instanceof VmUnavailableError) {
+      throw new ApiError(
+        'TRAFFIC_METRICS_UNAVAILABLE',
+        'Traffic history is unavailable right now: the metrics store did not answer.',
+        503,
+        audience === 'admin' ? { reason: err.message } : undefined,
+        audience === 'admin'
+          ? 'Check vmsingle in the monitoring namespace, then retry.'
+          : 'Try again in a few minutes.',
+      );
     }
     throw err;
   }
@@ -93,7 +109,7 @@ export async function trafficRoutes(app: FastifyInstance): Promise<void> {
     return success(await guard(() => fetchTrafficFrame({
       from: new Date(q.from), to: new Date(q.to), scope: q.scope, subject, pod: q.pod,
       metric: q.metric, direction: q.direction, backups: q.backups,
-    }, { db: app.db, liveRoutes, log: request.log })));
+    }, { db: app.db, liveRoutes, log: request.log }), 'admin'));
   });
 
   app.get('/admin/monitoring/traffic/subjects', {
@@ -107,7 +123,7 @@ export async function trafficRoutes(app: FastifyInstance): Promise<void> {
       : q.subject;
     const subjects = await guard(() => fetchTrafficSubjects({
       from: new Date(q.from), to: new Date(q.to), scope: q.scope, subject, metric: q.metric,
-    }, { db: app.db, liveRoutes, log: request.log }));
+    }, { db: app.db, liveRoutes, log: request.log }), 'admin');
     return success({ subjects });
   });
 
@@ -139,7 +155,7 @@ export async function trafficRoutes(app: FastifyInstance): Promise<void> {
       // A platform-scheduled backup is excluded from this tenant's bill, so it
       // is not drawn on their graph either: the two must agree.
       backups: 'included',
-    }, { db: app.db, liveRoutes, log: request.log })));
+    }, { db: app.db, liveRoutes, log: request.log }), 'tenant'));
   });
 
   app.get('/tenants/:id/traffic/subjects', {
@@ -162,7 +178,7 @@ export async function trafficRoutes(app: FastifyInstance): Promise<void> {
       subject: scope === 'route' ? undefined : namespace,
       restrictToNamespace: namespace,
       metric: q.metric,
-    }, { db: app.db, liveRoutes, log: request.log }));
+    }, { db: app.db, liveRoutes, log: request.log }), 'tenant');
     return success({ subjects });
   });
 }

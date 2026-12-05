@@ -6,8 +6,16 @@ import { tenantStatusEnum } from './shared.js';
 export const updateSubscriptionSchema = z.object({
   plan_id: z.string().uuid().optional(),
   subscription_expires_at: z.string().datetime().optional(),
+  /** Runs the tenant lifecycle, as PATCH /tenants/:id does; needs the admin role. */
   status: tenantStatusEnum.optional(),
+  /** A memo about this change, kept with it in the audit log. */
   notes: z.string().max(1000).optional(),
+  /**
+   * A plan with less storage shrinks the tenant's volume (snapshot, recreate,
+   * restore). Refused with STORAGE_RESIZE_REQUIRED unless this is true, as on
+   * PATCH /tenants/:id.
+   */
+  confirm_destructive_shrink: z.boolean().optional(),
   /**
    * Whether the tenant is told about this change. Defaults to TRUE — an
    * operator changing someone's plan or renewal date should normally say so.
@@ -55,6 +63,12 @@ export const subscriptionResponseSchema = z.object({
   // system customDeploymentsEnabled AND (tenant override ?? plan default).
   // The tenant panel reads this to show/hide the Custom Containers tab.
   allowCustomContainers: z.boolean().default(false),
+  /**
+   * The storage operation the PATCH started, on its answer only: a plan
+   * change's grow or confirmed shrink, or a status change's archive, restore,
+   * suspend or resume. Poll it like PATCH /tenants/:id's operation ids.
+   */
+  storage_operation_id: z.string().nullable().optional(),
 });
 
 // ─── Types ───────────────────────────────────────────────────────────────────

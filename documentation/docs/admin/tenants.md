@@ -550,7 +550,11 @@ plan** switches them all at once.
 
 **Compare plans for this tenant** at the bottom sets the plans side by side
 against the tenant's current use, flags where a plan would not fit it, and
-moves the tenant with **Switch to …** — custom limits stay as they are.
+moves the tenant with **Switch to …** — custom limits stay as they are. The
+new plan's limits apply right away. A plan with more storage grows the volume
+and shows its progress; a plan with less storage asks you to confirm the
+shrink first, because shrinking takes a snapshot, recreates the volume at the
+smaller size and restores it, with downtime of a few minutes per GiB.
 
 **Turning email off for one tenant.** Set **Max Mailboxes** to `0`. The tenant
 keeps the mailboxes they already have, but no new one can be created and email

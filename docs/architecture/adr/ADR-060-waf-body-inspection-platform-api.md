@@ -318,3 +318,23 @@ change the verdict (the stub's 200 has gone out before the outbound score is
 added), but they were recorded as `critical` events for the user's own IP,
 which the auto-ban counts. Turning response-body access off removes no
 protection: no real response was ever inspected.
+
+## Amendment: files over 128 KiB, and files written by agents
+
+**The file editor's save over 128 KiB (`9000104`).** A JSON body over
+`SecRequestBodyNoFilesLimit` (128 KiB) is one the parser gives up on, and
+`200002` refused it with a bare 400. The editor's save is JSON, so it could not
+save a file over 128 KiB while the file manager takes 10 MB (measured on DEV:
+126 KiB saved, 140 KiB refused). `9000104` now also removes `200002` on that
+route, as `9000118` does for a JMAP call. Such a body is not parsed into ARGS,
+so its arguments go uninspected; the URI, headers and query string keep
+coverage, and the waf-body-limit middleware still caps the request.
+
+**Agents writing files (`9000122`).** An agent's tool call reaches
+`POST /api/v1/mcp` as JSON-RPC, one URI for every tool, so `9000104` never
+applied: writing HTML with a script, PHP or SQL was a bare 403, and a call over
+128 KiB a bare 400. Raw transport is not an option, since the MCP client owns
+the content type. `9000122` removes the CRS targets for the one argument name
+that carries a file's bytes (`json.params.arguments.body.content`: every tool
+takes its route's body as `body`) and `200002`, on that path of the panel
+hosts only. It is the per-field pattern of `9000104`, for the same operation.

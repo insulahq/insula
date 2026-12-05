@@ -37,12 +37,12 @@ export interface CoreTool {
 
 /**
  * What the platform's WAF (in front of the MCP endpoint by default) does to a
- * tool call: the JSON body is inspected like any request body, with the
- * 128 KiB no-files limit (SecRequestBodyNoFilesLimit, middlewares-waf.yaml).
- * The content exclusion the panel's own file-write route has does not cover
- * /api/v1/mcp. Measured on lab DEV.
+ * tool call: the JSON body is inspected like any request body, except a
+ * file's content (exclusion 9000122, modsecurity-crs/exclusion-rules-
+ * configmap.yaml), and the waf-body-limit middleware caps it. Measured on lab
+ * DEV.
  */
-export const EDGE_LIMITS = 'Through this endpoint, with the platform\'s WAF in front of it (the default), a tool call larger than 128 KiB is refused before it reaches the platform (a bare 400), and so is one whose arguments look like HTML with script, PHP or SQL (a bare 403).';
+export const EDGE_LIMITS = 'Through this endpoint, with the platform\'s WAF in front of it (the default), a tool call over 12.5 MiB is refused before it reaches the platform (413), and so can be one whose arguments, other than a file\'s content, look like HTML with script, PHP, SQL or shell commands (a bare 403).';
 
 /**
  * What a file tool says on both endpoints — the same route, so the same
@@ -51,7 +51,7 @@ export const EDGE_LIMITS = 'Through this endpoint, with the platform\'s WAF in f
 const FILE_CONTRACT = {
   list: `One directory, whole (not recursive, not paged): directories first, then by name, each with its type, size, modification time, permissions and owner. A listing longer than ${MAX_RESULT_TEXT} characters comes back cut (truncated: true).`,
   read: `Decoded as UTF-8, so a binary file comes back garbled: not for binary files. The file manager reads at most 10 MB (larger: 413), but an answer longer than ${MAX_RESULT_TEXT} characters comes back cut, as raw text (truncated: true), so a file near that size or larger cannot be read whole through this tool. Returns the content, size and modification time.`,
-  write: `UTF-8 text. Creates missing parent directories. An existing file is replaced and its old content is not kept, not even in the recycle bin. The file ends up owned by the web server user (www-data). ${EDGE_LIMITS} Write HTML, PHP and scripts through the panel's file manager or SFTP instead, and a file over 128 KiB through an upload (the file manager's Upload, or SFTP). Behind the edge the file manager takes up to 10 MB.`,
+  write: 'UTF-8 text, up to 10 MB. Creates missing parent directories. An existing file is replaced and its old content is not kept, not even in the recycle bin. The file ends up owned by the web server user (www-data).',
   mkdir: 'Missing parent directories are created too; a directory that already exists is not an error.',
   rename: 'A file already at the new path is replaced and not kept; renaming onto a directory that is not empty fails. The destination folder must already exist (404 "Destination folder not found"). Ownership and permissions are kept.',
   trash: `A directory moves whole. It can be restored until the recycle bin's retention runs out (${DEFAULT_TRASH_RETENTION_DAYS} days unless the platform admin changed it), and it still uses disk space until then.`,
@@ -95,7 +95,8 @@ export const CORE_TOOLS: readonly CoreTool[] = [
       + 'and the tenant is deleted for good when the archive retention runs out (90 days by default; never with archive_never_expires). '
       + 'active or suspended on an archived tenant restores it from the archive, in the background: it ends suspended, its admins are told, and its mailboxes need new passwords. '
       + 'A status change is refused (409) while a storage operation runs. '
-      + 'A plan, memory or storage change re-applies the quota and re-provisions in the background; shrinking storage needs confirm_destructive_shrink.',
+      + 'A plan, memory or storage change re-applies the quota and re-provisions in the background; shrinking storage needs confirm_destructive_shrink. '
+      + 'timezone (an IANA name) reaches the tenant\'s applications as TZ when each is next deployed.',
   },
   {
     name: 'suspend_tenant', operation: 'PATCH /tenants/:id', fixedBody: { status: 'suspended' },
@@ -115,7 +116,11 @@ export const CORE_TOOLS: readonly CoreTool[] = [
   },
   {
     name: 'update_tenant_subscription', operation: 'PATCH /tenants/:id/subscription',
-    description: 'Change a tenant\'s plan or subscription expiry. Only the stored values change: a plan change does not re-apply the quota or resize storage (update_tenant does), and a status set here suspends, resumes or archives nothing (use suspend_tenant, reactivate_tenant or update_tenant). An expiry in the past suspends the tenant within the hour. A plan change or a later expiry emails its admins unless body.notify_tenant is false. body.notes is not stored.',
+    description: 'Change a tenant\'s plan, subscription expiry or status, applied as update_tenant applies them: a plan change re-applies the quota and re-provisions in the background, '
+      + 'storage_operation_id names the storage operation it started. A plan with less storage needs body.confirm_destructive_shrink, '
+      + 'and a status change runs the lifecycle as update_tenant describes; both need the admin role, and archived the delete scope. '
+      + 'An expiry in the past suspends the tenant within the hour. A plan change or a later expiry emails its admins unless body.notify_tenant is false. '
+      + 'body.notes is kept with the change in the audit log.',
   },
   {
     name: 'list_plans', operation: 'GET /plans',
@@ -163,7 +168,7 @@ export const CORE_TOOLS: readonly CoreTool[] = [
   },
   {
     name: 'add_tenant_domain', operation: 'POST /tenants/:tenantId/domains',
-    description: 'Add a domain to a tenant. dns_mode primary: the platform hosts its DNS zone, created at the DNS servers right away; secondary: a read-only copy of a zone run elsewhere (needs master_ip); cname (default): the owner runs DNS and points it at the platform. The domain starts unverified: verification runs right after the call answers and again about once a day, and a certificate is requested once it passes. With deployment_id it is also routed to that application. The tenant must be provisioned and active. Refused (409) when the name already exists or is a platform hostname; acting as the tenant (asTenant), also when it lies inside or around another account\'s domain. primary needs the DNS group to have nameserver hostnames: without them it answers 400 but keeps the domain, so delete it before adding it again. Creating the zone on each DNS server is best-effort: a failure there is logged, not returned.',
+    description: 'Add a domain to a tenant. dns_mode primary: the platform hosts its DNS zone, created at the DNS servers right away; secondary: a read-only copy of a zone run elsewhere (needs master_ip); cname (default): the owner runs DNS and points it at the platform. The domain starts unverified: verification runs right after the call answers and again about once a day, and a certificate is requested once it passes. With deployment_id it is also routed to that application. The tenant must be provisioned and active. Refused (409) when the name already exists or is a platform hostname; acting as the tenant (asTenant), also when it lies inside or around another account\'s domain. primary needs the DNS group to have nameserver hostnames: without them it is refused (400 DNS_GROUP_MISSING_NAMESERVERS) and nothing is created. Creating the zone on each DNS server is best-effort: a failure there is logged, not returned.',
   },
   // ── platform ─────────────────────────────────────────────────────────────
   {
@@ -172,11 +177,11 @@ export const CORE_TOOLS: readonly CoreTool[] = [
   },
   {
     name: 'list_audit_logs', operation: 'GET /admin/audit-logs',
-    description: 'The audit log, newest first: every change (not reads) made through the API, by the panels and API tokens alike, failed attempts included, kept 180 days. changes names the API token or impersonating admin behind an entry; it is not a diff. tenant_id is taken from the request path and misses some tenant-level changes: search by path ("/tenants/<id>") for those.',
+    description: 'The audit log, newest first: every change (not reads) made through the API, by the panels and API tokens alike, failed attempts included, kept 180 days. changes names the API token or impersonating admin behind an entry; it is not a diff. tenant_id is set for requests under /tenants/<id> and /admin/tenants/<id>, not for creating a tenant; older entries may lack it, so search by path ("/tenants/<id>") to cover them.',
   },
   {
     name: 'get_traffic', operation: 'GET /admin/monitoring/traffic/series',
-    description: `Traffic over time for the cluster, a node, a tenant (subject = tenant id or namespace), a pod or a route, from the metrics store, which keeps ${TRAFFIC_FINE_RETENTION_DAYS} days. A range starting further back is drawn from daily rollups (monthly past a year); the views rollups do not keep (the backup-class view, a pod's other metrics, backup traffic shown apart outside the cluster view) are cut to the last ${TRAFFIC_FINE_RETENTION_DAYS} days instead (clamped: true). The server picks the step (at most ${TRAFFIC_MAX_POINTS} points per series) and folds all but the top ${TRAFFIC_TOP_N} subjects into "Other". At most ${TRAFFIC_MAX_RANGE_DAYS} days (about ${Math.round(TRAFFIC_MAX_RANGE_DAYS / 365)} years) per query. Fails (500) when the metrics store cannot be reached, except over rollups.`,
+    description: `Traffic over time for the cluster, a node, a tenant (subject = tenant id or namespace), a pod or a route, from the metrics store, which keeps ${TRAFFIC_FINE_RETENTION_DAYS} days. A range starting further back is drawn from daily rollups (monthly past a year); the views rollups do not keep (the backup-class view, a pod's other metrics, backup traffic shown apart outside the cluster view) are cut to the last ${TRAFFIC_FINE_RETENTION_DAYS} days instead (clamped: true). The server picks the step (at most ${TRAFFIC_MAX_POINTS} points per series) and folds all but the top ${TRAFFIC_TOP_N} subjects into "Other". At most ${TRAFFIC_MAX_RANGE_DAYS} days (about ${Math.round(TRAFFIC_MAX_RANGE_DAYS / 365)} years) per query. Answers 503 TRAFFIC_METRICS_UNAVAILABLE when the metrics store does not answer (retry later), except over rollups.`,
   },
 ];
 
