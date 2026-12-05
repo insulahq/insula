@@ -4849,6 +4849,12 @@ export const tenantWorkloadHealthEvents = pgTable('tenant_workload_health_events
   notifyCount: integer('notify_count').notNull().default(0),
   /** Set when the workload is available again, however it recovered. */
   clearedAt: timestamp('cleared_at', { withTimezone: true }),
+  /** The group key its down alert went out under (`node:<name>` | `tenant:<id>`); set once. */
+  announcedGroup: varchar('announced_group', { length: 300 }),
+  /** The outage start that alert reported. */
+  announcedSince: timestamp('announced_since', { withTimezone: true }),
+  /** When its "running again" was announced; NULL on a cleared, announced episode = still due. */
+  recoveryNotifiedAt: timestamp('recovery_notified_at', { withTimezone: true }),
 }, (table) => [
   primaryKey({ columns: [table.tenantId, table.workload] }),
   index('tenant_workload_health_open_idx').on(table.tenantId),

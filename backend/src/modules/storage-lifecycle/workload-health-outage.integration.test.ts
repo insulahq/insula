@@ -46,6 +46,8 @@ describe.skipIf(!url)('workload-health — a tenant whose pinned node is powered
   let db: Database;
   let sv1Ready = false;
   let available = 0;
+  /** Per-workload override of `available`. */
+  let availableOf: Record<string, number> = {};
   let eventMessage = '';
 
   const k8s = {
@@ -54,7 +56,7 @@ describe.skipIf(!url)('workload-health — a tenant whose pinned node is powered
         items: ['moodle', 'my-mariadb', 'website'].map((name) => ({
           metadata: { name, namespace: NS, annotations: {} },
           spec: { replicas: 1 },
-          status: { availableReplicas: available },
+          status: { availableReplicas: availableOf[name] ?? available },
         })),
       }),
     },
@@ -90,6 +92,7 @@ describe.skipIf(!url)('workload-health — a tenant whose pinned node is powered
     await pool.query(migration('0135_tenant_workload_health_episodes.sql'));
     await pool.query(migration('0141_tenant_placement.sql'));
     await pool.query(migration('0186_tenant_placement_spare_copies.sql'));
+    await pool.query(migration('0199_workload_recovery_notice.sql'));
     db = drizzle(pool, { schema }) as unknown as Database;
   });
 
@@ -102,6 +105,7 @@ describe.skipIf(!url)('workload-health — a tenant whose pinned node is powered
     sent.calls.length = 0;
     sv1Ready = false;
     available = 0;
+    availableOf = {};
     eventMessage = '';
     await pool.query('TRUNCATE tenant_workload_health_events, tenant_storage_failovers, tenants, storage_operations CASCADE');
     await pool.query(
@@ -157,8 +161,13 @@ describe.skipIf(!url)('workload-health — a tenant whose pinned node is powered
     expect(sent.calls[0].args[1]).toMatchObject({
       tenantName: 'Tenants pinned to s1',
       workloads: ['Example Tenant: moodle, my-mariadb, website'],
+      downMinutes: '9',
     });
     expect((await pool.query('SELECT storage_lifecycle_state FROM tenants')).rows[0].storage_lifecycle_state).toBe('idle');
+    // Announced once: the next tick has nothing to say.
+    sent.calls.length = 0;
+    await reconcileTenantWorkloadHealth(db, k8s);
+    expect(sent.calls).toEqual([]);
     expect((await pool.query('SELECT count(*)::int AS n FROM tenant_workload_health_events WHERE cleared_at IS NULL')).rows[0].n).toBe(0);
   });
 
@@ -177,6 +186,58 @@ describe.skipIf(!url)('workload-health — a tenant whose pinned node is powered
     // Off node_down (the cluster's own words decide the new cause, from
     // evidence that may still be cached), no heal claimed, a fresh clock.
     expect(rows.every((r) => r.reason !== 'node_down' && r.heal_attempts === 0 && r.fresh === true)).toBe(true);
+  });
+
+  // Production, a server outage two hours long: when the server came back its
+  // episodes changed reason and restarted their clock (above), so the recovery
+  // went out per tenant instead of per server, said "after 1-2 min", and the
+  // workloads that came back a tick apart got one notice each.
+  it('★ after the node returns: ONE recovery for the server group, the whole downtime, once all are back', async () => {
+    // Down, announced as the server's.
+    await reconcileTenantWorkloadHealth(db, k8s);
+    await pool.query(`UPDATE tenant_workload_health_events SET first_seen_at = now() - interval '120 minutes'`);
+    await reconcileTenantWorkloadHealth(db, k8s);
+    expect(sent.calls.map((c) => c.fn)).toEqual(['adminDown', 'tenantDown']);
+    sent.calls.length = 0;
+
+    // The server is back; the volumes re-attach (new reason, fresh clock).
+    sv1Ready = true;
+    eventMessage = 'AttachVolume.Attach failed for volume "pvc-00000000-1111-2222-3333-444444444444" : volume is not ready for workloads';
+    await reconcileTenantWorkloadHealth(db, k8s);
+    expect(sent.calls).toEqual([]);
+
+    // One workload comes back a tick before the others: nothing yet.
+    availableOf = { website: 1 };
+    await reconcileTenantWorkloadHealth(db, k8s);
+    expect((await pool.query(`SELECT cleared_at IS NOT NULL AS back FROM tenant_workload_health_events WHERE workload = 'website'`)).rows[0].back).toBe(true);
+    expect(sent.calls.filter((c) => c.fn.endsWith('Recovered'))).toEqual([]);
+
+    // All back: one admin notice for the server group, one tenant copy.
+    available = 1;
+    await reconcileTenantWorkloadHealth(db, k8s);
+    expect(sent.calls.map((c) => c.fn)).toEqual(['adminRecovered', 'tenantRecovered']);
+    const admin = sent.calls[0].args[1] as Record<string, unknown>;
+    expect(admin.tenantName).toBe('Tenants pinned to s1');
+    expect(admin.workloads).toEqual(['Example Tenant: moodle, my-mariadb, website']);
+    expect(Number(admin.downMinutes)).toBeGreaterThanOrEqual(120);
+    expect(sent.calls[1].args[2]).toMatchObject({ workloads: ['moodle', 'my-mariadb', 'website'] });
+  });
+
+  it('a group that stays partly down announces what is back after the batch wait', async () => {
+    await reconcileTenantWorkloadHealth(db, k8s);
+    await pool.query(`UPDATE tenant_workload_health_events SET first_seen_at = now() - interval '30 minutes'`);
+    await reconcileTenantWorkloadHealth(db, k8s);
+    sent.calls.length = 0;
+    // website comes back; the other two stay down.
+    availableOf = { website: 1 };
+    await reconcileTenantWorkloadHealth(db, k8s);
+    expect(sent.calls.filter((c) => c.fn === 'adminRecovered')).toEqual([]);
+    // Eleven minutes later, still the same.
+    await pool.query(`UPDATE tenant_workload_health_events SET cleared_at = now() - interval '11 minutes' WHERE workload = 'website'`);
+    await reconcileTenantWorkloadHealth(db, k8s);
+    const rec = sent.calls.filter((c) => c.fn === 'adminRecovered');
+    expect(rec).toHaveLength(1);
+    expect((rec[0].args[1] as Record<string, unknown>).workloads).toEqual(['Example Tenant: website']);
   });
 
   it('a FAILED left by a resize is NOT cleared — that one needs the operator', async () => {
