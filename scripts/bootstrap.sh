@@ -6224,6 +6224,15 @@ metrics:
     # entrypoints, fixed) and the per-service one, which the monitoring scrape
     # config keeps only for the fixed set of platform/mail services.
     buckets: "0.05,0.1,0.25,0.3,0.5,1,1.2,2.5,5,10"
+    # Per-ROUTER request counters. The HTTPS availability rules subtract the
+    # 5xx of tenants already reported down (backend monitoring/rules.ts), and
+    # only router metrics can see them: Traefik counts per-service metrics on
+    # each backend server's proxy, so a route with no ready backend (its
+    # tenant's server is down) answers 503 without any per-service count.
+    # The router families cost scrape size only: the monitoring scrape config
+    # drops all but traefik_router_requests_total, and vmsingle stores only
+    # its 5xx, summed per route.
+    addRoutersLabels: true
 # Traefik needs a writable host path for the access log above, and the
 # CrowdSec agent DaemonSet mounts the same path read-only. Both are
 # DaemonSets, so they are always co-located on a node.

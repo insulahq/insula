@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { SLO_RULES, EXCLUDED_SERVICES, STALWART_MEMORY_RULE_ID, ruleById, renderExpr, describeSubject, subjectKey } from './rules.js';
+import { SLO_RULES, EXCLUDED_SERVICES, REPORTED_DOWN_SERVICES, STALWART_MEMORY_RULE_ID, ruleById, renderExpr, describeSubject, subjectKey } from './rules.js';
 
 describe('SLO_RULES — mail monitoring additions', () => {
   const MAIL_RULES = [
@@ -366,5 +366,51 @@ describe('cert-renewal-overdue', () => {
     expect(rule.expr).toContain('certmanager_certificate_renewal_timestamp_seconds');
     expect(renderExpr(rule, null)).toMatch(/\) < 0\.5$/);
     expect(ruleById('cert-expiry')).toBeUndefined();
+  });
+});
+
+describe('HTTPS availability rules — tenants already reported down', () => {
+  const A = 'tenant-a-site-0123456789abcdef0123@kubernetescrd';
+  const B = 'tenant-b-site-fedcba98765432100123@kubernetescrd';
+  const AVAILABILITY = ['api-availability-fast-burn', 'api-availability-slow-burn'];
+  const windowOf = (expr: string) => Number(/\[(\d+)([mh])\]/.exec(expr)![1]) * (/\[\d+h\]/.test(expr) ? 3600 : 60);
+
+  it('subtracts the reported routes\' 5xx from the errors, the total and the volume floor', () => {
+    for (const id of AVAILABILITY) {
+      const rule = ruleById(id)!;
+      const down = [...rule.expr.matchAll(/traefik_router_requests_total\{([^}]*)\}/g)].map((m) => m[1]);
+      // errors and total in the ratio, plus the floor on the fast burn.
+      expect(down.length).toBe(id.endsWith('fast-burn') ? 3 : 2);
+      for (const sel of down) expect(sel).toBe(`service=~"${REPORTED_DOWN_SERVICES}",code=~"5.."`);
+    }
+  });
+
+  it('renders the reported routes as an alternation, and subtracts nothing when there are none', () => {
+    for (const id of AVAILABILITY) {
+      const rule = ruleById(id)!;
+      const withDown = renderExpr(rule, null, [], [A, B]);
+      expect(withDown).toContain(`service=~"${A}|${B}",code=~"5.."`);
+      expect(withDown).not.toMatch(/\$[A-Z]/);
+      // `service=~""` matches no series that has a service label: the
+      // subtraction falls to `or vector(0)`, which is the rule as it was.
+      const none = renderExpr(rule, null);
+      expect(none).toContain('service=~"",code=~"5.."');
+      expect(none).toContain('or vector(0)');
+    }
+  });
+
+  it('asks for tenants reported within at least the rule\'s own window', () => {
+    for (const id of AVAILABILITY) {
+      const rule = ruleById(id)!;
+      expect(rule.reportedDownWindowSeconds).toBeGreaterThan(windowOf(rule.expr));
+    }
+  });
+
+  it('is the only kind of rule that leaves reported tenants out', () => {
+    const using = SLO_RULES.filter((r) => r.expr.includes(REPORTED_DOWN_SERVICES)).map((r) => r.id);
+    expect(using.sort()).toEqual(AVAILABILITY);
+    for (const r of SLO_RULES) {
+      expect(r.reportedDownWindowSeconds !== undefined).toBe(r.expr.includes(REPORTED_DOWN_SERVICES));
+    }
   });
 });

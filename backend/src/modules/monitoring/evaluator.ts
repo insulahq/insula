@@ -129,6 +129,12 @@ export interface EvaluateOptions {
    * before, noisier but never blind.
    */
   readonly transferServices?: () => Promise<readonly string[]>;
+  /**
+   * The routes of tenants reported down in the last N seconds
+   * (reported-down.ts), read once per window per tick and only for a rule
+   * that leaves them out. Omitted or failing → nothing is left out.
+   */
+  readonly reportedDownServices?: (withinSeconds: number) => Promise<readonly string[]>;
 }
 
 const NO_SUBJECT = { key: '', labels: {}, label: null } as const;
@@ -331,6 +337,31 @@ export async function evaluateOnce(
     return transfers;
   };
 
+  const reportedDown = new Map<number, Promise<readonly string[]>>();
+  const reportedDownFor = (rule: SloRule): Promise<readonly string[]> => {
+    const load = opts.reportedDownServices;
+    const within = rule.reportedDownWindowSeconds;
+    if (!load || within === undefined) return Promise.resolve([]);
+    let loaded = reportedDown.get(within);
+    if (!loaded) {
+      loaded = load(within).then(
+        (labels) => {
+          if (labels.length > 0) log.info(`monitoring evaluator: ${labels.length} route(s) of tenants reported down left out of ${rule.id}`);
+          return labels;
+        },
+        (err: unknown) => {
+          log.warn(
+            'monitoring evaluator: tenants reported down unknown — this tick counts their routes:',
+            err instanceof Error ? err.message : String(err),
+          );
+          return [];
+        },
+      );
+      reportedDown.set(within, loaded);
+    }
+    return loaded;
+  };
+
   for (const rule of SLO_RULES) {
     const ov = overrideById.get(rule.id);
     if (ov && !ov.enabled) {
@@ -339,7 +370,7 @@ export async function evaluateOnce(
       clearRecoveredTimers(rule.id, new Map());
       continue;
     }
-    const expr = renderExpr(rule, ov?.threshold ?? null, await excludedFor(rule));
+    const expr = renderExpr(rule, ov?.threshold ?? null, await excludedFor(rule), await reportedDownFor(rule));
     try {
       const samples = await queryInstant(expr, vmOpts);
       anyQuerySucceeded = true;

@@ -673,3 +673,67 @@ describe('monitoring evaluator — transfer routes left out of the latency rule'
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('no transfer routes found'));
   });
 });
+
+describe('monitoring evaluator — tenants already reported down left out of the availability rules', () => {
+  const DOWN = 'tenant-down-site-0123456789abcdef0123@kubernetescrd';
+  const OTHER = 'tenant-up-site-fedcba98765432100123@kubernetescrd';
+  const t0 = new Date('2026-10-01T12:00:00Z');
+  const later = new Date(t0.getTime() + 6 * 60_000); // past the fast burn's 300 s `for`
+
+  /**
+   * vmsingle as far as the availability rules go: every 5xx is on `failingOn`.
+   * The ratio survives only if the rendered reported-down alternation (anchored,
+   * as in MetricsQL) does not match that route — i.e. its 5xx are not
+   * subtracted. Any other query finds nothing.
+   */
+  const vmWithErrorsOn = (failingOn: string) => vi.fn(async (url: string | URL) => {
+    const q = decodeURIComponent(String(url));
+    const down = /traefik_router_requests_total\{service=~"([^"]*)"/.exec(q)?.[1];
+    const survives = q.includes('traefik_entrypoint_requests_total') && down !== undefined
+      && !new RegExp(`^(?:${down})$`).test(failingOn);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        status: 'success',
+        data: { resultType: 'vector', result: survives ? [{ metric: {}, value: [1, '0.9'] }] : [] },
+      }),
+    } as unknown as Response;
+  });
+
+  const run = async (failingOn: string, reportedDownServices: (s: number) => Promise<readonly string[]>, log = logger) => {
+    const db = dbStub();
+    const fetchFn = vmWithErrorsOn(failingOn) as never;
+    await evaluateOnce(db as never, log, { fetchFn, baseUrl: 'http://vm' }, t0, { reportedDownServices });
+    await evaluateOnce(db as never, log, { fetchFn, baseUrl: 'http://vm' }, later, { reportedDownServices });
+    return db._row('api-availability-fast-burn')?.state ?? 'absent';
+  };
+
+  it('does not page when every error is on a tenant already reported down', async () => {
+    expect(await run(DOWN, async () => [DOWN])).toBe('absent');
+  });
+
+  it('still pages on errors elsewhere while a tenant is reported down', async () => {
+    expect(await run(OTHER, async () => [DOWN])).toBe('firing');
+  });
+
+  it('pages as before with nobody reported down', async () => {
+    expect(await run(DOWN, async () => [])).toBe('firing');
+  });
+
+  it('counts every route, and says so, when the reported tenants cannot be read', async () => {
+    const warn = vi.fn();
+    const state = await run(DOWN, async () => { throw new Error('connection refused'); }, { info: vi.fn(), warn });
+    expect(state).toBe('firing');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('tenants reported down unknown'), expect.stringContaining('connection refused'));
+  });
+
+  it('asks once per window per tick, with each rule\'s own window', async () => {
+    const load = vi.fn(async () => [DOWN]);
+    await run(OTHER, load);
+    const windows = load.mock.calls.map((c) => c[0]);
+    // two ticks x (fast window, slow window)
+    expect(windows).toHaveLength(4);
+    expect(new Set(windows)).toEqual(new Set([ruleById('api-availability-fast-burn')!.reportedDownWindowSeconds, ruleById('api-availability-slow-burn')!.reportedDownWindowSeconds]));
+  });
+});

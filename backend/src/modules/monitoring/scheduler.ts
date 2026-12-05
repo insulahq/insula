@@ -23,7 +23,8 @@ import type { Database } from '../../db/index.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 import { lazyNodeAlertHolds } from '../node-health/outage-hold.js';
 import { evaluateOnce, type EvaluatorLogger } from './evaluator.js';
-import { transferServiceSource } from './transfer-routes.js';
+import { ingressRouteSource, transferServiceLabels } from './transfer-routes.js';
+import { reportedDownServiceSource } from './reported-down.js';
 
 export const EVALUATOR_TICK_MS = 60_000;
 const INITIAL_DELAY_MS = 90_000;
@@ -43,7 +44,10 @@ export function startMonitoringEvaluator(
   let timer: NodeJS.Timeout | null = null;
   let stopped = false;
   const tickMs = opts.tickMs ?? EVALUATOR_TICK_MS;
-  const transferServices = opts.k8s ? transferServiceSource(opts.k8s.custom) : undefined;
+  // One cached IngressRoute list (30 s) for both route exclusions.
+  const routes = opts.k8s ? ingressRouteSource(opts.k8s.custom) : undefined;
+  const transferServices = routes ? async () => transferServiceLabels(await routes()) : undefined;
+  const reportedDownServices = routes ? reportedDownServiceSource(db, routes) : undefined;
 
   const tick = async (): Promise<void> => {
     if (stopped) return;
@@ -68,6 +72,7 @@ export function startMonitoringEvaluator(
           await evaluateOnce(db, log, {}, now, {
             joinGrace: opts.k8s ? lazyNodeAlertHolds(opts.k8s, now) : undefined,
             transferServices,
+            reportedDownServices,
           });
         }
       });

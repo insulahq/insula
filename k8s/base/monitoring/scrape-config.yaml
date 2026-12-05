@@ -307,6 +307,19 @@ data:
             regex: 'traefik_(service_requests_tls_total|entrypoint_(requests|responses)_bytes_total|entrypoint_request_duration_seconds_(sum|count)|tls_certs_not_after)'
             action: drop
 
+          # Router-level families (metrics.prometheus.addRoutersLabels). Only
+          # traefik_router_requests_total has a reader: the HTTPS availability
+          # rules read its 5xx per route to leave out tenants already reported
+          # down (monitoring/rules.ts). Router metrics are the only place a
+          # route with NO ready backend shows up: Traefik counts per-service
+          # metrics on each backend server's proxy, so the 503 a route answers
+          # with no server at all is in the entrypoint total and nowhere else.
+          # The rest is router x code x method x protocol, the histogram 12
+          # series per combination, with no reader.
+          - source_labels: [__name__]
+            regex: 'traefik_router_(request_duration_seconds_(bucket|sum|count)|requests_tls_total|requests_bytes_total|responses_bytes_total)'
+            action: drop
+
       # ── cert-manager (certificate expiry/readiness, :9402) ──────
       - job_name: cert-manager
         kubernetes_sd_configs:
