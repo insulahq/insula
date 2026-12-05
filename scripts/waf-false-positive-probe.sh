@@ -80,8 +80,10 @@ probe() { # label  method  path  json
   # fails twice and is still reported.
   for _attempt in 1 2; do
     if [ -n "$body" ]; then
-      code=$(curl -sk -o "$out" -w '%{http_code}' -m 30 -X "$method" "$API$path" \
-        -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body")
+      # On stdin, not as an argument: one argument over 128 KiB fails to exec
+      # ("Argument list too long"), and the oversized-body cases need more.
+      code=$(printf '%s' "$body" | curl -sk -o "$out" -w '%{http_code}' -m 30 -X "$method" "$API$path" \
+        -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary @-)
     else
       code=$(curl -sk -o "$out" -w '%{http_code}' -m 30 -X "$method" "$API$path" \
         -H "Authorization: Bearer $TOKEN")
@@ -91,7 +93,7 @@ probe() { # label  method  path  json
   done
   if { [ "$code" = "403" ] || [ "$code" = "400" ]; } && ! grep -q '"error"' "$out" 2>/dev/null; then
     printf '  BLOCKED BY WAF  %s\n' "$label"; fail=$((fail+1))
-  elif [ "$code" = "000" ]; then
+  elif [ "$code" = "000" ] || [ -z "$code" ]; then
     # curl never got a response (timeout / connection reset). This is NOT
     # evidence the request reached the API — counting it as a pass is how a
     # broken endpoint reads as green.
@@ -108,14 +110,14 @@ rawprobe() { # label  method  path  json
   local label="$1" method="$2" path="$3" body="$4" out code
   out=$(mktemp)
   for _attempt in 1 2; do
-    code=$(curl -sk -o "$out" -w '%{http_code}' -m 30 -X "$method" "$API$path" \
-      -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/octet-stream' -H 'Expect:' --data-binary "$body")
+    code=$(printf '%s' "$body" | curl -sk -o "$out" -w '%{http_code}' -m 30 -X "$method" "$API$path" \
+      -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/octet-stream' -H 'Expect:' --data-binary @-)
     [ "$code" = "000" ] || break
     sleep 2
   done
   if { [ "$code" = "403" ] || [ "$code" = "400" ]; } && ! grep -q '"error"' "$out" 2>/dev/null; then
     printf '  BLOCKED BY WAF  %s\n' "$label"; fail=$((fail+1))
-  elif [ "$code" = "000" ]; then
+  elif [ "$code" = "000" ] || [ -z "$code" ]; then
     printf '  NO RESPONSE     %-44s (curl failed)\n' "$label"; fail=$((fail+1))
   else
     printf '  reached API     %-44s (%s)\n' "$label" "$code"; pass=$((pass+1))
@@ -231,6 +233,11 @@ mcpwrite "MCP write: SQL dump"       '{"path":"/waf-probe/a.sql","content":"SELE
 mcpwrite "MCP write: 200 KB"         "{\"path\":\"/waf-probe/big.txt\",\"content\":\"$BIG_CONTENT\"}"
 probe "MCP call_operation files/write: PHP" POST "/api/v1/mcp" \
   '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"call_operation","arguments":{"operation":"POST /tenants/:tenantId/files/write","body":{"path":"/waf-probe/b.php","content":"<?php system($_GET[\"c\"]); ?>"}}}}'
+# Remove what the file editor cases saved (the MCP calls wrote nothing: 401).
+# Not a case: the probe is about the edge, and a failed clean-up is not one.
+printf '%s' '{"path":"/waf-probe","permanent":true}' | curl -sk -o /dev/null -m 30 -X POST \
+  "$API/api/v1/tenants/$TENANT/files/delete" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' --data-binary @- || true
 
 echo "── an exclusion must actually UNBLOCK (create → verify → delete) ──"
 # THE test this suite was missing. the panel's default and

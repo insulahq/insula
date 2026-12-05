@@ -93,6 +93,11 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   "suspended" tenant kept serving; it now runs the tenant lifecycle. Only the admin roles may send
   a status or confirm a shrink, as on `PATCH /tenants/:id`; billing keeps plan and renewal date. The endpoint's `notes` memo, accepted and dropped
   until now, is kept with the change in the audit log.
+- **A tenant whose volume grew with a plan change keeps following its plan.** A finished resize
+  recorded the new size as the tenant's own storage limit, even when it was just the new plan's
+  size. Moving back to a smaller plan then kept the bigger volume as a custom limit and shrank
+  nothing. A size equal to the plan's is now left to the plan, including after an explicit resize
+  to exactly that size.
 - **Editing a tenant through the API stores the contact name, phone, billing address and time
   zone.** `PATCH /tenants/:id` accepted all four and answered 200 without saving them. An unknown
   time zone is refused (400); a new one reaches the tenant's applications as `TZ` on their next

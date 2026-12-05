@@ -993,12 +993,7 @@ async function runGrowOnline(
     //    and any subsequent quota recompute see the same value.
     await guard.stillMine();
     const tenantId = await currentTenantId(ctx.db, opId);
-    if (tenantId) {
-      const giDecimal = Math.round((newMib / 1024) * 100) / 100;
-      await ctx.db.update(tenants).set({
-        storageLimitOverride: giDecimal.toFixed(2),
-      }).where(eq(tenants.id, tenantId));
-    }
+    if (tenantId) await persistResizedSize(ctx.db, tenantId, newMib);
 
     await updateOp(ctx.db, opId, {
       state: 'idle',
@@ -1216,14 +1211,7 @@ async function runResizeDestructive(
     // Persist the new size on the tenant row (override) + refresh quota
     await guard.stillMine();
     const tenantId = await currentTenantId(ctx.db, opId);
-    if (tenantId) {
-      // storage_limit_override is numeric(8,2) GiB; keep one-decimal
-      // precision so 2500 MiB shows as 2.44 GiB. Round to 2 dp.
-      const giDecimal = Math.round((newMib / 1024) * 100) / 100;
-      await ctx.db.update(tenants).set({
-        storageLimitOverride: giDecimal.toFixed(2),
-      }).where(eq(tenants.id, tenantId));
-    }
+    if (tenantId) await persistResizedSize(ctx.db, tenantId, newMib);
 
     // Resize confirmed — reap the pre-resize bundle. The off-site
     // rollback source is no longer needed now that the new PVC is live
@@ -1300,6 +1288,25 @@ async function readClaim(
 async function startOf(db: Database, opId: string): Promise<Date> {
   const [op] = await db.select({ createdAt: storageOperations.createdAt }).from(storageOperations).where(eq(storageOperations.id, opId));
   return op?.createdAt ?? new Date();
+}
+
+/**
+ * Record a resized volume's size on the tenant row. A size equal to the
+ * plan's is stored as no override, so the tenant keeps following its plan: a
+ * plan change's grow used to pin the plan's own size as a custom limit, and a
+ * later move to a smaller plan then kept it and shrank nothing.
+ */
+export async function persistResizedSize(db: Database, tenantId: string, newMib: number): Promise<void> {
+  const [row] = await db.select({ planGi: hostingPlans.storageLimit })
+    .from(tenants)
+    .innerJoin(hostingPlans, eq(hostingPlans.id, tenants.planId))
+    .where(eq(tenants.id, tenantId));
+  const followsPlan = row != null && Math.round(Number(row.planGi) * 1024) === newMib;
+  // storage_limit_override is numeric(8,2) GiB: 2500 MiB is stored as 2.44.
+  const giDecimal = Math.round((newMib / 1024) * 100) / 100;
+  await db.update(tenants).set({
+    storageLimitOverride: followsPlan ? null : giDecimal.toFixed(2),
+  }).where(eq(tenants.id, tenantId));
 }
 
 async function currentTenantId(db: Database, opId: string): Promise<string | null> {
