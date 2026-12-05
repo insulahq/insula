@@ -34,6 +34,46 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Changed
 
+- **A server outage sends one notice per fact instead of a flood.** A production server was down
+  for two hours. It sent 20 emails and 9 pushes to the operator and 13 emails to its tenants; about
+  five of them were worth having. The same outage now sends *server down*, *tenants pinned to it:
+  workloads down*, *tenant moved* (when the auto-repin moves one), *server back* and *workloads
+  running again*:
+  - **Workloads running again** goes out once for the group its down notice went out under (one
+    per server when the server was the cause), once none of the group is still down, or 10 minutes
+    after its first workload came back, for those back by then. The downtime is counted from the
+    start the down notice reported. The server's return re-opened the episodes (volume re-attach)
+    and restarted that clock, so a two-hour outage read "after 1–2 min". New columns
+    `announced_group`, `announced_since` and `recovery_notified_at` on
+    `tenant_workload_health_events` (migration `0199`).
+  - **Storage failover** is not announced while a server the salvage involves is down or back for
+    less than 10 minutes. The move off a dead server and the re-attach of single-copy volumes on
+    its return are the outage itself. A volume salvaged again within an hour is not announced
+    again. Every salvage is still recorded on the tenant's Placement card.
+  - **Custom deployment failed** waits 3 minutes when the quota or admission refuses the pods. A
+    dead server's pods hold the quota until they are removed, and the refusal then clears by
+    itself; production sent four "failed" with no "all clear" after. The deployment shows
+    `pending`, with the refusal as its message, in the meantime.
+  - **The outage hold now covers alerts about pods on the server.** The CNPG, cert-manager, Flux
+    and CoreDNS scrape jobs label each series with the node its pod runs on (platform-api with
+    `pod_node`), so `cnpg-down` and `scrape-target-down` for the system-database instance on a
+    down server are held like the server's other alerts.
+  - **API availability leaves out tenants already reported down.** Both burn-rate rules subtract
+    those tenants' 5xx from the errors and the total, so a fault elsewhere during the outage still
+    pages. Their 503s are counted only by Traefik's per-router metrics. Traefik keeps its
+    per-service metrics on each backend server, so a route with no ready backend has none. Traefik
+    therefore runs with `metrics.prometheus.addRoutersLabels`: fresh installs get it from
+    `bootstrap.sh`, and existing clusters from host-migration
+    `2026.12.3/0002-traefik-router-metrics`. The migration keeps the deployed chart and values,
+    carries the live trusted-proxy args, and rolls the Traefik DaemonSet one node at a time. Only
+    router 5xx are stored, summed per route and code; the other router families are dropped at
+    scrape. Until the migration has run, nothing is subtracted and the rules judge all traffic as
+    before.
+
+- **Valkey 9.2.1.** Bug fixes only: TLS loading as before 9.2, dual-channel replication on a broken
+  link, IO-thread write and close races, and cluster-bus crashes. Valkey is not deployed by
+  default. The TLS change does not apply to it, because the platform's Valkey runs without TLS.
+
 - **AI agents (MCP): every named tool says what it does beyond its name.** The descriptions now
   carry each route's limits and side effects, taken from the code:
   - **Tenants:** `create_tenant` registers the tenant without provisioning it, and its answer holds
