@@ -175,3 +175,45 @@ describe('resizeTenant dispatch', () => {
     expect(insertedSnapshots).toHaveLength(1);
   });
 });
+
+/**
+ * growOnly — what a plan's storage edit, and its retry, ask for. A volume
+ * larger than the size (a custom size older than the plan, an earlier plan
+ * shrink) must stay as it is: without the flag the same call is a
+ * destructive shrink. A grow needs no usage measurement, so the file manager
+ * is not exec'd into.
+ */
+describe('resizeTenant growOnly', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('leaves a larger volume as it is: a no-op, no snapshot, no quiesce', async () => {
+    const { ctx, insertedOps, insertedSnapshots, k8s } = makeMockCtx(30);
+    const res = await resizeTenant(ctx, 'c1', { newMib: 20480, growOnly: true });
+
+    expect(res.noop).toBe(true);
+    expect(insertedOps).toHaveLength(1);
+    expect(insertedOps[0].state).toBe('idle');
+    expect(insertedOps[0].params).toMatchObject({ mode: 'noop', fromMib: 30720, toMib: 20480 });
+    expect(insertedSnapshots).toHaveLength(0);
+    expect(k8s.core.patchNamespacedPersistentVolumeClaim).not.toHaveBeenCalled();
+    expect(k8s.core.listNamespacedPod).not.toHaveBeenCalled();
+  });
+
+  it('is a no-op at the same size', async () => {
+    const { ctx, insertedOps } = makeMockCtx(20);
+    const res = await resizeTenant(ctx, 'c1', { newMib: 20480, growOnly: true });
+    expect(res.noop).toBe(true);
+    expect(insertedOps[0].params.mode).toBe('noop');
+  });
+
+  it('grows a smaller volume online, without measuring its usage', async () => {
+    const { ctx, insertedOps, k8s } = makeMockCtx(10);
+    const res = await resizeTenant(ctx, 'c1', { newMib: 20480, growOnly: true });
+
+    expect(res.noop).toBeUndefined();
+    expect(insertedOps[0].params).toMatchObject({ mode: 'grow_online', fromMib: 10240, toMib: 20480 });
+    expect(k8s.core.listNamespacedPod).not.toHaveBeenCalled();
+  });
+});

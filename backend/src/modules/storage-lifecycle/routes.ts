@@ -21,6 +21,8 @@ import { listRetainedVolumesForTenant } from './retained-volumes.js';
 const resizeSchema = z.object({
   newGi: z.number().int().min(1).max(10000).optional(),
   newMib: z.number().int().min(100).max(10000000).optional(),
+  /** Never shrink: a volume already at or above the size is left as it is. */
+  growOnly: z.boolean().optional(),
 }).refine((d) => d.newGi !== undefined || d.newMib !== undefined, {
   message: 'One of newGi or newMib is required',
 });
@@ -119,6 +121,7 @@ export async function storageLifecycleRoutes(app: FastifyInstance): Promise<void
     const { operationId } = await service.resizeTenant(await snapshotCtx('tenant_snapshot'), tenantId, {
       newMib: mib,
       triggeredByUserId: userId,
+      growOnly: parsed.data.growOnly === true,
     });
     return success({ operationId });
   });

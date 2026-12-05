@@ -103,6 +103,24 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **Editing a plan's storage now resizes the volumes of the tenants on it, and never shrinks one.**
+  Saving a new Storage Limit re-applied the namespace quota of every tenant following the plan but
+  left their volumes alone. A larger limit promised space the volume did not have, and a smaller
+  one left volumes over their limit, so their next volume could not be created.
+  - **Larger limit:** the volumes now grow online, as on a move to a bigger plan, after the quota.
+    A volume that is already larger keeps its size: the grow is asked for with the new `growOnly`
+    resize option, which never shrinks. `POST /admin/tenants/:id/storage/resize` accepts it too.
+    The answer carries `tenantStorage` (`grown`, `kept`, `failed`). The plan form says how many
+    volumes are growing and offers a Retry for each whose grow could not start, also grow-only.
+  - **Smaller limit:** while provisioned tenants follow the plan, it is refused with
+    `409 PLAN_STORAGE_SHRINK_AFFECTS_TENANTS`, naming up to 20 of them. With
+    `keep_tenant_storage: true` ("Keep their … GiB and save"), those tenants keep their current
+    size as a limit of their own, and the plan changes for everyone else.
+  - Tenants with their own storage limit, and archived tenants, are left as they are.
+
+  A resize to the plan's own size no longer pins the tenant (see "keeps following its plan"
+  below), so more tenants follow their plan, and this gap would have reached more of them.
+
 - **A plan change from the Limits tab, the Subscription card or a bulk change now applies the new
   plan's limits.** These go through `PATCH /tenants/:id/subscription`, which wrote the plan id
   into the tenant row and nothing else: the quota caught up only at the next API restart, and a

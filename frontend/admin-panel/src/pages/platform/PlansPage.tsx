@@ -1,11 +1,12 @@
-import { useState, type FormEvent } from 'react';
+import { useEffect, useState, type FormEvent } from 'react';
 import { CreditCard, Plus, Loader2, AlertCircle, Trash2, Edit, X, Save } from 'lucide-react';
 import clsx from 'clsx';
 import { usePlans } from '@/hooks/use-plans';
 import { useCreatePlan, useUpdatePlan, useDeletePlan } from '@/hooks/use-plan-management';
 import { useSystemSettings } from '@/hooks/use-system-settings';
 import { formatCurrency } from '@/lib/format-currency';
-import type { CpuTier } from '@insula/api-contracts';
+import type { CpuTier, PlanTenantStorage } from '@insula/api-contracts';
+import { PlanStorageResult, PlanStorageShrinkConfirm, type PlanStorageShrink } from '@/components/plans/PlanStorageNotice';
 
 /**
  * Narrow the select's string to the tier union. A cast would let any value
@@ -116,8 +117,19 @@ function PlanForm({ onClose, initial }: { readonly onClose: () => void; readonly
     allow_custom_containers: initial?.allowCustomContainers ?? false,
   });
 
+  // A smaller storage size the tenants on the plan would be left over (409),
+  // and, once saved, what the storage change did to them.
+  const [shrink, setShrink] = useState<PlanStorageShrink | null>(null);
+  const [storageResult, setStorageResult] = useState<PlanTenantStorage | null>(null);
+  // An edit after the refusal makes its sizes stale: back to the plain form.
+  useEffect(() => { setShrink(null); }, [form]);
+
   const handleSubmit = async (e: FormEvent) => {
     e.preventDefault();
+    await save(false);
+  };
+
+  const save = async (keepTenantStorage: boolean) => {
     const payload = {
       ...form,
       bandwidth_gb_limit: Number(form.bandwidth_gb_limit),
@@ -143,10 +155,25 @@ function PlanForm({ onClose, initial }: { readonly onClose: () => void; readonly
     payload.cpu_burst_cores = burst;
     setValidationError(null);
     try {
-      if (isEdit && initial) { await update.mutateAsync({ id: initial.id, ...payload }); }
-      else { await create.mutateAsync(payload); }
+      if (isEdit && initial) {
+        const res = await update.mutateAsync({ id: initial.id, ...payload, ...(keepTenantStorage ? { keep_tenant_storage: true } : {}) });
+        setShrink(null);
+        const ts = res?.data?.tenantStorage;
+        if (ts && (ts.grown > 0 || ts.kept > 0 || ts.failed.length > 0)) {
+          setStorageResult(ts);
+          return;
+        }
+      } else { await create.mutateAsync(payload); }
       onClose();
-    } catch {}
+    } catch (err) {
+      const apiErr = err as { code?: string; details?: Partial<PlanStorageShrink> };
+      const d = apiErr?.details;
+      if (isEdit && apiErr?.code === 'PLAN_STORAGE_SHRINK_AFFECTS_TENANTS' && d?.tenantCount != null) {
+        update.reset();
+        setShrink({ tenantCount: d.tenantCount, tenants: d.tenants ?? [], currentGi: d.currentGi ?? 0, targetGi: d.targetGi ?? 0 });
+      }
+      // Anything else is shown under the form.
+    }
   };
 
   // A validation failure is not a mutation failure, so it needs its own
@@ -192,7 +219,7 @@ function PlanForm({ onClose, initial }: { readonly onClose: () => void; readonly
           <p className="mt-0.5 text-[11px] text-gray-500 dark:text-gray-400">Most one container may use. Throttles when reached — never killed.</p>
         </div>
         <div><label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Memory Limit (GB)</label><input type="text" className={INPUT_CLASS} value={form.memory_limit} onChange={(e) => setForm({ ...form, memory_limit: e.target.value })} required /></div>
-        <div><label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Storage Limit (GB)</label><input type="text" className={INPUT_CLASS} value={form.storage_limit} onChange={(e) => setForm({ ...form, storage_limit: e.target.value })} required /></div>
+        <div><label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Storage Limit (GB)</label><input type="text" className={INPUT_CLASS} value={form.storage_limit} onChange={(e) => setForm({ ...form, storage_limit: e.target.value })} required data-testid="plan-storage-input" /></div>
         <div>
           <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Bandwidth (GB/mo)</label>
           <input type="number" min="1" step="1" className={INPUT_CLASS} value={form.bandwidth_gb_limit} onChange={(e) => setForm({ ...form, bandwidth_gb_limit: e.target.value })} required />
@@ -297,10 +324,12 @@ function PlanForm({ onClose, initial }: { readonly onClose: () => void; readonly
       </label>
       <div><label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Description</label><input type="text" className={INPUT_CLASS} placeholder="Optional description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
       {error && <div className="flex items-center gap-2 text-sm text-red-600 dark:text-red-400"><AlertCircle size={14} />{error instanceof Error ? error.message : 'Failed'}</div>}
-      <div className="flex gap-2 justify-end">
+      {shrink && <PlanStorageShrinkConfirm shrink={shrink} pending={update.isPending} onKeep={() => { void save(true); }} onCancel={() => setShrink(null)} />}
+      {storageResult && <PlanStorageResult result={storageResult} sizeGi={Number(form.storage_limit)} onClose={onClose} />}
+      {!shrink && !storageResult && <div className="flex gap-2 justify-end">
         {isEdit && <button type="button" onClick={onClose} className="rounded-lg border border-gray-200 dark:border-gray-700 px-3 py-2 text-sm text-gray-600 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50">Cancel</button>}
         <button type="submit" disabled={isPending} className="inline-flex items-center gap-2 rounded-lg bg-brand-500 px-4 py-2 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50" data-testid="submit-plan">{isPending && <Loader2 size={14} className="animate-spin" />} {isEdit ? 'Save' : 'Add Plan'}</button>
-      </div>
+      </div>}
     </form>
   );
 }

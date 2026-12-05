@@ -603,36 +603,38 @@ export const RESIZE_SAFETY_FACTOR = 1.1;
  * MiB-based resize dry-run. The legacy GiB entry point below wraps
  * this for backward compatibility.
  */
+/**
+ * The tenant volume's size from the live PVC, not from
+ * tenants.storage_limit_override. updateTenant writes the new override BEFORE
+ * dispatching to the resize orchestrator, so reading the override would always
+ * return the target size and short-circuit every grow as a no-op. The PVC's
+ * spec.resources.requests.storage is the source of truth for what's actually
+ * provisioned.
+ */
+async function livePvcMib(ctx: ServiceCtx, tenant: typeof tenants.$inferSelect): Promise<number> {
+  const namespace = tenant.kubernetesNamespace;
+  const pvcName = `${namespace}-storage`;
+  try {
+    const pvc = await ctx.k8s.core.readNamespacedPersistentVolumeClaim({ name: pvcName, namespace }) as { spec?: { resources?: { requests?: { storage?: string } } } };
+    const sizeStr = pvc.spec?.resources?.requests?.storage;
+    if (sizeStr) return Math.round(parseQuantityToBytes(sizeStr) / (1024 * 1024));
+    throw new Error('PVC has no requests.storage');
+  } catch (err) {
+    // PVC may not exist yet (provisioning still in flight) — fall back
+    // to override / plan default. Logged as a warning; dryrun caller
+    // should treat this as best-effort.
+    console.warn(`[resizeDryRunMib] PVC read failed for ${namespace}/${pvcName}, falling back to override: ${(err as Error).message}`);
+    return Math.round(await tenantStorageGi(ctx.db, tenant) * 1024);
+  }
+}
+
 export async function resizeDryRunMib(
   ctx: ServiceCtx,
   tenantId: string,
   newMib: number,
 ): Promise<ResizeDryRun> {
   const tenant = await mustGetTenant(ctx.db, tenantId);
-  // Read current size from the live PVC, not from tenants.storage_limit_override.
-  // updateTenant writes the new override BEFORE dispatching to the resize
-  // orchestrator, so reading the override would always return the target
-  // size and short-circuit every grow as a no-op. The PVC's
-  // spec.resources.requests.storage is the source of truth for what's
-  // actually provisioned.
-  const namespace = tenant.kubernetesNamespace;
-  const pvcName = `${namespace}-storage`;
-  let currentMib: number;
-  try {
-    const pvc = await ctx.k8s.core.readNamespacedPersistentVolumeClaim({ name: pvcName, namespace }) as { spec?: { resources?: { requests?: { storage?: string } } } };
-    const sizeStr = pvc.spec?.resources?.requests?.storage;
-    if (sizeStr) {
-      currentMib = Math.round(parseQuantityToBytes(sizeStr) / (1024 * 1024));
-    } else {
-      throw new Error('PVC has no requests.storage');
-    }
-  } catch (err) {
-    // PVC may not exist yet (provisioning still in flight) — fall back
-    // to override / plan default. Logged as a warning; dryrun caller
-    // should treat this as best-effort.
-    console.warn(`[resizeDryRunMib] PVC read failed for ${namespace}/${pvcName}, falling back to override: ${(err as Error).message}`);
-    currentMib = Math.round(await tenantStorageGi(ctx.db, tenant) * 1024);
-  }
+  const currentMib = await livePvcMib(ctx, tenant);
   const currentGi = Math.ceil(currentMib / 1024);
 
   const usedBytes = await measurePvcUsed(ctx, tenant.kubernetesNamespace);
@@ -749,8 +751,19 @@ async function measurePvcUsed(ctx: ServiceCtx, namespace: string): Promise<numbe
 export async function resizeTenant(
   ctx: ServiceCtx,
   tenantId: string,
-  params: { newMib?: number; newGi?: number; triggeredByUserId?: string | null },
-): Promise<{ operationId: string }> {
+  params: {
+    newMib?: number;
+    newGi?: number;
+    triggeredByUserId?: string | null;
+    /**
+     * Never shrink: a volume already at or above the size is left as it is.
+     * For callers that mean "at least this big" — a plan's storage edit, its
+     * retry — where a volume larger than the plan (a custom size that predates
+     * the plan, an earlier plan shrink) must not be cut down unasked.
+     */
+    growOnly?: boolean;
+  },
+): Promise<{ operationId: string; noop?: boolean }> {
   return withTenantLock(ctx.db, tenantId, () => startResize(ctx, tenantId, params));
 }
 
@@ -758,7 +771,7 @@ async function startResize(
   ctx: ServiceCtx,
   tenantId: string,
   params: Parameters<typeof resizeTenant>[2],
-): Promise<{ operationId: string }> {
+): Promise<{ operationId: string; noop?: boolean }> {
   const tenant = await mustGetTenant(ctx.db, tenantId);
   await mustBeIdle(ctx.db, tenantId);
 
@@ -767,10 +780,9 @@ async function startResize(
   }
   const newMib = params.newMib ?? (params.newGi! * 1024);
 
-  const dry = await resizeDryRunMib(ctx, tenantId, newMib);
-  if (newMib === dry.currentMib) {
-    // No-op — surface a synthetic completed op so callers don't have
-    // to special-case "PATCH that didn't actually change anything".
+  // No-op — surface a synthetic completed op so callers don't have to
+  // special-case "PATCH that didn't actually change anything".
+  const noop = async (currentMib: number, message: string) => {
     const opId = uuid();
     await ctx.db.insert(storageOperations).values({
       id: opId,
@@ -778,12 +790,29 @@ async function startResize(
       opType: 'resize',
       state: 'idle',
       progressPct: 100,
-      progressMessage: `Storage already at ${newMib} MiB — no resize needed`,
-      params: { fromMib: dry.currentMib, toMib: newMib, mode: 'noop' },
+      progressMessage: message,
+      params: { fromMib: currentMib, toMib: newMib, mode: 'noop' },
       triggeredByUserId: params.triggeredByUserId ?? null,
       completedAt: new Date(),
     });
-    return { operationId: opId };
+    return { operationId: opId, noop: true };
+  };
+
+  // A grow needs only the volume's size; the usage measurement (a `du` in the
+  // file manager) is for a shrink's fit check.
+  if (params.growOnly) {
+    const currentMib = await livePvcMib(ctx, tenant);
+    if (newMib <= currentMib) {
+      return noop(currentMib, newMib === currentMib
+        ? `Storage already at ${newMib} MiB — no resize needed`
+        : `Storage already at ${currentMib} MiB, more than ${newMib} MiB — left as it is`);
+    }
+    return resizeGrow(ctx, tenantId, currentMib, newMib, params.triggeredByUserId ?? null);
+  }
+
+  const dry = await resizeDryRunMib(ctx, tenantId, newMib);
+  if (newMib === dry.currentMib) {
+    return noop(dry.currentMib, `Storage already at ${newMib} MiB — no resize needed`);
   }
 
   if (newMib > dry.currentMib) {
