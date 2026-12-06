@@ -14,9 +14,12 @@
  *     then two more listing the same four volumes a minute apart as the server
  *     returned ("was on <node>, now on <node>").
  *
- *  2. A volume already salvaged within FAILOVER_REPEAT_QUIET_MS. Longhorn can
- *     salvage a volume twice in a row (the same four volumes, a minute apart,
- *     above); the second notice repeats the first.
+ *  2. A volume whose salvage was ANNOUNCED within FAILOVER_REPEAT_QUIET_MS
+ *     before. Longhorn can salvage a volume twice in a row (the same four
+ *     volumes, a minute apart, above); the second notice repeats the first.
+ *     Only an announced salvage counts: one held for an outage, or held as a
+ *     repeat itself, was never news, so it can neither hide the next real one
+ *     nor start a chain that hides a volume salvaging every 50 minutes.
  *
  * Unknown readiness (no live node read) holds nothing: a monitor that cannot
  * see errs towards telling.
@@ -46,7 +49,7 @@ export function nodesInOutage(
   return held;
 }
 
-/** An earlier salvage of a volume, as the store has it. */
+/** An earlier ANNOUNCED salvage of a volume, as the store has it. */
 export interface EarlierSalvage {
   readonly volumeName: string;
   readonly remountRequestedAt: Date;
@@ -69,7 +72,7 @@ export function selectFailoversToAnnounce<F extends Pick<StoredFailover, 'id' | 
   fresh: readonly F[],
   opts: {
     readonly outageNodes: ReadonlySet<string>;
-    /** Salvages recorded before this tick's, for the same volumes. */
+    /** Announced salvages recorded before this tick's, for the same volumes. */
     readonly earlier: readonly EarlierSalvage[];
     readonly quietMs?: number;
   },
@@ -78,19 +81,26 @@ export function selectFailoversToAnnounce<F extends Pick<StoredFailover, 'id' | 
   const announce: F[] = [];
   const duringOutage: Array<{ failover: F; node: string }> = [];
   const repeats: F[] = [];
-  for (const f of fresh) {
+  // Oldest first, so a salvage is judged against the ones this same tick
+  // announces before it.
+  const announced: EarlierSalvage[] = [...opts.earlier];
+  const byTime = [...fresh].sort((a, b) => a.remountRequestedAt.getTime() - b.remountRequestedAt.getTime());
+  for (const f of byTime) {
     const node = involvedNodes(f).find((n) => opts.outageNodes.has(n));
     if (node) {
       duringOutage.push({ failover: f, node });
       continue;
     }
     const at = f.remountRequestedAt.getTime();
-    const repeated = [...opts.earlier, ...fresh].some((e) => e !== f
-      && e.volumeName === f.volumeName
+    const repeated = announced.some((e) => e.volumeName === f.volumeName
       && e.remountRequestedAt.getTime() < at
       && at - e.remountRequestedAt.getTime() <= quietMs);
-    if (repeated) repeats.push(f);
-    else announce.push(f);
+    if (repeated) {
+      repeats.push(f);
+    } else {
+      announce.push(f);
+      announced.push(f);
+    }
   }
   return { announce, duringOutage, repeats };
 }

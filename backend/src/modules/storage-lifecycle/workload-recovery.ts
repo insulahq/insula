@@ -182,8 +182,10 @@ async function announceGroup(db: Database, group: string, rows: readonly Pending
     workloads: cappedList(notice.lines),
     downSince: formatUtcMinute(new Date(notice.downSince)),
     downMinutes: String(notice.downMinutes),
-  }, notice.dedupeKey);
+  }, notice.dedupeKey).catch((err: unknown) => ({ ok: false as const, error: err instanceof Error ? err.message : String(err) }));
   if (!admin.ok) {
+    // Give the claim back, or the notice is lost: the dedupe key makes the
+    // retry safe if the send did in fact go out.
     for (const r of claimed) {
       await db.execute(sql`
         UPDATE tenant_workload_health_events SET recovery_notified_at = NULL

@@ -3877,6 +3877,8 @@ export const tenantStorageFailovers = pgTable('tenant_storage_failovers', {
   nodesBefore: text('nodes_before').array().notNull().default([]),
   nodesAfter: text('nodes_after').array().notNull().default([]),
   detectedAt: timestamp('detected_at', { withTimezone: true }).notNull().defaultNow(),
+  /** When its notice went out; NULL = recorded, not announced (failover-notice.ts). */
+  announcedAt: timestamp('announced_at', { withTimezone: true }),
 }, (table) => [
   uniqueIndex('tenant_storage_failovers_event_unique').on(table.volumeName, table.remountRequestedAt),
   index('tenant_storage_failovers_tenant_idx').on(table.tenantId, table.remountRequestedAt),

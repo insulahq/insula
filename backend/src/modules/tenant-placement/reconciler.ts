@@ -30,7 +30,7 @@ import { applyAutoBalanceChanges, autoBalanceChanges } from './auto-balance.js';
 import { failoverMessage, misplacedMessage, type NamedFailover, type NamedPlacement } from './messages.js';
 import { FAILOVER_REPEAT_QUIET_MS, nodesInOutage, selectFailoversToAnnounce } from './failover-notice.js';
 import {
-  claimMisplacedNotifications, listEarlierSalvages, loadPlacementStates, recordStorageFailovers, savePlacementStates,
+  claimMisplacedNotifications, listEarlierSalvages, loadPlacementStates, markFailoversAnnounced, recordStorageFailovers, savePlacementStates,
 } from './store.js';
 import {
   claimPinRepair, pinRepairDisabled, runPinRepair, selectRepairCandidates,
@@ -136,6 +136,7 @@ export async function runPlacementTick(deps: PlacementDeps): Promise<PlacementTi
       tenantIds.length === 1 ? tenantIds[0] : undefined,
       `storage-failover:${announce.map((f) => f.id).sort().join(',')}`,
     );
+    await markFailoversAnnounced(deps.db, announce.map((f) => f.id), now);
   }
 
   // 2. Placement state.

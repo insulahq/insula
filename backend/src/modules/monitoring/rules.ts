@@ -188,9 +188,9 @@ export const REPORTED_DOWN_SERVICES = '$REPORTED_DOWN_SERVICES';
  * on each backend server, so the 503 a route answers with no ready backend —
  * exactly a down tenant's — is counted per router and nowhere per service.
  * `or vector(0)`: with nobody reported down the placeholder renders empty and
- * matches no series, and nothing is subtracted. clamp_min: the router counter
- * is summed per minute and the entrypoint one is not, so the difference can
- * dip a hair below zero.
+ * matches no series, and nothing is subtracted. clamp_min: the two counters
+ * are aggregated from different scrapes (entrypoint and router series, each
+ * summed per minute), so their difference can dip a hair below zero.
  */
 function downTenant5xx(win: string, fn: 'rate' | 'increase'): string {
   return `(sum(${fn}(traefik_router_requests_total{service=~"${REPORTED_DOWN_SERVICES}",code=~"5.."}[${win}])) or vector(0))`;

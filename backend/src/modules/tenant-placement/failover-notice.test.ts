@@ -71,3 +71,36 @@ describe('selectFailoversToAnnounce', () => {
     expect(v.announce).toEqual([f]);
   });
 });
+
+describe('selectFailoversToAnnounce — a repeat is judged against announced salvages only', () => {
+  const at = (min: number) => new Date(Date.UTC(2026, 0, 5, 12, min));
+  const f = (id: string, min: number, volume = 'pvc-a') => ({
+    id, volumeName: volume, remountRequestedAt: at(min), nodesBefore: ['node-a'], nodesAfter: ['node-b'],
+  });
+
+  it('a volume salvaging every 50 minutes is announced every other time, never silenced for good', () => {
+    const v = selectFailoversToAnnounce([f('a', 0), f('b', 50), f('c', 100), f('d', 150)], { outageNodes: new Set(), earlier: [] });
+    expect(v.announce.map((x) => x.id)).toEqual(['a', 'c']);
+    expect(v.repeats.map((x) => x.id)).toEqual(['b', 'd']);
+  });
+
+  it('judges a batch oldest first, whatever order it arrives in', () => {
+    const v = selectFailoversToAnnounce([f('late', 30), f('early', 0)], { outageNodes: new Set(), earlier: [] });
+    expect(v.announce.map((x) => x.id)).toEqual(['early']);
+    expect(v.repeats.map((x) => x.id)).toEqual(['late']);
+  });
+
+  it('a salvage held for an outage does not make a later one in the batch a repeat', () => {
+    const held = { ...f('held', 0), nodesBefore: ['node-down'], nodesAfter: ['node-down'] };
+    const v = selectFailoversToAnnounce([held, f('real', 20)], { outageNodes: new Set(['node-down']), earlier: [] });
+    expect(v.duringOutage.map((x) => x.failover.id)).toEqual(['held']);
+    expect(v.announce.map((x) => x.id)).toEqual(['real']);
+  });
+
+  it('an announced salvage from an earlier tick makes one within the hour a repeat, and not one after it', () => {
+    const earlier = [{ volumeName: 'pvc-a', remountRequestedAt: at(0) }];
+    expect(selectFailoversToAnnounce([f('x', 59)], { outageNodes: new Set(), earlier }).repeats).toHaveLength(1);
+    expect(selectFailoversToAnnounce([f('y', 61)], { outageNodes: new Set(), earlier }).announce).toHaveLength(1);
+    expect(selectFailoversToAnnounce([f('z', 10, 'pvc-other')], { outageNodes: new Set(), earlier }).announce).toHaveLength(1);
+  });
+});

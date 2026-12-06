@@ -1175,14 +1175,20 @@ async function dispatchDownAlerts(
     // Remember how the outage was reported, so its recovery is reported the
     // same way (workload-recovery.ts): the group, and the start it gave. Set
     // once — a later ladder round or a changed reason does not regroup it.
+    // A failed stamp must not cost the tenant copies below: the episode then
+    // recovers under its tenant's group (workload-recovery.ts), as before.
     for (const c of mine) {
-      await db.execute(sql`
-        UPDATE tenant_workload_health_events
-           SET announced_group = COALESCE(announced_group, ${g.key}),
-               announced_since = COALESCE(announced_since, first_seen_at)
-         WHERE tenant_id = ${c.row.tenantId} AND workload = ${c.row.workload}
-           AND cleared_at IS NULL
-      `);
+      try {
+        await db.execute(sql`
+          UPDATE tenant_workload_health_events
+             SET announced_group = COALESCE(announced_group, ${g.key}),
+                 announced_since = COALESCE(announced_since, first_seen_at)
+           WHERE tenant_id = ${c.row.tenantId} AND workload = ${c.row.workload}
+             AND cleared_at IS NULL
+        `);
+      } catch (err) {
+        console.warn(`[workload-health] could not record how ${c.row.workload} was announced: ${err instanceof Error ? err.message : String(err)}`);
+      }
     }
   }
 

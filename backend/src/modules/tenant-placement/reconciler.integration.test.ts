@@ -33,6 +33,7 @@ const { readPinRepairState } = await import('./pin-repair.js');
 const url = process.env.PLACEMENT_TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 const MIGRATION = fileURLToPath(new URL('../../db/migrations/0141_tenant_placement.sql', import.meta.url));
 const SPARE_COPIES = fileURLToPath(new URL('../../db/migrations/0186_tenant_placement_spare_copies.sql', import.meta.url));
+const ANNOUNCED = fileURLToPath(new URL('../../db/migrations/0200_storage_failover_announced.sql', import.meta.url));
 const SALVAGE = '2026-10-02T05:09:29Z';
 
 const tenantFact = (id: string, name: string, over: Partial<TenantFact> = {}): TenantFact => ({
@@ -102,6 +103,7 @@ describe.skipIf(!url)('placement reconciler tick (real Postgres)', () => {
       updated_at timestamp NOT NULL DEFAULT now())`);
     await pool.query(readFileSync(MIGRATION, 'utf8'));
     await pool.query(readFileSync(SPARE_COPIES, 'utf8'));
+    await pool.query(readFileSync(ANNOUNCED, 'utf8'));
     db = drizzle(pool, { schema }) as unknown as Database;
   });
 
@@ -185,6 +187,25 @@ describe.skipIf(!url)('placement reconciler tick (real Postgres)', () => {
     expect(r.newFailovers).toBe(2);
     expect(r.failoversNotified).toBe(0);
     expect(notify.failover).toHaveBeenCalledTimes(1);
+  });
+
+  it('★ announces a real salvage that follows one held for the outage', async () => {
+    // Held: node-a is down when the volumes are salvaged.
+    await tick('2026-10-02T05:10:30Z', incidentFacts({ nodes: [nodeFact('node-a', false), nodeFact('node-b', true, '2026-09-01T00:00:00Z')] }));
+    expect(notify.failover).not.toHaveBeenCalled();
+    // Twenty minutes later both servers are settled and the same volumes are
+    // salvaged again: that is news, not a repeat of a notice never sent.
+    const settled = [nodeFact('node-a', true, '2026-10-02T05:15:00Z'), nodeFact('node-b', true, '2026-09-01T00:00:00Z')];
+    const later = incidentFacts({
+      nodes: settled,
+      volumes: [vol('tenant-acme', 'node-b', '2026-10-02T05:30:10Z'), vol('tenant-bright', 'node-b', '2026-10-02T05:30:10Z'), vol('tenant-cedar', 'node-a')],
+    });
+    const r = await tick('2026-10-02T05:30:30Z', later);
+    expect(r.failoversNotified).toBe(2);
+    expect(notify.failover).toHaveBeenCalledTimes(1);
+    const { rows } = await pool.query(`SELECT remount_requested_at, announced_at IS NOT NULL AS announced
+      FROM tenant_storage_failovers ORDER BY remount_requested_at, volume_name`);
+    expect(rows.map((x: { announced: boolean }) => x.announced)).toEqual([false, false, true, true]);
   });
 
   it('marks the moved tenants misplaced and notifies once, only after ten minutes', async () => {
