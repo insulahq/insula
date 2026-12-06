@@ -12,7 +12,23 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
-## [2026.12.4-rc.1] - 2026-12-06
+> **Measured on lab staging** (three servers, 2026.12.3 → 2026.12.4-rc.1, applied from the Upgrades
+> API). The upgrade took 4 minutes 5 seconds. Before it, one HA-tier tenant had its two copies on
+> s1 and s3 and s1 was set to pinned tenants only, as on the production server that prompted
+> the change.
+> - Restarted: the platform API and the two panels. Traefik, mail, the platform database and every
+>   tenant workload kept running. The review listed no host changes; migration 0201 applied.
+> - About 90 seconds after the run finished, the placement tick tagged s2 and s3 `tenant-ha` and
+>   set the tenant volume's selector. A minute later it raised the copy count to three and
+>   Longhorn built the new copy on s2 in 21 seconds; the next tick deleted the copy on s1 and set
+>   the count back to two. The move took under two minutes for a 10 GiB volume.
+> - While the third copy was building the volume read *degraded* (two of three healthy). No
+>   notification was sent, and the tenant's site answered every probe through all three servers
+>   (0 of 2232 off its baseline); its pods were not restarted.
+> - The API and panels missed 2 of 744 probes in one 4-second window during node preparation,
+>   before any service restarted, while the same server answered the tenant probe by address.
+>   No certificate changed and Traefik logged no error.
+> - The WAF's false-positive probe passed all 47 checks and the API smoke test all 46.
 
 ### Changed
 
