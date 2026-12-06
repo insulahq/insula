@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.3] - 2026-12-06
+
 > **Measured on lab staging** (three servers, 2026.12.2 → 2026.12.3-rc.1, applied from the Upgrades
 > API). The upgrade took under five minutes.
 > - Each server applied both host migrations once (the IPv6 fragment guard and Traefik's router
