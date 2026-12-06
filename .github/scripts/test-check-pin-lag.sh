@@ -245,5 +245,33 @@ git -C "$d" add "$PIN_REL"
 git_at "$d" commit --quiet -m 'chore(development): break the pin'
 expect 'a pin with no version string fails' 1 "$(run "$d"; echo $?)"
 
+echo '── a push whose head is not a code commit ──'
+# build-deploy pins the HEAD of a push. A fix pushed together with a docs
+# commit on top (one push, one build) is pinned to the docs commit's sha:
+# that image carries the fix. Seen on the 2026.12.3 promotion PR.
+new_repo pushed-together; d=$REPO
+commit "$d" 'fix: the backend change'
+commit "$d" 'docs: the runbook for it' documentation/docs/runbook.md
+pin_to "$d" HEAD~0
+expect 'a pin on a later non-code commit that carries the code passes' 0 "$(run "$d"; echo $?)"
+commit "$d" 'fix: another backend change'
+commit "$d" 'fix: and another'
+commit "$d" 'fix: and a third'
+expect '…but it still ages once unpinned code lands after it' 1 "$(run "$d"; echo $?)"
+
+# A pin on a commit that is NOT in this history (a side branch, a rewritten
+# sha) carries nothing here, however its sha relates to the code.
+new_repo side-branch; d=$REPO
+commit "$d" 'fix: the backend change'
+git -C "$d" checkout --quiet -b side
+commit "$d" 'docs: only on the side branch' documentation/docs/side.md
+side=$(git -C "$d" rev-parse HEAD)
+git -C "$d" checkout --quiet -
+commit "$d" 'fix: trunk moves on'
+commit "$d" 'fix: and again'
+commit "$d" 'fix: and once more'
+pin_to "$d" "$side"
+expect 'a pin on a commit outside this history fails' 1 "$(run "$d"; echo $?)"
+
 printf '\n%s passed, %s failed\n' "$pass" "$fail"
 [[ $fail -eq 0 ]]
