@@ -48,8 +48,10 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
     `tenant_workload_health_events` (migration `0199`).
   - **Storage failover** is not announced while a server the salvage involves is down or back for
     less than 10 minutes. The move off a dead server and the re-attach of single-copy volumes on
-    its return are the outage itself. A volume salvaged again within an hour is not announced
-    again. Every salvage is still recorded on the tenant's Placement card.
+    its return are the outage itself. A volume salvaged again within an hour of an announced
+    salvage is not announced again; a held salvage never counts as the first. Every salvage is
+    still recorded on the tenant's Placement card, and `tenant_storage_failovers.announced_at`
+    (migration `0200`) says which were announced.
   - **Custom deployment failed** waits 3 minutes when the quota or admission refuses the pods. A
     dead server's pods hold the quota until they are removed, and the refusal then clears by
     itself; production sent four "failed" with no "all clear" after. The deployment shows
