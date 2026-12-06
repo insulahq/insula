@@ -305,8 +305,14 @@ export async function readReplicaCreateRefusal(
       );
       if (cond?.message) return { message: describe(cond.message), sinceMs: timeMs(cond.lastTransitionTime) };
     }
-  } catch {
-    // fall through to the event scan
+  } catch (err: unknown) {
+    // The event scan below still finds the refusal, but its start time is the
+    // first refusal Kubernetes merged into the event: a repeat within the
+    // event's hour is confirmed at once. Say so rather than degrade silently.
+    console.warn(
+      `[custom-deployments] cannot read ReplicaSets in ${namespace} (${err instanceof Error ? err.message : String(err)}) — `
+      + 'judging a create refusal by FailedCreate events, whose start time may be an earlier refusal\'s',
+    );
   }
 
   try {

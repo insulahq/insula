@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi } from 'vitest';
 import { CREATE_REFUSAL_CONFIRM_MS, readFirstPodObservation, readReplicaCreateRefusal, refusalConfirmed } from './reconcile.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 
@@ -296,5 +296,54 @@ describe('a create refusal is a failure only once it persists', () => {
     expect(refusalConfirmed(live!, NOW)).toBe(true);
     // Last seen 40 minutes ago: the refusal stopped; the event is only lingering.
     expect(await readReplicaCreateRefusal(ev('2026-01-05T16:00:00Z', '2026-01-05T16:07:00Z'), 'ns', 'collabora', NOW)).toBeNull();
+  });
+
+  /**
+   * Lab DEV drill: platform-api had no RBAC on ReplicaSets, so every read
+   * 403'd into a silent catch and the event scan answered instead. Kubernetes
+   * merges repeated refusals into ONE event that keeps the first one's
+   * firstTimestamp — a quota refusal 11 s old, after one that had cleared 5
+   * minutes earlier, was confirmed at once and the tenant was emailed. The
+   * mocks above always let the ReplicaSet read succeed.
+   */
+  it('★ a ReplicaSet read that fails is reported, then judged by the event', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const forbidden = {
+        apps: { listNamespacedReplicaSet: async () => { throw new Error('replicasets.apps is forbidden'); } },
+        core: { listNamespacedEvent: async () => ({ items: [{
+          reason: 'FailedCreate', involvedObject: { kind: 'ReplicaSet', name: 'collabora-5d9' },
+          message: QUOTA_MSG, firstTimestamp: '2026-01-05T16:40:00Z', lastTimestamp: '2026-01-05T16:47:05Z',
+        }] }) },
+      } as unknown as K8sClients;
+      const r = await readReplicaCreateRefusal(forbidden, 'tenant-x', 'collabora', NOW);
+      expect(r?.sinceMs).toBe(Date.parse('2026-01-05T16:40:00Z'));
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/cannot read ReplicaSets in tenant-x \(replicasets\.apps is forbidden\)/));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+/**
+ * The read above needs RBAC the mocks cannot see. Every other platform-api
+ * permission is granted in k8s/base/rbac.yaml; this one was missing for as
+ * long as the read existed.
+ */
+describe('platform-api may read the ReplicaSets it judges refusals by', () => {
+  it('the platform-api ClusterRole grants get+list on apps/replicasets', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const { loadAll } = await import('js-yaml');
+    type Rule = { apiGroups?: string[]; resources?: string[]; verbs?: string[] };
+    type Doc = { kind?: string; metadata?: { name?: string }; rules?: Rule[] } | null;
+    const path = fileURLToPath(new URL('../../../../k8s/base/rbac.yaml', import.meta.url));
+    const role = (loadAll(readFileSync(path, 'utf8')) as Doc[])
+      .find((d) => d?.kind === 'ClusterRole' && d.metadata?.name === 'platform-api');
+    const verbs = new Set((role?.rules ?? [])
+      .filter((r) => r.apiGroups?.includes('apps') && r.resources?.includes('replicasets'))
+      .flatMap((r) => r.verbs ?? []));
+    expect(verbs.has('list') || verbs.has('*')).toBe(true);
+    expect(verbs.has('get') || verbs.has('*')).toBe(true);
   });
 });

@@ -227,8 +227,12 @@ components:
   - ../../components/monitoring-full-metrics
 ```
 
-Both files are read when vmsingle starts, so a change takes effect at the next
-daily recycle (below), a rollout, or deleting the pod.
+vmsingle reads both files only when it starts or on SIGHUP. The `recycler`
+sidecar (below) checks them every minute and sends SIGHUP once per change, so
+a change takes effect within about a minute, without a restart. Only the
+stream aggregators whose config changed start again, skipping their first
+interval as after a restart. A config vmsingle rejects is logged by vmsingle,
+which keeps the old one.
 
 **Still growing with cluster size, by design or not yet addressed:** per-pod
 network series (the traffic charts show traffic per pod), and the scraper's

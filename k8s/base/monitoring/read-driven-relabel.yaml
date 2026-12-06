@@ -37,8 +37,9 @@
 # kustomize component k8s/components/monitoring-full-metrics, which stores
 # everything again (at the memory cost this file exists to avoid).
 #
-# Takes effect when vmsingle starts — at the next daily recycle
-# (vmsingle-recycler.yaml) or rollout. vmsingle re-reads it on SIGHUP only.
+# Takes effect within about a minute: vmsingle re-reads it on SIGHUP only, and
+# the recycler sidecar sends one when this ConfigMap changes
+# (vmsingle-recycler.yaml, CONFIG RELOAD).
 apiVersion: v1
 kind: ConfigMap
 metadata:

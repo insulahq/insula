@@ -55,7 +55,13 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   - **Custom deployment failed** waits 3 minutes when the quota or admission refuses the pods. A
     dead server's pods hold the quota until they are removed, and the refusal then clears by
     itself; production sent four "failed" with no "all clear" after. The deployment shows
-    `pending`, with the refusal as its message, in the meantime.
+    `pending`, with the refusal as its message, in the meantime. platform-api may now read
+    ReplicaSets (`get`, `list`; ClusterRole `platform-api`), whose `ReplicaFailure` condition says
+    when the refusal began. Without that permission every read failed silently and the reconciler
+    timed the refusal from the `FailedCreate` event, which Kubernetes merges with an earlier
+    refusal of the same container for an hour. On lab DEV a second refusal was reported failed
+    after 11 seconds. The custom-deployment reconcile already relied on this read; a failed read is
+    now logged.
   - **The outage hold now covers alerts about pods on the server.** The CNPG, cert-manager, Flux
     and CoreDNS scrape jobs label each series with the node its pod runs on (platform-api with
     `pod_node`), so `cnpg-down` and `scrape-target-down` for the system-database instance on a
@@ -71,6 +77,13 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
     router 5xx are stored, summed per route and code; the other router families are dropped at
     scrape. Until the migration has run, nothing is subtracted and the rules judge all traffic as
     before.
+  - **vmsingle re-reads its relabel and stream-aggregation configs when they change.** It reads
+    them only at start or on SIGHUP, and VictoriaMetrics has no reload interval for either. A
+    change therefore waited up to a day, for the daily recycle; on lab DEV the availability rule
+    paged during an outage drill because the router counter was not yet stored. The `recycler`
+    sidecar now mounts both ConfigMaps, checks them every minute and sends one SIGHUP per change.
+    Its pod template changes with this release, so vmsingle restarts once on upgrade and loads the
+    router counter then. A rejected config is logged by vmsingle, which keeps the old one.
 
 - **Valkey 9.2.1.** Bug fixes only: TLS loading as before 9.2, dual-channel replication on a broken
   link, IO-thread write and close races, and cluster-bus crashes. Valkey is not deployed by
