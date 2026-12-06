@@ -58,9 +58,13 @@ function nodeTriads(node: ClusterNodeResponse, usage: AdminNode | undefined): No
   };
 }
 
-/** The share of the total committed, as the summary and the pressure chips read it. */
+/**
+ * The committed share, as the summary and the pressure chips read it: of the
+ * total, and on a disk of the total less what Longhorn holds back — the
+ * storage warning's figure, as the bar beneath says it.
+ */
 function committedPct(t: TriadFigures | null): number | null {
-  return t ? Math.round(t.committedPct) : null;
+  return t ? Math.round(t.committedShare) : null;
 }
 
 function pctTone(pct: number | null): 'green' | 'amber' | 'red' | 'gray' {

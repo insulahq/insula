@@ -559,7 +559,9 @@ function logSkips(skipped: MovePlan['skipped'], log: FenceLog): void {
   for (const v of [...lastSkip.keys()]) if (!seen.has(v)) lastSkip.delete(v);
 }
 
+/** What the last pass decided (for the grace period) and what was last logged. */
 let lastFence: boolean | null = null;
+let lastLoggedFence: boolean | null = null;
 let shortSince: number | null = null;
 
 /** A tagged server rebooting is NotReady for a minute or two: the rule holds that long before it is lifted. */
@@ -580,13 +582,14 @@ function decideFence(readyCount: number, wasFenced: boolean | null, now: Date): 
 /** Test seam: forget what earlier passes decided. */
 export function resetFenceMemory(): void {
   lastFence = null;
+  lastLoggedFence = null;
   shortSince = null;
   lastSkip.clear();
 }
 
 function logFenceState(fence: boolean, ready: readonly string[], log: FenceLog): void {
-  if (fence === lastFence) return;
-  lastFence = fence;
+  if (fence === lastLoggedFence) return;
+  lastLoggedFence = fence;
   if (fence) log.info(`[ha-copy-fence] HA-tier copies are kept on ${ready.join(', ')}: the servers that take all tenants`);
   else {
     log.warn(`[ha-copy-fence] only ${ready.length === 0 ? 'no' : ready.join(', ')} server(s) that take all tenants are ready in Longhorn; `
@@ -691,7 +694,9 @@ export async function runHaCopyFence(deps: {
   // tags as they stand after this pass's writes.
   const ready = haCopyNodes(lhNodes.map((n) => ({ ...n, spec: { ...n.spec, tags: tagsNow.get(n.metadata?.name ?? '') ?? [] } })));
   const fence = decideFence(ready.length, lastFence, now);
-  logFenceState(fence, ready, log);
+  lastFence = fence;
+  // Nothing to say on a cluster with no HA-tier tenant (every single-node install).
+  if ([...byNamespace.values()].some((t) => t.tier === 'ha')) logFenceState(fence, ready, log);
 
   let selectorsSet = 0;
   const setSelector = new Map<string, readonly string[]>();
