@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.4-rc.1] - 2026-12-06
+
 ### Changed
 
 - **Upgrading moves HA-tier data copies off pinned-only servers.** "Pinned tenants only" kept
