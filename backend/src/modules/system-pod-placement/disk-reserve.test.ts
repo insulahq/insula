@@ -3,7 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { fileURLToPath } from 'node:url';
 import { dirname, resolve } from 'node:path';
 import {
-  diskChanges, reconcileDiskReserve, reserveChange, serverReserveBytes, workerReserveBytes,
+  diskChanges, reconcileDiskReserve, reserveChange, resetDiskReserveMemory, serverReserveBytes, workerReserveBytes,
 } from './disk-reserve.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 
@@ -93,7 +93,7 @@ describe('diskChanges', () => {
 
 interface FakeNode { readonly name: string; readonly role?: 'server' | 'worker'; readonly max: number; readonly reserved: number }
 
-function fakeK8s(nodes: readonly FakeNode[], opts: { listError?: { code: number }; patchError?: string; defaultPct?: string | null; extraDisk?: boolean } = {}) {
+function fakeK8s(nodes: readonly FakeNode[], opts: { listError?: { code: number }; patchError?: string; defaultPct?: string | null | 403; extraDisk?: boolean } = {}) {
   const patches: Array<{ name: string; body: unknown }> = [];
   const k8s = {
     core: {
@@ -124,6 +124,7 @@ function fakeK8s(nodes: readonly FakeNode[], opts: { listError?: { code: number 
       },
       getNamespacedCustomObject: async () => {
         if (opts.defaultPct === null) throw Object.assign(new Error('not found'), { code: 404 });
+        if (opts.defaultPct === 403) throw Object.assign(new Error('forbidden'), { code: 403 });
         return { value: opts.defaultPct ?? '30' };
       },
       patchNamespacedCustomObject: async (a: { name: string; body: unknown }) => {
@@ -137,7 +138,7 @@ function fakeK8s(nodes: readonly FakeNode[], opts: { listError?: { code: number 
 }
 
 describe('reconcileDiskReserve', () => {
-  afterEach(() => vi.restoreAllMocks());
+  afterEach(() => { vi.restoreAllMocks(); resetDiskReserveMemory(); });
   const max = 675_092_836_352;
   const thirty = Math.floor((max * 30) / 100);
 
@@ -186,6 +187,17 @@ describe('reconcileDiskReserve', () => {
     expect((await reconcileDiskReserve(set40.k8s)).patched).toBe(1);
     const unreadable = fakeK8s([{ name: 's1', role: 'server', max, reserved: thirty }], { defaultPct: null });
     expect((await reconcileDiskReserve(unreadable.k8s)).patched).toBe(1);
+  });
+
+  it('says once when the setting cannot be read, and leaves a disk off the assumed 30 %', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+    const forty = Math.floor((max * 40) / 100);
+    const { k8s, patches } = fakeK8s([{ name: 's1', role: 'server', max, reserved: forty }], { defaultPct: 403 });
+    await reconcileDiskReserve(k8s);
+    await reconcileDiskReserve(k8s);
+    expect(patches).toEqual([]);
+    expect(warn).toHaveBeenCalledTimes(1);
+    expect(String(warn.mock.calls[0]?.[0])).toContain('forbidden');
   });
 
   it('reports a list error other than 404', async () => {

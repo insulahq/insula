@@ -94,7 +94,18 @@ export function diskChanges(role: NodeRole, lh: RawLhNode, defaultPct: number = 
 
 const gib = (bytes: number): number => Math.round(bytes / GIB);
 
-/** Longhorn's storage-reserved-percentage-for-default-disk; its default when unreadable. */
+let warnedUnreadablePct = false;
+
+/** Forget the once-per-process warning (tests). */
+export function resetDiskReserveMemory(): void {
+  warnedUnreadablePct = false;
+}
+
+/**
+ * Longhorn's storage-reserved-percentage-for-default-disk; its default when
+ * unreadable. A read that fails for any reason other than a missing setting is
+ * logged once: assuming 30 % on a cluster set otherwise leaves its disks alone.
+ */
 export async function longhornDefaultReservePct(k8s: K8sClients): Promise<number> {
   try {
     const setting = await (k8s.custom as unknown as {
@@ -105,7 +116,13 @@ export async function longhornDefaultReservePct(k8s: K8sClients): Promise<number
     }) as { value?: unknown };
     const pct = Number(setting?.value);
     return Number.isInteger(pct) && pct >= 0 && pct <= 100 ? pct : LONGHORN_DEFAULT_RESERVE_PCT;
-  } catch {
+  } catch (err) {
+    const status = (err as { code?: number; statusCode?: number }).code
+      ?? (err as { statusCode?: number }).statusCode;
+    if (status !== 404 && !warnedUnreadablePct) {
+      warnedUnreadablePct = true;
+      console.warn(`[system-pod-placement] cannot read Longhorn's storage-reserved-percentage-for-default-disk (${(err as Error).message}); assuming ${LONGHORN_DEFAULT_RESERVE_PCT} %`);
+    }
     return LONGHORN_DEFAULT_RESERVE_PCT;
   }
 }
