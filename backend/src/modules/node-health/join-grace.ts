@@ -42,11 +42,11 @@ export const MAX_NODE_JOIN_GRACE_MINUTES = 24 * 60;
 export const NODE_JOIN_GRACE_ENV = 'NODE_JOIN_ALERT_GRACE_MINUTES';
 
 /**
- * Why a node's alerts are held. The first two are this window; the last two
+ * Why a node's alerts are held. The first two are this window; the last three
  * are the outage hold (outage-hold.ts), which shares the verdict shape so every
  * detector that reports ON a node takes one map.
  */
-export type JoinGraceReason = 'new-node' | 'pending-peer' | 'node-down' | 'back-recently';
+export type JoinGraceReason = 'new-node' | 'pending-peer' | 'node-down' | 'back-recently' | 'node-removed';
 
 export interface JoinGraceVerdict {
   /** Alerts for this node resume at this instant. */
@@ -244,6 +244,8 @@ export function describeSuppression(nodeName: string, verdict: JoinGraceVerdict,
       return `${nodeName} is down — ${what} suppressed while it is down`;
     case 'back-recently':
       return `${nodeName} is back from an outage — ${what} suppressed until ${formatGraceUntil(verdict.until)}`;
+    case 'node-removed':
+      return `${nodeName} was removed from the cluster — ${what} suppressed until ${formatGraceUntil(verdict.until)}`;
     default: {
       const why = verdict.reason === 'new-node' ? 'joined recently' : 'ClusterPendingPeer still open';
       return `${nodeName} is joining (${why}) — ${what} suppressed until ${formatGraceUntil(verdict.until)}`;

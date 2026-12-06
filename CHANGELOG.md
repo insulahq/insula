@@ -12,6 +12,61 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **The upgrade review says when a release restarts the ingress.** The review warned that a host
+  change *might* restart a node's Traefik for every release with host changes, and promised that
+  tenant sites "keep serving" for none. Each host-migration now declares `# interrupts: ingress`
+  when it restarts the node's Traefik, or `none`. The signed release manifest carries the value.
+  - A release with an ingress restart says so: sites are unreachable through each node for a few
+    seconds while its Traefik restarts. That was 3–7 s per node on lab staging for 2026.12.3, with
+    one 404 before the routes loaded.
+  - A release whose host changes all say `none` keeps the "keep serving" promise.
+  - A release cut before the header keeps the general warning.
+  - `ci-host-migrations-check.sh` makes a script whose code changes Traefik (a helm upgrade, a
+    kubectl patch, apply, rollout or set) declare `ingress` or `none`. It refuses `none` on a
+    literal upgrade of the traefik release, and any other value. The 18 shipped migrations that
+    roll Traefik now say `ingress`: 14 chart and values upgrades, and 4 direct DaemonSet patches.
+    `release.yml` stops instead of publishing a value the manifest schema would refuse.
+- **The CronJob kubectl image `alpine/k8s` 1.36.6 → 1.36.7** (kubectl 1.36.7, helm 4.3.2,
+  aws-cli 1.46.3). Packages: git 2.56.1, libexpat 2.11.0, libffi 3.8.2, libxml2 2.13.9-r5,
+  nghttp2 1.71.0, zstd 1.6.0, ncurses 6.6_p20261114. The job-gc, ingress-external-ips,
+  secrets-backup and cluster-state CronJobs and the Traefik plugin guard run it.
+
+### Fixed
+
+- **A custom container's outage sends one notice, not two.** Its own reconciler sent "Custom
+  deployment failed" and workload-health sent "workloads down", each to the operator and the
+  tenant. On lab DEV a quota refusal sent both, five minutes apart. Now the first notice to
+  reach its readers during the current break is the notice for it.
+  - workload-health skips its first "workloads down" for a container whose failure notice reached
+    both the operator and the tenant since the break began. For an episode's first break, that
+    includes up to 5 minutes before it opened, since a crash is reported first.
+    The outage still counts as announced, so the reminders and one "running again" follow.
+  - A container entering `failed` does not send the copy that workload-health's "workloads down"
+    already delivered during the break. It is sent per reader: if only the operator was told,
+    the tenant still gets the container's notice. An unschedulable container is down at 8
+    minutes and failed at 60.
+  - "Reached" means a delivery sent, or queued within the last two minutes; one still queued after
+    that may bounce. A copy that was muted, rate-limited or failed, or held back by a dedupe key,
+    does not count, and nor does one about an earlier break of the same episode. A failure notice for the same reason is deduplicated for 30 days, so a relapse within
+    the hour would otherwise reach nobody. A read that fails sends the notice.
+  - Episodes record when the current break began and when their own notice reached each reader
+    (`down_since`, `told_admin_at`, `told_tenant_at`, migration 0201).
+  - A failure notice that could not be sent is now logged; it was dropped without a trace.
+- **A workload that breaks again no longer skips its 8-minute window.** A break within an hour of
+  recovering continues the episode, and its healthy time counted toward the window. On lab DEV a
+  2-minute quota refusal, 4.5 healthy minutes and a second refusal sent "workloads down" 18 s into
+  the second refusal. The window now counts only time down
+  (`tenant_workload_health_events.up_between_seconds`, migration 0201), and the minutes the alerts
+  and the panel quote are time down too. A fresh outage, a change of cause from a node outage, or a
+  new rollout starts at zero.
+- **Removing a server that was down no longer sets off "Scrape target down" for it.** Removing it
+  from Cluster → Nodes deletes the Node, which ended the outage hold, while its series stayed in
+  the monitoring store for a few minutes. A node removed while held now stays held for the rest of
+  its 10 minutes, logged as "… was removed from the cluster — alerts suppressed until …". The memory
+  is in the API process: after a restart such a node is alerted on as before.
+
 ## [2026.12.3] - 2026-12-06
 
 > **Measured on lab staging** (three servers, 2026.12.2 → 2026.12.3-rc.1, applied from the Upgrades

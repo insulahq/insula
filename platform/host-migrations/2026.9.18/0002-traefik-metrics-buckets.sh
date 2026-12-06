@@ -12,6 +12,7 @@
 #   redirected to a private mktemp -d under the unit's PrivateTmp and removed on
 #   EXIT, because ProtectHome=yes makes the default $HOME/.config unwritable.
 # blocks-on-failure: no     # ADR-056: metrics resolution only. If this fails,
+# interrupts: ingress    # rolls the Traefik DaemonSet node by node: while a node's Traefik restarts, sites are unreachable through that node for a few seconds.
 #   Traefik keeps its default buckets and every SLO rule still evaluates —
 #   `platform-latency-slow-share` deliberately keys on le="1.2", an edge that
 #   exists in the default set too. Nothing later depends on this script.

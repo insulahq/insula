@@ -137,6 +137,15 @@ a crash-looping service.
   - *What changes:* services vY → vX, N database migrations, and the host changes listed per node,
     using each script's description, which becomes a header.
   - *What will be interrupted:* computed from each Deployment's replica count, not the node count.
+    Host changes add their own: each script declares `# interrupts: ingress` when it restarts the
+    node's Traefik (a `helm upgrade` of the traefik release, or a change to the DaemonSet's pod
+    template), `none` when it does not, and the manifest carries it. `ci-host-migrations-check.sh`
+    makes a script whose code changes Traefik declare one or the other, and refuses `none` on a
+    literal upgrade of the traefik release. A release with such a change says
+    sites go unreachable through each node for a few seconds while its ingress restarts (3–7 s per
+    node on a three-node staging cluster, with one 404 before the routes load); one whose host
+    changes all say `none` keeps the "keep serving" promise; a manifest cut before the header keeps
+    the general warning.
   - *Pre-flight:* today's gates plus `nodes-ready`, a node CLI that can verify, and no failed
     host-migration on any node.
   - The changelog.

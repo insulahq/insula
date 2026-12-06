@@ -30,6 +30,7 @@ describe.skipIf(!url)('tenants reported down (real Postgres)', () => {
     await pool.query('CREATE TABLE tenants (id varchar(36) PRIMARY KEY)');
     await pool.query(migration('0135_tenant_workload_health_episodes.sql'));
     await pool.query(migration('0199_workload_recovery_notice.sql'));
+    await pool.query(migration('0201_workload_health_up_between.sql'));
     db = drizzle(pool, { schema }) as unknown as Database;
   });
 

@@ -17,7 +17,7 @@ import { sql } from 'drizzle-orm';
 import { drizzle } from 'drizzle-orm/node-postgres';
 import * as schema from '../../db/schema.js';
 import type { Database } from '../../db/index.js';
-import { FAILOVER_GRACE_MS, FAILOVER_RECENT_MS, GRACE_MS, episodePastGraceSql, recordDownEpisode } from './workload-health.js';
+import { FAILOVER_GRACE_MS, FAILOVER_RECENT_MS, GRACE_MS, episodeDownMinutesSql, episodePastGraceSql, recordDownEpisode } from './workload-health.js';
 
 const url = process.env.WORKLOAD_HEALTH_TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 const migration = (name: string) => readFileSync(fileURLToPath(new URL(`../../db/migrations/${name}`, import.meta.url)), 'utf8');
@@ -36,6 +36,7 @@ describe.skipIf(!url)('workload-health grace gate (real Postgres)', () => {
     await pool.query(migration('0186_tenant_placement_spare_copies.sql'));
     await pool.query(migration('0199_workload_recovery_notice.sql'));
     await pool.query(migration('0200_storage_failover_announced.sql'));
+    await pool.query(migration('0201_workload_health_up_between.sql'));
     db = drizzle(pool, { schema }) as unknown as Database;
   });
 
@@ -173,6 +174,97 @@ describe.skipIf(!url)('workload-health grace gate (real Postgres)', () => {
     await cleared('unread', 50 * 60, 30 * 60);
     await reopen('unread', null);
     expect(await due()).toEqual(['unread']);
+  });
+
+  // ── a relapse: only the time DOWN counts towards the window ──
+  //
+  // Lab DEV: a container refused for two minutes ran again for four and a half,
+  // then was refused again. The reopened episode kept its start, so the time it
+  // ran in between counted as outage: "workloads down" went out a minute and a
+  // half into the second refusal, reporting eight minutes down.
+  const upBetween = async (workload: string) => (await pool.query(
+    'SELECT up_between_seconds FROM tenant_workload_health_events WHERE workload = $1', [workload],
+  )).rows[0]?.up_between_seconds as number;
+  const downMinutes = async (workload: string) => {
+    const res = await db.execute<{ m: number }>(sql`
+      SELECT ${episodeDownMinutesSql()} AS m FROM tenant_workload_health_events e WHERE e.workload = ${workload}`);
+    return Number(res.rows?.[0]?.m);
+  };
+  const UP = 270;
+
+  it('a relapse counts only the time it was down: the time it ran in between is not outage', async () => {
+    await cleared('short', UP + 2 * 60, UP);
+    await reopen('short', null);
+    expect(await upBetween('short')).toBeGreaterThanOrEqual(UP);
+    expect(await upBetween('short')).toBeLessThan(UP + 5);
+    expect(await downMinutes('short')).toBe(2);
+    expect(await due()).toEqual([]);
+  });
+
+  it('a relapse is past the window once the time it was down adds up to it', async () => {
+    await cleared('under', UP + LONG - 30, UP);
+    await cleared('over', UP + LONG + 30, UP);
+    await reopen('under', null);
+    await reopen('over', null);
+    expect(await due()).toEqual(['over']);
+  });
+
+  it('the time up adds up across every break of one episode', async () => {
+    await cleared('twice', UP + 3 * 60, UP);
+    await reopen('twice', null);
+    await pool.query(`UPDATE tenant_workload_health_events SET cleared_at = now() - interval '100 seconds' WHERE workload = 'twice'`);
+    await reopen('twice', null);
+    const up = await upBetween('twice');
+    expect(up).toBeGreaterThanOrEqual(UP + 100);
+    expect(up).toBeLessThan(UP + 110);
+  });
+
+  it('a fresh episode, or a relapse of new pods, starts with no time up', async () => {
+    await cleared('long-closed', 3 * 3600, 2 * 3600);
+    await cleared('upgraded-again', UP + 60, UP);
+    await reopen('long-closed', null);
+    await reopen('upgraded-again', 20);
+    expect(await upBetween('long-closed')).toBe(0);
+    expect(await upBetween('upgraded-again')).toBe(0);
+  });
+
+  it('an open episode is down all along: no time up, its minutes are its age', async () => {
+    await episode('open', 'unknown', 5 * 60 + 10);
+    await reopen('open', null);
+    expect(await upBetween('open')).toBe(0);
+    expect(await downMinutes('open')).toBe(5);
+  });
+
+  // When THIS break began: what reached a reader about an earlier break of the
+  // episode does not cover it (custom-deployments/failure-notice.ts).
+  const downSinceAgo = async (workload: string) => Number((await pool.query(
+    'SELECT EXTRACT(EPOCH FROM (now() - COALESCE(down_since, first_seen_at)))::int AS s FROM tenant_workload_health_events WHERE workload = $1',
+    [workload],
+  )).rows[0]?.s);
+
+  it('★ a relapse starts a new break: down_since is the relapse, first_seen_at the first break', async () => {
+    await cleared('relapsed', UP + 2 * 60, UP);
+    await reopen('relapsed', null);
+    expect(await downSinceAgo('relapsed')).toBeLessThan(5);
+    const first = Number((await pool.query(
+      "SELECT EXTRACT(EPOCH FROM (now() - first_seen_at))::int AS s FROM tenant_workload_health_events WHERE workload = 'relapsed'",
+    )).rows[0].s);
+    expect(first).toBeGreaterThanOrEqual(UP + 2 * 60);
+  });
+
+  it('an open episode keeps the start of its break; a fresh one starts now', async () => {
+    await episode('open-break', 'unknown', 5 * 60);
+    await pool.query("UPDATE tenant_workload_health_events SET down_since = first_seen_at WHERE workload = 'open-break'");
+    await reopen('open-break', null);
+    expect(await downSinceAgo('open-break')).toBeGreaterThanOrEqual(5 * 60);
+    await reopen('brand-new', null);
+    expect(await downSinceAgo('brand-new')).toBeLessThan(5);
+  });
+
+  it('an open row from before down_since existed reads its first break', async () => {
+    await episode('legacy', 'unknown', 7 * 60);
+    await reopen('legacy', null);
+    expect(await downSinceAgo('legacy')).toBeGreaterThanOrEqual(7 * 60);
   });
 
   it('an open episode keeps its clock whatever its pods', async () => {

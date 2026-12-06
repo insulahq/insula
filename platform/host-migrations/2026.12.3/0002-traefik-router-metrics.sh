@@ -4,6 +4,7 @@
 # allow-paths: none — operates solely on the cluster via helm + the node kubeconfig; helm's cache/config/data dirs are redirected to a private mktemp -d (PrivateTmp) and removed on EXIT, because ProtectHome=yes makes $HOME/.config unwritable.
 # blocks-on-failure: no    # ADR-056: without router metrics the HTTPS availability rules subtract nothing and judge all traffic, as before; --atomic rolls a failed upgrade back; no later migration depends on this one.
 # phase: before-services    # ADR-064: a values change under the running chart; the new release's monitoring config reads the metric when it arrives and reads nothing (subtracts nothing) before it.
+# interrupts: ingress    # rolls the Traefik DaemonSet node by node: while a node's Traefik restarts, sites are unreachable through that node for a few seconds.
 set -euo pipefail
 
 # Backfills `metrics.prometheus.addRoutersLabels: true` onto EXISTING clusters.

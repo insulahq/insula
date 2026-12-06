@@ -116,13 +116,25 @@ export const FAILOVER_RECENT_MS = 30 * 60 * 1000;
  * episode table as `e`.
  */
 export function episodePastGraceSql(): SQL {
-  return sql`e.first_seen_at < now() - (CASE
+  // The time the workload ran between the breaks of one episode is not outage
+  // (up_between_seconds, recordDownEpisode): the window counts its downtime.
+  return sql`e.first_seen_at + make_interval(secs => e.up_between_seconds) < now() - (CASE
       WHEN e.reason = 'volume_attach' AND EXISTS (
         SELECT 1 FROM tenant_storage_failovers f
          WHERE f.tenant_id = e.tenant_id
            AND f.remount_requested_at > now() - ${`${Math.round(FAILOVER_RECENT_MS / 1000)} seconds`}::interval)
       THEN ${`${Math.round(FAILOVER_GRACE_MS / 1000)} seconds`}::interval
       ELSE ${GRACE_INTERVAL_SQL}::interval END)`;
+}
+
+/**
+ * Whole minutes an episode has been down: its age, less the time it ran
+ * between its breaks. The one expression every "down N min" reads, so the
+ * reconciler's alert and both dashboards agree with the grace gate. Every
+ * caller aliases the episode table as `e`.
+ */
+export function episodeDownMinutesSql(): SQL {
+  return sql`GREATEST(0, FLOOR((EXTRACT(EPOCH FROM (now() - e.first_seen_at)) - e.up_between_seconds) / 60))::int`;
 }
 
 /** Heal attempts before we stop trying and leave it to the operator. */
@@ -1182,7 +1194,10 @@ async function dispatchDownAlerts(
         await db.execute(sql`
           UPDATE tenant_workload_health_events
              SET announced_group = COALESCE(announced_group, ${g.key}),
-                 announced_since = COALESCE(announced_since, first_seen_at)
+                 announced_since = COALESCE(announced_since, first_seen_at),
+                 -- It reached an operator: the container's own failure notice
+                 -- need not say it again (custom-deployments/failure-notice.ts).
+                 told_admin_at = CASE WHEN ${adminSent.told === true} THEN now() ELSE told_admin_at END
            WHERE tenant_id = ${c.row.tenantId} AND workload = ${c.row.workload}
              AND cleared_at IS NULL
         `);
@@ -1204,8 +1219,34 @@ async function dispatchDownAlerts(
     // Informational, and its address may simply be undeliverable; it never
     // holds the admin ladder back.
     if (!res.ok) console.warn(`[workload-health] tenant copy for ${t.tenantId} did not dispatch: ${res.error ?? 'unknown'}`);
+    if (res.told === true) {
+      for (const c of mine) {
+        try {
+          await db.execute(sql`
+            UPDATE tenant_workload_health_events SET told_tenant_at = now()
+             WHERE tenant_id = ${c.row.tenantId} AND workload = ${c.row.workload} AND cleared_at IS NULL`);
+        } catch (err) {
+          // Unrecorded, the container's failure notice tells the tenant again: a second notice, not none.
+          console.warn(`[workload-health] could not record that the tenant was told about ${c.row.workload}: ${err instanceof Error ? err.message : String(err)}`);
+        }
+      }
+    }
   }
   return sent;
+}
+
+/** reportedAsCustomFailure, failing toward the alert: a read that fails announces as before. */
+async function reportedAsCustomFailureSafe(
+  db: Database, tenantId: string, workload: string, downSince: string, firstBreak: boolean,
+): Promise<boolean> {
+  try {
+    const { reportedAsCustomFailure } = await import('../custom-deployments/failure-notice.js');
+    return await reportedAsCustomFailure(db, tenantId, workload, new Date(downSince), firstBreak);
+  } catch (err) {
+    console.warn(`[workload-health] could not read whether ${workload} was reported as its container's failure `
+      + `(${err instanceof Error ? err.message : String(err)}); alerting as usual`);
+    return false;
+  }
 }
 
 /** One down workload, as the sweep found it. */
@@ -1230,8 +1271,8 @@ export async function recordDownEpisode(db: Database, e: DownObservation): Promi
   const newPodsSince = e.oldestLivePodAt ? e.oldestLivePodAt.toISOString() : null;
   const ins = await db.execute(sql`
         INSERT INTO tenant_workload_health_events
-          (tenant_id, workload, namespace, desired_replicas, available_replicas, reason, detail)
-        VALUES (${e.tenantId}, ${e.workload}, ${e.namespace}, ${e.desired}, ${e.available}, ${e.reason}, ${e.detail})
+          (tenant_id, workload, namespace, desired_replicas, available_replicas, reason, detail, down_since)
+        VALUES (${e.tenantId}, ${e.workload}, ${e.namespace}, ${e.desired}, ${e.available}, ${e.reason}, ${e.detail}, now())
         ON CONFLICT (tenant_id, workload) DO UPDATE
            SET last_seen_at = now(),
                desired_replicas = EXCLUDED.desired_replicas,
@@ -1281,6 +1322,37 @@ export async function recordDownEpisode(db: Database, e: DownObservation): Promi
                                          AND ${newPodsSince}::timestamptz > tenant_workload_health_events.cleared_at
                                     THEN now()
                                     ELSE tenant_workload_health_events.first_seen_at END,
+               -- The time it ran between the breaks is not outage: kept apart
+               -- from the start, so the grace window and "down N min" count
+               -- downtime only, while first_seen_at still says when it first
+               -- broke. Lab DEV: a container refused for two minutes ran for
+               -- four and a half, and its second refusal was reported a minute
+               -- and a half in, as eight minutes down. Reset wherever the
+               -- clock above restarts, in the same order.
+               up_between_seconds = CASE WHEN tenant_workload_health_events.cleared_at
+                                              < now() - ${FLAP_QUIET_SQL}::interval
+                                         THEN 0
+                                         WHEN tenant_workload_health_events.reason = 'node_down'
+                                              AND EXCLUDED.reason <> 'node_down'
+                                         THEN 0
+                                         WHEN tenant_workload_health_events.cleared_at IS NOT NULL
+                                              AND ${newPodsSince}::timestamptz > tenant_workload_health_events.cleared_at
+                                         THEN 0
+                                         WHEN tenant_workload_health_events.cleared_at IS NOT NULL
+                                         THEN tenant_workload_health_events.up_between_seconds
+                                              + GREATEST(0, FLOOR(EXTRACT(EPOCH FROM (now() - tenant_workload_health_events.cleared_at))))::int
+                                         ELSE tenant_workload_health_events.up_between_seconds END,
+               -- When THIS break began: wherever the clock above restarts, and
+               -- at every relapse. What reached the operator or the tenant
+               -- about an earlier break does not cover this one
+               -- (custom-deployments/failure-notice.ts).
+               down_since = CASE WHEN tenant_workload_health_events.cleared_at IS NOT NULL
+                                 THEN now()
+                                 WHEN tenant_workload_health_events.reason = 'node_down'
+                                      AND EXCLUDED.reason <> 'node_down'
+                                 THEN now()
+                                 ELSE COALESCE(tenant_workload_health_events.down_since,
+                                               tenant_workload_health_events.first_seen_at) END,
                heal_attempts = CASE WHEN tenant_workload_health_events.cleared_at
                                          < now() - ${FLAP_QUIET_SQL}::interval
                                     THEN 0
@@ -1456,7 +1528,8 @@ export async function reconcileTenantWorkloadHealth(
         rollingOut.add(`${namespace}/${d.name}`);
         try {
           await db.execute(sql`
-            UPDATE tenant_workload_health_events SET first_seen_at = now(), last_seen_at = now()
+            UPDATE tenant_workload_health_events
+               SET first_seen_at = now(), last_seen_at = now(), up_between_seconds = 0, down_since = now()
              WHERE tenant_id = ${tenant.id} AND workload = ${d.name} AND cleared_at IS NULL`);
         } catch (err) {
           console.warn(`[workload-health] holding episode ${namespace}/${d.name} during its rollout failed: ${err instanceof Error ? err.message : String(err)}`);
@@ -1490,12 +1563,14 @@ export async function reconcileTenantWorkloadHealth(
   const due = await db.execute<{
     tenant_id: string; workload: string; namespace: string; reason: string;
     detail: string | null; heal_attempts: number; last_heal_error: string | null;
-    first_seen_at: string; down_minutes: number; notify_count: number;
+    first_seen_at: string; down_since: string; first_break: boolean; down_minutes: number; notify_count: number;
     last_notified_at: string | null; tenant_name: string; pin: string | null;
     ns_attempts: number;
   }>(sql`
     SELECT e.tenant_id, e.workload, e.namespace, e.reason, e.detail,
            e.heal_attempts, e.last_heal_error, e.first_seen_at,
+           COALESCE(e.down_since, e.first_seen_at) AS down_since,
+           (e.down_since IS NULL OR e.down_since = e.first_seen_at) AS first_break,
            -- The heal budget is the NAMESPACE's: a heal restarts every workload
            -- in it, whichever one's episode claimed it. Per-episode budgets let
            -- two workloads that knocked each other out take turns — production:
@@ -1505,7 +1580,7 @@ export async function reconcileTenantWorkloadHealth(
                       WHERE x.tenant_id = e.tenant_id AND x.namespace = e.namespace
                         AND (x.cleared_at IS NULL OR x.cleared_at > now() - ${FLAP_QUIET_SQL}::interval)), 0)::int
              AS ns_attempts,
-           FLOOR(EXTRACT(EPOCH FROM (now() - e.first_seen_at)) / 60)::int AS down_minutes,
+           ${episodeDownMinutesSql()} AS down_minutes,
            e.notify_count, e.last_notified_at, t.name AS tenant_name, t.node_name AS pin
       FROM tenant_workload_health_events e
       JOIN tenants t ON t.id = e.tenant_id
@@ -1639,6 +1714,30 @@ export async function reconcileTenantWorkloadHealth(
       lastHealError: row.last_heal_error, pin: row.pin,
     };
     alertRows.push(alertRow);
+
+    // One outage, one notice (custom-deployments/failure-notice.ts): a custom
+    // container whose own failure notice reached the operator AND the tenant
+    // during this break is not announced again. Its first ladder slot is taken
+    // without sending, so the reminders and the "running again" follow as for
+    // any announced outage; another workload of the tenant alerting this tick
+    // still lists it. Neither told_* is set: nothing of ours reached anyone.
+    if (row.notify_count === 0 && await reportedAsCustomFailureSafe(db, row.tenant_id, row.workload, row.down_since, row.first_break)) {
+      try {
+        await db.execute(sql`
+          UPDATE tenant_workload_health_events
+             SET last_notified_at = now(), notify_count = notify_count + 1, recovery_notified_at = NULL,
+                 announced_group = COALESCE(announced_group, ${alertGroupKey(alertRow)}),
+                 announced_since = COALESCE(announced_since, first_seen_at)
+           WHERE tenant_id = ${row.tenant_id} AND workload = ${row.workload}
+             AND cleared_at IS NULL AND notify_count = 0
+        `);
+        continue;
+      } catch (err) {
+        // Unclaimed, it is announced below as usual: a second notice, not none.
+        console.warn(`[workload-health] could not hold back the alert for ${row.workload}, `
+          + `already reported as its container's failure: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
 
     const ladderIdx = Math.min(row.notify_count, NOTIFY_LADDER_MS.length - 1);
     const dueAgainMs = NOTIFY_LADDER_MS[ladderIdx];

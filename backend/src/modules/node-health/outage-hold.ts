@@ -72,7 +72,60 @@ export function outageHoldFor(node: RawOutageNode, now: Date, holdAfterReadyMs: 
 
 /** Whether a verdict in the merged map is this hold rather than the join window. */
 export function isOutageHold(verdict: JoinGraceVerdict): boolean {
-  return verdict.reason === 'node-down' || verdict.reason === 'back-recently';
+  return verdict.reason === 'node-down' || verdict.reason === 'back-recently' || verdict.reason === 'node-removed';
+}
+
+/**
+ * A node deleted while it was held stays held for the settle window after it
+ * was last held. Deleting it takes it out of the Node list, and with it every
+ * hold above; its scrape series do not go with it. The metrics store answers
+ * the last sample of a target that is gone for one more lookback, and a down
+ * server's last kubelet sample is `up == 0`. DEV drill: a node deleted after
+ * its outage released the hold at once, and "Scrape target down" went out for
+ * the kubelet jobs of a server that no longer existed.
+ *
+ * Only a node that WAS held: a healthy server removed on purpose left
+ * `up == 1` behind, and nothing about it is held. Kept in this process — the
+ * admin panel's removal deletes the inventory row too, so no table remembers
+ * the node. A restart inside the window forgets it, and its alerts go out as
+ * before: the safe direction for a monitor.
+ */
+let heldNodeMemory: ReadonlyMap<string, number> = new Map();
+
+/** Every held node stamped with `now`; one last held longer ago than the window is forgotten. Pure. */
+export function rememberHeldNodes(
+  memory: ReadonlyMap<string, number>,
+  held: ReadonlyMap<string, JoinGraceVerdict>,
+  now: Date,
+  windowMs: number = NODE_RECOVERY_SETTLE_MS,
+): ReadonlyMap<string, number> {
+  const nowMs = now.getTime();
+  const out = new Map<string, number>();
+  for (const [name, lastHeldMs] of memory) {
+    if (lastHeldMs > nowMs - windowMs) out.set(name, lastHeldMs);
+  }
+  for (const name of held.keys()) out.set(name, nowMs);
+  return out;
+}
+
+/** The remembered nodes the Node list no longer has, each held until the window after it was last held. Pure. */
+export function removedNodeHolds(
+  memory: ReadonlyMap<string, number>,
+  liveNames: ReadonlySet<string>,
+  now: Date,
+  windowMs: number = NODE_RECOVERY_SETTLE_MS,
+): ReadonlyMap<string, JoinGraceVerdict> {
+  const out = new Map<string, JoinGraceVerdict>();
+  for (const [name, lastHeldMs] of memory) {
+    if (liveNames.has(name)) continue;
+    const untilMs = lastHeldMs + windowMs;
+    if (untilMs > now.getTime()) out.set(name, { until: new Date(untilMs), reason: 'node-removed' });
+  }
+  return out;
+}
+
+export function _resetHeldNodeMemoryForTests(): void {
+  heldNodeMemory = new Map();
 }
 
 /** `outageHoldFor` over a Node list, keyed by node name. Held nodes only. */
@@ -108,14 +161,17 @@ export function mergeNodeHolds(
   return out;
 }
 
-/** Every hold for one tick: join grace (with its pending-peer list) plus outages. */
+/** Every hold for one tick: join grace (with its pending-peer list), outages, and nodes removed while held. */
 export async function loadNodeAlertHolds(
   k8s: Pick<K8sClients, 'custom'>,
   rawNodes: readonly RawOutageNode[],
   now: Date,
   joinGraceMs: number = nodeJoinGraceMs(),
 ): Promise<ReadonlyMap<string, JoinGraceVerdict>> {
-  return mergeNodeHolds(await loadJoinGrace(k8s, rawNodes, now, joinGraceMs), outageHoldIndex(rawNodes, now));
+  const held = mergeNodeHolds(await loadJoinGrace(k8s, rawNodes, now, joinGraceMs), outageHoldIndex(rawNodes, now));
+  heldNodeMemory = rememberHeldNodes(heldNodeMemory, held, now);
+  const liveNames = new Set(rawNodes.map((n) => n.metadata?.name).filter((n): n is string => Boolean(n)));
+  return mergeNodeHolds(held, removedNodeHolds(heldNodeMemory, liveNames, now));
 }
 
 /**

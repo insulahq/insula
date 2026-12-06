@@ -10,6 +10,7 @@
 # allow-paths: none — operates solely on the cluster via helm + the node
 #   kubeconfig. Writes no managed host files (helm refreshes its own
 #   $HOME/.cache/helm + $HOME/.config/helm repo metadata, which are caches).
+# interrupts: ingress    # changes the Traefik DaemonSet's pod template, which rolls it node by node: while a node's Traefik restarts, sites are unreachable through that node for a few seconds.
 set -euo pipefail
 
 # Backfills three tier-0/1 helm-chart PATCH bumps onto EXISTING clusters.

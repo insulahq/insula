@@ -5,15 +5,20 @@
  * the same root cause told again. Alerts about a node are held while it is
  * down and for a settle window after it is Ready again.
  */
-import { describe, it, expect, vi } from 'vitest';
+import { beforeEach, describe, it, expect, vi } from 'vitest';
 import {
   NODE_RECOVERY_SETTLE_MS,
+  _resetHeldNodeMemoryForTests,
+  isOutageHold,
   lazyNodeAlertHolds,
   mergeNodeHolds,
   outageHoldFor,
   outageHoldIndex,
+  rememberHeldNodes,
+  removedNodeHolds,
   type RawOutageNode,
 } from './outage-hold.js';
+import { describeSuppression } from './join-grace.js';
 
 const MIN = 60_000;
 const T0 = new Date('2026-10-01T12:00:00.000Z');
@@ -85,6 +90,7 @@ describe('mergeNodeHolds', () => {
 });
 
 describe('lazyNodeAlertHolds', () => {
+  beforeEach(() => _resetHeldNodeMemoryForTests());
   const clients = (nodes: unknown) => ({
     core: { listNode: vi.fn(async () => { if (nodes instanceof Error) throw nodes; return { items: nodes }; }) },
     custom: { listClusterCustomObject: vi.fn().mockResolvedValue({ items: [] }) },
@@ -121,5 +127,65 @@ describe('lazyNodeAlertHolds', () => {
     const holds = await lazyNodeAlertHolds(k8s as never, T0, 0)();
     expect([...holds.keys()]).toEqual(['down']);
     expect(k8s.custom.listClusterCustomObject).not.toHaveBeenCalled();
+  });
+});
+
+/**
+ * DEV drill: a node deleted after its outage. Deleting it took it out of the
+ * Node list, so the hold ended at once, while its kubelet scrape series still
+ * read `up == 0` for one more lookback: "Scrape target down" went out for the
+ * kubelet-cadvisor and kubelet-volumes jobs of a server that no longer existed.
+ */
+describe('a node removed while held', () => {
+  it('remembers every held node at `now` and forgets one held longer ago than the settle window', () => {
+    const held = new Map([['down', { until: at(10 * MIN), reason: 'node-down' as const }]]);
+    const first = rememberHeldNodes(new Map([['old', T0.getTime() - NODE_RECOVERY_SETTLE_MS - 1]]), held, T0);
+    expect([...first.entries()]).toEqual([['down', T0.getTime()]]);
+    // Not held any more: kept with the time it was last held, until that is past the window.
+    const later = rememberHeldNodes(first, new Map(), at(5 * MIN));
+    expect(later.get('down')).toBe(T0.getTime());
+    expect(rememberHeldNodes(later, new Map(), at(NODE_RECOVERY_SETTLE_MS + 1)).size).toBe(0);
+  });
+
+  it('holds a remembered node that is gone from the Node list until the window after it was last held', () => {
+    const memory = new Map([['gone', T0.getTime()], ['still-here', T0.getTime()]]);
+    const holds = removedNodeHolds(memory, new Set(['still-here']), at(2 * MIN));
+    expect([...holds.entries()]).toEqual([['gone', { until: at(NODE_RECOVERY_SETTLE_MS), reason: 'node-removed' }]]);
+    expect(removedNodeHolds(memory, new Set(), at(NODE_RECOVERY_SETTLE_MS)).size).toBe(0);
+  });
+
+  it('is an outage hold: event rules are not held for it, and the log names the removal', () => {
+    const verdict = { until: at(NODE_RECOVERY_SETTLE_MS), reason: 'node-removed' as const };
+    expect(isOutageHold(verdict)).toBe(true);
+    expect(describeSuppression('sv9', verdict, 'alerts')).toMatch(/^sv9 was removed from the cluster — alerts suppressed until 12:10 UTC$/);
+  });
+
+  describe('through the per-tick loader', () => {
+    beforeEach(() => _resetHeldNodeMemoryForTests());
+    const clients = (nodes: unknown[]) => ({
+      core: { listNode: vi.fn(async () => ({ items: nodes })) },
+      custom: { listClusterCustomObject: vi.fn().mockResolvedValue({ items: [] }) },
+    });
+
+    it('keeps holding a node deleted during its outage, then lets go', async () => {
+      // Tick 1: down. Tick 2: deleted. Past the window: released.
+      expect((await lazyNodeAlertHolds(clients([node('sv1', 'True'), node('sv9', 'Unknown')]) as never, T0, 0)()).get('sv9')?.reason).toBe('node-down');
+      const after = await lazyNodeAlertHolds(clients([node('sv1', 'True')]) as never, at(MIN), 0)();
+      expect(after.get('sv9')).toEqual({ until: at(NODE_RECOVERY_SETTLE_MS), reason: 'node-removed' });
+      expect(after.has('sv1')).toBe(false);
+      expect((await lazyNodeAlertHolds(clients([node('sv1', 'True')]) as never, at(NODE_RECOVERY_SETTLE_MS), 0)()).size).toBe(0);
+    });
+
+    it('never holds a node that was not held when it went: a planned removal of a healthy server alerts as before', async () => {
+      await lazyNodeAlertHolds(clients([node('sv1', 'True'), node('sv9', 'True')]) as never, T0, 0)();
+      expect((await lazyNodeAlertHolds(clients([node('sv1', 'True')]) as never, at(MIN), 0)()).size).toBe(0);
+    });
+
+    it('a node that rejoins under the same name is judged by its own state again', async () => {
+      await lazyNodeAlertHolds(clients([node('sv9', 'Unknown')]) as never, T0, 0)();
+      await lazyNodeAlertHolds(clients([]) as never, at(MIN), 0)();
+      const back = await lazyNodeAlertHolds(clients([node('sv9', 'True')]) as never, at(2 * MIN), 0)();
+      expect(back.has('sv9')).toBe(false);
+    });
   });
 });

@@ -12,6 +12,14 @@ vi.mock('../notifications/events.js', () => ({
   notifyTenantCustomDeploymentFailed: (...a: unknown[]) => tenantMock(...a),
 }));
 
+const reported = vi.hoisted(() => ({
+  byWorkloadHealth: vi.fn(async (): Promise<{ admin: boolean; tenant: boolean }> => ({ admin: false, tenant: false })),
+}));
+vi.mock('./failure-notice.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('./failure-notice.js')>()),
+  reportedByWorkloadHealth: (...a: unknown[]) => reported.byWorkloadHealth(...(a as [])),
+}));
+
 const { applyReconcileOutcome, asSentence, capReason } = await import('./reconcile.js');
 
 function fakeDb() {
@@ -24,7 +32,12 @@ function fakeDb() {
 const ROW = { id: 'd1', tenantId: 't1', name: 'collabora', status: 'deploying', statusMessage: null, currentNodeName: null } as never;
 const QUOTA = 'Quota exceeded — memory limit: requesting 1524Mi, already claimed 3600Mi of 5Gi limit. Free up resources or upgrade the plan.';
 
-beforeEach(() => { adminMock.mockReset(); tenantMock.mockReset(); });
+beforeEach(() => {
+  adminMock.mockReset();
+  tenantMock.mockReset();
+  reported.byWorkloadHealth.mockReset();
+  reported.byWorkloadHealth.mockResolvedValue({ admin: false, tenant: false });
+});
 
 describe('applyReconcileOutcome — entering failed', () => {
   it('★ tells the tenant too, with the reason and a link to their containers', async () => {
@@ -44,6 +57,48 @@ describe('applyReconcileOutcome — entering failed', () => {
     await applyReconcileOutcome(fakeDb(), 'd1', ROW, { status: 'failed', statusMessage: raw, node: null });
     expect(tenantMock.mock.calls[0]![2]).toMatchObject({ reason: 'app: CrashLoopBackOff — last exit 70 (Error), 5 restarts.' });
     expect(JSON.stringify(tenantMock.mock.calls[0]![2])).not.toContain('sv1');
+  });
+
+  it('★ says nothing when workload-health\'s "workloads down" reached both during this break: one outage, one notice', async () => {
+    reported.byWorkloadHealth.mockResolvedValue({ admin: true, tenant: true });
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    await applyReconcileOutcome(fakeDb(), 'd1', ROW, { status: 'failed', statusMessage: 'Timed out after 60 minutes: unschedulable', node: null });
+    expect(adminMock).not.toHaveBeenCalled();
+    expect(tenantMock).not.toHaveBeenCalled();
+    expect(info.mock.calls.flat().join(' ')).toMatch(/workload-health already told the operator and the tenant/);
+    info.mockRestore();
+  });
+
+  it.each([
+    [{ admin: true, tenant: false }, 0, 1],
+    [{ admin: false, tenant: true }, 1, 0],
+  ])('★ sends the copy workload-health did not deliver (%o)', async (told, admins, tenantsCalls) => {
+    reported.byWorkloadHealth.mockResolvedValue(told);
+    const info = vi.spyOn(console, 'info').mockImplementation(() => undefined);
+    await applyReconcileOutcome(fakeDb(), 'd1', ROW, { status: 'failed', statusMessage: QUOTA, node: null });
+    expect(adminMock).toHaveBeenCalledTimes(admins);
+    expect(tenantMock).toHaveBeenCalledTimes(tenantsCalls);
+    if (tenantsCalls) expect(tenantMock.mock.calls[0]![3]).toMatch(/^cdfail-t:d1:[0-9a-f]{12}$/);
+    info.mockRestore();
+  });
+
+  it('still tells both when that cannot be read: a second notice beats none', async () => {
+    reported.byWorkloadHealth.mockRejectedValue(new Error('connection reset'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await applyReconcileOutcome(fakeDb(), 'd1', ROW, { status: 'failed', statusMessage: QUOTA, node: null });
+    expect(adminMock).toHaveBeenCalledTimes(1);
+    expect(tenantMock).toHaveBeenCalledTimes(1);
+    expect(adminMock.mock.calls[0]![3]).toMatch(/^cdfail:d1:[0-9a-f]{12}$/);
+    expect(warn.mock.calls.flat().join(' ')).toMatch(/could not read whether workload-health reported collabora down/);
+    warn.mockRestore();
+  });
+
+  it('logs a notice it could not send instead of dropping it in silence', async () => {
+    adminMock.mockRejectedValue(new Error('smtp down'));
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await applyReconcileOutcome(fakeDb(), 'd1', ROW, { status: 'failed', statusMessage: QUOTA, node: null });
+    expect(warn.mock.calls.flat().join(' ')).toMatch(/failure notice for collabora not sent: smtp down/);
+    warn.mockRestore();
   });
 
   it('says nothing while it stays failed (no transition)', async () => {

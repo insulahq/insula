@@ -24,7 +24,9 @@ import { notifyAdminCustomDeploymentFailed, notifyTenantCustomDeploymentFailed }
 import { isOomTermination, isReplacedPodRecord } from '../../lib/container-termination.js';
 import { formatQuotaExceededMessage } from '../deployments/k8s-deployer.js';
 import { STORAGE_QUIESCED_ANNOTATION } from '../../shared/scale-deployment.js';
-import { serviceResourceName } from './k8s-deployer.js';
+import {
+  customFailureDedupeKey, reportedByWorkloadHealth, stackWorkloadNames, tenantFailureDedupeKey, type Told,
+} from './failure-notice.js';
 import { tenantVisibleText } from '../../shared/operator-only-text.js';
 
 const STALE_TIMEOUT_MS = 60 * 60 * 1000; // 60 minutes
@@ -66,17 +68,8 @@ interface ReconcileOutcome {
  * thrown so the parent reconciler can surface them in its
  * `errors[]` summary.
  */
-/**
- * The k8s Deployment names of a custom row: the stack name for one service,
- * `<stack>-<service>` for each of several (k8s-deployer serviceResourceName).
- * Reading only `row.name` never found a multi-service stack, so it sat at
- * `deploying` and was failed at 60 minutes as "not created". Pure.
- */
-export function stackWorkloadNames(row: { readonly name: string; readonly customSpec: unknown }): string[] {
-  const services = Object.keys((row.customSpec as { services?: Record<string, unknown> } | null)?.services ?? {});
-  if (services.length <= 1) return [row.name];
-  return services.map((svc) => serviceResourceName(row.name, svc, services.length));
-}
+
+export { stackWorkloadNames };
 
 /** One observation for the whole stack: the first failure / pending reason, the oldest pod. Pure. */
 export function mergePodObservations(observations: readonly PodObservation[]): PodObservation {
@@ -502,6 +495,20 @@ export async function applyReconcileOutcome(
   // hiccup must never break the reconcile tick.
   if (outcome.status === 'failed' && current.status !== 'failed') {
     try {
+      // One outage, one notice (failure-notice.ts): a copy workload-health's
+      // "workloads down" already delivered during this break is not sent again.
+      // A failed read sends both: a second notice beats none.
+      let told: Told = { admin: false, tenant: false };
+      try {
+        told = await reportedByWorkloadHealth(db, current);
+      } catch (err) {
+        console.warn(`[custom-deployments] could not read whether workload-health reported ${current.name} down `
+          + `(${err instanceof Error ? err.message : String(err)}); sending its failure notice`);
+      }
+      if (told.admin || told.tenant) {
+        console.info(`[custom-deployments] ${current.name} failed; workload-health already told `
+          + `${told.admin && told.tenant ? 'the operator and the tenant' : told.admin ? 'the operator' : 'the tenant'}, not again`);
+      }
       const [t] = await db.select({ name: tenants.name })
         .from(tenants)
         .where(eq(tenants.id, current.tenantId))
@@ -515,25 +522,30 @@ export async function applyReconcileOutcome(
       // of the reason so identical repeats dedupe while a NEW failure reason (or a
       // recovery→failure) re-alerts.
       const reasonHash = createHash('sha1').update(reason).digest('hex').slice(0, 12);
-      await notifyAdminCustomDeploymentFailed(
-        db,
-        current.tenantId,
-        { tenantLabel: t?.name ?? current.tenantId, deploymentName: current.name, reason },
-        `cdfail:${rowId}:${reasonHash}`,
-      );
+      if (!told.admin) {
+        await notifyAdminCustomDeploymentFailed(
+          db,
+          current.tenantId,
+          { tenantLabel: t?.name ?? current.tenantId, deploymentName: current.name, reason },
+          customFailureDedupeKey(rowId, reasonHash),
+        );
+      }
       // The tenant's own container: they are told too, with the reason the
       // Custom Containers tab shows them (operator-only detail cut).
-      await notifyTenantCustomDeploymentFailed(
-        db,
-        current.tenantId,
-        {
-          deploymentName: current.name,
-          reason: asSentence(capReason(tenantVisibleText(outcome.statusMessage ?? 'no reason was reported'))),
-        },
-        `cdfail-t:${rowId}:${reasonHash}`,
-      );
-    } catch {
+      if (!told.tenant) {
+        await notifyTenantCustomDeploymentFailed(
+          db,
+          current.tenantId,
+          {
+            deploymentName: current.name,
+            reason: asSentence(capReason(tenantVisibleText(outcome.statusMessage ?? 'no reason was reported'))),
+          },
+          tenantFailureDedupeKey(rowId, reasonHash),
+        );
+      }
+    } catch (err) {
       // status is already persisted; the notification is advisory.
+      console.warn(`[custom-deployments] failure notice for ${current.name} not sent: ${err instanceof Error ? err.message : String(err)}`);
     }
   }
   return true;
