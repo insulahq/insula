@@ -85,8 +85,9 @@ spec:
       serviceAccountName: vmsingle
       # Needed for kubernetes_sd_configs + kubelet bearer-token scrape.
       automountServiceAccountToken: true
-      # Lets the `recycler` sidecar signal vmsingle for its daily graceful
-      # restart (vmsingle-recycler.yaml). Both containers run as the same
+      # Lets the `recycler` sidecar signal vmsingle: SIGTERM for its daily
+      # graceful restart, SIGHUP to re-read a changed relabel or aggregation
+      # config (vmsingle-recycler.yaml). Both containers run as the same
       # unprivileged UID with no capabilities; the sidecar gains nothing it
       # does not already have (it mounts the same service-account token).
       shareProcessNamespace: true
@@ -364,7 +365,8 @@ spec:
             capabilities:
               drop: ["ALL"]
         # Daily graceful restart of vmsingle, so memory that accumulates with
-        # uptime is bounded by a day instead of by how long the process lives.
+        # uptime is bounded by a day instead of by how long the process lives;
+        # and SIGHUP when the relabel or aggregation config changes.
         # Why, how and how to configure: vmsingle-recycler.yaml.
         - name: recycler
           # Same digest-pinned busybox as host-config-reader
@@ -392,6 +394,14 @@ spec:
           volumeMounts:
             - name: recycler-script
               mountPath: /recycler
+              readOnly: true
+            # Watched for changes: the sidecar sends vmsingle SIGHUP so it
+            # re-reads them (vmsingle-recycler.yaml, CONFIG RELOAD).
+            - name: streamaggr-config
+              mountPath: /streamaggr
+              readOnly: true
+            - name: read-driven-relabel
+              mountPath: /relabel
               readOnly: true
           securityContext:
             allowPrivilegeEscalation: false

@@ -77,3 +77,23 @@ describe('pod scrape jobs — one target per pod', () => {
     expect(declared).toContain(port);
   });
 });
+
+/**
+ * The SLO evaluator holds an alert about a pod on a server that is already
+ * reported down (node-health/outage-hold.ts) — but only when the series names
+ * that server. Production, in a server outage: `up{job="cnpg"}` carried no
+ * node, so "system-db instance down" and "Scrape target down" paged for the
+ * database replica on the dead server on top of the server's own "down".
+ */
+describe('pod scrape jobs — every target names its node', () => {
+  const NODE_LABEL = '__meta_kubernetes_pod_node_name';
+  const nodeTarget = (job: ScrapeJob): string | undefined => job.relabel_configs
+    ?.find((r) => r.source_labels?.length === 1 && r.source_labels[0] === NODE_LABEL)
+    ?.target_label;
+
+  it.each(podJobs.map((j) => [j.job_name, j] as const))('%s labels its pod\'s node', (name, job) => {
+    // platform-api's own series already carry `node` (platform_node_traffic_*);
+    // a target label of that name would rename theirs to `exported_node`.
+    expect(nodeTarget(job)).toBe(name === 'platform-api' ? 'pod_node' : 'node');
+  });
+});

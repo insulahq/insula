@@ -34,7 +34,7 @@ import { isJmapStreamMatch } from '../../shared/traefik-mail-waf.js';
 import { isPanelTransferMatch } from '../system-settings/ingress-reconciler.js';
 import { isTunnelRouteMatch } from '../private-workers/reconciler.js';
 import { INGRESSROUTE_PLURAL, TRAEFIK_GROUP, TRAEFIK_VERSION } from '../ingress-routes/traefik-types.js';
-import { createLiveRouteSource, type LiveRouteIndex } from '../traffic/live-ingress-routes.js';
+import { createLiveRouteSource, type LiveRouteIndex, type LiveRouteSource } from '../traffic/live-ingress-routes.js';
 
 /**
  * The only shape traefikServiceLabel produces (Traefik's Normalize leaves
@@ -52,14 +52,14 @@ export function transferServiceLabels(index: LiveRouteIndex): string[] {
     .sort();
 }
 
-/** The transfer routes' labels, read from the cluster's live IngressRoutes. */
-export function transferServiceSource(
+/** The cluster's live IngressRoutes, indexed by service label (cached, see live-ingress-routes.ts). */
+export function ingressRouteSource(
   custom: Pick<k8s.CustomObjectsApi, 'listClusterCustomObject'>,
-): () => Promise<readonly string[]> {
-  const live = createLiveRouteSource(() => custom.listClusterCustomObject({
+): LiveRouteSource {
+  return createLiveRouteSource(() => custom.listClusterCustomObject({
     group: TRAEFIK_GROUP,
     version: TRAEFIK_VERSION,
     plural: INGRESSROUTE_PLURAL,
   }));
-  return async () => transferServiceLabels(await live());
 }
+

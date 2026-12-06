@@ -25,6 +25,18 @@
 # manager, Longhorn, Flux, CNPG and CoreDNS upstream; platform-api in
 # backend-deployment.yaml). backend/src/modules/monitoring/scrape-targets.test.ts
 # holds each pod job to this.
+#
+# ─── every pod job names the node its pod runs on ────────────────────
+# `node` (from __meta_kubernetes_pod_node_name) is what lets the SLO
+# evaluator hold an alert about a pod on a server that is already
+# reported down (backend node-health/outage-hold.ts, evaluator
+# joiningNodeOf). Without it, a server outage on production
+# paged "system-db instance down" and "Scrape target down" for the
+# database replica on the dead server, on top of the server's own "down".
+# platform-api is the exception: its own series already carry `node`
+# (platform_node_traffic_*), and a target label of the same name would
+# rename theirs to `exported_node`, so it gets `pod_node` instead.
+# scrape-targets.test.ts holds every pod job to this.
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -295,6 +307,19 @@ data:
             regex: 'traefik_(service_requests_tls_total|entrypoint_(requests|responses)_bytes_total|entrypoint_request_duration_seconds_(sum|count)|tls_certs_not_after)'
             action: drop
 
+          # Router-level families (metrics.prometheus.addRoutersLabels). Only
+          # traefik_router_requests_total has a reader: the HTTPS availability
+          # rules read its 5xx per route to leave out tenants already reported
+          # down (monitoring/rules.ts). Router metrics are the only place a
+          # route with NO ready backend shows up: Traefik counts per-service
+          # metrics on each backend server's proxy, so the 503 a route answers
+          # with no server at all is in the entrypoint total and nowhere else.
+          # The rest is router x code x method x protocol, the histogram 12
+          # series per combination, with no reader.
+          - source_labels: [__name__]
+            regex: 'traefik_router_(request_duration_seconds_(bucket|sum|count)|requests_tls_total|requests_bytes_total|responses_bytes_total)'
+            action: drop
+
       # ── cert-manager (certificate expiry/readiness, :9402) ──────
       - job_name: cert-manager
         kubernetes_sd_configs:
@@ -308,6 +333,8 @@ data:
           - source_labels: [__meta_kubernetes_pod_container_port_number]
             regex: '9402'
             action: keep
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
         metric_relabel_configs:
           # Go runtime histograms — see the traefik job. certmanager_* (the
           # expiry/readiness metrics this job exists for) is untouched.
@@ -385,6 +412,8 @@ data:
             action: keep
           - source_labels: [__meta_kubernetes_pod_label_app]
             target_label: controller
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
         metric_relabel_configs:
           # Same client-go queue internals as the Longhorn job.
           # NOTE: no platform reader uses any Flux family — the Flux SLO rule
@@ -426,6 +455,8 @@ data:
             action: keep
           - source_labels: [__meta_kubernetes_pod_name]
             target_label: pod
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
         metric_relabel_configs:
           # One series per Postgres GUC (284 of them), constant until the
           # cluster is reconfigured — configuration, not telemetry, and
@@ -458,6 +489,8 @@ data:
             action: keep
           - source_labels: [__meta_kubernetes_pod_name]
             target_label: pod
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: pod_node
         metric_relabel_configs:
           # 570 series on production — 72% of everything this job
           # produces, and the largest single metric name in the whole TSDB.
@@ -489,6 +522,8 @@ data:
           - source_labels: [__meta_kubernetes_pod_container_port_number]
             regex: '9153'
             action: keep
+          - source_labels: [__meta_kubernetes_pod_node_name]
+            target_label: node
         metric_relabel_configs:
           # Go runtime histograms — see the traefik job. CoreDNS's own
           # coredns_dns_request_duration_seconds histogram is a different

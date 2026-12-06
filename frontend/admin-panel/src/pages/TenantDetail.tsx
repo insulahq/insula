@@ -9,6 +9,7 @@ import EditTenantModal from '@/components/EditTenantModal';
 import DeleteConfirmDialog from '@/components/DeleteConfirmDialog';
 import type { TenantDeletedState } from '@/components/tenants/TenantDeletedBanner';
 import OperationProgressModal from '@/components/OperationProgressModal';
+import ReleasedSourceVolumeOffer from '@/components/ReleasedSourceVolumeOffer';
 import TransitionProgressModal from '@/components/TransitionProgressModal';
 import ProvisioningProgressModal from '@/components/ProvisioningProgressModal';
 import ErrorPanel from '@/components/ErrorPanel';
@@ -75,6 +76,9 @@ export default function TenantDetail() {
   // Op id surfaced when a status PATCH started a storage-lifecycle
   // orchestrator (archive, restore-from-archive).
   const [statusOpId, setStatusOpId] = useState<string | null>(null);
+  // A plan switch's storage resize, held here: the Limits tab is keyed by the
+  // plan, so the switch remounts it and its own state would drop the modal.
+  const [planSwitchOp, setPlanSwitchOp] = useState<{ readonly id: string; readonly destructive: boolean } | null>(null);
   // The transition progress modal latches onto the most recent transition row
   // matching `kind` started after `since`, so concurrent transitions don't
   // bleed across.
@@ -550,7 +554,12 @@ export default function TenantDetail() {
         {activeTab === 'email' && <TenantEmailTab tenant={tenant} tenantId={id} />}
         {activeTab === 'traffic' && <TenantTrafficTab tenant={tenant} tenantId={id} />}
         {activeTab === 'storage' && <StorageTab tenant={tenant} tenantId={id} />}
-        {activeTab === 'limits' && <LimitsTab key={tenant.planId ?? 'no-plan'} tenant={tenant} tenantId={id} />}
+        {activeTab === 'limits' && (
+          <LimitsTab
+            key={tenant.planId ?? 'no-plan'} tenant={tenant} tenantId={id}
+            onPlanSwitchOperation={(opId, destructive) => setPlanSwitchOp({ id: opId, destructive })}
+          />
+        )}
         {activeTab === 'activity' && <ActivityTab tenantId={id} />}
       </Fragment>}
 
@@ -590,6 +599,20 @@ export default function TenantDetail() {
       {provisioningOpen && (
         <ProvisioningProgressModal tenantId={id} tenantName={name} onClose={() => setProvisioningOpen(false)} />
       )}
+
+      <OperationProgressModal
+        operationId={planSwitchOp?.id ?? null}
+        title="Storage resize"
+        onClose={() => {
+          setPlanSwitchOp(null);
+          for (const queryKey of [['tenant', id], ['tenants'], ['subscription', id]]) {
+            void queryClient.invalidateQueries({ queryKey });
+          }
+        }}
+        onSuccessSlot={planSwitchOp?.destructive && tenant.kubernetesNamespace
+          ? <ReleasedSourceVolumeOffer namespace={tenant.kubernetesNamespace} />
+          : undefined}
+      />
 
       {/* Progress of a status-driven storage op (archive, restore-from-archive). */}
       {/* Closing it re-reads the tenant: a restore that finished turned the

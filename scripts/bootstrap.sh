@@ -2956,6 +2956,23 @@ flush ruleset
 
 table inet filter {
 ${set_decls}
+  # IPv6 fragment guard (CVE-2026-139281). Conntrack reassembles IPv6 fragments
+  # at prerouting priority -400 and, on unfixed kernels, kept the offset of the
+  # header in front of the Fragment header in one byte. An extension-header
+  # chain that pushes it past byte 255 wraps it, and conntrack then tracks a
+  # different port from the one the packet is delivered to, so an "established"
+  # flow can carry it to a port this firewall keeps closed. A fragment whose
+  # Fragment header comes first, as in nearly all real traffic, never takes
+  # that path. This chain runs before reassembly and drops the rest: fragments
+  # with any extension header (Hop-by-Hop, Destination Options, Routing) in
+  # front of the Fragment header. Drops are counted here, not logged. Kernels
+  # with the fix (6.12.119, 6.6.163, 6.1.193, 5.15.226, 5.10.275 and later) do
+  # not need it, and it stays harmless there.
+  chain frag_guard {
+    type filter hook prerouting priority -450; policy accept;
+    ip6 nexthdr != 44 exthdr frag exists counter drop
+  }
+
   chain input {
     type filter hook input priority filter; policy drop;
 
@@ -6207,6 +6224,15 @@ metrics:
     # entrypoints, fixed) and the per-service one, which the monitoring scrape
     # config keeps only for the fixed set of platform/mail services.
     buckets: "0.05,0.1,0.25,0.3,0.5,1,1.2,2.5,5,10"
+    # Per-ROUTER request counters. The HTTPS availability rules subtract the
+    # 5xx of tenants already reported down (backend monitoring/rules.ts), and
+    # only router metrics can see them: Traefik counts per-service metrics on
+    # each backend server's proxy, so a route with no ready backend (its
+    # tenant's server is down) answers 503 without any per-service count.
+    # The router families cost scrape size only: the monitoring scrape config
+    # drops all but traefik_router_requests_total, and vmsingle stores only
+    # its 5xx, summed per route.
+    addRoutersLabels: true
 # Traefik needs a writable host path for the access log above, and the
 # CrowdSec agent DaemonSet mounts the same path read-only. Both are
 # DaemonSets, so they are always co-located on a node.

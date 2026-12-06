@@ -3877,6 +3877,8 @@ export const tenantStorageFailovers = pgTable('tenant_storage_failovers', {
   nodesBefore: text('nodes_before').array().notNull().default([]),
   nodesAfter: text('nodes_after').array().notNull().default([]),
   detectedAt: timestamp('detected_at', { withTimezone: true }).notNull().defaultNow(),
+  /** When its notice went out; NULL = recorded, not announced (failover-notice.ts). */
+  announcedAt: timestamp('announced_at', { withTimezone: true }),
 }, (table) => [
   uniqueIndex('tenant_storage_failovers_event_unique').on(table.volumeName, table.remountRequestedAt),
   index('tenant_storage_failovers_tenant_idx').on(table.tenantId, table.remountRequestedAt),
@@ -4638,7 +4640,9 @@ export const restoreItems = pgTable('restore_items', {
   label: varchar('label', { length: 255 }),
   seq: integer('seq').notNull(),
   status: restoreItemStatusEnum('status').notNull().default('pending'),
-  progressMessage: varchar('progress_message', { length: 500 }),
+  // text (migration 0198): what the item did, in full — it was varchar(500)
+  // and the executors cut their summaries to fit.
+  progressMessage: text('progress_message'),
   sizeBytes: bigint('size_bytes', { mode: 'number' }).notNull().default(0),
   startedAt: timestamp('started_at'),
   finishedAt: timestamp('finished_at'),
@@ -4847,6 +4851,12 @@ export const tenantWorkloadHealthEvents = pgTable('tenant_workload_health_events
   notifyCount: integer('notify_count').notNull().default(0),
   /** Set when the workload is available again, however it recovered. */
   clearedAt: timestamp('cleared_at', { withTimezone: true }),
+  /** The group key its down alert went out under (`node:<name>` | `tenant:<id>`); set once. */
+  announcedGroup: varchar('announced_group', { length: 300 }),
+  /** The outage start that alert reported. */
+  announcedSince: timestamp('announced_since', { withTimezone: true }),
+  /** When its "running again" was announced; NULL on a cleared, announced episode = still due. */
+  recoveryNotifiedAt: timestamp('recovery_notified_at', { withTimezone: true }),
 }, (table) => [
   primaryKey({ columns: [table.tenantId, table.workload] }),
   index('tenant_workload_health_open_idx').on(table.tenantId),

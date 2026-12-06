@@ -459,6 +459,15 @@ data:
     # coverage, which is what actually matters here: `path` is the field a
     # traversal attack would use.
     #
+    # Size: a JSON body over SecRequestBodyNoFilesLimit (128 KiB) is one the
+    # parser gives up on, and 200002 refused it with a bare 400. That capped
+    # the editor at 128 KiB while the file manager takes 10 MB. Measured on
+    # DEV: 126 KiB saved, 140 KiB a bare 400. Removed here as for a JMAP call
+    # (9000118): such a body is not parsed into ARGS, so its arguments go
+    # uninspected; the URI, headers and query string keep coverage, Traefik's
+    # waf-body-limit still caps the request, and the API checks `path` itself
+    # (the file manager refuses any path outside the tenant's files).
+    #
     # Host-scoped chain so a tenant app serving this URI on its
     # own domain keeps full coverage. The `t:none` action list on the second
     # rule is what prevents a dangling `chain` bleeding into the next-loaded
@@ -469,8 +478,42 @@ data:
          pass,\
          nolog,\
          chain,\
+         ctl:ruleRemoveById=200002,\
          ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:json.content"
-        SecRule REQUEST_URI "@rx ^/api/v1/tenants/[^/]+/files/write" "t:none"
+        SecRule REQUEST_URI "@rx ^/api/v1/tenants/[^/?;#]+/files/write(\?|$)" "t:none"
+
+    # ── Agents write the same files through the MCP endpoint ──────────
+    #
+    # POST /api/v1/mcp carries an agent's tool call as JSON-RPC. write_file
+    # and write_tenant_file are the file editor's save (9000104), and so is
+    # call_operation sending files/write: every tool takes the route's body
+    # as its `body` argument, so the file's bytes arrive as
+    # ARGS:json.params.arguments.body.content. One URI carries every tool,
+    # so 9000104 never applied. Measured on DEV through the MCP SDK client:
+    # HTML with a script, PHP or SQL in the content was a bare 403, and a
+    # call over 128 KiB a bare 400; the client can read neither.
+    #
+    # Same reasoning as 9000104: the content is written to a file, never
+    # interpreted by the platform, and SFTP writes the same bytes with no
+    # WAF. Only this argument name loses coverage; the tool name, the path
+    # and every other argument keep the full rule set. It is also a DNS
+    # record's content when an agent creates a record, which is stored at
+    # the DNS provider and not interpreted here either.
+    # 200002 as in 9000104: a call over 128 KiB goes uninspected in its
+    # arguments. Every call is authenticated by an API token before the
+    # platform reads it.
+    #
+    # Exact path, with or without a query string. `t:none` keeps an action
+    # list on the chain's last rule (see 9000104).
+    SecRule REQUEST_HEADERS:X-Forwarded-Host "@rx ^(admin|tenant|api)\.${DOMAIN}(:[0-9]+)?$" \
+        "id:9000122,\
+         phase:1,\
+         pass,\
+         nolog,\
+         chain,\
+         ctl:ruleRemoveById=200002,\
+         ctl:ruleRemoveTargetByTag=OWASP_CRS;ARGS:json.params.arguments.body.content"
+        SecRule REQUEST_URI "@rx ^/api/v1/mcp(\?|$)" "t:none"
 
     # ── Raw upload: the body IS the file ──────────────────────────
     #

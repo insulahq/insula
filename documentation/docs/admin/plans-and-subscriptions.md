@@ -64,6 +64,24 @@ Saved changes appear on the list straight away.
     already using more than the new figure will have deployments refused until
     they fit.
 
+!!! note "Storage also resizes the tenants' volumes, but only upwards"
+    A larger **Storage Limit** grows the volume of every tenant that follows
+    the plan, online, as moving a tenant to a bigger plan does. A volume that
+    is already larger keeps its size. When you save, the form says how many
+    volumes are growing. It lists any whose grow could not start, for example
+    because another storage operation was running or the tenant's quota
+    could not be raised, and offers a **Retry** for each.
+
+    Saving the plan never shrinks a volume. If tenants follow the plan, a
+    smaller **Storage Limit** is refused, and the form names them. You can
+    save anyway with **Keep their … GiB and save**. Those tenants then keep
+    their current size as a limit of their own, and the plan's new size
+    applies to new tenants and to tenants moved to it later. To shrink one
+    tenant, use its **Plan & limits** section, which asks before it shrinks.
+
+    Archived tenants are not grown; a restore sizes their volume from the
+    plan. Tenants with a storage override of their own are not touched.
+
 !!! note "The share and the ceiling are the exception — saving does not apply them"
     **CPU tier** and **Burst ceiling** are written when you save, but a
     tenant's namespace keeps enforcing what it has until someone presses
@@ -157,9 +175,12 @@ Each tenant's subscription lives in the **Subscription** card on the
 - **Set or clear the expiry date** — a simple date field. Leave it blank
   for "no expiry" (e.g. an internal or perpetual account).
 
-Changing the plan here is the subscription-level equivalent of changing
-limits; if you only want to bend one limit for one tenant, use the
-[per-tenant overrides](tenants.md) on the tenant's **Plan & limits** section instead.
+Changing the plan here applies the new plan's limits right away, as
+**Switch to …** under **Plan & limits** does. A plan with less storage
+than the tenant's volume is refused here; move the tenant with **Switch to …**,
+which asks you to confirm the shrink. If you only want to bend one limit for
+one tenant, use the [per-tenant overrides](tenants.md) on the tenant's
+**Plan & limits** section instead.
 
 **Email the tenant about this change** is ticked by default — changing
 someone's plan or renewal date is normally something they should hear about.

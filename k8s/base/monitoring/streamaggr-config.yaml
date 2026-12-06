@@ -37,7 +37,7 @@
 # Traefik's request/byte/duration COUNTERS, which carry code x method x
 # protocol per service: every reader (traffic charts, the bandwidth meter,
 # the 5xx SLO rule) groups or filters only by `service` and `node`, or by
-# `entrypoint` and `code`. They were 5.8-10.5x more series than any query
+# `entrypoint` and `code`, or (router 5xx) by `service` and `code`. They were 5.8-10.5x more series than any query
 # uses, and they grow with every tenant route. See read-driven-relabel.yaml
 # for the rest of the read-driven policy.
 #
@@ -105,6 +105,20 @@ data:
     - match: 'traefik_service_request_duration_seconds_count'
       interval: 60s
       by: [service, node]
+      outputs: [total]
+      keep_metric_names: true
+      ignore_first_intervals: 1
+
+    # Per-route 5xx, for the HTTPS availability rules: they leave out the
+    # routes of tenants already reported down (monitoring/rules.ts). Only 5xx
+    # samples reach this block (read-driven-relabel.yaml, rule 3), so a series
+    # exists only for a route that has failed since vmsingle started. The
+    # router's `service` label is the route's service, as on the families
+    # above; `code` is kept so the same query reads raw series under the
+    # monitoring-full-metrics component.
+    - match: 'traefik_router_requests_total'
+      interval: 60s
+      by: [service, code]
       outputs: [total]
       keep_metric_names: true
       ignore_first_intervals: 1

@@ -65,7 +65,8 @@ pass=0; fail=0
 
 # A 403 whose body is not the platform's JSON envelope is the WAF: the request
 # never reached Fastify. A 403 WITH an envelope is the application refusing,
-# which is a legitimate answer and not what this probe is about.
+# which is a legitimate answer and not what this probe is about. A 400 without
+# the envelope is the WAF too: 200002 refusing a body the parser gave up on.
 probe() { # label  method  path  json
   local label="$1" method="$2" path="$3" body="${4:-}" out code
   # NOTE: deliberately no `trap ... RETURN`. A RETURN trap set inside a
@@ -79,8 +80,10 @@ probe() { # label  method  path  json
   # fails twice and is still reported.
   for _attempt in 1 2; do
     if [ -n "$body" ]; then
-      code=$(curl -sk -o "$out" -w '%{http_code}' -m 30 -X "$method" "$API$path" \
-        -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body")
+      # On stdin, not as an argument: one argument over 128 KiB fails to exec
+      # ("Argument list too long"), and the oversized-body cases need more.
+      code=$(printf '%s' "$body" | curl -sk -o "$out" -w '%{http_code}' -m 30 -X "$method" "$API$path" \
+        -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' --data-binary @-)
     else
       code=$(curl -sk -o "$out" -w '%{http_code}' -m 30 -X "$method" "$API$path" \
         -H "Authorization: Bearer $TOKEN")
@@ -88,9 +91,9 @@ probe() { # label  method  path  json
     [ "$code" = "000" ] || break
     sleep 2
   done
-  if [ "$code" = "403" ] && ! grep -q '"error"' "$out" 2>/dev/null; then
+  if { [ "$code" = "403" ] || [ "$code" = "400" ]; } && ! grep -q '"error"' "$out" 2>/dev/null; then
     printf '  BLOCKED BY WAF  %s\n' "$label"; fail=$((fail+1))
-  elif [ "$code" = "000" ]; then
+  elif [ "$code" = "000" ] || [ -z "$code" ]; then
     # curl never got a response (timeout / connection reset). This is NOT
     # evidence the request reached the API — counting it as a pass is how a
     # broken endpoint reads as green.
@@ -107,14 +110,14 @@ rawprobe() { # label  method  path  json
   local label="$1" method="$2" path="$3" body="$4" out code
   out=$(mktemp)
   for _attempt in 1 2; do
-    code=$(curl -sk -o "$out" -w '%{http_code}' -m 30 -X "$method" "$API$path" \
-      -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/octet-stream' -H 'Expect:' --data-binary "$body")
+    code=$(printf '%s' "$body" | curl -sk -o "$out" -w '%{http_code}' -m 30 -X "$method" "$API$path" \
+      -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/octet-stream' -H 'Expect:' --data-binary @-)
     [ "$code" = "000" ] || break
     sleep 2
   done
-  if [ "$code" = "403" ] && ! grep -q '"error"' "$out" 2>/dev/null; then
+  if { [ "$code" = "403" ] || [ "$code" = "400" ]; } && ! grep -q '"error"' "$out" 2>/dev/null; then
     printf '  BLOCKED BY WAF  %s\n' "$label"; fail=$((fail+1))
-  elif [ "$code" = "000" ]; then
+  elif [ "$code" = "000" ] || [ -z "$code" ]; then
     printf '  NO RESPONSE     %-44s (curl failed)\n' "$label"; fail=$((fail+1))
   else
     printf '  reached API     %-44s (%s)\n' "$label" "$code"; pass=$((pass+1))
@@ -211,6 +214,30 @@ rawprobe "SQLite console SELECT … WHERE" POST "/api/v1/tenants/$TENANT/sqlite/
 # echoes the request, so a saved .php file scored as "PHP source leakage".
 probe "file editor saves index.php" POST "/api/v1/tenants/$TENANT/files/write" \
   '{"path":"/waf-probe/index.php","content":"<?php echo phpinfo(); ?>\n"}'
+# Over SecRequestBodyNoFilesLimit (128 KiB): 200002 refused it with a bare 400.
+BIG_CONTENT=$(python3 -c 'print("x" * 200000)')
+probe "file editor saves a 200 KB file" POST "/api/v1/tenants/$TENANT/files/write" \
+  "{\"path\":\"/waf-probe/big.txt\",\"content\":\"$BIG_CONTENT\"}"
+
+echo "── agents write the same files through the MCP endpoint ──"
+# One URI for every tool, so the file editor's exclusion never applied
+# (9000122). The session token is not an agent token, so the API answers 401:
+# that still proves the call got past the WAF, which is all this asserts.
+mcpwrite() { # label  bodyJson   (a tool takes its route's body as `body`)
+  probe "$1" POST "/api/v1/mcp" \
+    "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"tools/call\",\"params\":{\"name\":\"write_tenant_file\",\"arguments\":{\"tenantId\":\"$TENANT\",\"body\":$2}}}"
+}
+mcpwrite "MCP write: PHP"            '{"path":"/waf-probe/a.php","content":"<?php echo $_GET[\"q\"]; ?>"}'
+mcpwrite "MCP write: HTML + script"  '{"path":"/waf-probe/a.html","content":"<!doctype html><html><head><script src=\"/app.js\"></script></head></html>"}'
+mcpwrite "MCP write: SQL dump"       '{"path":"/waf-probe/a.sql","content":"SELECT * FROM users WHERE id=1 OR 1=1;"}'
+mcpwrite "MCP write: 200 KB"         "{\"path\":\"/waf-probe/big.txt\",\"content\":\"$BIG_CONTENT\"}"
+probe "MCP call_operation files/write: PHP" POST "/api/v1/mcp" \
+  '{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"call_operation","arguments":{"operation":"POST /tenants/:tenantId/files/write","body":{"path":"/waf-probe/b.php","content":"<?php system($_GET[\"c\"]); ?>"}}}}'
+# Remove what the file editor cases saved (the MCP calls wrote nothing: 401).
+# Not a case: the probe is about the edge, and a failed clean-up is not one.
+printf '%s' '{"path":"/waf-probe","permanent":true}' | curl -sk -o /dev/null -m 30 -X POST \
+  "$API/api/v1/tenants/$TENANT/files/delete" -H "Authorization: Bearer $TOKEN" \
+  -H 'Content-Type: application/json' --data-binary @- || true
 
 echo "── an exclusion must actually UNBLOCK (create → verify → delete) ──"
 # THE test this suite was missing. the panel's default and

@@ -137,7 +137,7 @@ shown, and nothing is lost:
 | Detector | Held while the node is down or settling |
 |---|---|
 | Calico / Longhorn CSI watcher (5 min) | `admin.node_event` "Node subsystem health" |
-| SLO evaluator (60 s) | `admin.slo_alert_*` for any series whose `node` label names the node — `scrape-target-down` for its kubelet/Traefik/Longhorn targets, `node-cpu`, `node-memory`, `longhorn-headroom`, `node-kernel-oom` |
+| SLO evaluator (60 s) | `admin.slo_alert_*` for any series whose `node` label names the node — `scrape-target-down` for its kubelet/Traefik/Longhorn targets, `node-cpu`, `node-memory`, `longhorn-headroom`, `node-kernel-oom`. Every pod-scraped job names the node its pod runs on (`node`, or `pod_node` for platform-api, whose own `node` label is its metric's subject), so `cnpg-down` and `scrape-target-down` for the system database, cert-manager, Flux and CoreDNS pods on the node are held too |
 | `node-health` reconciler (5 min) | `admin.node_event` "Node health" while the node is Ready and settling — a CSI driver not registered yet, a pressure condition still clearing — once the operator's last news about it is "normal". After a reboot the startup notice makes it so; a node back on the **same** boot keeps the normal rules, because its "recovered" is the only back notice it gets. |
 | Mail health watch (15 min) | `admin.mail_health_degraded` "mail port exposure" for a mail endpoint on the node: nothing publishes the mail ports on a node that is off (the alert also told the operator to re-apply the port-exposure mode, which is wrong for that). Endpoints on other nodes are still alerted. The mail server itself — the Stalwart pod, JMAP, the mail ports — is **never** held: if it ran on that node, that is mail being down. |
 
@@ -164,6 +164,25 @@ shown, and nothing is lost:
 Suppression is logged: `node-2 is down — SLO alert scrape-target-down suppressed
 while it is down`, `node-2 is back from an outage — Calico / Longhorn CSI alerts
 suppressed until 21:01 UTC`.
+
+### What a server outage sends
+
+The hold covers alerts *about* the node. The outage also reaches the tenants
+pinned to it, their storage and the HTTPS error rate; each of those is told
+once, in the shape the outage was reported:
+
+| Notice | Rule |
+|---|---|
+| *Server down* / *back online* | the node's lifecycle notices, never held |
+| *Tenants pinned to `<node>`: workloads down* | one notice for every tenant on the node (workload-health, grouped by node when the node is the cause) |
+| *Tenant moved off `<node>`* | the auto-repin, when the tenant has a spare copy |
+| *Workloads running again* | **one** notice for the group the down notice went out under, once none of it is still down — or once its first workload has been back 10 minutes, for those back by then. The downtime runs from the start the down notice reported: the node's return re-opens the episodes (volume re-attach), which no longer restarts that clock. Tenants get one copy each. |
+| *Storage failover* | **not announced** while a server the salvage involves (before, after, or the tenant's primary) is down or settling: moving a volume off a dead server, and re-attaching single-copy volumes on its return, are the outage itself. A volume salvaged again within an hour of an **announced** salvage is not announced again (a held one never counts as the first, so a flapping volume is still announced each hour). Every salvage is still recorded on the tenant's Placement card; `announced_at` marks the announced ones. |
+| *Custom deployment failed* | only when the namespace quota or admission refuses its pods for **3 minutes**, timed from the ReplicaSet's `ReplicaFailure` condition: while a dead server's pods still hold the quota, the refusal clears on its own once they are removed. Until then the deployment shows as pending, with the refusal as its message. (The `FailedCreate` event is only a fallback, logged when used: Kubernetes merges a repeated refusal into the earlier event for an hour, so its start time can be an earlier refusal's.) |
+| *API availability — high error rate* | judges the traffic **less** the 5xx of tenants already reported down (see MONITORING_OBSERVABILITY.md, *Availability rules*): their errors are theirs, and a fault elsewhere during the outage still pages |
+
+A production outage of one server for two hours sent 20 emails and 9 pushes
+before these rules; the same outage now sends five notices.
 
 ## Node membership notifications
 

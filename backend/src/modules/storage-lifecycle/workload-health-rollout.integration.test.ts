@@ -119,6 +119,8 @@ describe.skipIf(!url)('workload-health — an app upgrade on a tenant with a rec
     await pool.query(migration('0135_tenant_workload_health_episodes.sql'));
     await pool.query(migration('0141_tenant_placement.sql'));
     await pool.query(migration('0186_tenant_placement_spare_copies.sql'));
+    await pool.query(migration('0199_workload_recovery_notice.sql'));
+    await pool.query(migration('0200_storage_failover_announced.sql'));
     db = drizzle(pool, { schema }) as unknown as Database;
   });
 

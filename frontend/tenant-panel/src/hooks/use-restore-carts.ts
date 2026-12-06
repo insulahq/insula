@@ -14,9 +14,10 @@
  * so the shared `RestoreCartLayout` renders identically for tenants.
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { useAuth } from '@/hooks/use-auth';
+import { useRefreshTaskCenter } from '@/hooks/use-task-center';
 import type {
   AddRestoreItemInput,
   RestoreCartDetail,
@@ -39,15 +40,20 @@ const tenantBase = (tenantId: string) => `/api/v1/tenants/${tenantId}`;
 
 // ── Cart CRUD ─────────────────────────────────────────────────────
 
+const executeKey = (cartId: string | null) => ['tenant-restore-cart', 'execute', cartId] as const;
+
 export function useRestoreCart(cartId: string | null) {
   const tenantId = useTenantId();
+  // While /execute is in flight the cart is polled whatever a read said: one
+  // that landed before the server claimed the cart reads `draft`.
+  const executeInFlight = useIsMutating({ mutationKey: executeKey(cartId) }) > 0;
   return useQuery({
     queryKey: ['tenant-restore-cart', cartId],
     enabled: !!(tenantId && cartId),
     queryFn: () => apiFetch<CartDetailEnvelope>(`${tenantBase(tenantId)}/restore-carts/${cartId}`),
     refetchInterval: (q) => {
       const status = q?.state?.data?.data?.status;
-      return status === 'executing' ? 2000 : false;
+      return executeInFlight || status === 'executing' ? 2000 : false;
     },
   });
 }
@@ -96,13 +102,24 @@ export function useRemoveRestoreItem(cartId: string) {
 export function useExecuteRestoreCart(cartId: string) {
   const tenantId = useTenantId();
   const qc = useQueryClient();
+  const refreshTasks = useRefreshTaskCenter();
+  const key = ['tenant-restore-cart', cartId];
   return useMutation({
+    mutationKey: executeKey(cartId),
     mutationFn: () =>
       apiFetch<CartDetailEnvelope>(`${tenantBase(tenantId)}/restore-carts/${cartId}/execute`, {
         method: 'POST',
         body: '{}',
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['tenant-restore-cart', cartId] }),
+    // /execute answers only once the whole run is over. Mark the cart running
+    // now, so its query polls the run's progress in the meantime, and fetch
+    // the task center once the server has enrolled the run's row.
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: key });
+      qc.setQueryData<CartDetailEnvelope>(key, (old) => (old ? { ...old, data: { ...old.data, status: 'executing' } } : old));
+      setTimeout(refreshTasks, 1_500);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 }
 

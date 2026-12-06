@@ -55,6 +55,8 @@ import { sql, type SQL } from 'drizzle-orm';
 import type { Database } from '../../db/index.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 import { alertGroupKey, claimedEpisodesKey, groupAlerts, healSummary, workloadsByTenant, type AlertRow } from './workload-alerts.js';
+import { dispatchPendingRecoveries } from './workload-recovery.js';
+import { formatUtcMinute } from '../../shared/format-utc.js';
 import { cappedList } from '../notifications/list-items.js';
 import {
   STORAGE_QUIESCED_ANNOTATION,
@@ -1138,7 +1140,7 @@ async function dispatchDownAlerts(
       tenantName: g.subject,
       namespace: g.key.startsWith('node:') ? '' : g.namespace,
       workloads: cappedList(g.workloads),
-      downSince: g.downSince,
+      downSince: formatUtcMinute(new Date(g.downSince)),
       downMinutes: String(g.downMinutes),
       reason: g.reason,
       // Derived from the PERSISTED reason, never re-parsed from the truncated
@@ -1170,6 +1172,24 @@ async function dispatchDownAlerts(
       continue;
     }
     sent += 1;
+    // Remember how the outage was reported, so its recovery is reported the
+    // same way (workload-recovery.ts): the group, and the start it gave. Set
+    // once — a later ladder round or a changed reason does not regroup it.
+    // A failed stamp must not cost the tenant copies below: the episode then
+    // recovers under its tenant's group (workload-recovery.ts), as before.
+    for (const c of mine) {
+      try {
+        await db.execute(sql`
+          UPDATE tenant_workload_health_events
+             SET announced_group = COALESCE(announced_group, ${g.key}),
+                 announced_since = COALESCE(announced_since, first_seen_at)
+           WHERE tenant_id = ${c.row.tenantId} AND workload = ${c.row.workload}
+             AND cleared_at IS NULL
+        `);
+      } catch (err) {
+        console.warn(`[workload-health] could not record how ${c.row.workload} was announced: ${err instanceof Error ? err.message : String(err)}`);
+      }
+    }
   }
 
   // The tenant's own copy: one per tenant, its workloads as a list.
@@ -1178,7 +1198,7 @@ async function dispatchDownAlerts(
     const mine = claimed.filter((c) => c.row.tenantId === t.tenantId);
     const res = await notifyTenantWorkloadsDown(db, t.tenantId, {
       workloads: cappedList(t.workloads),
-      downSince: t.downSince,
+      downSince: formatUtcMinute(new Date(t.downSince)),
       reasonLabel: labelForReason(t.reason),
     }, `workloads-down:tenant:${t.tenantId}:${claimedEpisodesKey(mine)}`);
     // Informational, and its address may simply be undeliverable; it never
@@ -1186,30 +1206,6 @@ async function dispatchDownAlerts(
     if (!res.ok) console.warn(`[workload-health] tenant copy for ${t.tenantId} did not dispatch: ${res.error ?? 'unknown'}`);
   }
   return sent;
-}
-
-/** "Back up" for episodes that had alerted — same grouping as the alert. Never throws. */
-async function dispatchRecoveries(db: Database, recovered: readonly AlertRow[]): Promise<void> {
-  if (recovered.length === 0) return;
-  try {
-    const { notifyAdminTenantWorkloadsRecovered, notifyTenantWorkloadsRecovered } = await import('../notifications/events.js');
-    for (const g of groupAlerts(recovered)) {
-      await notifyAdminTenantWorkloadsRecovered(db, {
-        tenantName: g.subject,
-        workloads: cappedList(g.workloads),
-        downSince: g.downSince,
-        downMinutes: String(g.downMinutes),
-      }, `workloads-recovered:${g.key}:${g.downSince}`);
-    }
-    for (const t of workloadsByTenant(recovered)) {
-      await notifyTenantWorkloadsRecovered(db, t.tenantId, {
-        workloads: cappedList(t.workloads),
-        downSince: t.downSince,
-      }, `workloads-recovered:tenant:${t.tenantId}:${t.downSince}`);
-    }
-  } catch (err) {
-    console.warn(`[workload-health] recovery notices failed: ${err instanceof Error ? err.message : String(err)}`);
-  }
 }
 
 /** One down workload, as the sweep found it. */
@@ -1311,6 +1307,19 @@ export async function recordDownEpisode(db: Database, e: DownObservation): Promi
                last_heal_at = CASE WHEN tenant_workload_health_events.cleared_at
                                          < now() - ${FLAP_QUIET_SQL}::interval
                                    THEN NULL ELSE tenant_workload_health_events.last_heal_at END,
+               -- How the previous incident was reported (workload-recovery.ts)
+               -- goes with its counters: a fresh incident is announced afresh.
+               -- A fast re-break keeps them, so its recovery is not announced
+               -- twice unless the ladder announced the relapse (notify claim).
+               announced_group = CASE WHEN tenant_workload_health_events.cleared_at
+                                           < now() - ${FLAP_QUIET_SQL}::interval
+                                      THEN NULL ELSE tenant_workload_health_events.announced_group END,
+               announced_since = CASE WHEN tenant_workload_health_events.cleared_at
+                                           < now() - ${FLAP_QUIET_SQL}::interval
+                                      THEN NULL ELSE tenant_workload_health_events.announced_since END,
+               recovery_notified_at = CASE WHEN tenant_workload_health_events.cleared_at
+                                                < now() - ${FLAP_QUIET_SQL}::interval
+                                           THEN NULL ELSE tenant_workload_health_events.recovery_notified_at END,
                healed_at = NULL,
                cleared_at = NULL
       `);
@@ -1349,26 +1358,7 @@ export async function reconcileTenantWorkloadHealth(
       FROM tenants
   `);
   const byNs = new Map((tenantRows.rows ?? []).map((t) => [t.namespace, t]));
-  const byId = new Map((tenantRows.rows ?? []).map((t) => [t.id, t]));
   const readyByNode = await nodeReadiness(k8s);
-
-  // Episodes that had alerted and are over: reported back in the shape the
-  // outage was reported (workload-alerts.ts).
-  const recovered: AlertRow[] = [];
-  const noteRecovered = (
-    tenantId: string, workload: string,
-    rows: ReadonlyArray<{ notify_count: number; reason: string; first_seen_at: string | Date; down_minutes: number }>,
-  ) => {
-    const t = byId.get(tenantId);
-    for (const r of rows) {
-      if (!t || r.notify_count <= 0) continue;
-      recovered.push({
-        tenantId, tenantName: t.name, namespace: t.namespace, workload, reason: r.reason as HealReason,
-        detail: null, downMinutes: r.down_minutes, firstSeenAt: new Date(r.first_seen_at).toISOString(),
-        attempts: 0, lastHealError: null, pin: t.pin,
-      });
-    }
-  };
 
   const downByNs = new Map<string, DeploymentView[]>();
   // `namespace/workload` of the workloads mid-rollout: not judged this tick.
@@ -1400,15 +1390,14 @@ export async function reconcileTenantWorkloadHealth(
       // every LATER tenant in the list goes unprocessed for this tick. One
       // tenant's transient DB error must not blind the sweep to the rest.
       try {
-        const res = await db.execute<{ notify_count: number; reason: string; first_seen_at: string; down_minutes: number }>(sql`
+        // Its "running again", if it had alerted, goes out from the table at
+        // the end of the sweep (workload-recovery.ts).
+        const res = await db.execute(sql`
           UPDATE tenant_workload_health_events
              SET cleared_at = now(), available_replicas = ${d.available}
            WHERE tenant_id = ${tenant.id} AND workload = ${d.name} AND cleared_at IS NULL
-          RETURNING notify_count, reason, first_seen_at,
-                    FLOOR(EXTRACT(EPOCH FROM (now() - first_seen_at)) / 60)::int AS down_minutes
         `);
         if ((res.rowCount ?? 0) > 0) episodesCleared += 1;
-        noteRecovered(tenant.id, d.name, res.rows ?? []);
       } catch (err) {
         console.warn(`[workload-health] clearing episode ${d.namespace}/${d.name} failed: ${err instanceof Error ? err.message : String(err)}`);
       }
@@ -1606,15 +1595,12 @@ export async function reconcileTenantWorkloadHealth(
           // Record the attempt as successful only against OBSERVED recovery:
           // unquiesce now verifies availability, so returning without throwing
           // means the replicas are actually up.
-          const closed = await db.execute<{ workload: string; notify_count: number; reason: string; first_seen_at: string; down_minutes: number }>(sql`
+          await db.execute(sql`
             UPDATE tenant_workload_health_events
                SET healed_at = now(), cleared_at = now(), last_heal_error = NULL
              WHERE tenant_id = ${row.tenant_id}
                AND namespace = ${row.namespace} AND cleared_at IS NULL
-            RETURNING workload, notify_count, reason, first_seen_at,
-                      FLOOR(EXTRACT(EPOCH FROM (now() - first_seen_at)) / 60)::int AS down_minutes
           `);
-          for (const c of closed.rows ?? []) noteRecovered(row.tenant_id, c.workload, [c]);
           healedNamespaces.add(row.namespace);
           healed += 1;
           console.warn(`[workload-health] ${row.namespace} recovered by auto-heal`);
@@ -1658,7 +1644,9 @@ export async function reconcileTenantWorkloadHealth(
     const dueAgainMs = NOTIFY_LADDER_MS[ladderIdx];
     const notifyClaim = await db.execute(sql`
       UPDATE tenant_workload_health_events
-         SET last_notified_at = now(), notify_count = notify_count + 1
+         SET last_notified_at = now(), notify_count = notify_count + 1,
+             -- A down notice sent (again) owes a "running again" (again).
+             recovery_notified_at = NULL
        WHERE tenant_id = ${row.tenant_id} AND workload = ${row.workload}
          AND cleared_at IS NULL
          AND (last_notified_at IS NULL
@@ -1669,7 +1657,7 @@ export async function reconcileTenantWorkloadHealth(
   }
 
   alerted += await dispatchDownAlerts(db, alertRows, claimed);
-  await dispatchRecoveries(db, recovered);
+  await dispatchPendingRecoveries(db);
 
   // GC the audit tail.
   await db.execute(sql`

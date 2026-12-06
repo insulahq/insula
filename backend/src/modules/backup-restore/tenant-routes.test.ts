@@ -191,6 +191,29 @@ describe('tenant-routes auth boundaries', () => {
       .toBe('files-component Job x failed: DeadlineExceeded');
   });
 
+  // The cart page and its progress modal show item output and errors in full
+  // (they used to be cut to one line by CSS): the operator-only tail of a Job
+  // watcher's error must be gone before the tenant reads the cart.
+  it('a tenant reads a cart with the operator-only tail of its errors and output cut', async () => {
+    const { tenantCartSummary, tenantItemInfo } = await import('./tenant-routes.js');
+    const at = new Date('2026-12-03T10:00:00Z');
+    const item = tenantItemInfo({
+      id: 'i1', restoreJobId: 'c1', bundleId: 'b1', type: 'files-paths', selector: {}, label: null, seq: 1,
+      status: 'failed', sizeBytes: 0, startedAt: at, finishedAt: at, createdAt: at, updatedAt: at,
+      progressMessage: 'restore Job running; diagnosis: pod r-1 on node node-a',
+      lastError: 'files restore Job r failed: BackoffLimitExceeded; logs: TOKEN=xyz',
+    });
+    expect(item.lastError).toBe('files restore Job r failed: BackoffLimitExceeded');
+    expect(item.progressMessage).toBe('restore Job running');
+    const cart = tenantCartSummary({
+      id: 'c1', tenantId: TENANT_A, initiatorUserId: null, status: 'failed', preRestoreSnapshotId: null,
+      description: null, startedAt: at, finishedAt: at, createdAt: at, updatedAt: at,
+      lastError: 'item failed; logs: secret',
+    }, 'b1');
+    expect(cart.lastError).toBe('item failed');
+    expect(cart.bundleId).toBe('b1');
+  });
+
   it('GET /tenants/:tenantId/bundles/:id/status returns the route (own tenant; bundle absence is later 404)', async () => {
     // Auth passes; downstream DB look-up against our [] stub will
     // throw the not-found error, but we only assert the route is

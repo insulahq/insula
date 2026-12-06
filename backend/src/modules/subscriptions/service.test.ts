@@ -18,6 +18,13 @@ vi.mock('../system-settings/service.js', () => ({
   getSettings: (...args: unknown[]) => getSettingsMock(...args),
 }));
 
+// The column writes, quota, storage and lifecycle all belong to the tenant
+// update; these tests check what the subscription layer hands it.
+const updateTenantMock = vi.fn().mockResolvedValue({});
+vi.mock('../tenants/service.js', () => ({
+  updateTenant: (...args: unknown[]) => updateTenantMock(...args),
+}));
+
 const { getSubscription, updateSubscription, isCustomContainersAllowedByPlan } = await import('./service.js');
 const { ApiError } = await import('../../shared/errors.js');
 
@@ -199,9 +206,15 @@ describe('updateSubscription', () => {
       update: updateFn,
     } as unknown as Parameters<typeof getSubscription>[0];
 
-    const result = await updateSubscription(db, 'c1', { plan_id: 'p2' });
+    updateTenantMock.mockClear();
+    const result = await updateSubscription(db, 'c1', { plan_id: 'p2' }, { triggeredByUserId: 'u1' });
     expect(result.tenant_id).toBe('c1');
-    expect(updateFn).toHaveBeenCalled();
+    // Through the tenant update (quota, storage), never a column write here.
+    expect(updateFn).not.toHaveBeenCalled();
+    expect(updateTenantMock).toHaveBeenCalledWith(db, 'c1', { plan_id: 'p2' }, {
+      triggeredByUserId: 'u1',
+      suppressTenantNotification: false,
+    });
   });
 
   it('fires subscription.changed when plan_id changes', async () => {
@@ -277,8 +290,61 @@ describe('updateSubscription', () => {
     // Access the inner _updateFn for verification
     const updateFn = (db as unknown as { _updateFn: ReturnType<typeof vi.fn> })._updateFn;
 
-    await updateSubscription(db, 'c1', {});
+    updateTenantMock.mockClear();
+    await updateSubscription(db, 'c1', { notes: 'memo only' });
     expect(updateFn).not.toHaveBeenCalled();
+    expect(updateTenantMock).not.toHaveBeenCalled();
+  });
+
+  function dbForTenant(tenant: Record<string, unknown>, plan: Record<string, unknown>) {
+    const results: unknown[] = [tenant, tenant, plan];
+    let i = 0;
+    const whereFn = vi.fn().mockImplementation(() => Promise.resolve([results[i++]]));
+    return {
+      select: vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue({ where: whereFn }) }),
+      update: vi.fn(),
+    } as unknown as Parameters<typeof updateSubscription>[0];
+  }
+
+  it('hands a status change to the tenant lifecycle, with the operator\'s notify choice', async () => {
+    const tenant = { id: 'c1', name: 'Acme', planId: 'p1', status: 'active', subscriptionExpiresAt: null, createdAt: new Date('2026-01-01') };
+    updateTenantMock.mockClear();
+    await updateSubscription(dbForTenant(tenant, { id: 'p1' }), 'c1', { status: 'suspended', notify_tenant: false });
+    expect(updateTenantMock).toHaveBeenCalledWith(expect.anything(), 'c1', { status: 'suspended' }, {
+      triggeredByUserId: null,
+      suppressTenantNotification: true,
+    });
+  });
+
+  it('passes a confirmed shrink through and answers with the resize operation', async () => {
+    const tenant = { id: 'c1', name: 'Acme', planId: 'p1', status: 'active', subscriptionExpiresAt: null, createdAt: new Date('2026-01-01') };
+    const results: unknown[] = [tenant, { id: 'p1', name: 'Big' }, { id: 'p2', name: 'Small' }, tenant, { id: 'p2' }];
+    let i = 0;
+    const whereFn = vi.fn().mockImplementation(() => Promise.resolve([results[i++]]));
+    const db = { select: vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue({ where: whereFn }) }) } as unknown as Parameters<typeof updateSubscription>[0];
+    updateTenantMock.mockClear();
+    updateTenantMock.mockResolvedValueOnce({ storageShrinkOperationId: 'op-1' });
+
+    const result = await updateSubscription(db, 'c1', { plan_id: 'p2', confirm_destructive_shrink: true });
+    expect(updateTenantMock).toHaveBeenCalledWith(db, 'c1', { plan_id: 'p2', confirm_destructive_shrink: true }, expect.anything());
+    expect(result.storage_operation_id).toBe('op-1');
+  });
+
+  it('answers with the operation a status change started, not only a resize', async () => {
+    const tenant = { id: 'c1', name: 'Acme', planId: 'p1', status: 'suspended', subscriptionExpiresAt: null, createdAt: new Date('2026-01-01') };
+    updateTenantMock.mockResolvedValueOnce({ storageArchiveOperationId: 'op-archive' });
+    const result = await updateSubscription(dbForTenant(tenant, { id: 'p1' }), 'c1', { status: 'archived' });
+    expect(result.storage_operation_id).toBe('op-archive');
+  });
+
+  it('tells the tenant nothing when the tenant update refuses the change', async () => {
+    const tenant = { id: 'c1', name: 'Acme', planId: 'p1', status: 'active', subscriptionExpiresAt: null, createdAt: new Date('2026-01-01') };
+    notifyChangedMock.mockClear();
+    updateTenantMock.mockRejectedValueOnce(new ApiError('STORAGE_RESIZE_REQUIRED', 'Shrinking storage is destructive', 409));
+
+    await expect(updateSubscription(dbForTenant(tenant, { id: 'p1' }), 'c1', { plan_id: 'p2' }))
+      .rejects.toMatchObject({ code: 'STORAGE_RESIZE_REQUIRED', status: 409 });
+    expect(notifyChangedMock).not.toHaveBeenCalled();
   });
 });
 

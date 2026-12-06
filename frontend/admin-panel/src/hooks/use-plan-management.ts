@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from '@tanstack/react-query';
-import type { CreatePlanRequest } from '@insula/api-contracts';
+import type { CreatePlanRequest, PlanTenantStorage } from '@insula/api-contracts';
 // NOTE: `Plan` is declared in use-plans.ts rather than in @insula/api-contracts,
 // which is where response types are supposed to live. Left as-is here — moving
 // it is a separate change — but it is the kind of local API type that drifts
@@ -58,8 +58,8 @@ export function useCreatePlan() {
 export function useUpdatePlan() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ id, ...input }: Partial<CreatePlanRequest> & { id: string; status?: string }) =>
-      apiFetch<{ data: Plan }>(`/api/v1/admin/plans/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
+    mutationFn: ({ id, ...input }: Partial<CreatePlanRequest> & { id: string; status?: string; keep_tenant_storage?: boolean }) =>
+      apiFetch<{ data: Plan & { tenantStorage?: PlanTenantStorage } }>(`/api/v1/admin/plans/${id}`, { method: 'PATCH', body: JSON.stringify(input) }),
     onSuccess: (res) => {
       seedPlanIntoList(qc, res?.data);
       qc.invalidateQueries({ queryKey: ['plans'] });

@@ -49,3 +49,47 @@ export const cnpgBackupNowResponseSchema = z.object({
   createdAt: z.string(),
 });
 export type CnpgBackupNowResponse = z.infer<typeof cnpgBackupNowResponseSchema>;
+
+// ─── One on-demand backup's progress ──────────────────────────────────────────
+//
+// GET /admin/cnpg-backup-now/:namespace/:backupName — what the progress modal
+// shows, from the Backup CR. "Backup now" opens that modal, and the
+// `postgres.backup` task re-opens it from the task center.
+
+/** CNPG's Backup phases; `unknown` for one this platform does not know. */
+export const cnpgBackupRunPhaseSchema = z.enum([
+  'pending',
+  'started',
+  'running',
+  'finalizing',
+  'completed',
+  'failed',
+  'unknown',
+]);
+export type CnpgBackupRunPhase = z.infer<typeof cnpgBackupRunPhaseSchema>;
+
+export const cnpgBackupRunStatusSchema = z.object({
+  backupName: z.string(),
+  namespace: z.string(),
+  clusterName: z.string(),
+  description: z.string().nullable(),
+  phase: cnpgBackupRunPhaseSchema,
+  /** No more changes coming: completed, failed, or the Backup is gone. */
+  terminal: z.boolean(),
+  /** The Backup CR no longer exists (deleted, or never created). */
+  gone: z.boolean(),
+  createdAt: z.string().nullable(),
+  startedAt: z.string().nullable(),
+  stoppedAt: z.string().nullable(),
+  /** The instance pod the backup was taken on. */
+  instance: z.string().nullable(),
+  /** barman's backup id in the object store. */
+  backupId: z.string().nullable(),
+  beginWal: z.string().nullable(),
+  endWal: z.string().nullable(),
+  /** CNPG's error on the Backup (for a plugin backup, barman's exit status). */
+  error: z.string().nullable(),
+  /** barman-cloud's own error line from the instance's sidecar log, when it failed. */
+  reason: z.string().nullable(),
+});
+export type CnpgBackupRunStatus = z.infer<typeof cnpgBackupRunStatusSchema>;

@@ -1,5 +1,5 @@
 import type { FastifyInstance } from 'fastify';
-import { bulkCronJobActionSchema } from '@insula/api-contracts';
+import { bulkCronJobActionSchema, listPageQuerySchema } from '@insula/api-contracts';
 import { authenticate, requireRole, requireTenantAccess, requireTenantRoleByMethod } from '../../middleware/auth.js';
 import { createCronJobSchema, updateCronJobSchema } from './schema.js';
 import * as service from './service.js';
@@ -55,7 +55,9 @@ export async function cronJobRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // GET /api/v1/tenants/:id/cron-jobs
-  app.get('/tenants/:id/cron-jobs', async (request) => {
+  app.get('/tenants/:id/cron-jobs', {
+    config: { apiQuery: listPageQuerySchema },
+  }, async (request) => {
     const { id } = request.params as { id: string };
     const query = request.query as Record<string, unknown>;
     const { limit, cursor, sortParam } = parsePaginationParams(query);

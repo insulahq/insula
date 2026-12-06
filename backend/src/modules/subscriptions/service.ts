@@ -57,22 +57,44 @@ export async function getSubscription(db: Database, tenantId: string) {
   };
 }
 
-export async function updateSubscription(db: Database, tenantId: string, input: UpdateSubscriptionInput) {
+export interface UpdateSubscriptionOptions {
+  readonly triggeredByUserId?: string | null;
+}
+
+/**
+ * Applied through the tenant update (PATCH /tenants/:id), not as a column
+ * write. Writing the columns here meant a plan change re-applied no quota and
+ * resized no volume (the quota caught up only at the next API start), a status
+ * change ran no lifecycle (a "suspended" tenant kept serving), and nothing
+ * guarded the system tenant.
+ */
+export async function updateSubscription(
+  db: Database,
+  tenantId: string,
+  input: UpdateSubscriptionInput,
+  opts: UpdateSubscriptionOptions = {},
+) {
   const [tenant] = await db.select().from(tenants).where(eq(tenants.id, tenantId));
   if (!tenant) throw tenantNotFound(tenantId);
 
-  const updateValues: Record<string, unknown> = {};
-  if (input.plan_id !== undefined) updateValues.planId = input.plan_id;
-  if (input.status !== undefined) updateValues.status = input.status;
-  if (input.subscription_expires_at !== undefined) {
-    updateValues.subscriptionExpiresAt = new Date(input.subscription_expires_at);
-  }
-
-  if (Object.keys(updateValues).length === 0) {
+  const patch = {
+    ...(input.plan_id !== undefined ? { plan_id: input.plan_id } : {}),
+    ...(input.status !== undefined ? { status: input.status } : {}),
+    ...(input.subscription_expires_at !== undefined ? { subscription_expires_at: input.subscription_expires_at } : {}),
+  };
+  if (Object.keys(patch).length === 0) {
     return getSubscription(db, tenantId);
   }
 
-  await db.update(tenants).set(updateValues).where(eq(tenants.id, tenantId));
+  // Lazy: the tenant service is large and reaches most of the API.
+  const { updateTenant } = await import('../tenants/service.js');
+  const updated = await updateTenant(db, tenantId, {
+    ...patch,
+    ...(input.confirm_destructive_shrink !== undefined ? { confirm_destructive_shrink: input.confirm_destructive_shrink } : {}),
+  }, {
+    triggeredByUserId: opts.triggeredByUserId ?? null,
+    suppressTenantNotification: input.notify_tenant === false,
+  });
 
   // Phase 4: fire subscription events. We compute the diff vs the
   // pre-update snapshot we already loaded above.
@@ -83,9 +105,20 @@ export async function updateSubscription(db: Database, tenantId: string, input: 
   // the new state when it dequeues the email.
   // Default TRUE: an omitted flag must mean "tell them", or an older client
   // that does not send the field would silently stop notifying anyone.
-  await fireSubscriptionEvents(db, tenantId, tenant, updateValues, input.notify_tenant !== false);
+  await fireSubscriptionEvents(db, tenantId, tenant, {
+    ...(input.plan_id !== undefined ? { planId: input.plan_id } : {}),
+    ...(input.subscription_expires_at !== undefined ? { subscriptionExpiresAt: new Date(input.subscription_expires_at) } : {}),
+  }, input.notify_tenant !== false);
 
-  return getSubscription(db, tenantId);
+  // At most one is set: each transition starts only its own operation.
+  const op = updated as Partial<Record<
+    'storageGrowOperationId' | 'storageShrinkOperationId' | 'storageArchiveOperationId'
+    | 'storageRestoreOperationId' | 'storageOperationId', string | null>>;
+  return {
+    ...(await getSubscription(db, tenantId)),
+    storage_operation_id: op.storageShrinkOperationId ?? op.storageGrowOperationId ?? op.storageArchiveOperationId
+      ?? op.storageRestoreOperationId ?? op.storageOperationId ?? null,
+  };
 }
 
 interface PreUpdateTenant {

@@ -419,6 +419,54 @@ describe('monitoring evaluator — a target that misses a scrape and recovers be
   });
 });
 
+describe('monitoring evaluator — pods on a server already reported down', () => {
+  // Production, a server outage: the database replica on the dead server
+  // paged "system-db instance down" and "Scrape target down" on top of the
+  // server's own "down", because its `up` series named no node. Every scrape target now
+  // names its pod's node (platform-api: `pod_node`).
+  const MIN = 60_000;
+  const t0 = new Date('2026-01-05T16:42:00Z');
+  const at = (m: number) => new Date(t0.getTime() + m * MIN);
+  const target = (labels: Record<string, string>) => ({
+    baseUrl: 'http://vm',
+    fetchFn: vi.fn(async (url: string | URL) => {
+      const hit = /query=up(\{job="(cnpg|platform-api)"\})? <=/.test(decodeURIComponent(String(url)));
+      return {
+        ok: true,
+        status: 200,
+        json: async () => ({
+          status: 'success',
+          data: { resultType: 'vector', result: hit ? [{ metric: { __name__: 'up', ...labels }, value: [1, '0'] }] : [] },
+        }),
+      } as unknown as Response;
+    }) as never,
+  });
+  const nodeDDown = vi.fn(async () => new Map([['node-d', { until: at(200), reason: 'node-down' as const }]]));
+  const UP_RULES = ['cnpg-down', 'scrape-target-down'];
+  const fired = () => notifyFiringSpy.mock.calls.map((c) => c[1].ruleId).filter((id) => UP_RULES.includes(id));
+
+  it('★ holds both alerts for the database replica on the down server', async () => {
+    const db = dbStub();
+    const vm = target({ job: 'cnpg', instance: '10.42.248.253:9187', pod: 'system-db-3', node: 'node-d' });
+    for (const m of [0, 5, 6, 11, 30, 120]) await evaluateOnce(db as never, logger, vm, at(m), { joinGrace: nodeDDown });
+    expect(fired()).toEqual([]);
+  });
+
+  it('holds a platform-api target by its pod_node label', async () => {
+    const db = dbStub();
+    const vm = target({ job: 'platform-api', instance: '10.42.248.9:9090', pod: 'platform-api-x', pod_node: 'node-d' });
+    for (const m of [0, 6, 11, 30]) await evaluateOnce(db as never, logger, vm, at(m), { joinGrace: nodeDDown });
+    expect(fired()).toEqual([]);
+  });
+
+  it('still pages for a replica on a server that is up', async () => {
+    const db = dbStub();
+    const vm = target({ job: 'cnpg', instance: '10.42.94.16:9187', pod: 'system-db-2', node: 'node-b' });
+    for (const m of [0, 5, 6, 11]) await evaluateOnce(db as never, logger, vm, at(m), { joinGrace: nodeDDown });
+    expect(fired()).toEqual(['cnpg-down', 'scrape-target-down']);
+  });
+});
+
 describe('monitoring evaluator — nodes that are still joining', () => {
   // Operator requirement: a bootstrapping node must not page. node-health
   // already honours the 30-minute join grace; the SLO rules keyed by node
@@ -623,5 +671,69 @@ describe('monitoring evaluator — transfer routes left out of the latency rule'
     const warn = vi.fn();
     await run(PANEL, async () => [], { info: vi.fn(), warn });
     expect(warn).toHaveBeenCalledWith(expect.stringContaining('no transfer routes found'));
+  });
+});
+
+describe('monitoring evaluator — tenants already reported down left out of the availability rules', () => {
+  const DOWN = 'tenant-down-site-0123456789abcdef0123@kubernetescrd';
+  const OTHER = 'tenant-up-site-fedcba98765432100123@kubernetescrd';
+  const t0 = new Date('2026-10-01T12:00:00Z');
+  const later = new Date(t0.getTime() + 6 * 60_000); // past the fast burn's 300 s `for`
+
+  /**
+   * vmsingle as far as the availability rules go: every 5xx is on `failingOn`.
+   * The ratio survives only if the rendered reported-down alternation (anchored,
+   * as in MetricsQL) does not match that route — i.e. its 5xx are not
+   * subtracted. Any other query finds nothing.
+   */
+  const vmWithErrorsOn = (failingOn: string) => vi.fn(async (url: string | URL) => {
+    const q = decodeURIComponent(String(url));
+    const down = /traefik_router_requests_total\{service=~"([^"]*)"/.exec(q)?.[1];
+    const survives = q.includes('traefik_entrypoint_requests_total') && down !== undefined
+      && !new RegExp(`^(?:${down})$`).test(failingOn);
+    return {
+      ok: true,
+      status: 200,
+      json: async () => ({
+        status: 'success',
+        data: { resultType: 'vector', result: survives ? [{ metric: {}, value: [1, '0.9'] }] : [] },
+      }),
+    } as unknown as Response;
+  });
+
+  const run = async (failingOn: string, reportedDownServices: (s: number) => Promise<readonly string[]>, log = logger) => {
+    const db = dbStub();
+    const fetchFn = vmWithErrorsOn(failingOn) as never;
+    await evaluateOnce(db as never, log, { fetchFn, baseUrl: 'http://vm' }, t0, { reportedDownServices });
+    await evaluateOnce(db as never, log, { fetchFn, baseUrl: 'http://vm' }, later, { reportedDownServices });
+    return db._row('api-availability-fast-burn')?.state ?? 'absent';
+  };
+
+  it('does not page when every error is on a tenant already reported down', async () => {
+    expect(await run(DOWN, async () => [DOWN])).toBe('absent');
+  });
+
+  it('still pages on errors elsewhere while a tenant is reported down', async () => {
+    expect(await run(OTHER, async () => [DOWN])).toBe('firing');
+  });
+
+  it('pages as before with nobody reported down', async () => {
+    expect(await run(DOWN, async () => [])).toBe('firing');
+  });
+
+  it('counts every route, and says so, when the reported tenants cannot be read', async () => {
+    const warn = vi.fn();
+    const state = await run(DOWN, async () => { throw new Error('connection refused'); }, { info: vi.fn(), warn });
+    expect(state).toBe('firing');
+    expect(warn).toHaveBeenCalledWith(expect.stringContaining('tenants reported down unknown'), expect.stringContaining('connection refused'));
+  });
+
+  it('asks once per window per tick, with each rule\'s own window', async () => {
+    const load = vi.fn(async () => [DOWN]);
+    await run(OTHER, load);
+    const windows = load.mock.calls.map((c) => c[0]);
+    // two ticks x (fast window, slow window)
+    expect(windows).toHaveLength(4);
+    expect(new Set(windows)).toEqual(new Set([ruleById('api-availability-fast-burn')!.reportedDownWindowSeconds, ruleById('api-availability-slow-burn')!.reportedDownWindowSeconds]));
   });
 });

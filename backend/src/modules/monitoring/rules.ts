@@ -74,6 +74,12 @@ export interface SloRule {
    * both.
    */
   readonly reportsEvents?: boolean;
+  /**
+   * The expr leaves out the routes of tenants already reported down
+   * (`$REPORTED_DOWN_SERVICES`, reported-down.ts) — any reported in the last
+   * this-many seconds, which must cover the expr's own window.
+   */
+  readonly reportedDownWindowSeconds?: number;
 }
 
 /**
@@ -169,6 +175,46 @@ export function subjectKey(
 /** Replaced by renderExpr with the transfer routes' service labels (transfer-routes.ts). */
 export const EXCLUDED_SERVICES = '$EXCLUDED_SERVICES';
 
+/** Replaced by renderExpr with the routes of tenants already reported down (reported-down.ts). */
+export const REPORTED_DOWN_SERVICES = '$REPORTED_DOWN_SERVICES';
+
+/**
+ * HTTPS error ratio over `win`, less the 5xx of the routes of tenants already
+ * reported down (reported-down.ts). Their failures leave the numerator AND the
+ * denominator, so the rest of the traffic is judged on its own; a reported
+ * tenant's requests that succeed still count as successes.
+ *
+ * The 5xx come from Traefik's ROUTER counter: per-service counters are kept
+ * on each backend server, so the 503 a route answers with no ready backend —
+ * exactly a down tenant's — is counted per router and nowhere per service.
+ * `or vector(0)`: with nobody reported down the placeholder renders empty and
+ * matches no series, and nothing is subtracted. clamp_min: the two counters
+ * are aggregated from different scrapes (entrypoint and router series, each
+ * summed per minute), so their difference can dip a hair below zero.
+ */
+function downTenant5xx(win: string, fn: 'rate' | 'increase'): string {
+  return `(sum(${fn}(traefik_router_requests_total{service=~"${REPORTED_DOWN_SERVICES}",code=~"5.."}[${win}])) or vector(0))`;
+}
+
+function availabilityRatio(win: string): string {
+  const down = downTenant5xx(win, 'rate');
+  const errors = `clamp_min(sum(rate(traefik_entrypoint_requests_total{entrypoint="websecure",code=~"5.."}[${win}])) - ${down}, 0)`;
+  const total = `(sum(rate(traefik_entrypoint_requests_total{entrypoint="websecure"}[${win}])) - ${down})`;
+  return `(${errors} / ${total})`;
+}
+
+/** Requests in `win` less the reported-down tenants' failures — the volume floor's input. */
+function judgedVolume(win: string): string {
+  return `(sum(increase(traefik_entrypoint_requests_total{entrypoint="websecure"}[${win}])) - ${downTenant5xx(win, 'increase')})`;
+}
+
+/**
+ * How far back a reported-down tenant stays left out: the rule's own window
+ * plus two aggregation intervals, since the per-route counter is flushed once
+ * a minute and so trails the entrypoint one.
+ */
+const AGGREGATION_LAG_S = 120;
+
 /** The platform's own surfaces, less the routes whose duration is a transfer's. */
 const PLATFORM_SURFACES = `service=~"(platform|mail)-.*",service!~"${EXCLUDED_SERVICES}"`;
 
@@ -260,12 +306,16 @@ export const SLO_RULES: ReadonlyArray<SloRule> = [
     //
     // `and` gates on absolute volume while the ratio stays the returned value,
     // so the alert text still reports the real percentage.
-    expr: '((sum(rate(traefik_entrypoint_requests_total{entrypoint="websecure",code=~"5.."}[5m])) / sum(rate(traefik_entrypoint_requests_total{entrypoint="websecure"}[5m]))) > $T)'
-      + ' and (sum(increase(traefik_entrypoint_requests_total{entrypoint="websecure"}[5m])) >= 20)',
+    //
+    // Tenants already reported down are left out of both (reported-down.ts):
+    // in a production server outage the dead server's tenants answered 503 to
+    // everything and this paged twice on top of their own "workloads down".
+    expr: `(${availabilityRatio('5m')} > $T) and (${judgedVolume('5m')} >= 20)`,
     subjectLabels: [],
     threshold: 14.4 * 0.005,
     forSeconds: 300,
     unit: 'ratio',
+    reportedDownWindowSeconds: 5 * 60 + AGGREGATION_LAG_S,
   },
   {
     id: 'api-availability-slow-burn',
@@ -273,11 +323,14 @@ export const SLO_RULES: ReadonlyArray<SloRule> = [
     description: 'HTTPS requests have been failing with 5xx errors above the acceptable rate over the last 6 hours (SLO target is under 0.5%). Find which routes/tenant workloads are erroring in Monitoring → SLOs and check those apps'
       + ' logs.',
     severity: 'warning',
-    expr: '(sum(rate(traefik_entrypoint_requests_total{entrypoint="websecure",code=~"5.."}[6h])) / sum(rate(traefik_entrypoint_requests_total{entrypoint="websecure"}[6h]))) > $T',
+    // Leaves out tenants reported down at any point in its 6 hours: after a
+    // long outage their errors would otherwise trip it once they were back.
+    expr: `${availabilityRatio('6h')} > $T`,
     subjectLabels: [],
     threshold: 6 * 0.005,
     forSeconds: 1800,
     unit: 'ratio',
+    reportedDownWindowSeconds: 6 * 3600 + AGGREGATION_LAG_S,
   },
   // ── Platform-surface latency ────────────────────────────────────────────
   // REPLACES `api-latency-p95` (retired; migration 0109 drops its
@@ -697,17 +750,22 @@ export function ruleById(id: string): SloRule | undefined {
  * Substitute the effective threshold and the excluded services into the
  * expression. With no services known the placeholder renders empty, and
  * `service!~""` excludes nothing: the rule then counts every route, as it did
- * before the exclusion existed, rather than going blind.
+ * before the exclusion existed, rather than going blind. The reported-down
+ * placeholder renders empty the same way, and `service=~""` then selects no
+ * route to subtract.
  */
 export function renderExpr(
   rule: SloRule,
   thresholdOverride: number | null | undefined,
   excludedServices: readonly string[] = [],
+  reportedDownServices: readonly string[] = [],
 ): string {
   const t = thresholdOverride ?? rule.threshold;
   // Function replacements: a replacement STRING would read `$&`, `$$`… in it.
   const services = excludedServices.join('|');
+  const down = reportedDownServices.join('|');
   return rule.expr
     .replaceAll(EXCLUDED_SERVICES, () => services)
+    .replaceAll(REPORTED_DOWN_SERVICES, () => down)
     .replaceAll('$T', () => String(t));
 }

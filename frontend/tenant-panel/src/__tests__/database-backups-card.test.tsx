@@ -33,12 +33,34 @@ function renderCard() {
   return render(<QueryClientProvider client={qc}><MemoryRouter><DatabaseBackupsCard /></MemoryRouter></QueryClientProvider>);
 }
 
+/** The list starts collapsed; open it as the tenant would. */
+async function expand() {
+  fireEvent.click(await screen.findByTestId('tenant-database-backups-toggle'));
+}
+
 describe('tenant DatabaseBackupsCard', () => {
   beforeEach(() => apiFetch.mockReset());
+
+  it('starts collapsed, with the count and what needs attention in its header', async () => {
+    apiFetch.mockResolvedValue(page([db(), db({ databaseName: 'blog', databaseLabel: 'blog', lastStatus: 'dumped', lastErrorKind: null, lastErrorLabel: null, overdue: false, overdueSince: null })]));
+    renderCard();
+    const toggle = await screen.findByTestId('tenant-database-backups-toggle');
+    await waitFor(() => expect(screen.getByTestId('tenant-database-backups-count').textContent).toBe('2 databases'));
+    expect(toggle.getAttribute('aria-expanded')).toBe('false');
+    expect(screen.queryByTestId('tenant-database-backups-table')).toBeNull();
+    expect(screen.getByTestId('tenant-database-backups-overdue').textContent).toBe('1 overdue');
+    expect(screen.getByTestId('tenant-database-backups-failed').textContent).toBe('1 failed');
+    fireEvent.click(toggle);
+    expect(toggle.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getAllByTestId('tenant-database-backup-row')).toHaveLength(2);
+    fireEvent.click(toggle);
+    expect(screen.queryByTestId('tenant-database-backups-table')).toBeNull();
+  });
 
   it('reads the tenant route and marks overdue databases with the kind of failure', async () => {
     apiFetch.mockResolvedValue(page([db(), db({ databaseName: 'blog', databaseLabel: 'blog', lastStatus: 'dumped', lastErrorKind: null, lastErrorLabel: null, overdue: false, overdueSince: null })]));
     renderCard();
+    await expand();
     const rows = await screen.findAllByTestId('tenant-database-backup-row');
     expect(apiFetch).toHaveBeenCalledWith('/api/v1/tenant/backups/databases');
     expect(rows).toHaveLength(2);
@@ -51,6 +73,7 @@ describe('tenant DatabaseBackupsCard', () => {
   it('says when an instance is stopped', async () => {
     apiFetch.mockResolvedValue(page([db({ instanceState: 'stopped', overdue: false, overdueSince: null })]));
     renderCard();
+    await expand();
     expect((await screen.findByTestId('tenant-database-backup-instance-state')).textContent).toBe('Stopped');
   });
 
@@ -59,6 +82,7 @@ describe('tenant DatabaseBackupsCard', () => {
       .mockResolvedValueOnce(page([db()], 'c1'))
       .mockResolvedValueOnce(page([db({ databaseName: 'crm', databaseLabel: 'crm' })]));
     renderCard();
+    await expand();
     fireEvent.click(await screen.findByTestId('tenant-database-backups-show-more'));
     await waitFor(() => expect(screen.getAllByTestId('tenant-database-backup-row')).toHaveLength(2));
     expect(apiFetch).toHaveBeenLastCalledWith('/api/v1/tenant/backups/databases?cursor=c1');
@@ -74,6 +98,7 @@ describe('tenant DatabaseBackupsCard', () => {
   it('a database never backed up says so; a tenant with no databases sees no card at all', async () => {
     apiFetch.mockResolvedValueOnce(page([db({ lastSuccessAt: null, lastSuccessSizeBytes: null })]));
     const first = renderCard();
+    await expand();
     expect(await screen.findByText('Never')).toBeTruthy();
     first.unmount();
     apiFetch.mockResolvedValueOnce(page([]));

@@ -6,8 +6,9 @@
  * UI and backend can never drift.
  */
 
-import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
+import { useRefreshTaskCenter } from '@/hooks/use-task-center';
 import type {
   BrowseDatabasesResponse,
   RestoreJobDetail,
@@ -47,11 +48,22 @@ export function useRestoreCarts(filters: { tenantId?: string; status?: string } 
   });
 }
 
+/** How often a running cart is re-read: its items move every few seconds. */
+const CART_POLL_MS = 2_000;
+
+const executeKey = (cartId: string | null) => ['restore-cart', 'execute', cartId] as const;
+
 export function useRestoreCart(cartId: string | null) {
+  // While /execute is in flight the cart is polled whatever a read said: one
+  // that landed before the server claimed the cart reads `draft`.
+  const executeInFlight = useIsMutating({ mutationKey: executeKey(cartId) }) > 0;
   return useQuery({
     queryKey: ['restore-cart', cartId],
     enabled: !!cartId,
     queryFn: () => apiFetch<CartDetailResponse>(`/api/v1/admin/restores/carts/${cartId}`),
+    // The progress modal reads this query; a run that is not polled shows
+    // nothing until /execute returns at the very end.
+    refetchInterval: (q) => (executeInFlight || q.state.data?.data?.status === 'executing' ? CART_POLL_MS : false),
   });
 }
 
@@ -92,13 +104,24 @@ export function useRemoveRestoreItem(cartId: string) {
 
 export function useExecuteRestoreCart(cartId: string) {
   const qc = useQueryClient();
+  const refreshTasks = useRefreshTaskCenter();
+  const key = ['restore-cart', cartId];
   return useMutation({
+    mutationKey: executeKey(cartId),
     mutationFn: () =>
       apiFetch<CartDetailResponse>(`/api/v1/admin/restores/carts/${cartId}/execute`, {
         method: 'POST',
         body: '{}',
       }),
-    onSuccess: () => qc.invalidateQueries({ queryKey: ['restore-cart', cartId] }),
+    // /execute answers only once the whole run is over. Mark the cart running
+    // now, so its query polls the run's progress in the meantime, and fetch
+    // the task center once the server has enrolled the run's row.
+    onMutate: async () => {
+      await qc.cancelQueries({ queryKey: key });
+      qc.setQueryData<CartDetailResponse>(key, (old) => (old ? { ...old, data: { ...old.data, status: 'executing' } } : old));
+      setTimeout(refreshTasks, 1_500);
+    },
+    onSettled: () => qc.invalidateQueries({ queryKey: key }),
   });
 }
 

@@ -1,5 +1,5 @@
 import { eq } from 'drizzle-orm';
-import { bulkDomainActionSchema } from '@insula/api-contracts';
+import { bulkDomainActionSchema, domainListQuerySchema } from '@insula/api-contracts';
 import type { FastifyInstance } from 'fastify';
 import { authenticate, isPlatformStaff, requireRole, requireTenantAccess, requireTenantRoleByMethod } from '../../middleware/auth.js';
 import { domains, tenants } from '../../db/schema.js';
@@ -53,7 +53,9 @@ export async function domainRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // POST /api/v1/tenants/:tenantId/domains
-  app.post('/tenants/:tenantId/domains', async (request, reply) => {
+  app.post('/tenants/:tenantId/domains', {
+    config: { apiBody: createDomainSchema },
+  }, async (request, reply) => {
     const { tenantId } = request.params as { tenantId: string };
     const parsed = createDomainSchema.safeParse(request.body);
     if (!parsed.success) {
@@ -73,7 +75,9 @@ export async function domainRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // GET /api/v1/tenants/:tenantId/domains
-  app.get('/tenants/:tenantId/domains', async (request) => {
+  app.get('/tenants/:tenantId/domains', {
+    config: { apiQuery: domainListQuerySchema },
+  }, async (request) => {
     const { tenantId } = request.params as { tenantId: string };
     const query = request.query as Record<string, unknown>;
     const paginationParams = parsePaginationParams(query);

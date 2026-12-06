@@ -98,10 +98,11 @@ export function useResizeDryRun() {
 export function useResizeTenant() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async ({ tenantId, newMib }: { tenantId: string; newMib: number }) =>
+    // growOnly: a volume already at or above newMib is left as it is, never shrunk.
+    mutationFn: async ({ tenantId, newMib, growOnly }: { tenantId: string; newMib: number; growOnly?: boolean }) =>
       apiFetch<{ data: { operationId: string } }>(`/api/v1/admin/tenants/${tenantId}/storage/resize`, {
         method: 'POST',
-        body: JSON.stringify({ newMib }),
+        body: JSON.stringify(growOnly ? { newMib, growOnly } : { newMib }),
       }),
     onSuccess: (_, vars) => {
       qc.invalidateQueries({ queryKey: ['storage-operations', vars.tenantId] });

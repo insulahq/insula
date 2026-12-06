@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { authenticate, requireRole, requireTenantRoleByMethod, requireTenantAccess } from '../../middleware/auth.js';
-import { writeFileInputSchema, createDirectoryInputSchema, renameInputSchema, deleteInputSchema, bulkDeleteInputSchema, bulkMoveInputSchema, bulkCopyInputSchema, bulkChmodInputSchema, bulkChownInputSchema, copyInputSchema, archiveInputSchema, extractInputSchema, gitCloneInputSchema, chmodInputSchema, chownInputSchema, trashRestoreInputSchema, trashPurgeInputSchema } from '@insula/api-contracts';
+import { writeFileInputSchema, createDirectoryInputSchema, renameInputSchema, deleteInputSchema, bulkDeleteInputSchema, bulkMoveInputSchema, bulkCopyInputSchema, bulkChmodInputSchema, bulkChownInputSchema, copyInputSchema, archiveInputSchema, extractInputSchema, gitCloneInputSchema, chmodInputSchema, chownInputSchema, trashRestoreInputSchema, trashPurgeInputSchema, listDirectoryQuerySchema, readFileQuerySchema } from '@insula/api-contracts';
 import { tenants } from '../../db/schema.js';
 import { success, errorResponse } from '../../shared/response.js';
 import { ApiError } from '../../shared/errors.js';
@@ -191,6 +191,7 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
   // GET /api/v1/tenants/:tenantId/files — list directory
   app.get('/tenants/:tenantId/files', {
     schema: { tags: ['Files'], summary: 'List directory', security: [{ bearerAuth: [] }] },
+    config: { apiQuery: listDirectoryQuerySchema },
   }, async (request) => {
     const { tenantId } = request.params as { tenantId: string };
     const query = request.query as Record<string, string>;
@@ -214,6 +215,7 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
   // GET /api/v1/tenants/:tenantId/files/read — read file content
   app.get('/tenants/:tenantId/files/read', {
     schema: { tags: ['Files'], summary: 'Read file content', security: [{ bearerAuth: [] }] },
+    config: { apiQuery: readFileQuerySchema },
   }, async (request) => {
     const { tenantId } = request.params as { tenantId: string };
     const query = request.query as Record<string, string>;
@@ -290,6 +292,7 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
   // POST /api/v1/tenants/:tenantId/files/mkdir — create directory
   app.post('/tenants/:tenantId/files/mkdir', {
     schema: { tags: ['Files'], summary: 'Create directory', security: [{ bearerAuth: [] }] },
+    config: { apiBody: createDirectoryInputSchema },
   }, async (request) => {
     const { tenantId } = request.params as { tenantId: string };
     const parsed = createDirectoryInputSchema.safeParse(request.body);
@@ -315,6 +318,7 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
   // POST /api/v1/tenants/:tenantId/files/write — write file content
   app.post('/tenants/:tenantId/files/write', {
     schema: { tags: ['Files'], summary: 'Write file content', security: [{ bearerAuth: [] }] },
+    config: { apiBody: writeFileInputSchema },
   }, async (request) => {
     const { tenantId } = request.params as { tenantId: string };
     const parsed = writeFileInputSchema.safeParse(request.body);
@@ -340,6 +344,7 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
   // POST /api/v1/tenants/:tenantId/files/rename — rename/move
   app.post('/tenants/:tenantId/files/rename', {
     schema: { tags: ['Files'], summary: 'Rename file or directory', security: [{ bearerAuth: [] }] },
+    config: { apiBody: renameInputSchema },
   }, async (request) => {
     const { tenantId } = request.params as { tenantId: string };
     const parsed = renameInputSchema.safeParse(request.body);

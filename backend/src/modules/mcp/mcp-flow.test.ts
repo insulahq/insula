@@ -82,6 +82,11 @@ beforeAll(async () => {
       config: { apiBody: z.object({ name: z.string() }) },
     }, async (request) => ({ data: { created: request.body } }));
     api.delete('/things/:id', { onRequest: [requireRole('admin')] }, async (request) => ({ data: { deleted: (request.params as { id: string }).id } }));
+    // Reads its query inside the handler; config.apiQuery only describes it.
+    api.get('/things/search', {
+      onRequest: [requireRole('admin')],
+      config: { apiQuery: z.object({ q: z.string().describe('Words to match.') }) },
+    }, async (request) => ({ data: { q: (request.query as { q?: string }).q ?? null } }));
     api.post('/things/:id/purge', { onRequest: [requireRole('admin')] }, async () => ({ data: { purged: true } }));
     // Stand-in for the platform's impersonation route, closed to tokens the same way.
     api.post('/admin/impersonate/:tenantId', {
@@ -163,6 +168,25 @@ describe('the MCP endpoint', () => {
     expect(res.statusCode).toBe(200);
     const names = (res.json() as { result: { tools: Array<{ name: string }> } }).result.tools.map((t) => t.name);
     expect(names).toEqual(expect.arrayContaining(['find_operations', 'describe_operation', 'call_operation']));
+  });
+
+  it('marks finding and describing read-only, and claims nothing for call_operation', async () => {
+    const res = await rpc('insula_oat_good', 'tools/list');
+    const tools = (res.json() as { result: { tools: Array<{ name: string; annotations?: Record<string, boolean> }> } }).result.tools;
+    const hints = Object.fromEntries(tools.map((t) => [t.name, t.annotations]));
+    expect(hints.find_operations).toEqual({ readOnlyHint: true });
+    expect(hints.describe_operation).toEqual({ readOnlyHint: true });
+    expect(hints.call_operation).toBeUndefined();
+  });
+
+  it('describes a query the route reads itself (config.apiQuery) and what a path parameter names', async () => {
+    const { out } = await callTool('insula_oat_good', 'describe_operation', { operation: 'GET /things/search' });
+    expect(JSON.stringify(out.querySchema)).toContain('Words to match.');
+    const { out: del } = await callTool('insula_oat_good', 'describe_operation', { operation: 'DELETE /things/:id' });
+    const id = (del.toolInputSchema as { properties: Record<string, { description: string }> }).properties.id;
+    expect(id.description).toBe('Path parameter "id": the id of an entry of /things.');
+    const { out: run } = await callTool('insula_oat_good', 'call_operation', { operation: 'GET /things/search', query: { q: 'blue' } });
+    expect((run.body as { data: { q: string } }).data.q).toBe('blue');
   });
 
   it('finds operations from the live route table, and never an excluded one', async () => {
