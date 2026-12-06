@@ -12,7 +12,22 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
-## [2026.12.3-rc.1] - 2026-12-06
+> **Measured on lab staging** (three servers, 2026.12.2 → 2026.12.3-rc.1, applied from the Upgrades
+> API). The upgrade took under five minutes.
+> - Each server applied both host migrations once (the IPv6 fragment guard and Traefik's router
+>   metrics); its next converge applied none. The guard is in the live ruleset and in
+>   `/etc/nftables.conf` on all three servers.
+> - Restarted: the platform API, the two panels, vmsingle (once, for its new pod template) and
+>   Traefik, one server at a time. The platform database, mail and every tenant workload kept
+>   running.
+> - A probe every two seconds of each server's ingress caught Traefik's restart: each server
+>   refused connections for 3 to 7 seconds while its Traefik restarted, and one answered a single
+>   404 before it had loaded its routes (8 of 1002 probes). The API and panels, behind one server,
+>   missed 2 of 334.
+> - Traefik's only changed argument is `--metrics.prometheus.addRoutersLabels=true`, on the same
+>   image. It now exports per-router request counts labelled with each route's service.
+> - platform-api may list and get ReplicaSets in a tenant namespace.
+> - The WAF's false-positive probe passed all 47 checks and the API smoke test all 46.
 
 ### Security
 
