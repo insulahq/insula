@@ -125,7 +125,7 @@ export async function restoreDatabasesFromSnapshots(args: FromSnapshotsArgs): Pr
       ctx = await buildDbContext(args.k8s, args.kubeconfigPath, args.namespace, dep.deploymentName,
         { runtime: dep.catalogRuntime, code: dep.catalogCode }, dep.configuration ?? {});
     } catch (err) {
-      outcomes.push({ ...base, status: 'skipped', imported: [], failed: [], skipped: [...skipped, `skipped ${dep.deploymentName}: database workload not running (start it, then run this restore again) — ${(err as Error).message.slice(0, 160)}`] });
+      outcomes.push({ ...base, status: 'skipped', imported: [], failed: [], skipped: [...skipped, `skipped ${dep.deploymentName}: database workload not running (start it, then run this restore again) — ${(err as Error).message}`] });
       continue;
     }
     const result = await restoreInstanceFromSnapshots({

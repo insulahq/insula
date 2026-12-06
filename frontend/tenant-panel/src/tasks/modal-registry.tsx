@@ -33,9 +33,17 @@ const BundleProgressModal = lazy(async () => ({
   default: (await import('@/components/BundleProgressModal')).BundleProgressModal,
 }));
 
+// A restore cart's run. /execute runs the whole cart before it answers; the
+// chip re-opens the item-by-item view, so leaving the cart page (or closing
+// the modal) never loses sight of a restore.
+const RestoreCartProgressTaskModal = lazy(() => import('@/components/RestoreCartProgressTaskModal'));
+
 export const TASK_MODALS: Record<string, RegistryEntry> = {
   'bundle-progress': {
     Component: BundleProgressModal as unknown as ComponentType<Record<string, unknown> & ModalCloseProps>,
+  },
+  'restore-cart-progress': {
+    Component: RestoreCartProgressTaskModal as unknown as ComponentType<Record<string, unknown> & ModalCloseProps>,
   },
 };
 

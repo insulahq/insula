@@ -27,6 +27,7 @@ import {
 const url = process.env.PLACEMENT_TEST_DATABASE_URL ?? process.env.DATABASE_URL;
 const MIGRATION = fileURLToPath(new URL('../../db/migrations/0141_tenant_placement.sql', import.meta.url));
 const SPARE_COPIES = fileURLToPath(new URL('../../db/migrations/0186_tenant_placement_spare_copies.sql', import.meta.url));
+const ANNOUNCED = fileURLToPath(new URL('../../db/migrations/0200_storage_failover_announced.sql', import.meta.url));
 
 const obs = (over: Partial<TenantPlacementObservation> = {}): TenantPlacementObservation => ({
   tenantId: 't1', tenantName: 'Acme', status: 'placed', primaryNode: 'node-a', storageTier: 'local',
@@ -52,9 +53,11 @@ describe.skipIf(!url)('tenant placement store (real Postgres)', () => {
     await pool.query('CREATE TABLE tenants (id varchar(36) PRIMARY KEY)');
     await pool.query(readFileSync(MIGRATION, 'utf8'));
     await pool.query(readFileSync(SPARE_COPIES, 'utf8'));
+    await pool.query(readFileSync(ANNOUNCED, 'utf8'));
     // Replay-safe, as the migration header promises.
     await pool.query(readFileSync(MIGRATION, 'utf8'));
     await pool.query(readFileSync(SPARE_COPIES, 'utf8'));
+    await pool.query(readFileSync(ANNOUNCED, 'utf8'));
     db = drizzle(pool, { schema }) as unknown as Database;
   });
 

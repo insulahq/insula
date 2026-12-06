@@ -37,7 +37,7 @@ to it, so the snapshot holds a portable copy as well as the raw data files.
 
 The SQLite search leaves out files that are not the apps' databases:
 dependency folders (`node_modules`, `vendor`, `bower_components`, `.git`) and,
-in a Nextcloud or ownCloud data directory (the one holding `.ocdata`), the
+in a Nextcloud or ownCloud data directory (the one holding `.ncdata` or `.ocdata`), the
 users' files, versions, trash and uploads, group folders and the updater's
 backups. Nextcloud's own database and its apps' data are still dumped. What is
 left out stays in the `files` snapshot as ordinary files. Each dump runs as the
@@ -222,6 +222,9 @@ Restores are not immediate — they are a **cart**. You browse a completed bundl
 add the items you want (specific tables, deployments, domains, file paths, or
 mailboxes), and execute them in order. Carts that include files take a
 **pre-restore snapshot** first, so a files restore can be rolled back.
+Executing a cart opens a progress window with each item's state, timing and
+full output; the run is a task in the task center of whoever started it, which
+re-opens that window (tenants' runs too, in their own panel).
 
 | Surface | Where |
 |---|---|

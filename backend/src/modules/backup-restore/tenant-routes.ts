@@ -39,12 +39,16 @@ import {
   auditLogs,
   type NewRestoreJob,
   type NewRestoreItem,
+  type RestoreItem,
+  type RestoreJob,
 } from '../../db/schema.js';
 import {
   createRestoreCartSchema,
   addRestoreItemSchema,
+  type RestoreItemInfo,
   type RestoreItemPayload,
   type RestoreJobDetail,
+  type RestoreJobSummary,
 } from '@insula/api-contracts';
 import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
 import {
@@ -62,10 +66,11 @@ import {
   validateRestoreItemForTenant,
 } from './tenant-restore-policy.js';
 import { createSnapshot, restoreSnapshot, snapshotCapBlocksRestore, waitForSnapshotReady } from '../tenant-snapshots/service.js';
-import { runBundle } from '../tenant-bundles/orchestrator.js';
+import { startBundleInBackground } from '../tenant-bundles/start-async.js';
 import { resolveShimBackupStore } from '../tenant-bundles/shim-backup-store.js';
 import { resolveDirectStoreForBundle } from './shared.js';
 import { tenantVisibleText } from '../../shared/operator-only-text.js';
+import { enrollCartTask, failInterruptedRun, finishCartTask, reportCartProgress } from './cart-task.js';
 import { backupConfigurations, backupTargetAssignments, hostingPlans } from '../../db/schema.js';
 
 /**
@@ -84,6 +89,26 @@ import { backupConfigurations, backupTargetAssignments, hostingPlans } from '../
  */
 export function sanitizeTenantVisibleError(raw: string | null): string | null {
   return raw ? tenantVisibleText(raw) : raw;
+}
+
+/**
+ * A cart as its tenant may read it. Its errors and item output come from the
+ * same executors and Job watchers as a bundle's, with the same operator-only
+ * tails; the cart page and its progress modal show them in full, so they are
+ * cut here as a bundle's are.
+ */
+export function tenantCartSummary(j: RestoreJob, bundleId?: string | null): RestoreJobSummary {
+  const s = toJobSummary(j, bundleId);
+  return { ...s, lastError: sanitizeTenantVisibleError(s.lastError) };
+}
+
+export function tenantItemInfo(i: RestoreItem): RestoreItemInfo {
+  const v = toItemInfo(i);
+  return {
+    ...v,
+    lastError: sanitizeTenantVisibleError(v.lastError),
+    progressMessage: sanitizeTenantVisibleError(v.progressMessage),
+  };
 }
 
 /**
@@ -328,7 +353,7 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
         }
       }
     }
-    return success(rows.map((r) => toJobSummary(r, firstBundleByCart.get(r.id) ?? null)));
+    return success(rows.map((r) => tenantCartSummary(r, firstBundleByCart.get(r.id) ?? null)));
   });
 
   // ── GET /api/v1/tenants/:tenantId/restore-carts/:id ────────────────
@@ -341,8 +366,8 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
       .where(eq(restoreItems.restoreJobId, id))
       .orderBy(asc(restoreItems.seq));
     const detail: RestoreJobDetail = {
-      ...toJobSummary(job, items[0]?.bundleId ?? null),
-      items: items.map(toItemInfo),
+      ...tenantCartSummary(job, items[0]?.bundleId ?? null),
+      items: items.map(tenantItemInfo),
     };
     return success(detail);
   });
@@ -458,7 +483,9 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
     const claim = await app.db.execute(sql`
       UPDATE restore_jobs
       SET status = 'executing',
-          started_at = COALESCE(started_at, now()),
+          -- When THIS run started: a retry hours later is not "running for hours".
+          started_at = now(),
+          finished_at = NULL,
           updated_at = now()
       WHERE id = ${cartId}
         AND tenant_id = ${tenantId}
@@ -487,82 +514,113 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
       );
     }
 
-    // Snapshot pre-restore (per-tenant rollback point). Only needed
-    // when a destructive item is in the cart (files-paths can clobber
-    // tenant data). Mailbox + config-tables + domains are individually
-    // reversible without a snapshot.
-    if (!pre.preRestoreSnapshotId && items.some((it) => it.status !== 'done' && it.type === 'files-paths')) {
-      try {
-        const k8s = (app as unknown as { k8s?: ReturnType<typeof createK8sClients> }).k8s
-          ?? createK8sClients((app.config as Record<string, unknown>).KUBECONFIG_PATH as string | undefined);
-        // On-server Longhorn snapshot as the rollback safety net (in-place
-        // revertable), NOT the retired off-site tar snapshot. Wait for `ready`
-        // so it's a valid rollback target before the destructive restore runs.
-        const created = await createSnapshot(
-          { db: app.db, k8s },
-          tenantId,
-          { label: `pre-restore cart ${cartId}`, triggeredByUserId: request.user?.sub ?? null },
-        );
-        // Block until the rollback target is ready (Longhorn usually <5s;
-        // 120s headroom covers a controller restart).
-        const snap = await waitForSnapshotReady({ db: app.db, k8s }, tenantId, created.id, { timeoutMs: 120_000 });
-        await app.db.update(restoreJobs)
-          .set({ preRestoreSnapshotId: snap.id, updatedAt: new Date() })
-          .where(eq(restoreJobs.id, cartId));
-      } catch (err) {
-        app.log.error({ err, cartId, tenantId }, 'tenant-restore: pre-restore snapshot failed');
-        const capped = snapshotCapBlocksRestore(err);
-        await app.db.update(restoreJobs)
-          .set({ status: 'failed', finishedAt: new Date(), lastError: capped ? `${capped.code}: ${capped.message}` : 'PRE_RESTORE_SNAPSHOT_FAILED', updatedAt: new Date() })
-          .where(eq(restoreJobs.id, cartId));
-        throw capped ?? new ApiError('SNAPSHOT_FAILED', 'Pre-restore snapshot failed; cart aborted to preserve current state', 500);
-      }
-    }
-
+    const alreadyDone = items.filter((it) => it.status === 'done' || it.status === 'skipped').length;
+    const actorId = request.user?.sub;
+    // Set when a step has already recorded its own failure on the cart and
+    // the task; anything else thrown below is an interrupted run.
+    let settled = false;
     let allOk = true;
     let lastError: string | null = null;
+    let ran = 0;
+    try {
+      // The run in the tenant's task center, re-opening its progress modal, so
+      // leaving the page never loses sight of the restore. Idempotent on
+      // (kind, ref_id): a retry after a failed item re-opens the same row.
+      if (actorId) {
+        await enrollCartTask(app.db, request.log, {
+          cartId, tenantId, userId: actorId, scope: 'tenant', done: alreadyDone, total: items.length,
+        });
+      }
 
-    for (const item of items) {
-      if (item.status === 'done' || item.status === 'skipped') continue;
-      // Re-validate policy before dispatch.
-      const validation = validateRestoreItemForTenant({
-        type: item.type as RestoreItemPayload['type'],
-        selector: item.selector,
-      } as RestoreItemPayload);
-      if (!validation.ok) {
-        await app.db.update(restoreItems)
-          .set({
-            status: 'failed',
-            finishedAt: new Date(),
-            lastError: `policy violation at execute: ${validation.reason}`,
-          })
-          .where(eq(restoreItems.id, item.id));
-        allOk = false;
-        lastError = validation.reason;
-        continue;
+      // Snapshot pre-restore (per-tenant rollback point). Only needed
+      // when a destructive item is in the cart (files-paths can clobber
+      // tenant data). Mailbox + config-tables + domains are individually
+      // reversible without a snapshot.
+      if (!pre.preRestoreSnapshotId && items.some((it) => it.status !== 'done' && it.type === 'files-paths')) {
+        try {
+          const k8s = (app as unknown as { k8s?: ReturnType<typeof createK8sClients> }).k8s
+            ?? createK8sClients((app.config as Record<string, unknown>).KUBECONFIG_PATH as string | undefined);
+          // On-server Longhorn snapshot as the rollback safety net (in-place
+          // revertable), NOT the retired off-site tar snapshot. Wait for `ready`
+          // so it's a valid rollback target before the destructive restore runs.
+          const created = await createSnapshot(
+            { db: app.db, k8s },
+            tenantId,
+            { label: `pre-restore cart ${cartId}`, triggeredByUserId: request.user?.sub ?? null },
+          );
+          // Block until the rollback target is ready (Longhorn usually <5s;
+          // 120s headroom covers a controller restart).
+          const snap = await waitForSnapshotReady({ db: app.db, k8s }, tenantId, created.id, { timeoutMs: 120_000 });
+          await app.db.update(restoreJobs)
+            .set({ preRestoreSnapshotId: snap.id, updatedAt: new Date() })
+            .where(eq(restoreJobs.id, cartId));
+        } catch (err) {
+          app.log.error({ err, cartId, tenantId }, 'tenant-restore: pre-restore snapshot failed');
+          const capped = snapshotCapBlocksRestore(err);
+          await app.db.update(restoreJobs)
+            .set({ status: 'failed', finishedAt: new Date(), lastError: capped ? `${capped.code}: ${capped.message}` : 'PRE_RESTORE_SNAPSHOT_FAILED', updatedAt: new Date() })
+            .where(eq(restoreJobs.id, cartId));
+          await finishCartTask(app.db, request.log, cartId, {
+            ok: false,
+            error: sanitizeTenantVisibleError(capped ? `${capped.code}: ${capped.message}` : 'The safety snapshot before the restore could not be taken; nothing was restored.'),
+          });
+          settled = true;
+          throw capped ?? new ApiError('SNAPSHOT_FAILED', 'Pre-restore snapshot failed; cart aborted to preserve current state', 500);
+        }
       }
-      await app.db.update(restoreItems)
-        .set({ status: 'applying', startedAt: new Date() })
-        .where(eq(restoreItems.id, item.id));
-      try {
-        const store = await resolveStoreForBundle(app, item.bundleId);
-        // CRITICAL safety: pass the tenant policy so config-tables
-        // executor redacts denied columns per-row. Without this,
-        // a tenant cart restoring the `tenants` table would overwrite
-        // plan_id / is_system / *_override quotas from the bundle.
-        await dispatchExecutor(app, item, store, DEFAULT_TENANT_RESTORE_POLICY);
+
+      for (const item of items) {
+        if (item.status === 'done' || item.status === 'skipped') continue;
+        // Re-validate policy before dispatch.
+        const validation = validateRestoreItemForTenant({
+          type: item.type as RestoreItemPayload['type'],
+          selector: item.selector,
+        } as RestoreItemPayload);
+        if (!validation.ok) {
+          await app.db.update(restoreItems)
+            .set({
+              status: 'failed',
+              finishedAt: new Date(),
+              lastError: `policy violation at execute: ${validation.reason}`,
+            })
+            .where(eq(restoreItems.id, item.id));
+          allOk = false;
+          lastError = validation.reason;
+          continue;
+        }
+        // The error of an earlier attempt goes, as on the operator route: the
+        // progress modal shows a running item's error as its current state.
         await app.db.update(restoreItems)
-          .set({ status: 'done', finishedAt: new Date() })
+          .set({ status: 'applying', startedAt: new Date(), finishedAt: null, lastError: null })
           .where(eq(restoreItems.id, item.id));
-      } catch (err) {
-        const msg = (err as Error).message ?? String(err);
-        await app.db.update(restoreItems)
-          .set({ status: 'failed', finishedAt: new Date(), lastError: msg })
-          .where(eq(restoreItems.id, item.id));
-        allOk = false;
-        lastError = msg;
-        break; // pause cart at the failed item; operator re-/executes to retry.
+        try {
+          const store = await resolveStoreForBundle(app, item.bundleId);
+          // CRITICAL safety: pass the tenant policy so config-tables
+          // executor redacts denied columns per-row. Without this,
+          // a tenant cart restoring the `tenants` table would overwrite
+          // plan_id / is_system / *_override quotas from the bundle.
+          await dispatchExecutor(app, item, store, DEFAULT_TENANT_RESTORE_POLICY);
+          await app.db.update(restoreItems)
+            .set({ status: 'done', finishedAt: new Date() })
+            .where(eq(restoreItems.id, item.id));
+          ran += 1;
+          await reportCartProgress(app.db, request.log, cartId, alreadyDone + ran, items.length);
+        } catch (err) {
+          const msg = (err as Error).message ?? String(err);
+          await app.db.update(restoreItems)
+            .set({ status: 'failed', finishedAt: new Date(), lastError: msg })
+            .where(eq(restoreItems.id, item.id));
+          allOk = false;
+          lastError = msg;
+          break; // pause cart at the failed item; operator re-/executes to retry.
+        }
       }
+    } catch (err) {
+      if (!settled) {
+        app.log.error({ err, cartId, tenantId }, 'tenant-restore: run interrupted');
+        await failInterruptedRun(app.db, request.log, cartId, 'INTERRUPTED: the restore stopped on an unexpected error; run the cart again to continue');
+      }
+      throw err;
     }
 
     await app.db.update(restoreJobs)
@@ -574,11 +632,18 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
       })
       .where(eq(restoreJobs.id, cartId));
 
+    // The task row is read in the tenant's own panel: the operator-only tail
+    // of an error stays out of it, as it does on the cart.
+    await finishCartTask(app.db, request.log, cartId, {
+      ok: allOk,
+      error: sanitizeTenantVisibleError(lastError),
+      text: `${alreadyDone + ran} of ${items.length} item(s) restored`,
+    });
+
     // Audit-log the tenant-initiated restore execute so compliance
     // queries can reconstruct who did what. The generic audit hook
     // only captures URL + method, not the per-item application.
     try {
-      const actorId = request.user?.sub;
       if (actorId) {
         await app.db.insert(auditLogs).values({
           id: randomUUID(),
@@ -603,7 +668,9 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
       app.log.warn({ err: auditErr, cartId, tenantId }, 'tenant-restore execute: audit log insert failed');
     }
 
-    return success({ cartId, status: allOk ? 'done' : 'failed', lastError });
+    // What the cart and the task row show, not the raw executor error (the
+    // audit row above keeps that).
+    return success({ cartId, status: allOk ? 'done' : 'failed', lastError: sanitizeTenantVisibleError(lastError) });
   });
 
   // ── POST /api/v1/tenants/:tenantId/restore-carts/:id/rollback ─────
@@ -645,11 +712,10 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // ── POST /api/v1/tenants/:tenantId/bundles/run-now ─────────────────
-  // On-demand bundle capture initiated by the tenant. Returns the new
-  // bundle id immediately; the orchestrator runs async. Frontend
-  // polls GET /tenants/:tenantId/bundles to see status flip to
-  // `running` → `completed`. Phase 4 follow-up will add detailed
-  // step events.
+  // On-demand bundle capture initiated by the tenant. Answers with the
+  // new bundle id as soon as it is reserved and the capture carries on in
+  // the background (start-async.ts); the panel opens the bundle's progress
+  // modal from that id — the one the task center re-opens.
   app.post('/tenants/:tenantId/bundles/run-now', {
     schema: { tags: ['Tenant Restore'], summary: 'Trigger an on-demand tenant bundle', security: [{ bearerAuth: [] }] },
   }, async (request, reply) => {
@@ -745,10 +811,11 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
 
     const triggeredByUserId = request.user?.sub ?? null;
 
-    // Fire-and-forget; returns the eventual bundleId via the awaitable
-    // result. We DO wait for the orchestrator's pre-flight (insert
-    // backup_jobs row) so the client gets a valid bundle id back.
-    const result = await runBundle(
+    // Answers once the bundle is reserved, not when it is done: this used to
+    // await the whole capture, so the progress modal the panel opens from the
+    // response only appeared after the backup was over.
+    const bundleId = await startBundleInBackground(
+      request.log,
       {
         db: app.db,
         k8s,
@@ -778,8 +845,8 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
     );
 
     reply.status(202).send(success({
-      bundleId: result.bundleId,
-      status: result.status,
+      bundleId,
+      status: 'running',
       message: 'Bundle started. Poll /tenants/:tenantId/bundles to watch progress.',
     }));
   });

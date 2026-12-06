@@ -99,7 +99,9 @@ Both add three that reach **every** function of that panel's API:
 - `call_operation` — run it.
 
 These are generated from the platform's own API routes, so an agent can always do exactly
-what the panel can and nothing else. A few functions are never available to agents:
+what the panel can and nothing else. Each tool tells the client whether it only reads or can
+delete, so most clients run reads without asking and ask you before a delete. A few functions
+are never available to agents:
 sign-in and credential flows, managing tokens and connected agents, the node terminal, and binary
 file up/downloads.
 

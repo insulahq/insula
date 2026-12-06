@@ -115,16 +115,12 @@ export async function createTenant(
   let id: string;
   if (opts.tenantIdOverride !== undefined) {
     if (!UUID_RE.test(opts.tenantIdOverride)) {
-      const err = new Error(`tenantIdOverride '${opts.tenantIdOverride}' is not a valid UUID`) as Error & { code?: string };
-      err.code = 'INVALID_TENANT_ID_OVERRIDE';
-      throw err;
+      throw new ApiError('INVALID_TENANT_ID_OVERRIDE', `tenantIdOverride '${opts.tenantIdOverride}' is not a valid UUID`, 400);
     }
     const [existing] = await db.select({ id: tenants.id })
       .from(tenants).where(eq(tenants.id, opts.tenantIdOverride)).limit(1);
     if (existing) {
-      const err = new Error(`a tenant with id '${opts.tenantIdOverride}' already exists`) as Error & { code?: string };
-      err.code = 'TENANT_ID_EXISTS';
-      throw err;
+      throw new ApiError('TENANT_ID_EXISTS', `a tenant with id '${opts.tenantIdOverride}' already exists`, 409);
     }
     id = opts.tenantIdOverride;
   } else {
@@ -141,13 +137,12 @@ export async function createTenant(
   // Validate plan_id + region_id referential integrity before the
   // insert so an invalid UUID surfaces as a clean validation error
   // instead of a raw Postgres FK-violation message (which leaks
-  // table/column names in the response detail).
+  // table/column names in the response detail). ApiErrors, so the route
+  // answers 400/409: a plain Error with a code answered 500.
   const [planRow] = await db.select({ id: hostingPlans.id })
     .from(hostingPlans).where(eq(hostingPlans.id, input.plan_id)).limit(1);
   if (!planRow) {
-    const err = new Error(`plan_id '${input.plan_id}' does not match any plan`) as Error & { code?: string };
-    err.code = 'INVALID_PLAN_ID';
-    throw err;
+    throw new ApiError('INVALID_PLAN_ID', `plan_id '${input.plan_id}' does not match any plan`, 400, { field: 'plan_id' });
   }
   // region_id is optional in the API contract — UI hides it and the
   // server auto-fills the platform apex region (system_settings.
@@ -158,9 +153,7 @@ export async function createTenant(
     const [regionRow] = await db.select({ id: regions.id })
       .from(regions).where(eq(regions.id, input.region_id)).limit(1);
     if (!regionRow) {
-      const err = new Error(`region_id '${input.region_id}' does not match any region`) as Error & { code?: string };
-      err.code = 'INVALID_REGION_ID';
-      throw err;
+      throw new ApiError('INVALID_REGION_ID', `region_id '${input.region_id}' does not match any region`, 400, { field: 'region_id' });
     }
     resolvedRegionId = regionRow.id;
   } else {
@@ -173,14 +166,10 @@ export async function createTenant(
       // Fallback: pick the only region row, or fail if multiple exist.
       const allRegions = await db.select({ id: regions.id }).from(regions).limit(2);
       if (allRegions.length === 0) {
-        const err = new Error('no region configured; set system_settings.platform_apex_region_id first') as Error & { code?: string };
-        err.code = 'NO_APEX_REGION';
-        throw err;
+        throw new ApiError('NO_APEX_REGION', 'no region configured; set system_settings.platform_apex_region_id first', 409);
       }
       if (allRegions.length > 1) {
-        const err = new Error('region_id required when multiple regions exist; set system_settings.platform_apex_region_id') as Error & { code?: string };
-        err.code = 'AMBIGUOUS_REGION';
-        throw err;
+        throw new ApiError('AMBIGUOUS_REGION', 'region_id required when multiple regions exist; set system_settings.platform_apex_region_id', 400, { field: 'region_id' });
       }
       resolvedRegionId = allRegions[0]!.id;
     }
@@ -966,6 +955,27 @@ export async function listTenants(
   };
 }
 
+/** An IANA name ("UTC", "Europe/Berlin", "America/Argentina/Buenos_Aires"), not an offset. */
+const IANA_ZONE_RE = /^[A-Za-z][A-Za-z0-9_+-]*(?:\/[A-Za-z0-9_+-]+){0,2}$/;
+
+/**
+ * The tenant's workloads get it as TZ, which takes an IANA name: one the
+ * runtime does not know, or an offset such as "+01:00", is refused.
+ */
+function assertTimeZone(timeZone: string): void {
+  let known = IANA_ZONE_RE.test(timeZone);
+  if (known) {
+    try {
+      new Intl.DateTimeFormat('en-US', { timeZone });
+    } catch {
+      known = false;
+    }
+  }
+  if (!known) {
+    throw new ApiError('INVALID_FIELD_VALUE', `Unknown time zone '${timeZone}': use an IANA name such as Europe/Berlin`, 400, { field: 'timezone' });
+  }
+}
+
 export async function updateTenant(
   db: Database,
   id: string,
@@ -1147,8 +1157,22 @@ export async function updateTenant(
 
   const updateValues: Record<string, unknown> = {};
   if (input.name !== undefined) updateValues.name = input.name;
+  // The contract has always accepted these four; they were dropped here, so
+  // a PATCH answered 200 and changed nothing.
+  if (input.contact_name !== undefined) updateValues.contactName = input.contact_name;
   if (input.primary_email !== undefined) updateValues.primaryEmail = input.primary_email;
   if (input.secondary_email !== undefined) updateValues.secondaryEmail = input.secondary_email;
+  if (input.phone_e164 !== undefined) updateValues.phoneE164 = input.phone_e164;
+  if (input.billing_address !== undefined) {
+    updateValues.billingStreetAddress = input.billing_address.street_address;
+    updateValues.billingPostalAddress = input.billing_address.postal_address;
+    updateValues.billingCity = input.billing_address.city;
+    updateValues.billingCountry = input.billing_address.country;
+  }
+  if (input.timezone !== undefined) {
+    if (input.timezone !== null) assertTimeZone(input.timezone);
+    updateValues.timezone = input.timezone;
+  }
   if (input.status !== undefined && !statusOwnedByLifecycle) updateValues.status = input.status;
   if (input.plan_id !== undefined) updateValues.planId = input.plan_id;
   if (input.subscription_expires_at !== undefined) {

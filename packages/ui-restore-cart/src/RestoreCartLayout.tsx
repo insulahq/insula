@@ -20,11 +20,9 @@ import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import {
   Loader2,
-  Plus,
   Trash2,
   Play,
   AlertCircle,
-  CheckCircle2,
   FileText,
   Mail,
   Globe,
@@ -32,17 +30,17 @@ import {
   Database,
   HardDrive,
   RotateCcw,
+  ListChecks,
 } from 'lucide-react';
 
 import { AddBtn, PickerError, PickerSkeleton, formatSize } from './picker-parts.js';
 import { DatabasesPicker } from './DatabasesPicker.js';
+import { CartStatusBadge, ItemOutput, ItemStatusIcon, itemTypeLabel } from './cart-status.js';
+import { RestoreCartProgressModal } from './RestoreCartProgressModal.js';
 import type {
   BrowseFilesEntry,
   RestoreCartHooks,
-  RestoreCartStatus,
   RestoreItemInfo,
-  RestoreItemStatus,
-  RestoreItemType,
 } from './restore-cart-types.js';
 
 // api-contracts emits `selector` as Record<string, unknown> in
@@ -76,6 +74,9 @@ export function RestoreCartLayout(p: RestoreCartLayoutProps) {
   const { hooks, bundleId, tenantId, cartId, onCartCreated, showRollback, headerBanner } = p;
   const [tab, setTab] = useState<Tab>('config-tables');
   const [rollbackConfirm, setRollbackConfirm] = useState(false);
+  // The run's progress modal: opened by Execute, and on request for a run
+  // already going or finished. The task center re-opens the same view.
+  const [progressOpen, setProgressOpen] = useState(false);
 
   const cartQ = hooks.useCart(cartId);
   const createCart = hooks.useCreateCart();
@@ -116,6 +117,7 @@ export function RestoreCartLayout(p: RestoreCartLayoutProps) {
   const cart = cartQ.data?.data;
   const items = cart?.items ?? [];
   const executing = cart?.status === 'executing';
+  const ran = cart?.status === 'executing' || cart?.status === 'done' || cart?.status === 'failed';
 
   return (
     <div className="p-4 md:p-6">
@@ -159,10 +161,10 @@ export function RestoreCartLayout(p: RestoreCartLayoutProps) {
               <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Cart</h2>
               {cart && <CartStatusBadge status={cart.status} />}
             </div>
-            {cart?.lastError && (
+            {cart?.lastError && !executing && (
               <div className="mt-2 flex gap-1 text-xs text-red-600 dark:text-red-400">
                 <AlertCircle className="h-4 w-4 flex-shrink-0" />
-                <span>{cart.lastError}</span>
+                <span className="min-w-0 whitespace-pre-wrap break-words">{cart.lastError}</span>
               </div>
             )}
           </div>
@@ -174,7 +176,11 @@ export function RestoreCartLayout(p: RestoreCartLayoutProps) {
           <div className="border-t border-gray-200 p-3 dark:border-gray-700">
             <button
               type="button"
-              onClick={() => cartId && execCart.mutate()}
+              onClick={() => {
+                if (!cartId) return;
+                execCart.mutate();
+                setProgressOpen(true);
+              }}
               disabled={!cartId || items.length === 0 || executing || execCart.isPending}
               className="flex w-full items-center justify-center gap-2 rounded-md bg-brand-600 px-3 py-2 text-sm font-medium text-white hover:bg-brand-700 disabled:cursor-not-allowed disabled:opacity-50"
             >
@@ -184,6 +190,21 @@ export function RestoreCartLayout(p: RestoreCartLayoutProps) {
                 <><Play className="h-4 w-4" /> Execute cart</>
               )}
             </button>
+            {ran && (
+              <button
+                type="button"
+                onClick={() => setProgressOpen(true)}
+                className="mt-2 flex w-full items-center justify-center gap-2 rounded-md border border-gray-300 px-3 py-1.5 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-700"
+                data-testid="restore-cart-view-progress"
+              >
+                <ListChecks className="h-4 w-4" /> {executing ? 'View progress' : 'View results'}
+              </button>
+            )}
+            {!!execCart.error && !executing && (
+              <p className="mt-2 whitespace-pre-wrap break-words text-xs text-red-600 dark:text-red-400">
+                {(execCart.error as Error).message}
+              </p>
+            )}
             {showRollback && cart?.preRestoreSnapshotId && rollbackCart && (
               <RollbackBlock
                 snapshotId={cart.preRestoreSnapshotId}
@@ -196,22 +217,20 @@ export function RestoreCartLayout(p: RestoreCartLayoutProps) {
           </div>
         </aside>
       </div>
+      {progressOpen && (
+        <RestoreCartProgressModal
+          cart={cart}
+          isLoading={cartQ.isLoading}
+          error={cartQ.error}
+          onClose={() => setProgressOpen(false)}
+          runError={execCart.error}
+        />
+      )}
     </div>
   );
 }
 
 // ── Cart panel sub-components ───────────────────────────────────────
-
-function CartStatusBadge({ status }: { status: RestoreCartStatus }) {
-  const styles: Record<RestoreCartStatus, string> = {
-    draft: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
-    executing: 'bg-blue-100 text-blue-700 dark:bg-blue-900 dark:text-blue-300',
-    paused: 'bg-yellow-100 text-yellow-800 dark:bg-yellow-900 dark:text-yellow-200',
-    done: 'bg-green-100 text-green-800 dark:bg-green-900 dark:text-green-200',
-    failed: 'bg-red-100 text-red-700 dark:bg-red-900 dark:text-red-300',
-  };
-  return <span className={`rounded-full px-2 py-0.5 text-xs ${styles[status]}`}>{status}</span>;
-}
 
 function CartItemsList(props: {
   items: ReadonlyArray<RestoreItemInfo>;
@@ -228,16 +247,11 @@ function CartItemsList(props: {
           <div className="min-w-0 flex-1">
             <div className="flex items-center gap-2 text-sm font-medium text-gray-900 dark:text-gray-100">
               <span className="rounded bg-gray-100 px-1 text-xs text-gray-600 dark:bg-gray-700 dark:text-gray-300">{it.seq}</span>
-              <span>{it.label ?? itemTypeLabel(it.type)}</span>
+              <span className="min-w-0 break-words">{it.label ?? itemTypeLabel(it.type)}</span>
               <ItemStatusIcon status={it.status} />
             </div>
-            <div className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">{it.type}</div>
-            {it.progressMessage && (
-              <div className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400">{it.progressMessage}</div>
-            )}
-            {it.lastError && (
-              <div className="mt-0.5 truncate text-xs text-red-600 dark:text-red-400">{it.lastError}</div>
-            )}
+            <div className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{itemTypeLabel(it.type)}</div>
+            <ItemOutput item={it} />
           </div>
           <button
             type="button"
@@ -252,25 +266,6 @@ function CartItemsList(props: {
       ))}
     </ul>
   );
-}
-
-function ItemStatusIcon({ status }: { status: RestoreItemStatus }) {
-  if (status === 'done') return <CheckCircle2 className="h-4 w-4 text-green-600" />;
-  if (status === 'applying') return <Loader2 className="h-4 w-4 animate-spin text-blue-600" />;
-  if (status === 'failed') return <AlertCircle className="h-4 w-4 text-red-600" />;
-  return null;
-}
-
-function itemTypeLabel(type: RestoreItemType): string {
-  switch (type) {
-    case 'config-tables': return 'Config tables';
-    case 'deployments-by-id': return 'Deployment(s)';
-    case 'domains-by-id': return 'Domain(s)';
-    case 'mailboxes-by-address': return 'Mailbox(es)';
-    case 'files-paths': return 'File(s)';
-    case 'databases-by-id': return 'Database(s)';
-    default: return type;
-  }
 }
 
 function RollbackBlock(props: {

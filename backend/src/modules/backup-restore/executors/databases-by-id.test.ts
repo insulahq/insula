@@ -373,15 +373,47 @@ describe('restoreDatabasesForDeployments', () => {
 });
 
 describe('formatSummary', () => {
-  it('produces a ≤500-char honest one-liner', async () => {
+  it('a totals line, then one line per instance', async () => {
     const deps = makeDeps({
       listDumpFiles: async () => [`database/mariadb/maria-a/predump-app${SUFFIX}`],
       listDatabaseNames: async () => ['app'],
     });
     const summary = await restoreDatabasesForDeployments([dep('d1', 'maria-a')], BUNDLE_ID, deps);
-    const msg = formatSummary(summary);
-    expect(msg.length).toBeLessThanOrEqual(500);
-    expect(msg).toContain('imported 1');
-    expect(msg).toContain('maria-a: imported 1 db(s)');
+    expect(formatSummary(summary).split('\n')).toEqual([
+      'Databases restore: imported 1, skipped 0, failed 0',
+      '• maria-a: imported 1 (app)',
+    ]);
+  });
+
+  // It was one line cut at 500 characters: with a few instances the failures,
+  // which come last, were the part that never reached the reader.
+  it('keeps every failure and its reason, however long the list', () => {
+    const error = `mysql: ${'x'.repeat(300)} at line 3`;
+    const many = Array.from({ length: 6 }, (_, i) => ({
+      deploymentId: `d${i}`, deploymentName: `maria-${i}`, status: 'failed' as const,
+      imported: ['ok'], skipped: [], failed: [{ database: `shop${i}`, error }],
+    }));
+    const lines = formatSummary({ deployments: many, totalImported: 6, totalSkipped: 0, totalFailed: 6 }).split('\n');
+    expect(lines[0]).toBe('Databases restore: imported 6, skipped 0, failed 6');
+    expect(lines).toContain('• maria-5: 1 FAILED, imported 1 (ok)');
+    expect(lines).toContain(`    shop5 failed: ${error}`);
+    expect(lines).toHaveLength(13);
+  });
+
+  it('a skipped instance reads as its own reason; several reasons are listed under it', () => {
+    const lines = formatSummary({
+      deployments: [
+        { deploymentId: 'a', deploymentName: 'maria-a', status: 'skipped', imported: [], failed: [], skipped: ['skipped maria-a: database workload not running'] },
+        { deploymentId: 'b', deploymentName: 'maria-b', status: 'skipped', imported: [], failed: [], skipped: ["database 'x' not present in maria-b", "database 'y' not present in maria-b"] },
+      ],
+      totalImported: 0, totalSkipped: 3, totalFailed: 0,
+    }).split('\n');
+    expect(lines).toEqual([
+      'Databases restore: imported 0, skipped 3, failed 0',
+      '• skipped maria-a: database workload not running',
+      '• maria-b: nothing imported',
+      "    database 'x' not present in maria-b",
+      "    database 'y' not present in maria-b",
+    ]);
   });
 });

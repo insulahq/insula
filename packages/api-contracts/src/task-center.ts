@@ -126,6 +126,10 @@ export const TASK_KIND_REGISTRY = [
   // of one `dr.recover` per tenant, which fold under it in the chip.
   'dr.recover',
   'dr.recover-all',
+  // An operator's "Backup now" of a system database (a CNPG Backup CR). The
+  // chip re-opens its step view (`postgres-backup-progress`); the row ends
+  // when the Backup completes or fails (cnpg-backup-now/progress.ts).
+  'postgres.backup',
 ] as const;
 export type TaskKind = (typeof TASK_KIND_REGISTRY)[number];
 

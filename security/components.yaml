@@ -723,7 +723,7 @@ components:
     name: Valkey (cache)
     tier: "1"
     kind: image
-    pinned: "9.2.0-alpine"
+    pinned: "9.2.1-alpine"
     pin_source: k8s/base/valkey/statefulset.yaml
     pin_check: true
     repos: [valkey/valkey]

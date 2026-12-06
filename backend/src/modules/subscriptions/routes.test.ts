@@ -150,4 +150,36 @@ describe('subscription routes', () => {
     });
     expect(res.statusCode).toBe(200);
   });
+
+  it('PATCH keeps a status change to the admin roles, as PATCH /tenants/:id does', async () => {
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/tenants/c1/subscription',
+      headers: { authorization: `Bearer ${billingToken}` },
+      payload: { status: 'suspended' },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe('INSUFFICIENT_PERMISSIONS');
+  });
+
+  it('PATCH keeps a confirmed destructive shrink to the admin roles', async () => {
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/tenants/c1/subscription',
+      headers: { authorization: `Bearer ${billingToken}` },
+      payload: { plan_id: '00000000-0000-4000-8000-000000000002', confirm_destructive_shrink: true },
+    });
+    expect(res.statusCode).toBe(403);
+    expect(res.json().error.code).toBe('INSUFFICIENT_PERMISSIONS');
+  });
+
+  it('PATCH lets billing change the plan and renewal date', async () => {
+    const res = await app.inject({
+      method: 'PATCH',
+      url: '/api/v1/tenants/c1/subscription',
+      headers: { authorization: `Bearer ${billingToken}` },
+      payload: { plan_id: '00000000-0000-4000-8000-000000000002', subscription_expires_at: '2027-06-01T00:00:00.000Z' },
+    });
+    expect(res.statusCode).toBe(200);
+  });
 });

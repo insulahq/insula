@@ -1,5 +1,11 @@
 @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
 @import "tailwindcss";
+/* The shared restore-cart package lives outside this panel, where Tailwind's
+   automatic source detection does not look. Without this, a class used only
+   there was never generated: the cart's two-column layout, the paused badge,
+   and the solid dark background of the "done" badge, which left light-green
+   text on a light-green pill in dark mode. */
+@source "../../../packages/ui-restore-cart/src";
 
 @custom-variant dark (&:where(.dark, .dark *));
 

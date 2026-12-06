@@ -37,7 +37,11 @@ describe('every manual bundle route checks suspension', () => {
     const handler = src.slice(start, next === -1 ? undefined : next);
     const guard = handler.indexOf('assertTenantBackupsAllowed(tenant)');
     expect(guard).toBeGreaterThan(-1);
-    // Before any bundle is reserved or started.
-    expect(guard).toBeLessThan(handler.indexOf('runBundle('));
+    // Before any bundle is reserved or started, by either entry point.
+    const starts = ['runBundle(', 'startBundleInBackground(']
+      .map((call) => handler.indexOf(call))
+      .filter((i) => i >= 0);
+    expect(starts.length).toBeGreaterThan(0);
+    expect(guard).toBeLessThan(Math.min(...starts));
   });
 });

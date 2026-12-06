@@ -11,8 +11,8 @@ Kubernetes-based multi-tenant web + mail hosting platform. Targets 50–100 tena
 self-managed k3s clusters (cloud VPS, lean monthly budget).
 
 **Status: IN PRODUCTION.** Treat every change as reaching a live cluster with real tenants —
-production moves only when the operator pulls a signed release, but "not shipped yet" is no
-longer a safety net. Open follow-ups: `docs/roadmap/ROADMAP.md`.
+production moves only when the operator pulls a signed release, but "not released yet" is not
+a safety net. Open follow-ups: `docs/roadmap/ROADMAP.md`.
 **Open source:** ships publicly under AGPL — design every decision through an OSS lens (see *No vendor lock-in*).
 
 ---
@@ -112,10 +112,9 @@ not bump the pins in manifests, `bootstrap.sh` or the backend — the session do
 - Inline shell inside **Flux-rendered YAML** must escape `${VAR}` as `$${VAR}` — `postBuild.substituteFrom`
   silently eats unescaped ones.
 - Email-domain TLDs are alpha-only (Zod strictness) — keep test fixtures valid.
-- **Zod is v4** (4.4.3). Note v4 removed `received` from the issue object — it survives
+- **Zod is v4.** The issue object has no `received` field — the received value appears
   only inside the message text, so code that classifies "field absent" vs "field wrong"
-  must read the input at the issue path, not match the message. (This note previously
-  said 3.25; corrected 2026-09-13 while wiring R29a.)
+  must read the input at the issue path, not match the message.
 - Every script that writes to `/tmp` must `trap … EXIT` clean up — tmpfs leftovers pin node RAM.
 
 ### Cluster / infra invariants & safety
@@ -155,8 +154,8 @@ packages/
   api-contracts/          # Shared Zod schemas + TypeScript types (SINGLE SOURCE OF TRUTH)
 backend/                  # Node.js/Fastify management API (port 3000)
 frontend/
-  admin-panel/            # React 18 + Vite + shadcn/ui (port 5173)
-  tenant-panel/           # React 18 + Vite + shadcn/ui (port 5174)
+  admin-panel/            # React 19 + Vite + shadcn/ui (port 5173)
+  tenant-panel/           # React 19 + Vite + shadcn/ui (port 5174)
 k8s/
   base/                   # Kustomize base manifests
   overlays/               # development (DEV cluster), staging, production (ADR-053)
@@ -173,10 +172,10 @@ focused files (200–400 lines typical) over few large ones. Prefer new objects 
 
 | Layer | Technology |
 |-------|-----------|
-| Backend | Node.js 22 + Fastify 4 + TypeScript 5 |
+| Backend | Node.js 22 + Fastify 5 + TypeScript 6 |
 | ORM | Drizzle ORM (PostgreSQL) |
-| Database | PostgreSQL 18 via CNPG (platform DB `platform`; tenant add-on DBs are per-tenant MariaDB/PostgreSQL). Cache is in-memory LRU — Redis removed M14 |
-| Frontend | React 18 + Vite + TypeScript + Tailwind CSS + shadcn/ui |
+| Database | PostgreSQL 18 via CNPG (platform DB `platform`; tenant add-on DBs are per-tenant MariaDB/PostgreSQL). Cache is in-memory LRU (no Redis) |
+| Frontend | React 19 + Vite + TypeScript + Tailwind CSS + shadcn/ui |
 | State | TanStack Query (server), Zustand (client) |
 | Testing | Vitest + React Testing Library + Playwright |
 | Auth | JWT (Bearer tokens) + passkeys; any external OIDC provider (Dex = dev/staging test IdP only) |
@@ -218,15 +217,15 @@ make smoke               # cluster-network smoke (run after any infra/k3s/Calico
 - **Response envelope:** `{ data, pagination, error }` (see `docs/architecture/API_ERROR_HANDLING.md`)
 - **Pagination:** cursor-based, `limit` max 100 (enforced by `MAX_PAGE_LIMIT` in api-contracts)
 - **Error codes:** `SCREAMING_SNAKE_CASE`
-- **Auth:** JWT Bearer with claims `sub, role (admin|billing|support|read-only), exp, iat`
+- **Auth:** JWT Bearer with claims `sub, role, exp, iat`; `role` is one of `super_admin`, `admin`,
+  `billing`, `support`, `read_only` (operators) or `tenant_admin`, `tenant_user` (tenant panel)
 - Response field names are **camelCase** (Drizzle convention).
 
 ### Shared API contracts (CRITICAL)
 All API input/output types are defined in **`@insula/api-contracts`** — the single source of truth.
 ```
-packages/api-contracts/src/  → shared.ts (envelopes, PaginationParams), auth.ts, tenants.ts,
-                               domains.ts, databases.ts, workload-repos.ts, container-images.ts,
-                               sftp-users.ts, index.ts (re-exports)
+packages/api-contracts/src/  → one module per API area (auth.ts, tenants.ts, domains.ts, …);
+                               shared.ts (envelopes, PaginationParams); index.ts (re-exports)
 ```
 1. ALL API types MUST live in `@insula/api-contracts`. Backend validates with these Zod schemas;
    frontends use `z.infer<typeof schema>`.
@@ -244,20 +243,20 @@ straight at the ingress IP(s)**, one record per ingress-capable address and fami
 blog.example.test → A/AAAA → <ingress IP(s)>
 *.sites.example.test → A/AAAA (wildcard) → <ingress IP(s)>
 ```
-- No `<slug>.<ingress_base_domain>` CNAME hop. The old chain minted a synthetic per-route name
-  (`wildcard-sites-example-test.<ingress_base_domain>`) in a shared zone; operators found it
-  opaque, and it was never needed for the single-ingress reality (routes use the default node).
-  Removed 2026-08 by operator decision.
+- Don't add a per-route CNAME hop (a synthetic `<slug>.<ingress_base_domain>` name in a shared
+  zone): operators find those names opaque, and every route uses the default ingress node, so
+  the hop buys nothing.
 - **Trade-off:** when the ingress addresses change, the owned records must be rewritten — one
   **`refreshRouteDnsForDomain`** (admin/tenant "Refresh route DNS", `POST …/refresh-route-dns`)
   per primary-mode domain. `createRoute` + `autoProvisionRouteDns` share
   `provisionIngressAddressRecords`, so create/refresh stay symmetric.
-- Managed DNS records default to **TTL 3600** (`provisionManagedRecord`); manual records already did.
+- Managed and manual DNS records both default to **TTL 3600** (`provisionManagedRecord` for managed ones).
 - **`ingress_routes` is the single source of truth** for all Ingress rules — the reconciler builds
-  K8s Ingress from it, not from `domains.workloadId`. (`ingress_routes.ingress_cname` is retained as
-  a legacy display field; it no longer drives DNS.)
+  K8s Ingress from it, not from `domains.workloadId`. (`ingress_routes.ingress_cname` is
+  display-only; it does not drive DNS.)
 - Platform settings: `ingress_default_ipv4/ipv6` (the ingress addresses); `ingress_base_domain`
-  remains the platform's own apex for admin/mail/etc., no longer a tenant CNAME target.
+  is the platform's own apex for admin, mail and the other platform hosts — tenant routes never
+  point at it.
 
 ### Deployment & GitOps
 - **Single k3s cluster** on cloud VPS (no hybrid/home-server split). Scale by adding worker nodes.
@@ -351,7 +350,7 @@ filters). Reserved platform subdomains are refused at domain/DNS-record creation
 **Admin node-terminal (ADR-041).** `super_admin`-only one-shot privileged Pod →
 `nsenter`-into-PID-1 host shell on a target node. 30-min step-up freshness gate (OIDC-only users get
 `STEP_UP_UNAVAILABLE 409`); 256-bit single-use 60s `wsToken`. Feature flag `node-terminal-enabled`
-(ON in all environments incl. production — operator decision 2026-07-24; HA-safe: `wsToken` is
+(ON in all environments incl. production, by operator decision; HA-safe: `wsToken` is
 validated against the Postgres `node_terminal_sessions` table, so any replica serves any session). CI guard `ci-node-terminal-check.sh` (12 invariants). Runbook:
 `docs/operations/NODE_TERMINAL.md`.
 

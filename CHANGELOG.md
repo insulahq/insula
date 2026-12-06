@@ -12,6 +12,252 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Security
+
+- **The host firewall drops IPv6 fragments that could slip past it (CVE-2026-139281).** On unfixed
+  kernels, conntrack's IPv6 reassembly misread a fragment with a long chain of extension headers in
+  front of its Fragment header. It then tracked a different port from the one the packet reached,
+  so a packet could ride an established connection to a port the firewall keeps closed. When this
+  was written, the Debian 12/13 and Ubuntu 22.04/24.04 kernels still had the bug. The upstream fix
+  is in 6.12.119, 6.6.163, 6.1.193, 5.15.226 and 5.10.275.
+
+  A new `frag_guard` chain in the `inet filter` table runs before reassembly (prerouting, priority
+  -450). It drops IPv6 fragments with any extension header (Hop-by-Hop, Destination Options,
+  Routing, AH) in front of the Fragment header. Real fragments put the Fragment header first, so
+  ordinary fragmented traffic still passes; IPv4 and unfragmented IPv6 traffic never match. The few
+  fragments it drops, such as fragmented Mobile IPv6 or SRv6 packets, are dropped silently, and
+  only its counter shows them. Fresh installs get it from `bootstrap.sh`. Existing nodes get it
+  from host-migration `2026.12.3/0001-ipv6-fragment-guard`: one chain and one rule are added live,
+  without reloading the firewall, and the chain is then saved in `/etc/nftables.conf`.
+  `nft list chain inet filter frag_guard` shows its drop counter. CI guard `ci-firewall-check.sh`
+  (F10) fails a guard that would run after reassembly.
+
+### Changed
+
+- **A server outage sends one notice per fact instead of a flood.** A production server was down
+  for two hours. It sent 20 emails and 9 pushes to the operator and 13 emails to its tenants; about
+  five of them were worth having. The same outage now sends *server down*, *tenants pinned to it:
+  workloads down*, *tenant moved* (when the auto-repin moves one), *server back* and *workloads
+  running again*:
+  - **Workloads running again** goes out once for the group its down notice went out under (one
+    per server when the server was the cause), once none of the group is still down, or 10 minutes
+    after its first workload came back, for those back by then. The downtime is counted from the
+    start the down notice reported. The server's return re-opened the episodes (volume re-attach)
+    and restarted that clock, so a two-hour outage read "after 1–2 min". New columns
+    `announced_group`, `announced_since` and `recovery_notified_at` on
+    `tenant_workload_health_events` (migration `0199`).
+  - **Storage failover** is not announced while a server the salvage involves is down or back for
+    less than 10 minutes. The move off a dead server and the re-attach of single-copy volumes on
+    its return are the outage itself. A volume salvaged again within an hour of an announced
+    salvage is not announced again; a held salvage never counts as the first. Every salvage is
+    still recorded on the tenant's Placement card, and `tenant_storage_failovers.announced_at`
+    (migration `0200`) says which were announced.
+  - **Custom deployment failed** waits 3 minutes when the quota or admission refuses the pods. A
+    dead server's pods hold the quota until they are removed, and the refusal then clears by
+    itself; production sent four "failed" with no "all clear" after. The deployment shows
+    `pending`, with the refusal as its message, in the meantime. platform-api may now read
+    ReplicaSets (`get`, `list`; ClusterRole `platform-api`), whose `ReplicaFailure` condition says
+    when the refusal began. Without that permission every read failed silently and the reconciler
+    timed the refusal from the `FailedCreate` event, which Kubernetes merges with an earlier
+    refusal of the same container for an hour. On lab DEV a second refusal was reported failed
+    after 11 seconds. The custom-deployment reconcile already relied on this read; a failed read is
+    now logged.
+  - **The outage hold now covers alerts about pods on the server.** The CNPG, cert-manager, Flux
+    and CoreDNS scrape jobs label each series with the node its pod runs on (platform-api with
+    `pod_node`), so `cnpg-down` and `scrape-target-down` for the system-database instance on a
+    down server are held like the server's other alerts.
+  - **API availability leaves out tenants already reported down.** Both burn-rate rules subtract
+    those tenants' 5xx from the errors and the total, so a fault elsewhere during the outage still
+    pages. Their 503s are counted only by Traefik's per-router metrics. Traefik keeps its
+    per-service metrics on each backend server, so a route with no ready backend has none. Traefik
+    therefore runs with `metrics.prometheus.addRoutersLabels`: fresh installs get it from
+    `bootstrap.sh`, and existing clusters from host-migration
+    `2026.12.3/0002-traefik-router-metrics`. The migration keeps the deployed chart and values,
+    carries the live trusted-proxy args, and rolls the Traefik DaemonSet one node at a time. Only
+    router 5xx are stored, summed per route and code; the other router families are dropped at
+    scrape. Until the migration has run, nothing is subtracted and the rules judge all traffic as
+    before.
+  - **vmsingle re-reads its relabel and stream-aggregation configs when they change.** It reads
+    them only at start or on SIGHUP, and VictoriaMetrics has no reload interval for either. A
+    change therefore waited up to a day, for the daily recycle; on lab DEV the availability rule
+    paged during an outage drill because the router counter was not yet stored. The `recycler`
+    sidecar now mounts both ConfigMaps, checks them every minute and sends one SIGHUP per change.
+    Its pod template changes with this release, so vmsingle restarts once on upgrade and loads the
+    router counter then. A rejected config is logged by vmsingle, which keeps the old one.
+
+- **Valkey 9.2.1.** Bug fixes only: TLS loading as before 9.2, dual-channel replication on a broken
+  link, IO-thread write and close races, and cluster-bus crashes. Valkey is not deployed by
+  default. The TLS change does not apply to it, because the platform's Valkey runs without TLS.
+
+- **AI agents (MCP): every named tool says what it does beyond its name.** The descriptions now
+  carry each route's limits and side effects, taken from the code:
+  - **Tenants:** `create_tenant` registers the tenant without provisioning it, and its answer holds
+    the only copy of the admin's password. `delete_tenant` is done when the call answers, and only
+    the off-site backup bundles survive it. An expiry set with `update_tenant_subscription` that is
+    already past suspends the tenant within the hour.
+  - **Files:** the 10 MB read and write cap; a write replaces a file without keeping it; the recycle
+    bin's retention.
+  - **Other tools:** a restart takes the application down until its new pods are ready; a cron
+    run-now waits for the job, and a failed run is still a successful call.
+  - **Limits of the agent path itself:** a file read or a listing that answers more than 200,000
+    characters comes back cut, and `get_traffic` keeps only 30 days for the views its rollups do
+    not cover. With the platform's WAF in front of the MCP endpoint (the default), a tool call over
+    12.5 MiB is refused at the edge, and so can be one whose arguments, other than a file's
+    content, look like HTML with script, PHP, SQL or shell commands.
+
+  Where a number is a shared constant (trash retention, cron timeouts, traffic limits, the
+  200,000-character cut), the description reads it from that constant.
+- **AI agents (MCP): the named tools show their inputs, and say whether they only read or can
+  delete.** Fifteen routes behind the named tools read their query or body inside the handler
+  without declaring it. An agent saw an empty object and had to guess the names. Examples: the
+  path for listing and reading files; the body of `write_file`, `create_directory`, `rename_file`,
+  `add_tenant_domain` and the subscription update; and the filters of the audit log, traffic,
+  deployment logs and the other lists. Those routes now declare them (description only, validation
+  unchanged), and `tools.test.ts` fails when a named tool's route reads input it does not declare.
+  It now checks the tenant endpoint's tools as well. Tools carry MCP read-only and destructive hints
+  from the scope they need, so clients run reads without asking and confirm deletes. Path
+  parameters say which collection they name. `call_operation` describes its result, including the
+  cut at 200,000 characters, after which the body is raw text.
+- **System Backups → Backup Now opens a progress window, and the task center brings it back.**
+  "Backup Now" created the backup and flashed "Queued"; whether it worked was found in the backup
+  list, or from the failure notification up to five minutes later. Now a window opens straight
+  away and follows the backup: the instance it runs on, how long it has been running, and when it
+  is done the backup id and its WAL range. When it fails, the window shows barman-cloud's own error
+  line next to CNPG's. The backup is a task in the task center of whoever started it, and clicking
+  the task opens the same window. The platform API follows the backup to its end. If the API
+  restarts while a backup runs, the backup-health check (every 5 minutes) closes the task. A
+  backup-target switch now waits for a running "Backup Now", which uploads through the backup
+  shim.
+
+  > **Measured on lab DEV:** a barman-cloud plugin backup of the system database goes from
+  > `started` straight to `completed`, about 11 seconds for the lab's database, so the window shows
+  > it as one "Back up and upload" step rather than steps that would never move.
+
+- **Every restore cart run opens a progress window, and the task center brings it back.** Executing
+  a cart, in the operator or the tenant panel, opens a step-by-step view: each item with its state,
+  how long it took or has been running, and everything it reported. A cart that restores files
+  first shows the safety snapshot as its own step. Closing the window leaves the restore running.
+  The run is a task in the task center of whoever started it, and clicking the task opens the same
+  view, with a way back to the cart. Before, the tenant's run had no task at all, and the operator's
+  task opened the tenant's Storage tab, which does not show the cart. The cart also did not show
+  progress on the operator side until the whole run had finished.
+- **A restore item's output is shown in full.** The cart drew each item's output and error on one
+  line cut off at the edge of the panel. The database restore's summary was also cut at 500
+  characters, so the failures, which come last, were the part that went missing. Output now keeps
+  its line breaks and wraps. A database restore lists one line per instance and one per database
+  that failed or was skipped, with the reason. A mailbox restore puts its counts on separate lines
+  in words. A deployments restore lists every custom workload it could not re-apply, not just the
+  first three. Before a tenant sees a cart's errors and output, anything operator-only is removed:
+  node names, pod events and pod logs, which are hidden the same way from the tenant's backup list.
+- **Tenant Backups: the Database backups list starts collapsed.** Its header still shows how many
+  databases there are and how many are failed or overdue.
+- **Tenant dashboard: a fully reserved CPU or memory bar is no longer red.** A plan whose apps
+  reserve all of it was drawn as an emergency while the memory sat idle. The bar is now coloured by
+  use: amber from 75%, red from 95%. The free figure still turns amber when the reservation leaves
+  no room for another app.
+
+### Fixed
+
+- **Editing a plan's storage now resizes the volumes of the tenants on it, and never shrinks one.**
+  Saving a new Storage Limit re-applied the namespace quota of every tenant following the plan but
+  left their volumes alone. A larger limit promised space the volume did not have, and a smaller
+  one left volumes over their limit, so their next volume could not be created.
+  - **Larger limit:** the volumes now grow online, as on a move to a bigger plan, after the quota.
+    A volume that is already larger keeps its size: the grow is asked for with the new `growOnly`
+    resize option, which never shrinks. `POST /admin/tenants/:id/storage/resize` accepts it too.
+    The answer carries `tenantStorage` (`grown`, `kept`, `failed`). The plan form says how many
+    volumes are growing and offers a Retry for each whose grow could not start, also grow-only.
+  - **Smaller limit:** while provisioned tenants follow the plan, it is refused with
+    `409 PLAN_STORAGE_SHRINK_AFFECTS_TENANTS`, naming up to 20 of them. With
+    `keep_tenant_storage: true` ("Keep their … GiB and save"), those tenants keep their current
+    size as a limit of their own, and the plan changes for everyone else.
+  - Tenants with their own storage limit, and archived tenants, are left as they are.
+
+  A resize to the plan's own size no longer pins the tenant (see "keeps following its plan"
+  below), so more tenants follow their plan, and this gap would have reached more of them.
+
+- **A plan change from the Limits tab, the Subscription card or a bulk change now applies the new
+  plan's limits.** These go through `PATCH /tenants/:id/subscription`, which wrote the plan id
+  into the tenant row and nothing else: the quota caught up only at the next API restart, and a
+  plan with more storage never grew the volume. They now take the same path as editing the tenant:
+  the quota is re-applied and the tenant re-provisioned in the background, a larger volume is
+  grown (with its progress shown), and a plan with less storage asks to confirm the destructive
+  shrink first. A `status` sent to the same endpoint was also only written to the row, so a
+  "suspended" tenant kept serving; it now runs the tenant lifecycle. Only the admin roles may send
+  a status or confirm a shrink, as on `PATCH /tenants/:id`; billing keeps plan and renewal date. The endpoint's `notes` memo, accepted and dropped
+  until now, is kept with the change in the audit log.
+- **A tenant whose volume grew with a plan change keeps following its plan.** A finished resize
+  recorded the new size as the tenant's own storage limit, even when it was just the new plan's
+  size. Moving back to a smaller plan then kept the bigger volume as a custom limit and shrank
+  nothing. A size equal to the plan's is now left to the plan, including after an explicit resize
+  to exactly that size.
+- **Editing a tenant through the API stores the contact name, phone, billing address and time
+  zone.** `PATCH /tenants/:id` accepted all four and answered 200 without saving them. An unknown
+  time zone is refused (400); a new one reaches the tenant's applications as `TZ` on their next
+  deploy.
+- **Creating a tenant with an unknown plan or region answers 400 instead of 500.**
+- **Traffic graphs say when the metrics store is down.** The traffic series and subject lists
+  answered 500 when VictoriaMetrics did not answer; they now answer 503
+  `TRAFFIC_METRICS_UNAVAILABLE`, and only operators see the reason and where to look.
+- **A domain refused for a DNS group without nameservers is no longer created anyway.** The
+  refusal (400 `DNS_GROUP_MISSING_NAMESERVERS`) came after the domain row was written, so adding
+  it again after fixing the group failed as a duplicate.
+- **The audit log's tenant filter finds changes to the tenant itself.** A row's tenant was read
+  from the second path segment, so `PATCH /tenants/:id` carried none, and every
+  `/admin/tenants/:id/…` operation (provision, archive, storage resize) carried "tenants" as its
+  tenant and the tenant id as its type. Rows written before this release keep their old values.
+- **The file editor saves files over 128 KiB, and AI agents can write website files.** The WAF
+  refused any JSON body over 128 KiB with a bare 400, which capped the file editor's save at
+  128 KiB while the file manager takes 10 MB. An agent's file write through MCP was refused for
+  the same size, and with a bare 403 when its content looked like HTML with a script, PHP or SQL,
+  because the editor's content exclusion never covered the MCP endpoint. Exclusion `9000104` now
+  also lets an oversized save through, and the new `9000122` does the same for a file's content
+  in an MCP tool call, on the panel hosts only. Such an oversized body is not inspected
+  argument by argument; the URL, headers and size cap still apply (ADR-060).
+- **File manager: a write over 10 MB no longer crashes it.** The sidecar answered every JSON
+  request through a router that did not wait for the handler. A body over its 10 MB cap was
+  refused before the handler's own error handling, which was an unhandled rejection, and Node
+  exits on one. One oversized save from the file editor or an AI agent took the tenant's file
+  manager down until Kubernetes restarted it. The cap also cut the connection, so even a caught
+  error could not answer. The router now waits for every handler, and an oversized body is read
+  to its end and answered 413. The image no longer carries npm, npx, corepack or yarn, which the sidecar
+  never runs; npm's bundled cross-spawn (CVE-2026-137199) had blocked the image's build.
+- **File manager: moving a file into a folder that does not exist says so.** Rename answered
+  "Source not found" for a missing destination folder as well. It now answers "Destination folder
+  not found" when the file is there.
+- **Resource usage (`GET /tenants/:id/resource-usage`) reports storage again.** Storage was read
+  from the CPU and memory quota, but current namespaces keep it in a separate storage quota, so
+  it read 0 of 0. The endpoint now reads the storage quota (and the combined one on older
+  namespaces). The AI agents' `get_resource_usage` was its only caller.
+- **A deployment restart no longer calls itself rolling.** It deletes the pods and the deployment
+  recreates them, because a tenant volume has one writer, so the application is down until they
+  are ready. The API answer and the database restart dialog said "Rolling restart".
+- **A tenant's "Run backup now" opens its progress window straight away.** The request waited for
+  the whole bundle before it answered, and the window is opened from that answer, so it appeared
+  only once the backup was over, or not at all when a long backup outlived the request. The
+  request now answers as soon as the bundle is reserved, as the operator's "Backup now" does. The
+  window is the one the task center re-opens. The operator's request also had a gap: a bundle that
+  failed before it was reserved left the request waiting forever. It now answers with the error.
+- **Backups no longer dump a Nextcloud user's own SQLite files as databases.** Since 2026.11.18 the
+  search skips the files Nextcloud users keep, but only in a data directory holding `.ocdata`. That
+  marker comes from ownCloud and older Nextcloud releases. Current Nextcloud writes `.ncdata`, so on
+  production a user's music-project files (`…/files/…/Ableton Project Info/IndexWin.db`) were still
+  dumped and listed under Database backups every night. Both markers are recognised now. Entries
+  already listed for such files are removed by the first nightly backup after the upgrade.
+- **The restore cart's status badges are readable in dark mode.** The panels' styles never
+  included classes used only by the shared restore-cart page. In dark mode the "done" badge kept
+  its light-green background under light-green text. The same gap made the cart a single column on
+  wide screens and left the paused badge uncoloured.
+- **The cluster-storage warning names the node that set it off.** The warning fires when a
+  Longhorn node is 80% committed, but its subject showed only the cluster average. On production
+  it read "Cluster storage warning — 48.7% committed" while one node was at 82%, which looked like
+  a threshold set far too low. The subject now leads with the node: "Cluster storage warning —
+  `<node>` is 82% committed (cluster 48.7%)". The email explains why one node matters: Longhorn
+  places replicas one disk at a time, so a node near 100% refuses new replicas and volume growth
+  however much room the rest of the cluster has. The body no longer repeats the fullest node and
+  the recommended action twice. Templates an operator has edited keep their text. The
+  `worstNode` variable is no longer sent; `nodeName` and `nodePct` replace it.
+
 ## [2026.12.2] - 2026-12-02
 
 > **Measured on lab staging** (three servers, 2026.12.1 → 2026.12.2-rc.1, applied from the Upgrades

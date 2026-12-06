@@ -85,6 +85,17 @@ rules:
   - apiGroups: ["discovery.k8s.io"]
     resources: ["endpointslices"]
     verbs: ["get", "list"]
+  # Read-only: a ReplicaSet's ReplicaFailure condition says why Kubernetes
+  # cannot CREATE a pod (exceeded quota, LimitRange, Pod Security) and since
+  # when. custom-deployments/reconcile.ts reads it to tell a passing refusal
+  # from one that needs the operator. Without this rule every read 403'd and
+  # the reconciler fell back to FailedCreate events, whose start time is the
+  # FIRST refusal Kubernetes merged into the event (kept for an hour): a
+  # second refusal within that hour was reported failed at once. Never
+  # written: Deployments own their ReplicaSets.
+  - apiGroups: ["apps"]
+    resources: ["replicasets"]
+    verbs: ["get", "list"]
   # Subresource: pods/exec — used directly by SQL Manager (kubectl exec into
   # DB pods to run queries) and indirectly via RBAC privilege-escalation
   # prevention (platform-api must hold any permission it grants to

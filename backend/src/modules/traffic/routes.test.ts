@@ -15,10 +15,19 @@ import { registerAuth } from '../../middleware/auth.js';
 
 /** Every PromQL expression the handler asked vmsingle for, in order. */
 let asked: string[] = [];
-vi.mock('../monitoring/vm-client.js', () => ({
-  queryRange: (expr: string) => { asked.push(expr); return Promise.resolve([]); },
-  queryInstant: () => Promise.resolve([]),
-}));
+/** When set, vmsingle "does not answer". */
+let vmDown = false;
+vi.mock('../monitoring/vm-client.js', () => {
+  class VmUnavailableError extends Error {}
+  return {
+    VmUnavailableError,
+    queryRange: (expr: string) => {
+      asked.push(expr);
+      return vmDown ? Promise.reject(new VmUnavailableError('vmsingle unreachable: connect ECONNREFUSED')) : Promise.resolve([]);
+    },
+    queryInstant: () => Promise.resolve([]),
+  };
+});
 
 const { trafficRoutes } = await import('./routes.js');
 
@@ -275,5 +284,48 @@ describe('admin subject validation', () => {
     expect(res.statusCode).toBe(400);
     expect(res.json().error.code).toBe('INVALID_TRAFFIC_QUERY');
     expect(asked).toHaveLength(0);
+  });
+});
+
+describe('traffic with the metrics store down', () => {
+  let app4: FastifyInstance;
+  let tenantTok: string;
+  let adminTok: string;
+  beforeAll(async () => {
+    app4 = Fastify();
+    await app4.register(fastifyJwt, { secret: 'test-secret-key-for-testing-only' });
+    registerAuth(app4);
+    app4.setErrorHandler(errorHandler);
+    app4.decorate('db', makeDb() as never);
+    await app4.register(trafficRoutes, { prefix: '/api/v1' });
+    await app4.ready();
+    const now = Math.floor(Date.now() / 1000);
+    tenantTok = app4.jwt.sign({ sub: 'u-a', role: 'tenant_admin', panel: 'tenant', tenantId: TENANT_A, iat: now });
+    adminTok = app4.jwt.sign({ sub: 'op', role: 'admin', panel: 'admin', iat: now });
+    vmDown = true;
+  });
+  afterAll(async () => { vmDown = false; await app4.close(); });
+
+  it('answers a tenant 503, without naming the store\'s address', async () => {
+    const res = await app4.inject({
+      method: 'GET',
+      url: `/api/v1/tenants/${TENANT_A}/traffic/series?from=${FROM}&to=${TO}&scope=tenant&metric=traffic`,
+      headers: { authorization: `Bearer ${tenantTok}` },
+    });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error.code).toBe('TRAFFIC_METRICS_UNAVAILABLE');
+    expect(res.body).not.toContain('ECONNREFUSED');
+    expect(res.body).not.toContain('vmsingle');
+  });
+
+  it('answers staff 503 with the reason and where to look', async () => {
+    const res = await app4.inject({
+      method: 'GET',
+      url: `/api/v1/admin/monitoring/traffic/series?from=${FROM}&to=${TO}&scope=cluster&metric=traffic`,
+      headers: { authorization: `Bearer ${adminTok}` },
+    });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error.code).toBe('TRAFFIC_METRICS_UNAVAILABLE');
+    expect(res.body).toContain('ECONNREFUSED');
   });
 });

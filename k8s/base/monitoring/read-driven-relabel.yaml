@@ -37,8 +37,9 @@
 # kustomize component k8s/components/monitoring-full-metrics, which stores
 # everything again (at the memory cost this file exists to avoid).
 #
-# Takes effect when vmsingle starts — at the next daily recycle
-# (vmsingle-recycler.yaml) or rollout. vmsingle re-reads it on SIGHUP only.
+# Takes effect within about a minute: vmsingle re-reads it on SIGHUP only, and
+# the recycler sidecar sends one when this ConfigMap changes
+# (vmsingle-recycler.yaml, CONFIG RELOAD).
 apiVersion: v1
 kind: ConfigMap
 metadata:
@@ -60,7 +61,7 @@ data:
     - action: keep
       if:
         # READ
-        - '{__name__=~"up|container_cpu_usage_seconds_total|container_memory_working_set_bytes|container_memory_rss|container_spec_memory_limit_bytes|container_oom_events_total|container_network_transmit_bytes_total|container_network_receive_bytes_total|machine_memory_bytes|machine_cpu_cores|kubelet_volume_stats_used_bytes|traefik_entrypoint_requests_total|traefik_entrypoint_request_duration_seconds_bucket|traefik_service_requests_total|traefik_service_requests_bytes_total|traefik_service_responses_bytes_total|traefik_service_request_duration_seconds_sum|traefik_service_request_duration_seconds_count|traefik_service_request_duration_seconds_bucket|certmanager_certificate_expiration_timestamp_seconds|certmanager_certificate_renewal_timestamp_seconds|certmanager_certificate_ready_status|longhorn_node_storage_usage_bytes|longhorn_node_storage_capacity_bytes|cnpg_pg_replication_lag|platform_migration_failed|platform_migrations_pending|platform_ingress_router_up|platform_flux_unready_resources|platform_acme_renewals_total|platform_stalwart_acme_task_queue_depth|platform_mail_server_up|platform_mail_platform_origin_queue_depth|platform_mail_drift_unresolved_age_hours|platform_mail_tls_cert_expiry_seconds|platform_mail_tls_cert_self_signed|platform_node_traffic_bytes|platform_node_traffic_packets"}'
+        - '{__name__=~"up|container_cpu_usage_seconds_total|container_memory_working_set_bytes|container_memory_rss|container_spec_memory_limit_bytes|container_oom_events_total|container_network_transmit_bytes_total|container_network_receive_bytes_total|machine_memory_bytes|machine_cpu_cores|kubelet_volume_stats_used_bytes|traefik_entrypoint_requests_total|traefik_entrypoint_request_duration_seconds_bucket|traefik_service_requests_total|traefik_service_requests_bytes_total|traefik_service_responses_bytes_total|traefik_service_request_duration_seconds_sum|traefik_service_request_duration_seconds_count|traefik_service_request_duration_seconds_bucket|traefik_router_requests_total|certmanager_certificate_expiration_timestamp_seconds|certmanager_certificate_renewal_timestamp_seconds|certmanager_certificate_ready_status|longhorn_node_storage_usage_bytes|longhorn_node_storage_capacity_bytes|cnpg_pg_replication_lag|platform_migration_failed|platform_migrations_pending|platform_ingress_router_up|platform_flux_unready_resources|platform_acme_renewals_total|platform_stalwart_acme_task_queue_depth|platform_mail_server_up|platform_mail_platform_origin_queue_depth|platform_mail_drift_unresolved_age_hours|platform_mail_tls_cert_expiry_seconds|platform_mail_tls_cert_self_signed|platform_node_traffic_bytes|platform_node_traffic_packets"}'
         # DIAGNOSTIC (vmsingle's own job only)
         - '{job="vmsingle",__name__=~"go_memstats_alloc_bytes|go_memstats_heap_inuse_bytes|go_memstats_heap_sys_bytes|go_memstats_heap_released_bytes|go_memstats_next_gc_bytes|go_memstats_sys_bytes|go_gc_duration_seconds_count|go_memlimit_bytes|go_gomaxprocs|go_goroutines|process_resident_memory_bytes|process_resident_memory_anon_bytes|process_cpu_seconds_user_total|process_cpu_seconds_system_total|process_major_pagefaults_total|process_start_time_seconds|vm_cache_size_bytes|vm_cache_size_max_bytes|vm_cache_entries|vm_new_timeseries_created_total|vm_rows_inserted_total|vm_slow_per_day_index_inserts_total|vm_slow_row_inserts_total|vm_data_size_bytes|vm_concurrent_select_current|vm_memory_intensive_queries_total|vm_slow_queries_total|vm_relabel_config_last_reload_successful"}'
 
@@ -83,3 +84,11 @@ data:
         - 'container_spec_memory_limit_bytes{id!="/",namespace!="mail"}'
         - 'container_spec_memory_limit_bytes{id!="/",namespace="mail",container!="stalwart"}'
         - 'container_oom_events_total{id!="/",namespace!~"platform|platform-system|platform-tenant-ops|mail|kube-system|flux-system|longhorn-system|cert-manager|cnpg-system"}'
+
+    # 3. Router requests: only the 5xx have a reader (the HTTPS availability
+    #    rules, per route — streamaggr-config.yaml sums them per service and
+    #    code). Every other code is dropped here, before aggregation, so a
+    #    healthy route stores nothing at all.
+    - action: drop
+      if:
+        - 'traefik_router_requests_total{code!~"5.."}'

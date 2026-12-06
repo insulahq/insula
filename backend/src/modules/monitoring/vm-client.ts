@@ -35,16 +35,52 @@ function resolveBase(opts: VmClientOptions): string {
   return opts.baseUrl ?? process.env.VM_BASE_URL ?? DEFAULT_VM_BASE_URL;
 }
 
+/**
+ * vmsingle did not answer: unreachable, timed out, or a 5xx. Distinct from a
+ * query it refused (4xx), which is a bug in the query, so a caller can answer
+ * "metrics unavailable" (503) for this one rather than a 500.
+ */
+export class VmUnavailableError extends Error {
+  constructor(message: string, options?: { cause?: unknown }) {
+    super(message, options);
+    this.name = 'VmUnavailableError';
+  }
+}
+
 async function vmFetch(url: string, opts: VmClientOptions): Promise<unknown> {
   const fetchFn = opts.fetchFn ?? globalThis.fetch;
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), QUERY_TIMEOUT_MS);
   try {
-    const res = await fetchFn(url, { signal: controller.signal });
+    let res: Response;
+    try {
+      res = await fetchFn(url, { signal: controller.signal });
+    } catch (err) {
+      throw new VmUnavailableError(
+        controller.signal.aborted
+          ? `vmsingle did not answer within ${QUERY_TIMEOUT_MS / 1000}s`
+          : `vmsingle unreachable: ${err instanceof Error ? err.message : String(err)}`,
+        { cause: err },
+      );
+    }
+    if (res.status >= 500) {
+      throw new VmUnavailableError(`vmsingle returned HTTP ${res.status}`);
+    }
     if (!res.ok) {
       throw new Error(`vmsingle returned HTTP ${res.status}`);
     }
-    return await res.json();
+    // The timeout can also fire while the body streams, and a cut-off body
+    // does not parse: neither is the query's fault.
+    try {
+      return await res.json();
+    } catch (err) {
+      throw new VmUnavailableError(
+        controller.signal.aborted
+          ? `vmsingle did not answer within ${QUERY_TIMEOUT_MS / 1000}s`
+          : `vmsingle sent an unreadable answer: ${err instanceof Error ? err.message : String(err)}`,
+        { cause: err },
+      );
+    }
   } finally {
     clearTimeout(timer);
   }

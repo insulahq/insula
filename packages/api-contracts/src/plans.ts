@@ -43,7 +43,28 @@ export const createPlanSchema = z.object({
   features: z.record(z.string(), z.unknown()).optional().default({}),
 });
 
-export const updatePlanSchema = createPlanSchema.partial().strict();
+export const updatePlanSchema = createPlanSchema.partial().extend({
+  /**
+   * A smaller `storage_limit` is refused (409 PLAN_STORAGE_SHRINK_AFFECTS_TENANTS)
+   * while provisioned tenants follow the plan, because changing a plan never
+   * shrinks a volume. `true` keeps those tenants at the current size as a
+   * limit of their own, and the plan changes for everyone else.
+   */
+  keep_tenant_storage: z.boolean().optional(),
+}).strict();
+
+/**
+ * What a `storage_limit` edit did to the tenants that follow the plan, returned
+ * as `tenantStorage` beside the updated plan. A larger limit grows their
+ * volumes online (`grown`); `failed` names the tenants whose grow could not
+ * start. A smaller one kept with `keep_tenant_storage` reports them as `kept`.
+ */
+export const planTenantStorageSchema = z.object({
+  grown: z.number().int(),
+  kept: z.number().int(),
+  failed: z.array(z.object({ tenantId: z.string(), name: z.string(), reason: z.string() })),
+});
+export type PlanTenantStorage = z.infer<typeof planTenantStorageSchema>;
 
 export type CreatePlanInput = z.infer<typeof createPlanSchema>;
 

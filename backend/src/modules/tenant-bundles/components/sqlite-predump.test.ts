@@ -503,6 +503,27 @@ describe('the generated capture script, run under sh', () => {
     expect(lines.filter((l) => l.startsWith('FOUND|')).map((l) => l.split('|')[1]).sort()).toEqual([...kept].sort());
   });
 
+  // Current Nextcloud writes `.ncdata`, not `.ocdata`. A data directory with
+  // only `.ncdata` was searched as if it were any folder, so a user's music
+  // project files were dumped and tracked as the tenant's databases.
+  it('knows a current Nextcloud data directory by its .ncdata marker', () => {
+    mkdirSync(join(root, 'nextcloud-data'));
+    writeFileSync(join(root, 'nextcloud-data/.ncdata'), '# Nextcloud data directory');
+    const kept = [
+      db('nextcloud-data/cloud.db'),
+      db('nextcloud-data/appdata_snappymail/_data_/_default_/AddressBook.sqlite'),
+    ];
+    for (const rel of [
+      'nextcloud-data/alice/files/Music/Recordings/Ableton Project Info/IndexWin.db',
+      'nextcloud-data/alice/files_versions/Music/IndexWin.db',
+      'nextcloud-data/__groupfolders/1/shared.db',
+      'nextcloud-data/updater-nc1/backups/x.db',
+    ]) db(rel);
+    const { lines, status } = run();
+    expect(status).toBe(0);
+    expect(lines.filter((l) => l.startsWith('FOUND|')).map((l) => l.split('|')[1]).sort()).toEqual([...kept].sort());
+  });
+
   it('says so when the free space cannot be read', () => {
     const a = db('app/x.db');
     stub('df', '#!/bin/sh\nexit 1\n');

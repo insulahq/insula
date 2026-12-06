@@ -89,6 +89,21 @@ scrape config. Relabel `replacement` fields must use `$1`, never `${1}`
   the working set near the limit even when the heap is small. The same series
   drive the memory card on Email → Settings
   (`backend/src/modules/mail-admin/stalwart-memory.ts`).
+- **Availability rules** (`api-availability-fast-burn`, `-slow-burn`) judge
+  the `websecure` entrypoint's 5xx share **less the 5xx of tenants already
+  reported down**: a workload-health episode whose down alert went out, or
+  whose cause is its server being down, open or ended within the rule's
+  window (`monitoring/reported-down.ts`). Their failures leave both the
+  errors and the total; everything else, including those tenants' successful
+  requests, is judged as before. The evaluator renders their HTTPS routes'
+  exact Traefik service labels into `$REPORTED_DOWN_SERVICES` from the live
+  IngressRoutes; with none reported, or the routes unreadable, nothing is
+  subtracted. The per-route 5xx come from Traefik's **router** counter
+  (`traefik_router_requests_total`, `metrics.prometheus.addRoutersLabels`):
+  Traefik counts per-service metrics on each backend server, so a route with
+  no ready backend answers 503 without any per-service count. Only router 5xx
+  are stored, summed per `service` and `code` (read-driven relabel rule 3 and
+  streamaggr-config.yaml); the other router families are dropped at scrape.
 - A 60s evaluator (HA-deduped across the 3 platform-api replicas via a
   single-row DB lease claim) queries vmsingle; alert-state transitions
   persist to `alert_state` and notify admins through the standard
@@ -212,8 +227,12 @@ components:
   - ../../components/monitoring-full-metrics
 ```
 
-Both files are read when vmsingle starts, so a change takes effect at the next
-daily recycle (below), a rollout, or deleting the pod.
+vmsingle reads both files only when it starts or on SIGHUP. The `recycler`
+sidecar (below) checks them every minute and sends SIGHUP once per change, so
+a change takes effect within about a minute, without a restart. Only the
+stream aggregators whose config changed start again, skipping their first
+interval as after a restart. A config vmsingle rejects is logged by vmsingle,
+which keeps the old one.
 
 **Still growing with cluster size, by design or not yet addressed:** per-pod
 network series (the traffic charts show traffic per pod), and the scraper's

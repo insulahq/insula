@@ -40,34 +40,46 @@ export function extractResourceInfo(path: string): {
     };
   }
 
-  // /tenants
-  if (segments.length === 1) {
-    return { resourceType: segments[0].replace(/s$/, '') };
+  // The tenant a row is about: /tenants/:id/… and /admin/tenants/:id/…. Any
+  // other second segment is not a tenant id. Taking it as one tagged
+  // /admin/tenants/:id/storage/resize with tenant "tenants" (and the tenant id
+  // as its type), and left /tenants/:id itself untagged, so the tenant filter
+  // missed every change to the tenant record.
+  const tenantAt = segments[0] === 'tenants' ? 1
+    : segments[0] === 'admin' && segments[1] === 'tenants' ? 2
+      : -1;
+  const tenantId = tenantAt > 0 ? segments[tenantAt]?.slice(0, 36) : undefined;
+  if (tenantId) {
+    const rest = segments.slice(tenantAt + 1);
+    // /tenants/:id
+    if (rest.length === 0) return { resourceType: 'tenant', resourceId: tenantId, tenantId };
+    // /tenants/:id/:subResource(/:subId/…)
+    return { resourceType: singular(rest[0]), resourceId: rest[1], tenantId };
   }
 
-  // /tenants/:id
-  if (segments.length === 2) {
-    return { resourceType: segments[0].replace(/s$/, ''), resourceId: segments[1] };
+  // The tenant is the subject but not the resource: a tenant's own activity
+  // feed matches on resource_id, and an impersonation is not shown there.
+  if (segments[0] === 'admin' && segments[1] === 'impersonate' && segments[2]) {
+    return { resourceType: 'impersonation', tenantId: segments[2].slice(0, 36) };
   }
 
-  // /tenants/:tenantId/:subResource
-  if (segments.length === 3) {
-    return {
-      resourceType: segments[2].replace(/s$/, ''),
-      tenantId: segments[1],
-    };
-  }
+  // Everything else: /:collection(/:id/…), with an /admin prefix skipped.
+  const rest = segments[0] === 'admin' && segments.length > 1 ? segments.slice(1) : segments;
+  return { resourceType: singular(rest[0]), resourceId: rest[1] };
+}
 
-  // /tenants/:tenantId/:subResource/:subId
-  if (segments.length >= 4) {
-    return {
-      resourceType: segments[2].replace(/s$/, ''),
-      resourceId: segments[3],
-      tenantId: segments[1],
-    };
-  }
+function singular(segment: string): string {
+  return segment.replace(/s$/, '');
+}
 
-  return { resourceType: 'unknown' };
+/**
+ * Facts a route adds to its own audit row, e.g. the memo an operator wrote
+ * about a change. Kept per request and read once, when the row is written.
+ */
+const routeChanges = new WeakMap<FastifyRequest, Record<string, unknown>>();
+
+export function addAuditChanges(request: FastifyRequest, changes: Record<string, unknown>): void {
+  routeChanges.set(request, { ...(routeChanges.get(request) ?? {}), ...changes });
 }
 
 function methodToAction(method: string): string {
@@ -96,6 +108,8 @@ export function registerAuditHook(app: FastifyInstance, db: Database): void {
         ...(user.impersonatedBy ? { impersonatedBy: user.impersonatedBy } : {}),
       }
       : null;
+    const added = routeChanges.get(request);
+    const changes = attribution || added ? { ...(added ?? {}), ...(attribution ?? {}) } : null;
 
     // Fire-and-forget — don't block the response
     // Defensive truncation: resource_id column is varchar(36). A path
@@ -112,7 +126,7 @@ export function registerAuditHook(app: FastifyInstance, db: Database): void {
         actorId: user?.sub ?? 'anonymous',
         // The actor IS the token's owner; how they acted is in `changes`.
         actorType: 'user',
-        ...(attribution ? { changes: attribution } : {}),
+        ...(changes ? { changes } : {}),
         httpMethod: request.method,
         httpPath: request.url,
         httpStatus: reply.statusCode,

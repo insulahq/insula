@@ -11,7 +11,7 @@
  * The fixture below is the verbatim tail of that DEV restore Job.
  */
 import { describe, it, expect } from 'vitest';
-import { parseMailboxRestoreSummary } from './mailboxes-by-address.js';
+import { formatMailboxRestoreResult, parseMailboxRestoreSummary } from './mailboxes-by-address.js';
 
 const REAL_JOB_LOG = [
   'Restoring carol@example.test from snapshot 1b64ca947a3ffd8922ed4f2e85ac574bfd176f187c0652541ba2ee2317229073...',
@@ -61,5 +61,27 @@ describe('parseMailboxRestoreSummary', () => {
     // This is exactly what tailJobLog handed the executor, and why every
     // restore read as "imported=0".
     expect(parseMailboxRestoreSummary('MAILBOXES_RESTORED total=1').imported).toBe(0);
+  });
+});
+
+describe('formatMailboxRestoreResult', () => {
+  it('one fact per line, in words, from the real DEV restore', () => {
+    const s = parseMailboxRestoreSummary(REAL_JOB_LOG);
+    expect(formatMailboxRestoreResult({ addresses: 1, mode: 'merge-skip-duplicates', ...s }).split('\n')).toEqual([
+      'Restored 1 mailbox(es) (merge, keep existing messages)',
+      'Messages: 110 imported, 0 skipped, 0 failed',
+      'Mailboxes created: 1',
+      'Took 1.9 s',
+    ]);
+  });
+
+  it('names the messages a replace removed first', () => {
+    const text = formatMailboxRestoreResult({
+      addresses: 2, mode: 'replace', imported: 5, skippedTotal: 0, failed: 1, mailboxesCreated: 0, prePurged: 40, elapsedMs: 12_345,
+    });
+    expect(text).toContain('Restored 2 mailbox(es) (replace folder contents)');
+    expect(text).toContain('Messages: 5 imported, 0 skipped, 1 failed');
+    expect(text).toContain('Messages removed before the restore: 40');
+    expect(text).not.toContain('Mailboxes created');
   });
 });

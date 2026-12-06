@@ -8,7 +8,7 @@
  * one replica wins.
  */
 import { randomUUID } from 'node:crypto';
-import { and, desc, eq, inArray, isNull, lte, sql } from 'drizzle-orm';
+import { and, desc, eq, gte, inArray, isNotNull, isNull, lte, notInArray, sql } from 'drizzle-orm';
 import type { Database } from '../../db/index.js';
 import { tenantPlacementState, tenantStorageFailovers } from '../../db/schema.js';
 import type { PlacementStatus, StorageFailoverObservation, TenantPlacementObservation } from './compute.js';
@@ -172,6 +172,37 @@ export async function recordStorageFailovers(
     target: [tenantStorageFailovers.volumeName, tenantStorageFailovers.remountRequestedAt],
   }).returning();
   return rows.map(toStoredFailover);
+}
+
+/**
+ * ANNOUNCED salvages of these volumes at or after `since`, except the rows in
+ * `excludeIds` (this tick's own). For failover-notice.ts's repeat check: only
+ * a salvage the operator was told about makes a later one a repeat.
+ */
+export async function listEarlierSalvages(
+  db: Database,
+  volumeNames: readonly string[],
+  since: Date,
+  excludeIds: readonly string[],
+): Promise<Array<{ volumeName: string; remountRequestedAt: Date }>> {
+  if (volumeNames.length === 0) return [];
+  return db.select({
+    volumeName: tenantStorageFailovers.volumeName,
+    remountRequestedAt: tenantStorageFailovers.remountRequestedAt,
+  }).from(tenantStorageFailovers).where(and(
+    inArray(tenantStorageFailovers.volumeName, [...volumeNames]),
+    gte(tenantStorageFailovers.remountRequestedAt, since),
+    isNotNull(tenantStorageFailovers.announcedAt),
+    excludeIds.length > 0 ? notInArray(tenantStorageFailovers.id, [...excludeIds]) : undefined,
+  ));
+}
+
+/** Record that these salvages were announced. */
+export async function markFailoversAnnounced(db: Database, ids: readonly string[], at: Date): Promise<void> {
+  if (ids.length === 0) return;
+  await db.update(tenantStorageFailovers)
+    .set({ announcedAt: at })
+    .where(inArray(tenantStorageFailovers.id, [...ids]));
 }
 
 export async function listStorageFailovers(db: Database, tenantId: string, limit = 10): Promise<StoredFailover[]> {

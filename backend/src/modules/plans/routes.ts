@@ -1,11 +1,12 @@
-import { eq, and, asc } from 'drizzle-orm';
+import { eq, and, asc, inArray } from 'drizzle-orm';
 import type { FastifyInstance } from 'fastify';
 import { authenticate, requireRole } from '../../middleware/auth.js';
 import { hostingPlans, tenants } from '../../db/schema.js';
 import { success } from '../../shared/response.js';
 import { ApiError } from '../../shared/errors.js';
 import { createCacheMiddleware, clearCache } from '../../middleware/cache.js';
-import { createPlanSchema, updatePlanSchema } from '@insula/api-contracts';
+import { createPlanSchema, updatePlanSchema, type PlanTenantStorage } from '@insula/api-contracts';
+import { assertStorageShrinkAllowed, growFollowerVolumes, planStorageFollowers, toMib } from './storage-cascade.js';
 
 /**
  * The response-cache key for the plan list — every mutation below drops it.
@@ -169,7 +170,28 @@ export async function planRoutes(app: FastifyInstance) {
     if (parsed.data.features !== undefined) updateValues.features = parsed.data.features;
     if (body.status !== undefined) updateValues.status = body.status;
 
-    if (Object.keys(updateValues).length > 0) {
+    // A storage change reaches the volumes of the tenants that follow the plan
+    // (storage-cascade.ts): a smaller size is refused here, before anything is
+    // written, unless those tenants keep their current size.
+    const storageTo = parsed.data.storage_limit;
+    const storageChange = storageTo !== undefined && toMib(storageTo) !== toMib(existing.storageLimit)
+      ? { newMib: toMib(storageTo), shrink: toMib(storageTo) < toMib(existing.storageLimit) }
+      : null;
+    const followers = storageChange ? await planStorageFollowers(app.db, id) : [];
+    if (storageChange?.shrink) {
+      assertStorageShrinkAllowed(existing.storageLimit, storageTo!, followers, parsed.data.keep_tenant_storage === true);
+    }
+    const kept = storageChange?.shrink ? followers : [];
+    if (kept.length > 0) {
+      // Together, so the tenants never follow the smaller plan, and are not
+      // left pinned when the plan does not change.
+      await app.db.transaction(async (tx) => {
+        await tx.update(tenants)
+          .set({ storageLimitOverride: String(existing.storageLimit) })
+          .where(inArray(tenants.id, kept.map((t) => t.id)));
+        await tx.update(hostingPlans).set(updateValues).where(eq(hostingPlans.id, id));
+      });
+    } else if (Object.keys(updateValues).length > 0) {
       await app.db.update(hostingPlans).set(updateValues).where(eq(hostingPlans.id, id));
     }
 
@@ -179,6 +201,8 @@ export async function planRoutes(app: FastifyInstance) {
     // (only those without per-tenant overrides — overrides take precedence)
     // Memory and storage only: CPU is the share and ceiling, which are
     // delivered by CPU Scheduling's Re-apply (a changed ceiling replaces pods).
+    // Tenants whose quota did not take the new size: their volume cannot grow past it.
+    const quotaFailed = new Map<string, string>();
     if (parsed.data.memory_limit !== undefined || parsed.data.storage_limit !== undefined) {
       try {
         const { createK8sClients } = await import('../k8s-provisioner/k8s-client.js');
@@ -200,13 +224,17 @@ export async function planRoutes(app: FastifyInstance) {
               storage: String(tenant.storageLimitOverride ?? updated.storageLimit),
             });
           } catch (err) {
-            console.warn(`[plans] Failed to sync quota for tenant ${tenant.id}:`, err instanceof Error ? err.message : String(err));
+            const message = err instanceof Error ? err.message : String(err);
+            quotaFailed.set(tenant.id, message);
+            console.warn(`[plans] Failed to sync quota for tenant ${tenant.id}:`, message);
           }
         }
 
         console.log(`[plans] Synced ResourceQuota for ${affectedTenants.length} tenants on plan ${id}`);
       } catch (err) {
-        console.warn('[plans] Failed to cascade quota update:', err instanceof Error ? err.message : String(err));
+        const message = err instanceof Error ? err.message : String(err);
+        for (const f of followers) quotaFailed.set(f.id, message);
+        console.warn('[plans] Failed to cascade quota update:', message);
       }
     }
 
@@ -224,8 +252,37 @@ export async function planRoutes(app: FastifyInstance) {
       }
     }
 
+    // After the quota cascade: a PVC cannot grow past its namespace quota.
+    let tenantStorage: PlanTenantStorage | undefined;
+    if (storageChange && !storageChange.shrink) {
+      const { newMib } = storageChange;
+      const { resizeTenant } = await import('../storage-lifecycle/service.js');
+      const { resolveSnapshotStore } = await import('../storage-lifecycle/snapshot-store.js');
+      const { createK8sClients } = await import('../k8s-provisioner/k8s-client.js');
+      const k8s = createK8sClients((app.config as Record<string, unknown>).KUBECONFIG_PATH as string | undefined);
+      const platformNamespace = process.env.PLATFORM_NAMESPACE ?? 'platform';
+      // An online grow takes no snapshot; the store only completes the context.
+      const store = await resolveSnapshotStore(app.db, process.env as Record<string, unknown>);
+      const grow = await growFollowerVolumes(followers, async (tenantId) => {
+        const quotaError = quotaFailed.get(tenantId);
+        if (quotaError) throw new Error(`its quota was not raised to the new size: ${quotaError}`);
+        // Grow only: a follower whose volume is already larger keeps it.
+        return resizeTenant(
+          { db: app.db, k8s, store, platformNamespace },
+          tenantId,
+          { newMib, triggeredByUserId: request.user.sub ?? null, growOnly: true },
+        );
+      });
+      for (const f of grow.failed) {
+        app.log.warn({ tenantId: f.tenantId, reason: f.reason }, '[plans] storage grow for a tenant on the plan did not start');
+      }
+      tenantStorage = { ...grow, kept: 0 };
+    } else if (storageChange) {
+      tenantStorage = { grown: 0, kept: kept.length, failed: [] };
+    }
+
     clearCache(PLANS_CACHE_KEY);
-    return success(updated);
+    return success(tenantStorage ? { ...updated, tenantStorage } : updated);
   });
 
   // DELETE /api/v1/admin/plans/:id — soft delete (set to deprecated)

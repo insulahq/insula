@@ -70,6 +70,28 @@ describe('reconcileCustomRow — multi-service stacks', () => {
     expect((await reconcileCustomRow({} as never, k8s, row(spec('web', 'side')), 'ns')).status).toBe('deploying');
   });
 
+  it('★ a fresh quota refusal → pending with its reason; a lasting one → failed', async () => {
+    const refusedSince = (ms: number) => {
+      const k8s = fakeK8s({ 'cd-two': { ready: 0, desired: 1 } }) as unknown as {
+        apps: { listNamespacedReplicaSet: ReturnType<typeof vi.fn> };
+      };
+      k8s.apps.listNamespacedReplicaSet.mockResolvedValue({ items: [{
+        metadata: { name: 'cd-two-7f7' },
+        spec: { replicas: 1 },
+        status: { conditions: [{
+          type: 'ReplicaFailure', status: 'True', lastTransitionTime: new Date(Date.now() - ms).toISOString(),
+          message: 'pods "cd-two-7f7-x" is forbidden: exceeded quota: q, requested: limits.memory=1Gi, used: limits.memory=5Gi, limited: limits.memory=5Gi',
+        }] },
+      }] });
+      return k8s as never;
+    };
+    const fresh = await reconcileCustomRow({} as never, refusedSince(10_000), row(spec('web'), 'running'), 'ns');
+    expect(fresh.status).toBe('pending');
+    expect(fresh.statusMessage).toMatch(/quota/i);
+    const lasting = await reconcileCustomRow({} as never, refusedSince(4 * 60_000), row(spec('web'), 'running'), 'ns');
+    expect(lasting.status).toBe('failed');
+  });
+
   it('a single-service stack reads as before', async () => {
     const k8s = fakeK8s({ 'cd-two': { ready: 1, desired: 1 } });
     expect((await reconcileCustomRow({} as never, k8s, row(spec('web')), 'ns')).status).toBe('running');

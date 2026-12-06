@@ -889,7 +889,7 @@ export default function DatabaseManagementModal({
               ) : (
                 <div className="rounded-lg border border-amber-200 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 p-3" data-testid="restart-confirm">
                   <p className="text-sm text-amber-800 dark:text-amber-300 mb-3">
-                    This will perform a rolling restart of the database. There may be brief downtime.
+                    This replaces the pod of the database: it is unavailable until the new one is ready.
                   </p>
                   <div className="flex items-center gap-2">
                     <button
@@ -918,7 +918,7 @@ export default function DatabaseManagementModal({
                   </div>
                   {restartMutation.isSuccess && (
                     <p className="mt-2 text-sm text-green-600 dark:text-green-400" data-testid="restart-success">
-                      Rolling restart initiated successfully
+                      Restart started: the database is unavailable until its new pod is ready
                     </p>
                   )}
                 </div>

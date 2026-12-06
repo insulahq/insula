@@ -53,6 +53,8 @@ the account, by any of its users, and you can disconnect any of them.
   given.
 - It works **in your account only**. It cannot see other accounts or the provider's platform.
 - Everything it changes is in the **audit log**, marked as done through an agent.
+- Each of its tools tells your AI client whether it only reads or can delete, so most clients
+  run reads without asking and ask you before a delete.
 - It cannot create or reset anything that would keep working after you disconnect it: panel users,
   passwords, SSH keys, SFTP and database logins, mailbox passwords, client certificates, webmail
   sign-ins or backup download links. Do those in the panel yourself.

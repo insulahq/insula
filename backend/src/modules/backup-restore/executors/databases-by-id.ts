@@ -90,9 +90,6 @@ const TOOLS_IMAGE_DEFAULT = resolvePlatformImage('tenant-backup-tools');
 const RESTIC_SNAPSHOT_ID_RE = /^[0-9a-f]{8,64}$/;
 
 const DUMP_PREFIX = 'predump-';
-/** progress_message column is varchar(500). */
-const PROGRESS_MAX = 500;
-
 // ─── Domain types ────────────────────────────────────────────────────────────
 
 /** Minimal projection of a database deployment the executor acts on. */
@@ -423,22 +420,32 @@ function summarise(outcomes: readonly DeploymentOutcome[]): DatabasesRestoreSumm
   return { deployments: outcomes, totalImported, totalSkipped, totalFailed };
 }
 
-/** One-line, ≤500-char honest summary for the item's progress_message. */
+/**
+ * The item's result, in full, for its progress_message: a totals line, then
+ * one line per instance, and under it one line per database that failed or
+ * was skipped, with the reason. Nothing is cut — the reasons are what the
+ * reader needs, and they come last.
+ */
 export function formatSummary(summary: DatabasesRestoreSummary): string {
-  const parts = summary.deployments.map((d) => {
-    if (d.status === 'imported') {
-      const extra = d.skipped.length > 0 ? `, ${d.skipped.length} skipped` : '';
-      return `${d.deploymentName}: imported ${d.imported.length} db(s) (${d.imported.join(', ')})${extra}`;
+  const lines = [
+    `Databases restore: imported ${summary.totalImported}, skipped ${summary.totalSkipped}, failed ${summary.totalFailed}`,
+  ];
+  for (const d of summary.deployments) {
+    const imported = d.imported.length > 0 ? `imported ${d.imported.length} (${d.imported.join(', ')})` : '';
+    if (d.status === 'skipped' && d.skipped.length === 1 && d.failed.length === 0) {
+      // The reason already names the instance.
+      lines.push(`• ${d.skipped[0]}`);
+      continue;
     }
-    if (d.status === 'failed') {
-      // Which database, and why: a count alone sends the reader to the logs.
-      const why = d.failed.map((f) => `${f.database}: ${f.error}`).join('; ');
-      return `${d.deploymentName}: FAILED ${d.failed.length} import(s)${d.imported.length ? ` (${d.imported.length} ok)` : ''} — ${why}`;
-    }
-    return d.skipped[0] ?? `${d.deploymentName}: skipped`;
-  });
-  const head = `databases restore — imported ${summary.totalImported}, skipped ${summary.totalSkipped}, failed ${summary.totalFailed}`;
-  return `${head}: ${parts.join('; ')}`.slice(0, PROGRESS_MAX);
+    const head = d.status === 'failed'
+      ? [`${d.failed.length} FAILED`, imported].filter(Boolean).join(', ')
+      : imported || 'nothing imported';
+    lines.push(`• ${d.deploymentName}: ${head}`);
+    // Which database, and why: a count alone sends the reader to the logs.
+    for (const f of d.failed) lines.push(`    ${f.database} failed: ${f.error}`);
+    for (const why of d.skipped) lines.push(`    ${why}`);
+  }
+  return lines.join('\n');
 }
 
 // ─── Executor entrypoint ─────────────────────────────────────────────────────
@@ -582,7 +589,7 @@ export async function execDatabasesByIdItem(args: {
     cartId: item.restoreJobId,
     itemId: item.id,
   }).catch(async (err) => {
-    await setProgress(app, item, `predump snapshot fetch fell back to live PVC: ${(err as Error).message.slice(0, 180)}`);
+    await setProgress(app, item, `predump snapshot fetch fell back to live PVC: ${(err as Error).message}`);
   });
 
   // One hold on the file manager for the whole item: listing the predumps and
@@ -805,6 +812,6 @@ async function listPredumpFiles(
 
 async function setProgress(app: FastifyInstance, item: RestoreItem, msg: string): Promise<void> {
   await app.db.update(restoreItems)
-    .set({ progressMessage: msg.slice(0, PROGRESS_MAX) })
+    .set({ progressMessage: msg })
     .where(eq(restoreItems.id, item.id));
 }

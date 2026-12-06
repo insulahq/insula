@@ -1,5 +1,5 @@
-import { describe, it, expect } from 'vitest';
-import { readFirstPodObservation, readReplicaCreateFailure } from './reconcile.js';
+import { describe, it, expect, vi } from 'vitest';
+import { CREATE_REFUSAL_CONFIRM_MS, readFirstPodObservation, readReplicaCreateRefusal, refusalConfirmed } from './reconcile.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 
 /**
@@ -128,7 +128,10 @@ const QUOTA_MSG =
   'pods "sitewright-7f75ffbd58-4dfd4" is forbidden: exceeded quota: tenant-x-quota, '
   + 'requested: requests.cpu=4, used: requests.cpu=250m, limited: requests.cpu=4';
 
-describe('readReplicaCreateFailure — admission refusals with no Pod to inspect', () => {
+const readReplicaCreateFailure = async (k8s: K8sClients, ns: string, name: string, nowMs?: number): Promise<string | null> =>
+  (await readReplicaCreateRefusal(k8s, ns, name, nowMs))?.message ?? null;
+
+describe('readReplicaCreateRefusal — admission refusals with no Pod to inspect', () => {
   it('surfaces a quota refusal from the ReplicaFailure condition', async () => {
     const k8s = k8sWithReplicaSets([{
       metadata: { name: 'sitewright-7f75ffbd58' },
@@ -244,5 +247,103 @@ describe('readFirstPodObservation ignores node-reboot debris', () => {
     };
     const obs = await readFirstPodObservation(k8sWithPods([dying]), 'ns', 'app');
     expect(obs.failureReason).toContain('OOMKilled');
+  });
+});
+
+/**
+ * Production, a server outage: the auto-repin moved a tenant's pods to node-a while
+ * the pods on the dead server still counted against its ResourceQuota. Four
+ * containers were announced FAILED to the operator and the tenant, by email,
+ * and were running again 15 s to 6 min later. A refusal must persist before it
+ * is a failure.
+ */
+describe('a create refusal is a failure only once it persists', () => {
+  const NOW = Date.parse('2026-01-05T16:47:12Z');
+  const rsRefusedSince = (since: string | undefined) => k8sWithReplicaSets([{
+    metadata: { name: 'collabora-5d9' },
+    spec: { replicas: 1 },
+    status: { conditions: [{ type: 'ReplicaFailure', status: 'True', message: QUOTA_MSG, lastTransitionTime: since }] },
+  }]);
+
+  it('reads when the refusal began from the condition', async () => {
+    const r = await readReplicaCreateRefusal(rsRefusedSince('2026-01-05T16:47:00Z'), 'ns', 'collabora', NOW);
+    expect(r?.sinceMs).toBe(Date.parse('2026-01-05T16:47:00Z'));
+  });
+
+  it('★ a refusal 12 s old is not confirmed (the quota still held the moved pods)', async () => {
+    const r = await readReplicaCreateRefusal(rsRefusedSince('2026-01-05T16:47:00Z'), 'ns', 'collabora', NOW);
+    expect(refusalConfirmed(r!, NOW)).toBe(false);
+  });
+
+  it('a refusal that lasted CREATE_REFUSAL_CONFIRM_MS is confirmed', () => {
+    expect(refusalConfirmed({ message: 'x', sinceMs: NOW - CREATE_REFUSAL_CONFIRM_MS }, NOW)).toBe(true);
+    expect(refusalConfirmed({ message: 'x', sinceMs: NOW - CREATE_REFUSAL_CONFIRM_MS + 1 }, NOW)).toBe(false);
+  });
+
+  it('an unknown start counts as confirmed — without a clock the monitor alerts', async () => {
+    const r = await readReplicaCreateRefusal(rsRefusedSince(undefined), 'ns', 'collabora', NOW);
+    expect(r?.sinceMs).toBeNull();
+    expect(refusalConfirmed(r!, NOW)).toBe(true);
+  });
+
+  it('the event fallback starts at firstTimestamp and ignores an event no longer repeating', async () => {
+    const ev = (first: string, last: string) => k8sWithReplicaSets(
+      [{ metadata: { name: 'collabora-5d9' }, spec: { replicas: 1 }, status: {} }],
+      [{ reason: 'FailedCreate', involvedObject: { kind: 'ReplicaSet', name: 'collabora-5d9' }, message: QUOTA_MSG, firstTimestamp: first, lastTimestamp: last }],
+    );
+    const live = await readReplicaCreateRefusal(ev('2026-01-05T16:40:00Z', '2026-01-05T16:47:05Z'), 'ns', 'collabora', NOW);
+    expect(live?.sinceMs).toBe(Date.parse('2026-01-05T16:40:00Z'));
+    expect(refusalConfirmed(live!, NOW)).toBe(true);
+    // Last seen 40 minutes ago: the refusal stopped; the event is only lingering.
+    expect(await readReplicaCreateRefusal(ev('2026-01-05T16:00:00Z', '2026-01-05T16:07:00Z'), 'ns', 'collabora', NOW)).toBeNull();
+  });
+
+  /**
+   * Lab DEV drill: platform-api had no RBAC on ReplicaSets, so every read
+   * 403'd into a silent catch and the event scan answered instead. Kubernetes
+   * merges repeated refusals into ONE event that keeps the first one's
+   * firstTimestamp — a quota refusal 11 s old, after one that had cleared 5
+   * minutes earlier, was confirmed at once and the tenant was emailed. The
+   * mocks above always let the ReplicaSet read succeed.
+   */
+  it('★ a ReplicaSet read that fails is reported, then judged by the event', async () => {
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    try {
+      const forbidden = {
+        apps: { listNamespacedReplicaSet: async () => { throw new Error('replicasets.apps is forbidden'); } },
+        core: { listNamespacedEvent: async () => ({ items: [{
+          reason: 'FailedCreate', involvedObject: { kind: 'ReplicaSet', name: 'collabora-5d9' },
+          message: QUOTA_MSG, firstTimestamp: '2026-01-05T16:40:00Z', lastTimestamp: '2026-01-05T16:47:05Z',
+        }] }) },
+      } as unknown as K8sClients;
+      const r = await readReplicaCreateRefusal(forbidden, 'tenant-x', 'collabora', NOW);
+      expect(r?.sinceMs).toBe(Date.parse('2026-01-05T16:40:00Z'));
+      expect(warn).toHaveBeenCalledWith(expect.stringMatching(/cannot read ReplicaSets in tenant-x \(replicasets\.apps is forbidden\)/));
+    } finally {
+      warn.mockRestore();
+    }
+  });
+});
+
+/**
+ * The read above needs RBAC the mocks cannot see. Every other platform-api
+ * permission is granted in k8s/base/rbac.yaml; this one was missing for as
+ * long as the read existed.
+ */
+describe('platform-api may read the ReplicaSets it judges refusals by', () => {
+  it('the platform-api ClusterRole grants get+list on apps/replicasets', async () => {
+    const { readFileSync } = await import('node:fs');
+    const { fileURLToPath } = await import('node:url');
+    const { loadAll } = await import('js-yaml');
+    type Rule = { apiGroups?: string[]; resources?: string[]; verbs?: string[] };
+    type Doc = { kind?: string; metadata?: { name?: string }; rules?: Rule[] } | null;
+    const path = fileURLToPath(new URL('../../../../k8s/base/rbac.yaml', import.meta.url));
+    const role = (loadAll(readFileSync(path, 'utf8')) as Doc[])
+      .find((d) => d?.kind === 'ClusterRole' && d.metadata?.name === 'platform-api');
+    const verbs = new Set((role?.rules ?? [])
+      .filter((r) => r.apiGroups?.includes('apps') && r.resources?.includes('replicasets'))
+      .flatMap((r) => r.verbs ?? []));
+    expect(verbs.has('list') || verbs.has('*')).toBe(true);
+    expect(verbs.has('get') || verbs.has('*')).toBe(true);
   });
 });

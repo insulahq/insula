@@ -29,6 +29,19 @@ import { tenantVisibleText } from '../../shared/operator-only-text.js';
 
 const STALE_TIMEOUT_MS = 60 * 60 * 1000; // 60 minutes
 
+/**
+ * How long the ReplicaSet must keep being refused before the deployment counts
+ * as failed. A refusal that clears on its own inside this window is reported
+ * as `pending` with the same message, and never notifies.
+ *
+ * Production: a server outage moved a tenant's pods to another server, and for
+ * a few seconds the pods on the dead server still counted against the tenant's
+ * ResourceQuota. Four containers were reported failed (to the operator and to
+ * the tenant, by email) and were running again 15 s to 6 min later; nothing
+ * said so. A refusal that needs the operator lasts longer than that.
+ */
+export const CREATE_REFUSAL_CONFIRM_MS = 3 * 60 * 1000;
+
 // Restarts after which a not-ready container is treated as crash-looping,
 // independent of whether this snapshot caught it `waiting` or `terminated`.
 // k8s enters CrashLoopBackOff around the 3rd restart; matching that avoids
@@ -167,15 +180,19 @@ export async function reconcileCustomRow(
     // Reported as `failed`, not `pending`: admission refusals do not clear
     // on their own. Something has to change — the request, the quota, or a
     // neighbour — and the operator is the one who has to do it.
+    //
+    // Only once the refusal has PERSISTED (CREATE_REFUSAL_CONFIRM_MS): one that
+    // clears by itself — the quota still holding a moved pod for a few
+    // seconds — stays `pending`, with its reason shown.
     if (!statusMessage) {
-      let createFailure: string | null = null;
+      let refusal: CreateRefusal | null = null;
       for (const n of names) {
-        createFailure = await readReplicaCreateFailure(k8s, namespace, n);
-        if (createFailure) break;
+        refusal = await readReplicaCreateRefusal(k8s, namespace, n);
+        if (refusal) break;
       }
-      if (createFailure) {
-        status = 'failed';
-        statusMessage = createFailure;
+      if (refusal) {
+        status = refusalConfirmed(refusal, Date.now()) ? 'failed' : 'pending';
+        statusMessage = refusal.message;
       }
     }
 
@@ -210,8 +227,37 @@ interface PodObservation {
   readonly oldestCreatedAtMs: number | null;
 }
 
+/** Why a ReplicaSet could not CREATE a Pod, and since when. */
+export interface CreateRefusal {
+  readonly message: string;
+  /** When the refusal began (epoch ms); null when Kubernetes did not say. */
+  readonly sinceMs: number | null;
+}
+
 /**
- * Why a ReplicaSet could not CREATE a Pod, or null if it could.
+ * True once a refusal has lasted CREATE_REFUSAL_CONFIRM_MS. An unknown start
+ * counts as confirmed: without a clock the monitor errs towards alerting. Pure.
+ */
+export function refusalConfirmed(refusal: CreateRefusal, nowMs: number): boolean {
+  return refusal.sinceMs === null || nowMs - refusal.sinceMs >= CREATE_REFUSAL_CONFIRM_MS;
+}
+
+/** Epoch ms of a Kubernetes timestamp (a Date from the typed client, a string from a raw read). */
+function timeMs(t: string | Date | undefined | null): number | null {
+  if (!t) return null;
+  const ms = new Date(t).getTime();
+  return Number.isFinite(ms) ? ms : null;
+}
+
+/**
+ * An event older than this no longer describes the ReplicaSet: the controller
+ * re-emits FailedCreate on every retry (with backoff), so a refusal that is
+ * still happening has a recent `lastTimestamp`.
+ */
+const EVENT_CURRENT_MS = 10 * 60 * 1000;
+
+/**
+ * Why a ReplicaSet could not CREATE a Pod, and since when, or null if it could.
  *
  * Pod-derived diagnostics have a blind spot: an admission refusal (exceeded
  * ResourceQuota, a LimitRange bound, Pod Security) means no Pod object is ever
@@ -220,18 +266,20 @@ interface PodObservation {
  * event — and that is the only place the reason exists.
  *
  * Reads the condition first (it is the current state, and survives after the
- * event's TTL expires), falling back to the event for older API behaviour.
+ * event's TTL expires; its lastTransitionTime is when the refusal began),
+ * falling back to the event (firstTimestamp) for older API behaviour.
  * Quota messages get the same operator-friendly formatting the catalog
  * reconciler already applies.
  *
  * Best-effort: a diagnostic read must never fail a reconcile tick, so any
  * error yields null and the caller keeps its existing verdict.
  */
-export async function readReplicaCreateFailure(
+export async function readReplicaCreateRefusal(
   k8s: K8sClients,
   namespace: string,
   deploymentName: string,
-): Promise<string | null> {
+  nowMs: number = Date.now(),
+): Promise<CreateRefusal | null> {
   const describe = (raw: string): string =>
     raw.includes('exceeded quota') ? formatQuotaExceededMessage(raw) : raw;
 
@@ -240,7 +288,9 @@ export async function readReplicaCreateFailure(
       items?: Array<{
         metadata?: { name?: string };
         spec?: { replicas?: number };
-        status?: { conditions?: Array<{ type?: string; status?: string; message?: string }> };
+        status?: {
+          conditions?: Array<{ type?: string; status?: string; message?: string; lastTransitionTime?: string | Date }>;
+        };
       }>;
     };
     // Only ReplicaSets this Deployment currently wants pods from. Scaled-down
@@ -253,10 +303,16 @@ export async function readReplicaCreateFailure(
       const cond = (rs.status?.conditions ?? []).find(
         c => c.type === 'ReplicaFailure' && c.status === 'True' && c.message,
       );
-      if (cond?.message) return describe(cond.message);
+      if (cond?.message) return { message: describe(cond.message), sinceMs: timeMs(cond.lastTransitionTime) };
     }
-  } catch {
-    // fall through to the event scan
+  } catch (err: unknown) {
+    // The event scan below still finds the refusal, but its start time is the
+    // first refusal Kubernetes merged into the event: a repeat within the
+    // event's hour is confirmed at once. Say so rather than degrade silently.
+    console.warn(
+      `[custom-deployments] cannot read ReplicaSets in ${namespace} (${err instanceof Error ? err.message : String(err)}) — `
+      + 'judging a create refusal by FailedCreate events, whose start time may be an earlier refusal\'s',
+    );
   }
 
   try {
@@ -265,15 +321,20 @@ export async function readReplicaCreateFailure(
         reason?: string;
         message?: string;
         involvedObject?: { kind?: string; name?: string };
+        firstTimestamp?: string | Date;
+        lastTimestamp?: string | Date;
+        eventTime?: string | Date;
       }>;
     };
-    const failed = (events.items ?? []).find(
-      e => e.reason === 'FailedCreate'
-        && e.involvedObject?.kind === 'ReplicaSet'
-        && (e.involvedObject?.name ?? '').startsWith(`${deploymentName}-`)
-        && e.message,
-    );
-    return failed?.message ? describe(failed.message) : null;
+    const failed = (events.items ?? []).find((e) => {
+      if (e.reason !== 'FailedCreate' || e.involvedObject?.kind !== 'ReplicaSet') return false;
+      if (!(e.involvedObject?.name ?? '').startsWith(`${deploymentName}-`) || !e.message) return false;
+      const last = timeMs(e.lastTimestamp ?? e.eventTime);
+      return last === null || nowMs - last <= EVENT_CURRENT_MS;
+    });
+    return failed?.message
+      ? { message: describe(failed.message), sinceMs: timeMs(failed.firstTimestamp ?? failed.eventTime) }
+      : null;
   } catch {
     return null;
   }

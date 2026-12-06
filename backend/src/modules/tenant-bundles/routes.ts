@@ -27,7 +27,7 @@ import { decrypt } from '../oidc/crypto.js';
 import { decryptSecretsPayload } from './components/secrets.js';
 import { CONFIG_DUMP_EXCLUDED_CLIENT_FK_TABLES } from './components/config.js';
 import { BUNDLE_COMPONENTS, ownerOfTable } from './component-registry.js';
-import { bundleNotificationLabel, notificationErrorText } from './notification-label.js';
+import { startBundleInBackground } from './start-async.js';
 import { createHash, randomUUID } from 'node:crypto';
 import { gunzip } from 'node:zlib';
 import { Readable } from 'node:stream';
@@ -41,26 +41,8 @@ import { Readable } from 'node:stream';
 // (LocalHostPathBackupStore still exists for unit tests via mkdtemp;
 // it is never used by the route layer in production.)
 
-/**
- * Redact credentials before writing an error message to a UI-facing
- * column (`backup_jobs.last_error`). The orchestrator may catch
- * driver-level exceptions whose `message` includes the full DSN —
- * Drizzle/pg in particular tends to surface connection strings on
- * pool errors. Operator UIs surface this verbatim, so anything that
- * looks like a credential gets masked. Server logs receive the raw
- * unredacted message separately.
- */
-export function redactCredentialsForUi(message: string): string {
-  return message
-    // <scheme>://user:password@host  →  <scheme>://user:***@host
-    .replace(/([a-zA-Z][a-zA-Z0-9+\-.]*:\/\/[^:@/\s]+):[^@\s]+@/g, '$1:***@')
-    // password=<value> / pwd=<value> in URL query / log strings
-    .replace(/(password|pwd|secret|token)=[^\s&"']+/gi, '$1=***')
-    // AWS access-key-id pattern
-    .replace(/AKIA[A-Z0-9]{12,}/g, 'AKIA***')
-    // 32+ char hex blobs (likely raw key material)
-    .replace(/\b[0-9a-f]{32,}\b/gi, '***');
-}
+// Moved beside the background start that also writes UI-facing errors.
+export { redactCredentialsForUi } from './start-async.js';
 
 /**
  * Context for resolving a bundle's export sources. `files` and `mailboxes`
@@ -488,94 +470,10 @@ export async function backupsV2Routes(app: FastifyInstance): Promise<void> {
     };
 
     if (input.async) {
-      // Async path: return as soon as the orchestrator has reserved
-      // the bundle (row inserted + off-site dir reserved). The frontend
-      // polls GET /:id every 2 s and renders per-component progress.
-      //
-      // Failure handling:
-      //   - Per-component errors are recorded by the orchestrator on
-      //     each backup_components row and aggregated into
-      //     backup_jobs.last_error.
-      //   - An *unexpected* throw from runBundle itself (e.g. lost DB
-      //     connection mid-orchestration, OOM kill) bypasses that path.
-      //     We catch here and force the row into `failed` so the
-      //     polling modal stops spinning forever and the operator sees
-      //     a real error. Without this the row stays at `running`
-      // indefinitely(caught E2E: 32-min hang).
-      let reservedBundleId: string | null = null;
-      // Within a second of the row's started_at — what a reader recognises the
-      // bundle by if the async failure path has to notify (never its id).
-      const acceptedAt = new Date();
-      const reserved = new Promise<string>((resolve) => {
-        runBundle(orchDeps, {
-          ...orchInput,
-          onBundleReserved: (id) => {
-            reservedBundleId = id;
-            resolve(id);
-          },
-        }).catch(async (err) => {
-          const rawMsg = err instanceof Error ? err.message : String(err);
-          // Full message goes to server logs only.
-          app.log.error({ err: rawMsg, bundleId: reservedBundleId }, 'tenant-bundles: async runBundle failed');
-          if (reservedBundleId) {
-            // Operator-visible message: redact connection-string
-            // credentials a misbehaving driver might surface in
-            // err.message (Drizzle/pg, mysql, redis, etc.). The full
-            // unredacted trace is in server logs above.
-            const operatorMsg = redactCredentialsForUi(rawMsg).slice(0, 2000);
-            try {
-              await app.db
-                .update(backupJobs)
-                .set({
-                  status: 'failed',
-                  lastError: operatorMsg,
-                  finishedAt: new Date(),
-                })
-                .where(eq(backupJobs.id, reservedBundleId));
-            } catch (updateErr) {
-              app.log.error(
-                { err: updateErr instanceof Error ? updateErr.message : String(updateErr) },
-                'tenant-bundles: failed to mark async bundle as failed',
-              );
-            }
-            // Mirror to the task chip + notifications bell so the
-            // operator's session learns about the failure without
-            // having to manually re-poll. The orchestrator does this
-            // in its happy-path terminal block; we duplicate here for
-            // the case where runBundle threw before reaching that
-            // block (lost DB conn, programmer error, OOM). The chip
-            // entry is auto-cleared (clearImmediately) so a permanent
-            // red row doesn't linger after the bell catches it.
-            if (orchInput.triggeredByUserId) {
-              try {
-                const { finishByRef } = await import('./../tasks/service.js');
-                const { toSafeText } = await import('@insula/api-contracts');
-                await finishByRef(app.db, 'backup.bundle', reservedBundleId, {
-                  status: 'failed',
-                  text: toSafeText('aborted'),
-                  error: operatorMsg,
-                  clearImmediately: true,
-                });
-              } catch (e) {
-                app.log.warn({ err: e }, 'tenant-bundles: async failure → finishByRef failed');
-              }
-              try {
-                const { notifyTenantBackupEvent } = await import('./../notifications/events.js');
-                await notifyTenantBackupEvent(app.db, orchInput.tenantId, {
-                  subsystem: 'Backup bundle',
-                  objectLabel: bundleNotificationLabel({ label: orchInput.label ?? null, startedAt: acceptedAt }),
-                  detail: `The bundle aborted: ${notificationErrorText([operatorMsg], reservedBundleId, 'tenant', 2000)}`,
-                  severityLabel: 'failed',
-                  recommendedAction: 'Re-run the backup from the Backups page.',
-                }, `bundle-failed:${reservedBundleId}`);
-              } catch (e) {
-                app.log.warn({ err: e }, 'tenant-bundles: async failure → notification dispatch failed');
-              }
-            }
-          }
-        });
-      });
-      const bundleId = await reserved;
+      // Answer once the orchestrator has reserved the bundle (row inserted +
+      // off-site dir reserved); the progress modal polls GET /:id every 2 s.
+      // Failures before and after that point: start-async.ts.
+      const bundleId = await startBundleInBackground(app.log, orchDeps, orchInput);
       reply.status(202).send(success({ bundleId, status: 'running', meta: null, async: true }));
       return;
     }

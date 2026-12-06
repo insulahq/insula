@@ -26,9 +26,8 @@ import { API_PREFIX, type Operation } from './catalog.js';
 import type { TokenPrincipal } from './tokens.js';
 import { tenantParamOf } from './tools.js';
 import { findImpersonationTarget, signImpersonationToken } from '../tenants/impersonation.js';
+import { MAX_RESULT_CHARS } from './limits.js';
 
-/** Largest response handed back to an agent before it is cut. */
-export const MAX_RESULT_CHARS = 200_000;
 const CALL_TOKEN_TTL_SECONDS = 120;
 
 export interface OperationInput {

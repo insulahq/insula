@@ -8,6 +8,8 @@
 #     reads (Flux, Longhorn per-volume, CNPG pg_stat, CoreDNS, …), and
 #   - Traefik's request/byte/duration counters per status code, method and
 #     protocol instead of summed per service and node.
+#   - Traefik's per-router request counter for every status code, method and
+#     protocol, instead of its 5xx summed per route.
 # The per-job hygiene drops in scrape-config.yaml still apply, and the two
 # Traefik latency histograms stay aggregated (they were before read-driven
 # ingestion existed).

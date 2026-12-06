@@ -73,7 +73,10 @@ function buildServer(
 
   server.setRequestHandler(ListToolsRequestSchema, async () => ({
     tools: [
-      ...coreTools.map((t) => ({ name: t.name, description: t.description, inputSchema: t.inputSchema })),
+      ...coreTools.map((t) => ({
+        name: t.name, description: t.description, inputSchema: t.inputSchema,
+        ...(t.annotations ? { annotations: t.annotations } : {}),
+      })),
       ...metaTools.map((t) => ({ ...t, inputSchema: { ...t.inputSchema } })),
     ] as never,
   }));

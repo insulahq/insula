@@ -1,9 +1,9 @@
-import { render, screen } from '@testing-library/react';
+import { render, screen, fireEvent } from '@testing-library/react';
 import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi } from 'vitest';
 import Backups from '../pages/Backups';
-import { useTenantBundles } from '../hooks/use-tenant-backups';
+import { useTenantBundles, useRunBundleNow } from '../hooks/use-tenant-backups';
 
 // The Backups page was rewritten to read from the new tenant-backup
 // endpoints (use-tenant-backups). The legacy /api/v1/tenants/:id/backups
@@ -22,6 +22,10 @@ vi.mock('../hooks/use-tenant-backups', () => ({
   downloadTenantDataExport: vi.fn(),
   useTenantDatabaseBackups: vi.fn(() => ({ data: { pages: [] }, isLoading: false, isError: false })),
 }));
+// The progress modal polls its bundle; here it only has to be there.
+vi.mock('../components/BundleProgressModal', () => ({
+  BundleProgressModal: ({ bundleId }: { bundleId: string }) => <div data-testid="bundle-progress-modal">{bundleId}</div>,
+}));
 
 function wrapper({ children }: { children: React.ReactNode }) {
   const qc = new QueryClient({ defaultOptions: { queries: { retry: false } } });
@@ -36,6 +40,19 @@ describe('Backups page (tenant-backup self-service)', () => {
   it('renders the heading + description', () => {
     render(<Backups />, { wrapper });
     expect(screen.getByTestId('backups-heading')).toBeInTheDocument();
+  });
+
+  // The task center re-opens the same modal; the click opens it from the
+  // bundle id the run-now answer carries (now sent once the bundle is
+  // reserved, not when it is done).
+  it('Run backup now opens the bundle\'s progress modal', () => {
+    vi.mocked(useRunBundleNow).mockReturnValueOnce({
+      mutate: (_v: unknown, o?: { onSuccess?: (r: unknown) => void }) => o?.onSuccess?.({ data: { bundleId: 'bkp-new' } }),
+      isPending: false, isSuccess: false, error: null,
+    } as unknown as ReturnType<typeof useRunBundleNow>);
+    render(<Backups />, { wrapper });
+    fireEvent.click(screen.getByTestId('run-backup-now'));
+    expect(screen.getByTestId('bundle-progress-modal').textContent).toBe('bkp-new');
   });
 
   it('shows the empty state when there are no bundles', () => {

@@ -1504,7 +1504,7 @@ export async function startDeployment(
   }
 }
 
-// ─── Restart (rolling restart via annotation) ───────────────────────────────
+// ─── Restart: delete the pods; the Deployment recreates them (Recreate) ─────
 
 export async function restartDeployment(
   k8s: K8sClients,

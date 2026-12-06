@@ -647,7 +647,12 @@ written to, switch the field to accept a tenant id directly.
 
 You don't have to wait for a schedule:
 
-- **System Backups → Backup Now** triggers an immediate Postgres backup.
+- **System Backups → Backup Now** triggers an immediate Postgres backup. A
+  progress window opens straight away and follows it: the instance it runs
+  on, how long it has been running, and when it is done the backup id and
+  its WAL range, or, when it fails, barman-cloud's own error line. Closing
+  the window leaves the backup running; it is a task in your task center,
+  which opens the window again.
 - **Tenant Backups** has **Snapshot all eligible tenants** and per-tenant
   snapshot/bundle triggers.
 - A tenant's own **Backups** tab (see [Tenants](tenants.md)) lets you

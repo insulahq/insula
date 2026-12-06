@@ -525,7 +525,7 @@ describe('createTenant', () => {
 
     await expect(createTenant(db, {
       name: 'Acme', primary_email: 'admin@acme.test', plan_id: '550e8400-e29b-41d4-a716-446655440000',
-    }, 'system', { tenantIdOverride: overrideId })).rejects.toMatchObject({ code: 'TENANT_ID_EXISTS' });
+    }, 'system', { tenantIdOverride: overrideId })).rejects.toMatchObject({ code: 'TENANT_ID_EXISTS', status: 409 });
   });
 
   it('throws INVALID_TENANT_ID_OVERRIDE for a non-UUID override', async () => {
@@ -556,7 +556,7 @@ describe('createTenant', () => {
       billing_address: { street_address: '123 Main St', postal_address: 'PO Box 1', city: 'SF', country: 'US' },
       plan_id: '00000000-0000-0000-0000-000000000000',
       region_id: '00000000-0000-0000-0000-000000000001',
-    }, 'creator')).rejects.toMatchObject({ code: 'INVALID_PLAN_ID' });
+    }, 'creator')).rejects.toMatchObject({ code: 'INVALID_PLAN_ID', status: 400 });
   });
 
   it('throws INVALID_REGION_ID when region does not exist', async () => {
@@ -578,7 +578,7 @@ describe('createTenant', () => {
       billing_address: { street_address: '123 Main St', postal_address: 'PO Box 1', city: 'SF', country: 'US' },
       plan_id: '00000000-0000-0000-0000-000000000000',
       region_id: '00000000-0000-0000-0000-000000000001',
-    }, 'creator')).rejects.toMatchObject({ code: 'INVALID_REGION_ID' });
+    }, 'creator')).rejects.toMatchObject({ code: 'INVALID_REGION_ID', status: 400 });
   });
 
   it('throws EMAIL_IN_USE when email already taken AND rolls back the tenant row', async () => {
@@ -646,6 +646,47 @@ describe('updateTenant', () => {
     const result = await updateTenant(db, 'c1', { name: 'Acme Updated' });
     expect(result).toEqual({ ...existingTenant, billingAddress: null });
     expect(updateFn).toHaveBeenCalled();
+  });
+
+  it('writes the contact name, phone, billing address and time zone it accepts', async () => {
+    const existingTenant = { id: 'c1', name: 'Acme', status: 'active' };
+    const whereFn = vi.fn().mockResolvedValue([existingTenant]);
+    const selectFn = vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue({ where: whereFn }) });
+    const updateSet = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) });
+    const db = {
+      select: selectFn,
+      update: vi.fn().mockReturnValue({ set: updateSet }),
+    } as unknown as Parameters<typeof updateTenant>[0];
+
+    await updateTenant(db, 'c1', {
+      contact_name: 'Ada Example',
+      phone_e164: '+14155552671',
+      billing_address: { street_address: '1 Main St', postal_address: 'PO Box 1', city: 'Springfield', country: 'US' },
+      timezone: 'Europe/Berlin',
+    });
+    expect(updateSet).toHaveBeenCalledWith(expect.objectContaining({
+      contactName: 'Ada Example',
+      phoneE164: '+14155552671',
+      billingStreetAddress: '1 Main St',
+      billingPostalAddress: 'PO Box 1',
+      billingCity: 'Springfield',
+      billingCountry: 'US',
+      timezone: 'Europe/Berlin',
+    }));
+  });
+
+  it('refuses a time zone the runtime does not know, before writing anything', async () => {
+    const whereFn = vi.fn().mockResolvedValue([{ id: 'c1', name: 'Acme', status: 'active' }]);
+    const selectFn = vi.fn().mockReturnValue({ from: vi.fn().mockReturnValue({ where: whereFn }) });
+    const updateFn = vi.fn();
+    const db = { select: selectFn, update: updateFn } as unknown as Parameters<typeof updateTenant>[0];
+
+    await expect(updateTenant(db, 'c1', { timezone: 'Mars/Olympus_Mons' }))
+      .rejects.toMatchObject({ code: 'INVALID_FIELD_VALUE', status: 400 });
+    // An offset is not a zone name, even where the runtime would take it.
+    await expect(updateTenant(db, 'c1', { timezone: '+01:00' }))
+      .rejects.toMatchObject({ code: 'INVALID_FIELD_VALUE', status: 400 });
+    expect(updateFn).not.toHaveBeenCalled();
   });
 
   it('should skip db update when no fields provided', async () => {

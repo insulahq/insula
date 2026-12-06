@@ -28,8 +28,9 @@ import { computePlacements, observeStorageFailovers, type TenantPlacementObserva
 import { readCopyRefusalContext, type CopyRefusalContext } from './copy-refusal.js';
 import { applyAutoBalanceChanges, autoBalanceChanges } from './auto-balance.js';
 import { failoverMessage, misplacedMessage, type NamedFailover, type NamedPlacement } from './messages.js';
+import { FAILOVER_REPEAT_QUIET_MS, nodesInOutage, selectFailoversToAnnounce } from './failover-notice.js';
 import {
-  claimMisplacedNotifications, loadPlacementStates, recordStorageFailovers, savePlacementStates,
+  claimMisplacedNotifications, listEarlierSalvages, loadPlacementStates, markFailoversAnnounced, recordStorageFailovers, savePlacementStates,
 } from './store.js';
 import {
   claimPinRepair, pinRepairDisabled, runPinRepair, selectRepairCandidates,
@@ -108,14 +109,34 @@ export async function runPlacementTick(deps: PlacementDeps): Promise<PlacementTi
     log.warn(`[tenant-placement] ${inserted.length} new storage failover(s) recorded`
       + (fresh.length < inserted.length ? ` (${inserted.length - fresh.length} too old to announce)` : ''));
   }
-  if (fresh.length > 0) {
-    const tenantIds = [...new Set(fresh.map((f) => f.tenantId))];
+  // Not every salvage is news (failover-notice.ts): one that touches a server
+  // in its outage window is the outage's own consequence, and a volume
+  // salvaged again within the hour repeats the notice it already had.
+  const verdict = fresh.length === 0 ? null : selectFailoversToAnnounce(fresh, {
+    outageNodes: nodesInOutage(facts.nodes, now),
+    earlier: await listEarlierSalvages(
+      deps.db,
+      [...new Set(fresh.map((f) => f.volumeName))],
+      new Date(Math.min(...fresh.map((f) => f.remountRequestedAt.getTime())) - FAILOVER_REPEAT_QUIET_MS),
+      fresh.map((f) => f.id),
+    ),
+  });
+  for (const { failover: f, node } of verdict?.duringOutage ?? []) {
+    log.info(`[tenant-placement] salvage of ${f.volumeName} (${f.tenantName}) not announced: ${node} is down or just back — part of its outage`);
+  }
+  for (const f of verdict?.repeats ?? []) {
+    log.info(`[tenant-placement] salvage of ${f.volumeName} (${f.tenantName}) not announced: salvaged within the last hour already`);
+  }
+  const announce = verdict?.announce ?? [];
+  if (announce.length > 0) {
+    const tenantIds = [...new Set(announce.map((f) => f.tenantId))];
     await notifyAdminTenantStorageFailover(
       deps.db,
-      failoverMessage(fresh),
+      failoverMessage(announce),
       tenantIds.length === 1 ? tenantIds[0] : undefined,
-      `storage-failover:${fresh.map((f) => f.id).sort().join(',')}`,
+      `storage-failover:${announce.map((f) => f.id).sort().join(',')}`,
     );
+    await markFailoversAnnounced(deps.db, announce.map((f) => f.id), now);
   }
 
   // 2. Placement state.
@@ -171,7 +192,7 @@ export async function runPlacementTick(deps: PlacementDeps): Promise<PlacementTi
   return {
     placements,
     newFailovers: inserted.length,
-    failoversNotified: fresh.length,
+    failoversNotified: announce.length,
     misplacedNotified: claimed.length,
     repairStarted,
     relocationsReleased,
