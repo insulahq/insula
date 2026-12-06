@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.3-rc.1] - 2026-12-06
+
 ### Security
 
 - **The host firewall drops IPv6 fragments that could slip past it (CVE-2026-139281).** On unfixed
