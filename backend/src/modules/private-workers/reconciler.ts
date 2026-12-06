@@ -52,7 +52,7 @@ import {
 } from '../ingress-routes/traefik-apply.js';
 import { RENEW_BEFORE_PERCENTAGE } from '../certificates/renewal-policy.js';
 
-const FRPS_DEPLOYMENT_NAME = 'private-worker-server';
+export const FRPS_DEPLOYMENT_NAME = 'private-worker-server';
 const FRPS_CONFIGMAP_NAME = 'private-worker-server-config';
 const FRPS_NETPOL_NAME = 'private-worker-server-policy';
 const FRPS_SECRET_NAME = 'private-worker-tokens';

@@ -41,6 +41,12 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   production an Auto-placed HA tenant's private-worker server ran on a different server from
   the rest of the tenant, so that server's outage would have cut its tunnel alone. The
   preference is one-way: platform pods follow, never pull. These pods restart once on upgrade.
+- **Platform pods follow a tenant's tier and pin changes within a minute.** The private-worker
+  server and the network-access proxies were placed only when they were rendered: at API
+  startup and when their own settings changed. A tier change or a re-pin (by an operator, a
+  drain or a failover) reached the tenant's pods at once and these pods at the next release.
+  The placement tick now compares their scheduling fields with the tenant's placement and
+  patches only those fields. The sign-in gate already followed within 10 minutes.
 
 - **The upgrade review says when a release restarts the ingress.** The review warned that a host
   change *might* restart a node's Traefik for every release with host changes, and promised that
