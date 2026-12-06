@@ -41,6 +41,8 @@ export interface PendingRecovery {
   readonly since: string;
   /** ISO: when it was available again. */
   readonly clearedAt: string;
+  /** Seconds it ran between the breaks of its episode (up_between_seconds); absent = 0. */
+  readonly upSeconds?: number;
 }
 
 /**
@@ -79,7 +81,11 @@ export interface RecoveryNotice {
   readonly lines: string[];
   /** ISO start of the outage. */
   readonly downSince: string;
-  /** From the outage start to the last workload of the batch coming back. */
+  /**
+   * From the outage start to the last workload of the batch coming back, less
+   * the time every one of them was running in between (a relapse within the
+   * hour continues its episode; the down alerts count downtime only too).
+   */
   readonly downMinutes: number;
   readonly dedupeKey: string;
   /** The tenant's own copies: one per tenant. */
@@ -92,6 +98,9 @@ export function recoveryNotice(group: string, rows: readonly PendingRecovery[]):
   const tenantIds = uniq(rows.map((r) => r.tenantId));
   const downSince = earliest(rows.map((r) => r.since));
   const lastBack = Math.max(...rows.map((r) => Date.parse(r.clearedAt)));
+  // Only what ALL of them ran: one workload that relapsed in a group that was
+  // otherwise down throughout must not shorten the group's outage.
+  const upMs = Math.min(...rows.map((r) => r.upSeconds ?? 0)) * 1000;
   return {
     subject: isNode ? `Tenants pinned to ${group.slice('node:'.length)}` : rows[0]!.tenantName,
     lines: isNode
@@ -101,7 +110,7 @@ export function recoveryNotice(group: string, rows: readonly PendingRecovery[]):
       })
       : rows.map((r) => r.workload),
     downSince,
-    downMinutes: Math.max(0, Math.floor((lastBack - Date.parse(downSince)) / 60_000)),
+    downMinutes: Math.max(0, Math.floor((lastBack - Date.parse(downSince) - upMs) / 60_000)),
     dedupeKey: `workloads-recovered:${group}:${batchKey(rows)}`,
     tenants: tenantIds.map((id) => {
       const of = rows.filter((r) => r.tenantId === id);
@@ -126,11 +135,11 @@ export async function dispatchPendingRecoveries(db: Database, now: Date = new Da
   try {
     const pending = await db.execute<{
       tenant_id: string; tenant_name: string; workload: string; grp: string;
-      since: string | Date; cleared_at: string | Date;
+      since: string | Date; cleared_at: string | Date; up_between_seconds: number;
     }>(sql`
       SELECT e.tenant_id, t.name AS tenant_name, e.workload,
              COALESCE(e.announced_group, 'tenant:' || e.tenant_id) AS grp,
-             COALESCE(e.announced_since, e.first_seen_at) AS since, e.cleared_at
+             COALESCE(e.announced_since, e.first_seen_at) AS since, e.cleared_at, e.up_between_seconds
         FROM tenant_workload_health_events e
         JOIN tenants t ON t.id = e.tenant_id
        WHERE e.cleared_at IS NOT NULL AND e.notify_count > 0 AND e.recovery_notified_at IS NULL
@@ -145,7 +154,7 @@ export async function dispatchPendingRecoveries(db: Database, now: Date = new Da
     const due = dueRecoveryGroups(
       (pending.rows ?? []).map((r) => ({
         tenantId: r.tenant_id, tenantName: r.tenant_name, workload: r.workload,
-        group: r.grp, since: iso(r.since), clearedAt: iso(r.cleared_at),
+        group: r.grp, since: iso(r.since), clearedAt: iso(r.cleared_at), upSeconds: Number(r.up_between_seconds ?? 0),
       })),
       new Set((open.rows ?? []).map((r) => r.grp)),
       now.getTime(),

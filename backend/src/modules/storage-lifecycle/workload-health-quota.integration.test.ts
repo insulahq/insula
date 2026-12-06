@@ -221,8 +221,11 @@ describe.skipIf(!url)('workload-health — a quota refusal (real Postgres)', () 
 
     siteFailure = null;
     siteAvailable = 1;
+    // It ran four minutes between two breaks of this episode: not downtime.
+    await pool.query(`UPDATE tenant_workload_health_events SET up_between_seconds = 240`);
     await reconcileTenantWorkloadHealth(db, k8s);
     expect(sent.calls.map((c) => c.fn)).toEqual(['adminRecovered', 'tenantRecovered']);
+    expect((sent.calls[0]!.args[1] as { downMinutes: string }).downMinutes).toBe('5');
   });
 
   it('a custom container whose failure notice its own dedupe held back is announced as before', async () => {

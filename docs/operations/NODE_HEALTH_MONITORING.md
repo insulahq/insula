@@ -203,8 +203,9 @@ The time it was **up** in between does not count toward the 8-minute window:
 before, a quota refusal of two minutes, four and a half healthy minutes and a
 second refusal sent *workloads down* 18 seconds into the second refusal (lab
 DEV), because the window counted from the first. It now waits for 8 minutes of
-time down. The minutes the notices quote (*down for N minutes*) are time down
-too. Recorded per episode in `tenant_workload_health_events.up_between_seconds`;
+time down. The minutes the notices quote (*down for N minutes*, *running again
+after N min*) are time down too; for a group, less only the time all of it was
+running. Recorded per episode in `tenant_workload_health_events.up_between_seconds`;
 a fresh outage (more than an hour after the last), a change of cause from a
 node outage, or a new rollout starts it at zero.
 

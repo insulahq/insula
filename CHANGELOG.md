@@ -58,8 +58,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   recovering continues the episode, and its healthy time counted toward the window. On lab DEV a
   2-minute quota refusal, 4.5 healthy minutes and a second refusal sent "workloads down" 18 s into
   the second refusal. The window now counts only time down
-  (`tenant_workload_health_events.up_between_seconds`, migration 0201), and the minutes the alerts
-  and the panel quote are time down too. A fresh outage, a change of cause from a node outage, or a
+  (`tenant_workload_health_events.up_between_seconds`, migration 0201). The minutes the alerts, the
+  panel and the "running again" notice quote are time down too: a DEV relapse that was down about
+  12 minutes had been reported as "running again after 16 min". A fresh outage, a change of cause from a node outage, or a
   new rollout starts at zero.
 - **Removing a server that was down no longer sets off "Scrape target down" for it.** Removing it
   from Cluster → Nodes deletes the Node, which ended the outage hold, while its series stayed in
