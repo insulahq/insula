@@ -193,6 +193,26 @@ for ((i = 1; i < ${#CODE_COMMITS[@]}; i++)); do
 done
 
 # Lag detected.
+# build-deploy pins the HEAD of a push, which need not be a code commit: a fix
+# pushed together with a docs commit on top is built once, at the docs commit,
+# and that image carries the fix. So a pin also passes when it names a commit
+# in this history that descends from one of the window's code commits — the
+# same slack as above, measured by ancestry instead of by sha. A pin outside
+# this history (side branch, rewritten sha) carries nothing here.
+PIN_FULL=$(git rev-parse --verify --quiet "${PIN_SHA}^{commit}" 2>/dev/null || true)
+if [[ -n "$PIN_FULL" ]] && git merge-base --is-ancestor "$PIN_FULL" HEAD 2>/dev/null; then
+  for ((i = 0; i < ${#CODE_COMMITS[@]}; i++)); do
+    if git merge-base --is-ancestor "${CODE_COMMITS[$i]}" "$PIN_FULL" 2>/dev/null; then
+      if [[ $i -eq 0 ]]; then
+        echo "✓ pin SHA $PIN_SHA is a later commit that carries the last code commit ${LAST_CODE_FULL_SHA:0:12}"
+      else
+        echo "⚠ pin SHA $PIN_SHA carries code commit ${CODE_COMMITS[$i]:0:12} ($i behind last) — auto-pin queue likely draining"
+      fi
+      exit 0
+    fi
+  done
+fi
+
 echo "::error::PIN LAG DETECTED — development-branch image pin is stale"
 echo ""
 echo "  pin file:           $PIN_FILE"
