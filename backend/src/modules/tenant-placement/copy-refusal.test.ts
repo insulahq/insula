@@ -55,6 +55,13 @@ describe('explainCopyRefusal', () => {
     expect(copyRefusalText(r)).not.toMatch(/room|shrink/);
   });
 
+  it('says a pinned-only server keeps HA-tier copies off, in words, not as a tag', () => {
+    const r = explainCopyRefusal('node-b', volume({ nodeSelector: ['tenant-ha'] }), ctx(lhNode('node-b', { tags: ['node-node-b'] })), WORDS);
+    expect(r.cause).toBe('node-b takes pinned tenants only, and an HA-tier tenant\'s copies are kept on servers that take all tenants');
+    expect(r.action).toMatch(/^nothing, if another server that takes all tenants has room/);
+    expect(copyRefusalText(r)).not.toMatch(/tenant-ha/);
+  });
+
   it('names a tag set by hand, and says where to fix it', () => {
     const r = explainCopyRefusal('node-b', volume({ nodeSelector: ['ssd', 'system'] }), ctx(lhNode('node-b')), WORDS);
     expect(r.cause).toBe('the volume may only use Longhorn nodes tagged ssd, system, and node-b is not tagged ssd');

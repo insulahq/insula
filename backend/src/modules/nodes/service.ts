@@ -23,6 +23,7 @@ import { assertTaintSafeForSystem, cordonNode, moveSystemPodsOff } from './syste
 import { movePostgresInstancesOff, type MoveOptions } from './postgres-move.js';
 import { assertNoSharedEtcdMember } from './etcd-identity.js';
 import { makeLonghornHostTagEnsurer } from '../tenant-placement/volume-pin.js';
+import { HA_COPY_COUNT, haCopyServersBesides, syncNodeHaTag } from '../tenant-placement/ha-copy-fence.js';
 import {
   haOnPinnedOnlyError, haTenantsPinnedTo, PINNED_ONLY_TAINT_KEY, takesAutoPlacedTenants, TENANT_PLACEMENT_LABEL, TENANT_PLACEMENT_PINNED, tenantHostingOf,
 } from './tenant-hosting.js';
@@ -375,6 +376,19 @@ export async function updateNode(
         { node_name: name, tenants: haTenants.slice(0, 50) },
       );
     }
+    // HA-tier copies leave a pinned-only server: enough others must be left
+    // to hold them, one copy each — ready in Longhorn, by their live labels.
+    const left = await haCopyServersBesides(db, k8s, name);
+    if (left !== null && left.length < HA_COPY_COUNT) {
+      throw new ApiError(
+        'NODE_PINNED_TENANTS_ONLY',
+        `'${name}' cannot take pinned tenants only: HA-tier tenants keep their ${HA_COPY_COUNT} data copies on servers that `
+          + `take all tenants, one copy per server, and ${left.length === 0 ? 'no other such server is' : `only ${left.join(', ')} is`} `
+          + 'ready in Longhorn. Add a server that takes all tenants, or bring one back, first — nothing was changed.',
+        409,
+        { node_name: name, servers_left: left },
+      );
+    }
   }
 
   // Safety check: block server→worker demotion if system pods would be
@@ -489,6 +503,16 @@ export async function updateNode(
       body: { metadata: { ...annotationPatch }, spec: { unschedulable: patch.cordoned } },
     } as unknown as Parameters<typeof k8s.core.patchNode>[0],
       STRATEGIC_MERGE_PATCH);
+  }
+
+  // HA-tier copies follow the pinned-only label (ha-copy-fence.ts). Set now,
+  // so no copy Longhorn builds in the next minute lands here; the placement
+  // tick moves the copies already here, and sets the tag if this fails.
+  const wasPinnedLabel = observedLabels[TENANT_PLACEMENT_LABEL] === TENANT_PLACEMENT_PINNED;
+  if (k8sFieldsChanged && targetPinnedLabel !== wasPinnedLabel) {
+    await syncNodeHaTag(k8s, name, targetPinnedLabel).catch((err: unknown) => {
+      console.warn(`[nodes] HA copy tag on Longhorn node ${name} not set; the placement tick sets it:`, (err as Error).message);
+    });
   }
 
   // displayName + notes are platform-only (no k8s equivalent) — write

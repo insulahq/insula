@@ -28,6 +28,7 @@ import {
   type DiskCapacity, type LhNodeRaw, type SchedulingSettings,
 } from './target-capacity.js';
 import { HOST_TAG_PREFIX } from './volume-pin.js';
+import { HA_COPIES_TAG } from './ha-copy-fence.js';
 
 export type { CopyRefusal };
 
@@ -141,6 +142,14 @@ function findCopyRefusal(
   const nodeTags = node.spec?.tags ?? [];
   const missing = volume.nodeSelector.filter((t) => !nodeTags.includes(t));
   if (missing.length > 0) {
+    // The platform's HA rule: HA-tier copies stay off pinned-only servers.
+    if (missing.includes(HA_COPIES_TAG)) {
+      return {
+        cause: `${target} takes pinned tenants only, and an HA-tier tenant's copies are kept on servers that take all tenants`,
+        action: `nothing, if another server that takes all tenants has room — Longhorn builds the copy there; otherwise free space `
+          + `on one, add one, or set ${target} to take all tenants`,
+      };
+    }
     // The platform's own pin: a drain or a move held the volume to a node, and
     // a later move did not take the tag along.
     if (missing.every((t) => t.startsWith(HOST_TAG_PREFIX))) {

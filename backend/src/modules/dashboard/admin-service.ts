@@ -165,6 +165,9 @@ export interface AdminLiveDeps {
  *   committed = storageScheduled: the size of every volume replica placed on
  *               the node — promised to them whether or not they have filled it.
  *   total     = storageMaximum.
+ *   reserved  = storageReserved (spec): never committed to volumes, so
+ *               committed is told against total less it, as the storage
+ *               warning tells it.
  *
  * Unlike the cluster tile this one draws the committed band: an operator
  * deciding where the next volume goes needs what is already promised.
@@ -174,9 +177,13 @@ async function readNodeDisks(k8s: K8sClients, logger?: Logger): Promise<Map<stri
   try {
     const res = await k8s.custom.listNamespacedCustomObject({
       group: 'longhorn.io', version: 'v1beta2', namespace: 'longhorn-system', plural: 'nodes',
-    }) as { items?: Array<{ metadata?: { name?: string }; status?: { diskStatus?: Record<string, {
-      storageMaximum?: number | string; storageAvailable?: number | string; storageScheduled?: number | string;
-    }> } }> };
+    }) as { items?: Array<{
+      metadata?: { name?: string };
+      spec?: { disks?: Record<string, { storageReserved?: number | string }> };
+      status?: { diskStatus?: Record<string, {
+        storageMaximum?: number | string; storageAvailable?: number | string; storageScheduled?: number | string;
+      }> };
+    }> };
     const num = (v: number | string | undefined): number => (typeof v === 'number' ? v : Number(v ?? 0) || 0);
     // To the megabyte: Cluster → Nodes shows these in GiB beside Longhorn's own
     // disk rows, and a coarser GB figure converts to a GiB figure a tenth off
@@ -186,16 +193,17 @@ async function readNodeDisks(k8s: K8sClients, logger?: Logger): Promise<Map<stri
     for (const n of res.items ?? []) {
       const name = n.metadata?.name;
       if (!name) continue;
-      let max = 0, avail = 0, scheduled = 0;
-      for (const d of Object.values(n.status?.diskStatus ?? {})) {
+      let max = 0, avail = 0, scheduled = 0, reserved = 0;
+      for (const [key, d] of Object.entries(n.status?.diskStatus ?? {})) {
         max += num(d.storageMaximum);
         avail += num(d.storageAvailable);
         scheduled += num(d.storageScheduled);
+        reserved += num(n.spec?.disks?.[key]?.storageReserved);
       }
       if (max <= 0) continue;
       out.set(name, {
         inUse: gb(Math.max(0, max - avail)), committed: gb(scheduled), total: gb(max),
-        unit: 'GB', kind: 'reserve',
+        reserved: gb(Math.min(reserved, max)), unit: 'GB', kind: 'reserve',
       });
     }
     return out;

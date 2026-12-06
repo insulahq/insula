@@ -5,7 +5,7 @@ import {
 } from 'lucide-react';
 import clsx from 'clsx';
 import { useClusterNodes, useDeleteNode, useNodeUsage } from '@/hooks/use-cluster-nodes';
-import { CACHE_BAND, triadFigures, type TriadFigures } from '@/lib/resource-triad';
+import { CACHE_BAND, RESERVED_BAND, RESERVED_TITLE, triadFigures, type TriadFigures } from '@/lib/resource-triad';
 import { useNodeSubsystemHealth, type NodeSubsystemReport, type NodeSubsystemStatus } from '@/hooks/use-cluster-health';
 import { useNodeHealth, type NodeHealthEntry } from '@/hooks/use-node-health';
 import { useHostMigrationStatus } from '@/hooks/use-host-migrations';
@@ -43,7 +43,7 @@ function nodeTriads(node: ClusterNodeResponse, usage: AdminNode | undefined): No
     return {
       cpu: triadFigures(usage.cpu.inUse, usage.cpu.committed, usage.cpu.total),
       memory: triadFigures(usage.memory.inUse, usage.memory.committed, usage.memory.total, usage.memory.cache ?? null),
-      disk: usage.disk ? triadFigures(usage.disk.inUse, usage.disk.committed, usage.disk.total) : null,
+      disk: usage.disk ? triadFigures(usage.disk.inUse, usage.disk.committed, usage.disk.total, null, usage.disk.reserved ?? null) : null,
     };
   }
   const gib = (b: number) => b / 1024 ** 3;
@@ -854,7 +854,9 @@ function TriadRow({ label, icon, figures, format, testId }: {
       </div>
     );
   }
-  const tone = BAR_TONE(Math.max(figures.inUsePct, figures.committedPct));
+  // Coloured by the committed share (of the disk less what is held back),
+  // the figure the storage warning uses.
+  const tone = BAR_TONE(Math.max(figures.inUsePct, figures.committedShare));
   return (
     <div className="flex items-center gap-2" data-testid={testId}>
       <span className="text-gray-400">{icon}</span>
@@ -871,7 +873,11 @@ function TriadRow({ label, icon, figures, format, testId }: {
                 {' '}(cache {format(figures.cacheInFree)})
               </span>
             )}
+            {figures.reserved > 0 && (
+              <span title={RESERVED_TITLE}>{' · '}Held back <b className="font-semibold text-gray-900 dark:text-gray-100">{format(figures.reserved)}</b></span>
+            )}
             {' '}of {format(figures.total)}
+            {figures.reserved > 0 && <> ({Math.round(figures.committedShare)}% committed)</>}
           </span>
         </div>
         <div className="mt-1 flex h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
@@ -879,6 +885,10 @@ function TriadRow({ label, icon, figures, format, testId }: {
           <div className={clsx('h-full', tone.committed)} style={{ width: `${Math.max(0, figures.committedPct - figures.inUsePct).toFixed(1)}%` }} />
           {figures.cache !== null && (
             <div data-band="cache" className={clsx('h-full', CACHE_BAND)} style={{ width: `${figures.cachePct.toFixed(1)}%` }} />
+          )}
+          {figures.reservedPct > 0 && (
+            <div data-band="reserved" title={RESERVED_TITLE} className={clsx('ml-auto h-full', RESERVED_BAND)}
+              style={{ width: `${figures.reservedPct.toFixed(1)}%` }} />
           )}
         </div>
       </div>
@@ -906,7 +916,8 @@ function NodeDetails({ node, triads, pods }: {
         <TriadRow label="Disk" icon={<HardDrive size={16} />} figures={triads.disk} format={gibFromGb} testId={`node-disk-${node.name}`} />
         <p className="text-xs text-gray-500 dark:text-gray-400">
           Committed is what pods have requested (CPU, memory) and what volumes placed here have been sized to (disk) —
-          held for them even while idle. Free is neither in use nor committed.
+          held for them even while idle. Free is neither in use nor committed. On a disk, Held back is what
+          Longhorn never commits to volumes; it is drawn grey at the end, and the committed share is of the disk less it.
           {triads.memory?.cache != null && (
             <> Memory in use is what processes hold. The cache is mostly file cache, which the kernel hands back
               when memory runs short, so it is drawn inside free; it also holds shared memory, which it cannot.</>

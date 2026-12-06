@@ -150,6 +150,15 @@ export const resourceTriadSchema = z.object({
    * the whole working set, as before.
    */
   cache: z.number().nullable().optional(),
+  /**
+   * Node disk only: space Longhorn never commits to volumes (the disks'
+   * storageReserved), in the triad's unit. Committed is measured against
+   * total less this — the figure the storage warning uses. Production showed
+   * the same disk at 67% committed here (of the whole disk) and 80% in the
+   * warning (of the disk less 51 GiB held back). Absent or null when not
+   * measured or not applicable; nothing held back then.
+   */
+  reserved: z.number().nullable().optional(),
 });
 export type ResourceTriad = z.infer<typeof resourceTriadSchema>;
 

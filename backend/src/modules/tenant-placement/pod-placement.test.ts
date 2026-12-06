@@ -49,7 +49,7 @@ describe('tenantPodScheduling', () => {
 });
 
 describe('platformPodPlacement', () => {
-  it('gives a platform pod the HA node preference but no pull toward the tenant\'s pods', () => {
+  it('gives a platform pod the HA node preference and the preference for the tenant\'s pods', () => {
     expect(platformPodPlacement({ nodeName: 'sv1', storageTier: 'ha' }).affinity).toEqual({
       nodeAffinity: {
         preferredDuringSchedulingIgnoredDuringExecution: [{
@@ -57,8 +57,22 @@ describe('platformPodPlacement', () => {
           preference: { matchExpressions: [{ key: 'kubernetes.io/hostname', operator: 'In', values: ['sv1'] }] },
         }],
       },
+      podAffinity: HA_SHARED_VOLUME_AFFINITY,
     });
-    expect(platformPodPlacement({ nodeName: null, storageTier: 'ha' })).toEqual({ priorityClassName: 'platform-tenant-overhead' });
+  });
+
+  it('★ keeps an Auto HA tenant\'s platform pods with its pods (production: its private-worker server ran on another server)', () => {
+    expect(platformPodPlacement({ nodeName: null, storageTier: 'ha' })).toEqual({
+      affinity: { podAffinity: HA_SHARED_VOLUME_AFFINITY },
+      priorityClassName: 'platform-tenant-overhead',
+    });
+  });
+
+  it('follows without pulling: a platform pod matches none of the labels it prefers', () => {
+    const terms = HA_SHARED_VOLUME_AFFINITY.preferredDuringSchedulingIgnoredDuringExecution.map((t) => t.podAffinityTerm.labelSelector.matchLabels);
+    // The private-worker server's pod labels (private-workers/reconciler.ts).
+    const platformPod = { 'app.kubernetes.io/name': 'private-worker-server' };
+    for (const m of terms) expect(Object.entries(m).every(([k, v]) => (platformPod as Record<string, string>)[k] === v)).toBe(false);
   });
 
   it('★ pins a platform pod like the tenant and keeps it out of the tenant quota', () => {

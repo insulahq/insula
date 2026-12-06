@@ -333,6 +333,49 @@ Once maintenance is done:
 kubectl uncordon <nodename>
 ```
 
+### Keep a node for pinned tenants
+
+Cluster → Nodes → Edit → Tenant hosting → **PINNED TENANTS ONLY**: only tenants
+placed there by hand run on the node, and Auto placement never picks it. It
+covers Local-tier tenants only; an HA-tier tenant cannot be pinned there.
+
+HA-tier **data copies** stay off it too. Every node that takes all tenants
+carries the Longhorn node tag `tenant-ha`, and every HA-tier tenant volume
+selects it, so Longhorn builds new copies only there. While fewer than two
+tagged nodes are ready in Longhorn (one down, say, on a three-server cluster
+with one pinned-only server), the volumes do not select the tag: a copy on a
+pinned-only server is better than a volume left with one copy. The rule is
+lifted only after the shortfall has lasted 5 minutes, so one server's reboot
+does not rewrite every HA volume. The API log says when that happens and when
+the rule is back. Copies already on a node
+when it becomes pinned-only are moved by the placement tick
+(`tenant-placement/ha-copy-fence.ts`), one volume at a time:
+
+1. the volume's copy count goes up by one, and Longhorn builds the new copy on
+   a tagged node with room;
+2. once the volume is healthy at the higher count, with its other copies
+   complete and each on its own server that takes all tenants, the copy on
+   the pinned-only node is deleted by name, and the count goes back.
+
+The tenant keeps its full number of copies throughout. A move only starts on an
+attached, healthy volume whose tenant has no storage operation running, and
+when some tagged node has room for the volume
+(`scheduled + size ≤ (max − reserved) × over-provisioning`). It gives up after
+6 hours, or when the volume detaches, a storage operation starts, the node is
+set back to all tenants, or Longhorn builds the new copy beside another one;
+it tries again after 24 hours. Every write of the copy count is conditional on
+the volume being unchanged since it was read, so a tier change, restore or
+resize meanwhile wins and the move is dropped. The API log names every move
+and every skip (`[ha-copy-fence]`).
+
+The switch to pinned-only is refused while HA-tier tenants exist and fewer
+than two other nodes take all tenants and are ready in Longhorn: each copy
+needs its own node.
+
+Platform pods in an HA tenant's namespace (the private-worker server, the
+ingress auth proxy, the network-access agent) prefer the node the tenant's
+pods run on, so one node's outage does not split the tenant.
+
 ### Remove a node permanently
 
 1. `kubectl drain` as above (wait for tenants to reschedule).

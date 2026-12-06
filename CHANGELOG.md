@@ -14,6 +14,34 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Changed
 
+- **Upgrading moves HA-tier data copies off pinned-only servers.** "Pinned tenants only" kept
+  other tenants' pods off a server but told Longhorn nothing, so an HA-tier tenant's copy could be
+  built there and would never leave. On production one HA tenant kept a 200 GiB copy on a
+  pinned-only server, 80% of that server's committable disk.
+  - Nodes that take all tenants carry the Longhorn tag `tenant-ha`, and HA-tier volumes select
+    it. New copies are built only there. The tag follows the Tenant hosting setting, and the
+    copy-count change on a tier switch sets the selector in the same patch. While fewer than two
+    tagged nodes are ready in Longhorn for 5 minutes, the volumes do not select the tag, so a
+    degraded volume can still rebuild.
+  - The placement tick moves copies already on a pinned-only server, one volume at a time. It
+    builds a new copy elsewhere first, then deletes the old one by name, so the tenant keeps
+    its full copy count throughout. The old copy is deleted only once the others are complete
+    and each on its own server, checked again from a fresh read right before the delete. It skips a detached, degraded or busy volume, and a volume no
+    other server has room for. Every count write is conditional on the volume being unchanged,
+    so a tier change meanwhile wins. It gives up after 6 h and retries after 24 h. **On the first
+    tick after the upgrade the move starts by itself**: expect a copy-sized rebuild per affected
+    volume, one at a time.
+  - Making a server pinned-only is refused while HA-tier tenants exist and fewer than two other
+    servers take all tenants and are ready in Longhorn (live labels, not the node table).
+  - platform-api may now delete Longhorn replicas (`k8s/base/rbac.yaml`), for the move's last step.
+  - A copy Longhorn refuses because of the tag is explained in words on the Placement card.
+  - Runbook: `docs/operations/MULTI_NODE_RUNBOOK.md`, "Keep a node for pinned tenants".
+- **An HA-tier tenant's platform pods run with its pods.** The private-worker server, the ingress
+  auth proxy and the network-access agent now prefer the node the tenant's pods run on. On
+  production an Auto-placed HA tenant's private-worker server ran on a different server from
+  the rest of the tenant, so that server's outage would have cut its tunnel alone. The
+  preference is one-way: platform pods follow, never pull. These pods restart once on upgrade.
+
 - **The upgrade review says when a release restarts the ingress.** The review warned that a host
   change *might* restart a node's Traefik for every release with host changes, and promised that
   tenant sites "keep serving" for none. Each host-migration now declares `# interrupts: ingress`
@@ -35,6 +63,13 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **A node's disk reads one commit figure everywhere.** The dashboard and Cluster → Nodes told
+  committed against the whole disk, the storage warning against the disk less Longhorn's reserved
+  space, and the Longhorn disk row against neither (committed plus reserved, of the disk). One
+  production disk read 67%, 80% and 83%. All three now show the warning's figure, committed of
+  the disk less what is held back, and draw the held-back space as a grey band at the end of the
+  bar. Free is what can still be committed. The dashboard's disk figures carry a new optional
+  `reserved` field.
 - **A custom container's outage sends one notice, not two.** Its own reconciler sent "Custom
   deployment failed" and workload-health sent "workloads down", each to the operator and the
   tenant. On lab DEV a quota refusal sent both, five minutes apart. Now the first notice to
