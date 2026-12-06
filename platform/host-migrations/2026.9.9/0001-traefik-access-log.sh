@@ -9,6 +9,7 @@
 #                          # no access log to parse and reports healthy while
 #                          # detecting nothing. Degraded detection, not an
 #                          # outage; the migration re-runs on the next pass.
+# interrupts: ingress    # changes the Traefik DaemonSet's pod template, which rolls it node by node: while a node's Traefik restarts, sites are unreachable through that node for a few seconds.
 set -euo pipefail
 
 # 2026.9.9 — turn on Traefik's JSON access log on already-installed clusters.

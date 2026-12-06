@@ -38,8 +38,8 @@ import type { Database } from '../../db/index.js';
 import { loadTenantPodPlacementByNamespace, platformPodPlacement, type TenantPodPlacement } from '../tenant-placement/pod-placement.js';
 import { carryQuiesceHold } from '../../shared/scale-deployment.js';
 
-const ZITI_PROXY_NAME = 'ziti-tunneler';
-const ZROK_FRONTDOOR_NAME = 'zrok-frontdoor';
+export const ZITI_PROXY_NAME = 'ziti-tunneler';
+export const ZROK_FRONTDOOR_NAME = 'zrok-frontdoor';
 // Version-pinned, not `latest`. Both are third-party images we do not build, so
 // there is no CI of ours that could produce a digest — a version tag is the
 // reproducibility we can actually maintain (same trade-off as fatedier/frps).

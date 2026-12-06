@@ -104,6 +104,7 @@ cat > "$DEST" <<EOF
 # allow-paths: TODO — list the host path(s) this migration may touch (review allow-list)
 # blocks-on-failure: yes    # ADR-056: 'no' iff NOTHING later depends on this script
 # phase: before-services    # ADR-064: runs before the services roll — must work with the release still running. 'after-services' iff it needs the new release's containers/manifests.
+# interrupts: none    # 'ingress' iff it restarts the node's Traefik (a helm upgrade of the traefik release, or a change to its DaemonSet's pod template): the upgrade review then warns that sites go unreachable through each node for a few seconds.
 set -euo pipefail
 
 # TODO: implement the host change for "${NAME}".

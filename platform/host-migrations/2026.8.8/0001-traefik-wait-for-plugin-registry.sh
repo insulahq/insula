@@ -7,6 +7,7 @@
 # superseded-images: alpine/k8s:1.33.13 (2026.10.23/0004 moves these init containers to curlimages/curl; a node replaying this script runs that one after it)
 #                          # misses it keeps the old behaviour plus the
 #                          # traefik-plugin-guard CronJob backstop.
+# interrupts: ingress    # changes the Traefik DaemonSet's pod template, which rolls it node by node: while a node's Traefik restarts, sites are unreachable through that node for a few seconds.
 set -euo pipefail
 
 # 2026.8.8 — Traefik must not start before its plugin registry is reachable.

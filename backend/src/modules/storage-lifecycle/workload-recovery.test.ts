@@ -51,6 +51,20 @@ describe('recoveryNotice', () => {
     ]);
   });
 
+  it('★ a relapse within the hour reports the time down, not the time it ran in between', () => {
+    // Lab DEV: refused 2.5 min, ran 4 min, refused 9.5 min; "running again after 16 min".
+    const n = recoveryNotice('tenant:id-Kay', [{ ...row('Kay', 'e2e-quota', 16, 'tenant:id-Kay'), upSeconds: 240 }]);
+    expect(n.downMinutes).toBe(12);
+    expect(n.downSince).toBe(at(0));
+  });
+
+  it('a group counts only the time ALL of it ran: one relapse does not shorten an outage the rest sat through', () => {
+    const n = recoveryNotice('node:node-d', [
+      { ...row('Kay', 'website', 120), upSeconds: 30 * 60 }, row('Kay', 'moodle', 120),
+    ]);
+    expect(n.downMinutes).toBe(120);
+  });
+
   it('a tenant group lists workloads under the tenant name', () => {
     const n = recoveryNotice('tenant:id-Kay', [row('Kay', 'website', 30, 'tenant:id-Kay')]);
     expect(n.subject).toBe('Kay');

@@ -19,7 +19,9 @@
  * An HA-tier tenant cannot live on a pinned-only node. Its pin is a
  * preference, not a rule (it fails over to any node holding a replica), and
  * the taint outweighs that preference, so it would leave the node the next
- * time its pod is rescheduled. Refusing it says so up front instead.
+ * time its pod is rescheduled. Refusing it says so up front instead. Nor do
+ * its data copies stay there: the placement tick moves them to servers that
+ * take all tenants (tenant-placement/ha-copy-fence.ts).
  */
 import { eq, and } from 'drizzle-orm';
 import type { NodeTenantHosting } from '@insula/api-contracts';

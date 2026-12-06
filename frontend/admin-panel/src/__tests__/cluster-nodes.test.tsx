@@ -412,6 +412,17 @@ describe('ClusterNodes — in use, committed, free', () => {
     expect(screen.queryByTestId('node-usage-unavailable')).toBeNull();
   });
 
+  it('★ gives the disk one commit figure, header and bar alike: of the disk less what Longhorn holds back', () => {
+    // Lab DEV: 82 GB disk, 24.6 GB held back, 27.9 GB committed → 49%, not 34%.
+    withUsage({ data: [{
+      name: 'n1', pods: 73,
+      cpu: triad(0.3, 3.6, 5.5, 'cores'), memory: triad(4.7, 7.4, 10.4, 'GiB'),
+      disk: { ...triad(34.5, 27.9, 82.0, 'GB'), reserved: 24.6 },
+    }] });
+    expect(screen.getByTestId('node-summary-n1').textContent).toMatch(/Disk 49%/);
+    expect(screen.getByTestId('node-disk-n1').textContent).toMatch(/Held back 22\.9 GiB of 76\.4 GiB \(49% committed\)/);
+  });
+
   it('shows memory in use as process memory and the cache inside free, drawn as its own band', () => {
     withUsage({ data: [{
       name: 'n1', pods: 12,

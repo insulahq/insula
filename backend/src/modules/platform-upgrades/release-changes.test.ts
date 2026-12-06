@@ -42,6 +42,21 @@ describe('computeUpgradeChanges', () => {
     ]);
   });
 
+  it('carries what each host change interrupts, so the review can say whether sites go unreachable', () => {
+    const withTraefik: ReleaseContents = {
+      ...contents,
+      hostMigrations: [
+        { key: '2026.10.7/0001-a.sh', phase: 'before-services', description: 'Moves the firewall config.', interrupts: 'none' },
+        { key: '2026.10.7/0003-t.sh', phase: 'before-services', description: 'Rolls Traefik node by node.', interrupts: 'ingress' },
+      ],
+    };
+    const r = computeUpgradeChanges(input({ contents: withTraefik }));
+    expect(r.hostChanges.map((h) => [h.key, h.interrupts])).toEqual([
+      ['2026.10.7/0001-a.sh', 'none'],
+      ['2026.10.7/0003-t.sh', 'ingress'],
+    ]);
+  });
+
   it('a failed or deferred script is still to run; a skipped one is done', () => {
     const r = computeUpgradeChanges(input({ nodes: [node('sv1', [
       { key: '2026.10.6/0001-old.sh', state: 'skipped' },

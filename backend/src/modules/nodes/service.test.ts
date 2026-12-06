@@ -34,6 +34,13 @@ vi.mock('./tenant-hosting.js', async (importOriginal) => ({
   ...(await importOriginal<typeof import('./tenant-hosting.js')>()),
   haTenantsPinnedTo,
 }));
+// Likewise the servers left for HA-tier copies (null: no HA-tier tenant);
+// the tag sync stays real.
+const haCopyServersBesides = vi.hoisted(() => vi.fn(async (): Promise<string[] | null> => null));
+vi.mock('../tenant-placement/ha-copy-fence.js', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('../tenant-placement/ha-copy-fence.js')>()),
+  haCopyServersBesides,
+}));
 
 interface MockTenantRow {
   id: string;
@@ -1001,6 +1008,38 @@ describe('Postgres instances on a drained / deleted node', () => {
       await expect(updateNode(nodeDb({}), k8s, 'w1', { tenantHosting: 'pinned' }))
         .rejects.toMatchObject({ code: 'NODE_PINNED_TENANTS_ONLY', status: 409, details: { tenants: ['Acme'] } });
       expect(patchNode).not.toHaveBeenCalled();
+    });
+
+    it('refuses pinned-only when too few servers would be left for the HA-tier copies — nothing patched', async () => {
+      const { k8s, patchNode } = k8sFor();
+      haCopyServersBesides.mockResolvedValueOnce(['w2']);
+      await expect(updateNode(nodeDb({}), k8s, 'w1', { tenantHosting: 'pinned' }))
+        .rejects.toMatchObject({ code: 'NODE_PINNED_TENANTS_ONLY', status: 409, details: { servers_left: ['w2'] } });
+      expect(patchNode).not.toHaveBeenCalled();
+    });
+
+    it('★ takes the Longhorn HA copy tag off a node made pinned-only, and puts it back for all tenants', async () => {
+      const longhorn = (tags: string[]) => {
+        const patchLh = vi.fn(async () => ({}));
+        const { k8s, patchNode } = k8sFor();
+        (k8s as unknown as { custom: unknown }).custom = {
+          getNamespacedCustomObject: vi.fn(async () => ({ spec: { tags } })),
+          patchNamespacedCustomObject: patchLh,
+        };
+        return { k8s, patchNode, patchLh };
+      };
+      haCopyServersBesides.mockResolvedValueOnce(['w2', 'w3']);
+      const toPinned = longhorn(['node-w1', 'tenant-ha']);
+      await updateNode(nodeDb({}), toPinned.k8s, 'w1', { tenantHosting: 'pinned' });
+      expect(toPinned.patchLh).toHaveBeenCalledWith(
+        expect.objectContaining({ plural: 'nodes', name: 'w1', body: { spec: { tags: ['node-w1'] } } }), expect.anything(),
+      );
+
+      const toAll = longhorn(['node-w1']);
+      await updateNode(nodeDb({ pinned: true, taints: [PINNED_TAINT] }), toAll.k8s, 'w1', { tenantHosting: 'all' });
+      expect(toAll.patchLh).toHaveBeenCalledWith(
+        expect.objectContaining({ body: { spec: { tags: ['node-w1', 'tenant-ha'] } } }), expect.anything(),
+      );
     });
 
     it('re-saving a node that is already pinned-only does not look the HA tenants up again', async () => {

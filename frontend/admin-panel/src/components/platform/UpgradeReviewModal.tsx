@@ -91,7 +91,12 @@ export default function UpgradeReviewModal({ targetVersion, onApprove, onClose }
   // Host changes run on each node in turn, and one that restarts the node's ingress
   // (Traefik) makes sites unreachable through it for seconds — so "keep serving
   // throughout" is promised only for a release known to change no host. null = unknown.
-  const hostChangeCount = changes && changes.toVersion === resolvedTarget && changes.known ? changes.hostChanges.length : null;
+  const hostChanges = changes && changes.toVersion === resolvedTarget && changes.known ? changes.hostChanges : null;
+  const hostChangeCount = hostChanges ? hostChanges.length : null;
+  // Each host change says what it interrupts (its `# interrupts:` header, in the signed
+  // manifest); a manifest cut before that says nothing, and the warning stays general.
+  const ingressRestart = hostChanges?.some((h) => h.interrupts === 'ingress') ?? false;
+  const ingressUntouched = hostChanges !== null && hostChanges.every((h) => h.interrupts === 'none');
 
   const onApproveClick = async () => {
     setApplying(true);
@@ -190,8 +195,21 @@ export default function UpgradeReviewModal({ targetVersion, onApprove, onClose }
                       database may restart too. Read its release notes before approving.
                     </p>
                   )}
-                  {!preview.interruption.tenantWorkloadsAffected && (hostChangeCount === 0 ? (
-                    <div className="flex items-center gap-1.5 text-green-700 dark:text-green-400" data-testid="upgrade-tenants-keep-serving"><CheckCircle className="h-3.5 w-3.5" /> Tenant websites and databases keep serving throughout.</div>
+                  {!preview.interruption.tenantWorkloadsAffected && (hostChangeCount === 0 || ingressUntouched ? (
+                    <div className="flex items-center gap-1.5 text-green-700 dark:text-green-400" data-testid="upgrade-tenants-keep-serving">
+                      <CheckCircle className="h-3.5 w-3.5 flex-shrink-0" />
+                      <span>
+                        Tenant websites and databases keep serving throughout.
+                        {hostChangeCount ? ' The host changes run on each node in turn and do not restart its ingress.' : ''}
+                      </span>
+                    </div>
+                  ) : ingressRestart ? (
+                    <p className="text-amber-700 dark:text-amber-400" data-testid="upgrade-tenants-ingress-restart">
+                      Tenant websites and databases are not restarted, but this release restarts the ingress (Traefik) on
+                      each node in turn: while a node&apos;s ingress restarts, sites are unreachable through that node for a
+                      few seconds (3–7 s per node, measured on a three-node cluster), and it may answer 404 once before its
+                      routes are loaded.
+                    </p>
                   ) : hostChangeCount != null ? (
                     <p className="text-amber-700 dark:text-amber-400" data-testid="upgrade-tenants-host-caveat">
                       Tenant websites and databases are not restarted. The host changes run on each node in turn: one

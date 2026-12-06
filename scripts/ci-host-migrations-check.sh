@@ -16,6 +16,9 @@
 #      - carries `# idempotent:` and `# allow-paths:` header contracts
 #      - from release PHASE_REQUIRED_FROM on, declares `# phase: before-services`
 #        or `# phase: after-services` (ADR-064 §3); a present value must be valid
+#      - `# interrupts:` is `ingress` or `none`; a script whose code changes
+#        Traefik must declare it, and one that upgrades the traefik release
+#        must declare `ingress` (the upgrade review warns from it)
 #      - passes shellcheck (when shellcheck is available)
 #   A catalog with ZERO scripts is valid (the runner is dormant by default).
 
@@ -103,6 +106,34 @@ if [[ -d "$HM_ROOT" ]]; then
       fi
     elif [[ "$(printf '%s\n%s\n' "$DESCRIPTION_REQUIRED_FROM" "$version" | sort -V | head -n1)" == "$DESCRIPTION_REQUIRED_FROM" ]]; then
       fail "$rel: missing '# description: <one line for the upgrade review>' (required from ${DESCRIPTION_REQUIRED_FROM}, ADR-064)"
+    fi
+    # `# interrupts: ingress|none` (absent = none) — what the upgrade review
+    # tells the operator a visitor notices while it runs on a node. A script
+    # that upgrades the Traefik release rolls the ingress node by node: each
+    # node refuses connections for a few seconds (lab staging: 3–7 s), so it
+    # must say so, or the review promises that sites keep serving.
+    iv=""
+    if grep -q '^# interrupts:' "$f"; then
+      iv=$(grep -m1 '^# interrupts:' "$f" | sed -E 's/^# interrupts:[[:space:]]*([^[:space:]]+).*/\1/' | tr 'A-Z' 'a-z')
+      case "$iv" in
+        ingress|none) ;;
+        *) fail "$rel: '# interrupts: $iv' — must be exactly 'ingress' or 'none' (absent means none)" ;;
+      esac
+    fi
+    # A script whose code touches Traefik with a change verb (a helm upgrade,
+    # a kubectl patch / apply / rollout / set) must SAY what it interrupts —
+    # the author knows whether it rolls the DaemonSet, a regex over the many
+    # ways to call helm and kubectl does not (a variable release name, a
+    # helper function, a direct DaemonSet patch). A literal upgrade of the
+    # traefik release always rolls it, so that one must say `ingress`.
+    body=$(grep -v '^[[:space:]]*#' "$f" | sed -E 's/(^|[[:space:]])#.*$//' || true)
+    if grep -qi 'traefik' <<<"$body" \
+      && grep -qE '(upgrade|[[:space:]]patch[[:space:]]|rollout|[[:space:]]set[[:space:]]+(image|env|resources)|[[:space:]]apply[[:space:]])' <<<"$body" \
+      && [[ -z "$iv" ]]; then
+      fail "$rel: changes Traefik — declare '# interrupts: ingress' if it rolls the Traefik DaemonSet (sites blip per node), '# interrupts: none' if it does not"
+    fi
+    if grep -qE 'upgrade[[:space:]]+(-[a-zA-Z-]+([[:space:]]+[^-[:space:]][^[:space:]]*)?[[:space:]]+)*traefik([[:space:]]|\\|$)' <<<"$body" && [[ "$iv" != "ingress" ]]; then
+      fail "$rel: upgrades the Traefik release (rolls the ingress node by node) but does not declare '# interrupts: ingress'"
     fi
     # `# superseded-images: <image>… (<version>/<NNNN> …)` — a shipped script
     # whose image a LATER migration replaces (the body is frozen, so the old

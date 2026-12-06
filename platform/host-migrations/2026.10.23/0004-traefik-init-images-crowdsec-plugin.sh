@@ -4,6 +4,7 @@
 # allow-paths: none — operates solely on the cluster via helm + the node kubeconfig; helm's cache/config/data dirs are redirected to a private mktemp -d (PrivateTmp) and removed on EXIT, because ProtectHome=yes makes $HOME/.config unwritable.
 # blocks-on-failure: no    # ADR-056: a failed upgrade and a refused plugin are both rolled back to the working Traefik; the next converge retries, at most three attempts; no later migration depends on this one.
 # phase: before-services    # ADR-064: changes the release's own values at its deployed chart; needs nothing from the new release's manifests
+# interrupts: ingress    # rolls the Traefik DaemonSet node by node: while a node's Traefik restarts, sites are unreachable through that node for a few seconds.
 set -euo pipefail
 
 # Backfills two Traefik value changes onto EXISTING clusters, in ONE roll.

@@ -4,6 +4,7 @@
 # allow-paths: none — operates solely on the cluster via helm + the node kubeconfig; helm's cache/config/data dirs are redirected to a private mktemp -d (PrivateTmp) and removed on EXIT, because ProtectHome=yes makes $HOME/.config unwritable.
 # blocks-on-failure: no    # ADR-056: headroom and a per-connection cap. The change that removes the production trigger is the compress Middleware, which Flux applies with the release; nothing later depends on this script.
 # phase: before-services    # ADR-064: needs nothing from the new release
+# interrupts: ingress    # rolls the Traefik DaemonSet node by node: while a node's Traefik restarts, sites are unreachable through that node for a few seconds.
 set -euo pipefail
 
 # Bounds Traefik's memory on EXISTING clusters. scripts/bootstrap.sh installs

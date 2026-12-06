@@ -149,12 +149,22 @@ export const upgradePreflightQuerySchema = z.object({
  * version poller once verified. Bounded and charset-pinned on top of the
  * signature: it is rendered in the upgrade review.
  */
+/**
+ * What a host change interrupts while it runs on a node, from its `# interrupts:`
+ * header: `ingress` = it restarts the node's Traefik, so sites are unreachable
+ * through that node for a few seconds; `none` = nothing a visitor notices.
+ * Absent from manifests cut before the header existed: unknown.
+ */
+export const hostMigrationInterruptsSchema = z.enum(['ingress', 'none']);
+export type HostMigrationInterrupts = z.infer<typeof hostMigrationInterruptsSchema>;
+
 // The key follows the CLI's own naming rule (host-config/host-migrations.ts NAME_RE).
 export const releaseHostMigrationSchema = z.object({
   key: z.string().max(120).regex(/^\d+\.\d+\.\d+\/[0-9]{3,}-[a-z0-9][a-z0-9-]*\.sh$/),
   phase: z.enum(['before-services', 'after-services']),
   // Rendered as text today; no control characters for any future renderer.
   description: z.string().min(10).max(200).regex(/^[^\x00-\x1f\x7f]+$/),
+  interrupts: hostMigrationInterruptsSchema.optional(),
 });
 export const releaseSqlMigrationSchema = z.string().max(120).regex(/^\d{4}_[a-z0-9_]+\.sql$/);
 export const releasePlatformMigrationSchema = z.string().max(120).regex(/^\d{4}_[a-z0-9_]+$/);
@@ -210,6 +220,8 @@ export const upgradeChangesResponseSchema = z.object({
     key: z.string(),
     phase: z.enum(['before-services', 'after-services']),
     description: z.string(),
+    /** Absent when the release's manifest predates the `# interrupts:` header. */
+    interrupts: hostMigrationInterruptsSchema.optional(),
     /** The nodes this change still has to run on. */
     nodes: z.array(z.string()),
   })),

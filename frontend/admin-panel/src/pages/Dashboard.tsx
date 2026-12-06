@@ -31,7 +31,7 @@ import {
 } from '@/components/console/ConsoleTiles';
 import FailoverLine from '@/components/console/FailoverLine';
 import { useNodeLabel } from '@/hooks/use-node-labels';
-import { CACHE_BAND, triadFigures } from '@/lib/resource-triad';
+import { CACHE_BAND, RESERVED_BAND, RESERVED_TITLE, triadFigures } from '@/lib/resource-triad';
 import { subjectRows } from '@/lib/dashboard-subjects';
 import { formatBytes } from '@/lib/format-bytes';
 
@@ -218,19 +218,22 @@ export default function Dashboard() {
 
 /* ── node strip ──────────────────────────────────────────────────── */
 
-function MiniTriad({ label, inUse: measured, committed, total, unit, decimals = 2, cache = null }: {
+function MiniTriad({ label, inUse: measured, committed, total, unit, decimals = 2, cache = null, reserved = null }: {
   label: string; inUse: number | null; committed: number; total: number; unit: string; decimals?: number;
   /** Memory only: the cache kept out of in use, drawn inside free. */
   cache?: number | null;
+  /** Disk only: what Longhorn never commits, drawn at the end; committed % is of total less it. */
+  reserved?: number | null;
 }) {
-  const f = triadFigures(measured, committed, total, cache);
+  const f = triadFigures(measured, committed, total, cache, reserved);
   // null = the node had no sample. An em-dash says so; 0.00 would claim the
   // node is idle, which is the opposite of "we do not know".
   const inUse = measured ?? 0;
   return (
     <div className="min-w-0" title={`${label}: ${measured === null ? 'in use not reported' : `${inUse.toFixed(decimals)} ${unit} in use`}, `
       + `${committed.toFixed(decimals)} committed, ${f.free.toFixed(decimals)} free`
-      + `${f.cacheInFree === null ? '' : ` (${f.cacheInFree.toFixed(decimals)} cache)`} of ${total.toFixed(decimals)} ${unit}`}>
+      + `${f.cacheInFree === null ? '' : ` (${f.cacheInFree.toFixed(decimals)} cache)`}`
+      + `${f.reserved > 0 ? `, ${f.reserved.toFixed(decimals)} held back` : ''} of ${total.toFixed(decimals)} ${unit}`}>
       <div className="mb-1 flex flex-wrap items-baseline gap-x-2 font-mono text-[11px] tabular-nums text-gray-600 dark:text-gray-400">
         <span className="whitespace-nowrap">
           <span className="text-gray-900 dark:text-gray-100">{measured === null ? '—' : inUse.toFixed(decimals)}</span> / {committed.toFixed(decimals)}
@@ -240,18 +243,23 @@ function MiniTriad({ label, inUse: measured, committed, total, unit, decimals = 
             Unlabelled it reads as "the node is 96% busy", which is the single
             misreading this strip can produce: a node can sit at 96% committed
             and 12% in use, refuse new work, and look identical to one that is
-            genuinely saturated. The word is the whole fix. */}
-        <span className="ml-auto whitespace-nowrap">
-          {Math.round(f.committedPct)}%<span className="ml-1 opacity-60">committed</span>
+            genuinely saturated. The word is the whole fix. On a disk it is
+            of the disk less what Longhorn holds back — the storage warning's
+            figure, so the two never disagree. */}
+        <span className="ml-auto whitespace-nowrap" data-testid={`mini-${label.toLowerCase()}-committed`}>
+          {Math.round(f.committedShare)}%<span className="ml-1 opacity-60">committed</span>
         </span>
       </div>
       <div className="flex h-1.5 overflow-hidden rounded bg-gray-200 dark:bg-gray-700">
-        <div className={f.committedPct >= 90 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}
+        <div className={f.committedShare >= 90 ? 'bg-amber-500' : 'bg-teal-600 dark:bg-teal-400'}
              style={{ width: `${f.inUsePct.toFixed(1)}%` }} />
-        <div className={`opacity-60 ${f.committedPct >= 90 ? 'bg-amber-300' : 'bg-teal-300 dark:bg-teal-700'}`}
+        <div className={`opacity-60 ${f.committedShare >= 90 ? 'bg-amber-300 dark:bg-amber-700' : 'bg-teal-300 dark:bg-teal-700'}`}
              style={{ width: `${Math.max(0, f.committedPct - f.inUsePct).toFixed(1)}%` }} />
         {f.cache !== null && (
           <div data-band="cache" className={CACHE_BAND} style={{ width: `${f.cachePct.toFixed(1)}%` }} />
+        )}
+        {f.reservedPct > 0 && (
+          <div data-band="reserved" title={RESERVED_TITLE} className={`ml-auto ${RESERVED_BAND}`} style={{ width: `${f.reservedPct.toFixed(1)}%` }} />
         )}
       </div>
       <span className="sr-only">{label}</span>
@@ -265,7 +273,10 @@ function MiniTriad({ label, inUse: measured, committed, total, unit, decimals = 
  */
 function DiskCell({ node }: { node: AdminNode }) {
   if (node.disk) {
-    return <MiniTriad label="Disk" inUse={node.disk.inUse} committed={node.disk.committed} total={node.disk.total} unit={node.disk.unit} decimals={0} />;
+    return (
+      <MiniTriad label="Disk" inUse={node.disk.inUse} committed={node.disk.committed} total={node.disk.total}
+        unit={node.disk.unit} decimals={0} reserved={node.disk.reserved ?? null} />
+    );
   }
   return (
     <span className="font-mono text-xs tabular-nums text-gray-600 dark:text-gray-400"
@@ -346,7 +357,10 @@ function NodeStrip({ nodes, loading }: { nodes: readonly AdminNode[]; loading: b
                 ['Disk in use / committed', n.disk
                   ? `${n.disk.inUse === null ? 'not reported' : n.disk.inUse.toFixed(0)} / ${n.disk.committed.toFixed(0)} of ${n.disk.total.toFixed(0)} GB`
                   : 'not reported'],
-                ['Disk free', n.disk ? `${triadFigures(n.disk.inUse, n.disk.committed, n.disk.total).free.toFixed(0)} GB` : '—'],
+                ...(n.disk?.reserved ? [
+                  ['Disk held back', `${n.disk.reserved.toFixed(0)} GB, never committed to volumes`] as const,
+                ] : []),
+                ['Disk free', n.disk ? `${triadFigures(n.disk.inUse, n.disk.committed, n.disk.total, null, n.disk.reserved ?? null).free.toFixed(0)} GB` : '—'],
                 ['Root disk in use', n.diskUsedPct == null ? '—' : `${Math.round(n.diskUsedPct)}%`],
                 ['Pods', String(n.pods)],
                 ['Evictions, last hour', String(n.evictionsLastHour)],

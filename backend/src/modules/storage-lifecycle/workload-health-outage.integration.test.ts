@@ -94,6 +94,7 @@ describe.skipIf(!url)('workload-health — a tenant whose pinned node is powered
     await pool.query(migration('0186_tenant_placement_spare_copies.sql'));
     await pool.query(migration('0199_workload_recovery_notice.sql'));
     await pool.query(migration('0200_storage_failover_announced.sql'));
+    await pool.query(migration('0201_workload_health_up_between.sql'));
     db = drizzle(pool, { schema }) as unknown as Database;
   });
 

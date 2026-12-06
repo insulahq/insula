@@ -234,7 +234,16 @@ jobs:
               desc = header(lines, "description") or slug.capitalize()
               if len(desc) < 10:  # the manifest schema's floor — a short slug still reads
                   desc = f"Host change: {desc}"
-              host_migrations.append({"key": rel, "phase": phase, "description": desc[:200]})
+              # What it interrupts on a node (`# interrupts:`): the review says
+              # sites go unreachable through a node only for a release whose
+              # host changes restart its ingress. Absent = none; a value the
+              # schema refuses would void the whole manifest on every cluster,
+              # so it stops the release here instead (ci-host-migrations-check.sh
+              # refuses it first).
+              interrupts = (header(lines, "interrupts") or "none").split()[0].lower()
+              if interrupts not in ("ingress", "none"):
+                  raise SystemExit(f"{rel}: '# interrupts: {interrupts}' must be 'ingress' or 'none'")
+              host_migrations.append({"key": rel, "phase": phase, "description": desc[:200], "interrupts": interrupts})
           # ADR-064 §8: the k3s version this release's bootstrap pins — the
           # target of the review's opt-in Kubernetes step.
           k3s_pin = re.search(r'^K3S_VERSION="(v[0-9]+\.[0-9]+\.[0-9]+\+k3s[0-9]+)"', open("scripts/bootstrap.sh", encoding="utf-8").read(), re.M)

@@ -264,6 +264,31 @@ describe('Operator console — capacity', () => {
     expect(row?.textContent).toContain('Disk free380 GB');
   });
 
+  it('★ tells disk committed against the disk less what Longhorn holds back — the storage warning\'s 80%, not 67%', () => {
+    liveFn.mockReturnValue({
+      data: { data: live({
+        nodes: okSection([{
+          name: 'sv2', role: 'server', ready: true, pressures: [], evictionsLastHour: 0,
+          diskUsedPct: 21, pods: 12, kubeletVersion: 'v1.36.2+k3s1',
+          calico: 'ok' as const, csi: 'ok' as const, ingressMode: 'default', tenantWorkloads: true,
+          cpu: { inUse: 0.9, committed: 2, total: 7.5, unit: 'cores', kind: 'reserve' as const },
+          memory: { inUse: 4, committed: 5, total: 14.36, unit: 'GiB', kind: 'reserve' as const },
+          // Production sv2, in GB: 337 disk, 55 held back, 227 committed, 58 written.
+          disk: { inUse: 58, committed: 227, total: 337, reserved: 55, unit: 'GB', kind: 'reserve' as const },
+        }]) as AdminDashboardLive['nodes'],
+      }) }, isLoading: false,
+    });
+    const { container } = show();
+    expect(screen.getByTestId('mini-disk-committed').textContent).toBe('80%committed');
+    const band = container.querySelector('[data-band="reserved"]') as HTMLElement;
+    expect(band.style.width).toBe('16.3%');
+    expect(band.className).toMatch(/dark:/);
+    const row = container.querySelector('a[href="/cluster/nodes"][class*="grid-cols-"]');
+    // Free is what can still be committed: 337 less 55 held back less 227.
+    expect(row?.textContent).toContain('Disk free55 GB');
+    expect(row?.textContent).toContain('Disk held back55 GB, never committed to volumes');
+  });
+
   it('splits each node\'s memory into process memory and the cache inside free', () => {
     liveFn.mockReturnValue({
       data: { data: live({

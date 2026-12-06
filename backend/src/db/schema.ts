@@ -4857,6 +4857,13 @@ export const tenantWorkloadHealthEvents = pgTable('tenant_workload_health_events
   announcedSince: timestamp('announced_since', { withTimezone: true }),
   /** When its "running again" was announced; NULL on a cleared, announced episode = still due. */
   recoveryNotifiedAt: timestamp('recovery_notified_at', { withTimezone: true }),
+  /** Seconds it was available between the breaks of this episode; the grace window counts downtime only (0201). */
+  upBetweenSeconds: integer('up_between_seconds').notNull().default(0),
+  /** When the current break began (a relapse restarts it); NULL on older rows = first_seen_at (0201). */
+  downSince: timestamp('down_since', { withTimezone: true }),
+  /** When this episode's own "workloads down" last reached an operator / the tenant (0201). */
+  toldAdminAt: timestamp('told_admin_at', { withTimezone: true }),
+  toldTenantAt: timestamp('told_tenant_at', { withTimezone: true }),
 }, (table) => [
   primaryKey({ columns: [table.tenantId, table.workload] }),
   index('tenant_workload_health_open_idx').on(table.tenantId),

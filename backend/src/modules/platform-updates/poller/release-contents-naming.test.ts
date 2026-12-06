@@ -23,12 +23,24 @@ describe('release-manifest names', () => {
         const head = readFileSync(join(HM, rel, f), 'utf8').split('\n').slice(0, 40);
         const desc = head.find((l) => /^#\s*description:/.test(l))?.replace(/^#\s*description:\s*/, '').trim();
         const phase = head.find((l) => /^#\s*phase:/.test(l))?.replace(/^#\s*phase:\s*/, '').split(/\s/)[0] ?? 'before-services';
+        const interrupts = head.find((l) => /^#\s*interrupts:/.test(l))?.replace(/^#\s*interrupts:\s*/, '').split(/\s/)[0] ?? 'none';
         const needsDesc = compareVersions(rel, '2026.10.7') >= 0;
-        const r = releaseHostMigrationSchema.safeParse({ key: `${rel}/${f}`, phase, description: desc ?? 'Fallback description from the file name' });
+        const r = releaseHostMigrationSchema.safeParse({
+          key: `${rel}/${f}`, phase, description: desc ?? 'Fallback description from the file name', interrupts,
+        });
         if (!r.success || (needsDesc && !desc)) bad.push(`${rel}/${f}`);
       }
     }
     expect(bad).toEqual([]);
+  });
+
+  it('the review learns which releases restart the ingress: the Traefik upgrades say so', () => {
+    const ingress = readdirSync(HM).filter((d) => /^\d+\.\d+\.\d+$/.test(d)).flatMap((rel) =>
+      readdirSync(join(HM, rel)).filter((n) => n.endsWith('.sh'))
+        .filter((f) => readFileSync(join(HM, rel, f), 'utf8').split('\n').slice(0, 40).some((l) => /^# interrupts: ingress\b/.test(l)))
+        .map((f) => `${rel}/${f}`));
+    expect(ingress).toContain('2026.12.3/0002-traefik-router-metrics.sh');
+    expect(ingress.every((k) => /traefik/.test(k))).toBe(true);
   });
 
   it('every SQL migration and platform migration name passes', () => {
