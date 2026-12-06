@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.4] - 2026-12-06
+
 > **Measured on lab staging** (three servers, 2026.12.3 → 2026.12.4-rc.1, applied from the Upgrades
 > API). The upgrade took 4 minutes 5 seconds. Before it, one HA-tier tenant had its two copies on
 > s1 and s3 and s1 was set to pinned tenants only, as on the production server that prompted
