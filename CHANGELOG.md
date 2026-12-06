@@ -12,6 +12,103 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **Upgrading moves HA-tier data copies off pinned-only servers.** "Pinned tenants only" kept
+  other tenants' pods off a server but told Longhorn nothing, so an HA-tier tenant's copy could be
+  built there and would never leave. On production one HA tenant kept a 200 GiB copy on a
+  pinned-only server, 80% of that server's committable disk.
+  - Nodes that take all tenants carry the Longhorn tag `tenant-ha`, and HA-tier volumes select
+    it. New copies are built only there. The tag follows the Tenant hosting setting, and the
+    copy-count change on a tier switch sets the selector in the same patch. While fewer than two
+    tagged nodes are ready in Longhorn for 5 minutes, the volumes do not select the tag, so a
+    degraded volume can still rebuild.
+  - The placement tick moves copies already on a pinned-only server, one volume at a time. It
+    builds a new copy elsewhere first, then deletes the old one by name, so the tenant keeps
+    its full copy count throughout. The old copy is deleted only once the others are complete
+    and each on its own server, checked again from a fresh read right before the delete. It skips a detached, degraded or busy volume, and a volume no
+    other server has room for. Every count write is conditional on the volume being unchanged,
+    so a tier change meanwhile wins. It gives up after 6 h and retries after 24 h. **On the first
+    tick after the upgrade the move starts by itself**: expect a copy-sized rebuild per affected
+    volume, one at a time.
+  - Making a server pinned-only is refused while HA-tier tenants exist and fewer than two other
+    servers take all tenants and are ready in Longhorn (live labels, not the node table).
+  - platform-api may now delete Longhorn replicas (`k8s/base/rbac.yaml`), for the move's last step.
+  - A copy Longhorn refuses because of the tag is explained in words on the Placement card.
+  - Runbook: `docs/operations/MULTI_NODE_RUNBOOK.md`, "Keep a node for pinned tenants".
+- **An HA-tier tenant's platform pods run with its pods.** The private-worker server, the ingress
+  auth proxy and the network-access agent now prefer the node the tenant's pods run on. On
+  production an Auto-placed HA tenant's private-worker server ran on a different server from
+  the rest of the tenant, so that server's outage would have cut its tunnel alone. The
+  preference is one-way: platform pods follow, never pull. These pods restart once on upgrade.
+- **Platform pods follow a tenant's tier and pin changes within a minute.** The private-worker
+  server and the network-access proxies were placed only when they were rendered: at API
+  startup and when their own settings changed. A tier change or a re-pin (by an operator, a
+  drain or a failover) reached the tenant's pods at once and these pods at the next release.
+  The placement tick now compares their scheduling fields with the tenant's placement and
+  patches only those fields. The sign-in gate already followed within 10 minutes.
+
+- **The upgrade review says when a release restarts the ingress.** The review warned that a host
+  change *might* restart a node's Traefik for every release with host changes, and promised that
+  tenant sites "keep serving" for none. Each host-migration now declares `# interrupts: ingress`
+  when it restarts the node's Traefik, or `none`. The signed release manifest carries the value.
+  - A release with an ingress restart says so: sites are unreachable through each node for a few
+    seconds while its Traefik restarts. That was 3–7 s per node on lab staging for 2026.12.3, with
+    one 404 before the routes loaded.
+  - A release whose host changes all say `none` keeps the "keep serving" promise.
+  - A release cut before the header keeps the general warning.
+  - `ci-host-migrations-check.sh` makes a script whose code changes Traefik (a helm upgrade, a
+    kubectl patch, apply, rollout or set) declare `ingress` or `none`. It refuses `none` on a
+    literal upgrade of the traefik release, and any other value. The 18 shipped migrations that
+    roll Traefik now say `ingress`: 14 chart and values upgrades, and 4 direct DaemonSet patches.
+    `release.yml` stops instead of publishing a value the manifest schema would refuse.
+- **The CronJob kubectl image `alpine/k8s` 1.36.6 → 1.36.7** (kubectl 1.36.7, helm 4.3.2,
+  aws-cli 1.46.3). Packages: git 2.56.1, libexpat 2.11.0, libffi 3.8.2, libxml2 2.13.9-r5,
+  nghttp2 1.71.0, zstd 1.6.0, ncurses 6.6_p20261114. The job-gc, ingress-external-ips,
+  secrets-backup and cluster-state CronJobs and the Traefik plugin guard run it.
+
+### Fixed
+
+- **A node's disk reads one commit figure everywhere.** The dashboard and Cluster → Nodes told
+  committed against the whole disk, the storage warning against the disk less Longhorn's reserved
+  space, and the Longhorn disk row against neither (committed plus reserved, of the disk). One
+  production disk read 67%, 80% and 83%. All three now show the warning's figure, committed of
+  the disk less what is held back, and draw the held-back space as a grey band at the end of the
+  bar. Free is what can still be committed. The dashboard's disk figures carry a new optional
+  `reserved` field.
+- **A custom container's outage sends one notice, not two.** Its own reconciler sent "Custom
+  deployment failed" and workload-health sent "workloads down", each to the operator and the
+  tenant. On lab DEV a quota refusal sent both, five minutes apart. Now the first notice to
+  reach its readers during the current break is the notice for it.
+  - workload-health skips its first "workloads down" for a container whose failure notice reached
+    both the operator and the tenant since the break began. For an episode's first break, that
+    includes up to 5 minutes before it opened, since a crash is reported first.
+    The outage still counts as announced, so the reminders and one "running again" follow.
+  - A container entering `failed` does not send the copy that workload-health's "workloads down"
+    already delivered during the break. It is sent per reader: if only the operator was told,
+    the tenant still gets the container's notice. An unschedulable container is down at 8
+    minutes and failed at 60.
+  - "Reached" means a delivery sent, or queued within the last two minutes; one still queued after
+    that may bounce. A copy that was muted, rate-limited or failed, or held back by a dedupe key,
+    does not count, and nor does one about an earlier break of the same episode. A failure notice for the same reason is deduplicated for 30 days, so a relapse within
+    the hour would otherwise reach nobody. A read that fails sends the notice.
+  - Episodes record when the current break began and when their own notice reached each reader
+    (`down_since`, `told_admin_at`, `told_tenant_at`, migration 0201).
+  - A failure notice that could not be sent is now logged; it was dropped without a trace.
+- **A workload that breaks again no longer skips its 8-minute window.** A break within an hour of
+  recovering continues the episode, and its healthy time counted toward the window. On lab DEV a
+  2-minute quota refusal, 4.5 healthy minutes and a second refusal sent "workloads down" 18 s into
+  the second refusal. The window now counts only time down
+  (`tenant_workload_health_events.up_between_seconds`, migration 0201). The minutes the alerts, the
+  panel and the "running again" notice quote are time down too: a DEV relapse that was down about
+  12 minutes had been reported as "running again after 16 min". A fresh outage, a change of cause from a node outage, or a
+  new rollout starts at zero.
+- **Removing a server that was down no longer sets off "Scrape target down" for it.** Removing it
+  from Cluster → Nodes deletes the Node, which ended the outage hold, while its series stayed in
+  the monitoring store for a few minutes. A node removed while held now stays held for the rest of
+  its 10 minutes, logged as "… was removed from the cluster — alerts suppressed until …". The memory
+  is in the API process: after a restart such a node is alerted on as before.
+
 ## [2026.12.3] - 2026-12-06
 
 > **Measured on lab staging** (three servers, 2026.12.2 → 2026.12.3-rc.1, applied from the Upgrades

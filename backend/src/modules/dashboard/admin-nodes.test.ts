@@ -54,10 +54,23 @@ describe('readAdminNodes', () => {
       } },
     }] })));
     const n1 = nodes.find((n) => n.name === 'n1')!;
-    expect(n1.disk).toEqual({ inUse: 40, committed: 70, total: 150, unit: 'GB', kind: 'reserve' });
+    expect(n1.disk).toEqual({ inUse: 40, committed: 70, total: 150, reserved: 0, unit: 'GB', kind: 'reserve' });
     // CPU and memory keep their own figures beside it.
     expect(n1.cpu).toMatchObject({ inUse: 0.25, committed: 0.5, total: 4 });
     expect(n1.memory).toMatchObject({ inUse: 2, committed: 1, total: 8 });
+  });
+
+  it('★ carries what Longhorn holds back, summed over the disks, so committed reads as the storage warning reads it', async () => {
+    const nodes = await readAdminNodes(db, k8sWith(async () => ({ items: [{
+      metadata: { name: 'n1' },
+      spec: { disks: { a: { storageReserved: 30 * GB }, b: { storageReserved: '15000000000' }, gone: { storageReserved: 99 * GB } } },
+      status: { diskStatus: {
+        a: { storageMaximum: 100 * GB, storageAvailable: 60 * GB, storageScheduled: 70 * GB },
+        b: { storageMaximum: 50 * GB, storageAvailable: 50 * GB, storageScheduled: 0 },
+      } },
+    }] })));
+    // A disk in spec without a status (being added) adds no capacity, so none held back either.
+    expect(nodes.find((n) => n.name === 'n1')!.disk).toMatchObject({ total: 150, reserved: 45 });
   });
 
   it('keeps the disk to the megabyte, so its GiB figure matches the Longhorn row to the tenth', async () => {

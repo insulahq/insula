@@ -835,7 +835,7 @@ components:
     name: alpine/k8s (kubectl utility image for CronJobs)
     tier: "2"
     kind: image
-    pinned: "1.36.6"
+    pinned: "1.36.7"
     pin_source: k8s/base/job-gc-cronjob.yaml
     pin_check: true
     repos: [alpine/k8s]

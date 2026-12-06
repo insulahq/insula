@@ -692,6 +692,18 @@ export async function notifyAdminWalArchiveAutoDisabled(
  *
  * Still never throws — the caller decides what a failure means.
  */
+/**
+ * A dispatch that reports: `ok` = it ran (false = it threw, `error` says why);
+ * `told` = it reached someone (a copy sent or queued) — false when every
+ * recipient muted it, was rate-limited, had it already under the key, or
+ * nobody is subscribed.
+ */
+export interface ReportedDispatch {
+  readonly ok: boolean;
+  readonly told?: boolean;
+  readonly error?: string;
+}
+
 async function dispatchReporting(
   db: Database,
   categoryId: string,
@@ -703,9 +715,9 @@ async function dispatchReporting(
     /** The admin's "Notify tenant" unticked: the tenant is not told. */
     readonly suppressTenantNotification?: boolean;
   },
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<ReportedDispatch> {
   try {
-    await emitEvent(db, {
+    const result = await emitEvent(db, {
       categoryId,
       scope,
       variables: { ...variables } as Record<string, unknown>,
@@ -713,7 +725,7 @@ async function dispatchReporting(
       dedupeKey: extraOpts?.dedupeKey,
       suppressTenantNotification: extraOpts?.suppressTenantNotification === true,
     });
-    return { ok: true };
+    return { ok: true, told: toldSomeone(result) };
   } catch (err) {
     const error = err instanceof Error ? err.message : String(err);
     console.error(`[notifications] dispatch of '${categoryId}' FAILED: ${error}`);
@@ -775,7 +787,7 @@ export async function notifyTenantWorkloadsDown(
   tenantId: string,
   payload: TenantWorkloadsDownPayload,
   dedupeKey?: string,
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<ReportedDispatch> {
   return dispatchReporting(db, 'tenant.workloads_down', { kind: 'tenant', tenantId }, payload, tenantId, { dedupeKey });
 }
 
@@ -898,7 +910,7 @@ export async function notifyAdminTenantWorkloadsDown(
   db: Database,
   payload: AdminTenantWorkloadsDownPayload,
   dedupeKey?: string,
-): Promise<{ ok: boolean; error?: string }> {
+): Promise<ReportedDispatch> {
   return dispatchReporting(db, 'admin.tenant_workloads_down', { kind: 'admin' }, payload, undefined, { dedupeKey });
 }
 

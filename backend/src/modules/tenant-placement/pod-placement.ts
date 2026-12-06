@@ -117,11 +117,23 @@ export function tenantPodScheduling(p: TenantPodPlacement): TenantPodScheduling 
 
 /**
  * The pod-spec fields a PLATFORM component in a tenant namespace carries:
- * the tenant's node constraint, and the overhead priority class. Pure. No
- * pull toward the tenant's pods: a platform pod mounts no tenant volume.
+ * the tenant's node constraint, the overhead priority class and, on the HA
+ * tier, the preference for the node the tenant's pods run on. Pure.
+ *
+ * The preference keeps the tenant on one server, platform pods included. An
+ * Auto HA tenant has no node constraint at all, and without it a platform pod
+ * went wherever the scheduler liked. Production: an HA tenant running on one
+ * server had its private-worker server placed on another, so that server's
+ * outage would have cut the tenant's tunnel while its sites kept running.
+ * One-way: a platform pod carries neither label HA_SHARED_VOLUME_AFFINITY
+ * matches, so it follows the tenant's pods and never pulls them.
  */
 export function platformPodPlacement(p: TenantPodPlacement): TenantPodScheduling & { priorityClassName: string } {
-  return { ...hostScheduling(p), priorityClassName: TENANT_OVERHEAD_PRIORITY_CLASS };
+  if (p.storageTier !== 'ha') return { ...hostScheduling(p), priorityClassName: TENANT_OVERHEAD_PRIORITY_CLASS };
+  return {
+    affinity: { ...hostScheduling(p).affinity, podAffinity: HA_SHARED_VOLUME_AFFINITY },
+    priorityClassName: TENANT_OVERHEAD_PRIORITY_CLASS,
+  };
 }
 
 /**

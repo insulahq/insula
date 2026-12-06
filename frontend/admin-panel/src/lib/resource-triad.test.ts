@@ -31,3 +31,34 @@ describe('triadFigures — memory cache', () => {
     expect(triadFigures(6, 2, 8, null)).toMatchObject({ cache: null, cachePct: 0 });
   });
 });
+
+describe('triadFigures — disk held back', () => {
+  it('★ tells committed against the disk less what is held back, as the storage warning does (production: 67% vs 80%)', () => {
+    // 314 GiB disk, 51 GiB held back, 211 GiB committed, 54 GiB written.
+    const f = triadFigures(54, 211, 314, null, 51);
+    expect(Math.round(f.committedShare)).toBe(80);
+    expect(Math.round(f.committedPct)).toBe(67);
+    expect(f.free).toBe(314 - 51 - 211);
+    expect(f.reservedPct).toBeCloseTo((51 / 314) * 100, 5);
+  });
+
+  it('never draws the held-back band over committed: over-committed eats into it', () => {
+    const f = triadFigures(10, 290, 314, null, 51);
+    expect(f.committedShare).toBe(100);
+    expect(f.free).toBe(0);
+    expect(f.committedPct + f.reservedPct).toBeCloseTo(100, 5);
+  });
+
+  it('reads 100% committed when the whole disk is held back and anything is committed', () => {
+    expect(triadFigures(0, 5, 100, null, 100).committedShare).toBe(100);
+    expect(triadFigures(0, 0, 100, null, 100).committedShare).toBe(0);
+  });
+
+  it('is the old triad when nothing is held back, or the figure is missing', () => {
+    for (const r of [null, 0, undefined]) {
+      const f = triadFigures(6, 2, 8, null, r);
+      expect(f).toMatchObject({ free: 2, reserved: 0, reservedPct: 0 });
+      expect(f.committedShare).toBe(f.committedPct);
+    }
+  });
+});

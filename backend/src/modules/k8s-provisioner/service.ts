@@ -13,6 +13,9 @@ import { start as startTask, finishByRef } from '../tasks/service.js';
 import { tenantStoragePvcLabelsFromNamespace } from '../../lib/canonical-labels.js';
 import { isNotFound } from '../../shared/k8s-errors.js';
 import { applyTenantNetworkPolicies } from './tenant-network-policies.js';
+import { fencedSelector, HA_COPIES_TAG, HA_COPY_COUNT, haCopyNodes, unfencedSelector } from '../tenant-placement/ha-copy-fence.js';
+import { lhList } from '../tenant-placement/relocate.js';
+import type { LhNodeRaw } from '../tenant-placement/target-capacity.js';
 
 /**
  * Render a raw provisioning error into either a JSON-stringified
@@ -805,6 +808,15 @@ export async function applyPVC(
   }
 }
 
+/** Enough tagged Longhorn nodes ready for the HA rule; false when that cannot be read (the placement tick sets it later). */
+async function haCopyServersReady(k8s: K8sClients): Promise<boolean> {
+  try {
+    return haCopyNodes((await lhList<LhNodeRaw>(k8s, 'nodes')).items ?? []).length >= HA_COPY_COUNT;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Patch the tenant's Longhorn Volume CR to the desired replica count.
  *
@@ -812,6 +824,12 @@ export async function applyPVC(
  * PVC's `volumeName`. Idempotent: a no-op when the volume already has
  * the target replica count. Used at provision time (initial setup) and
  * by applyTenantTier (live tier flip).
+ *
+ * The node selector changes in the same patch: more than one copy keeps them
+ * on servers that take all tenants (tenant-placement/ha-copy-fence.ts) when
+ * enough of those are ready, and never on one host tag; one copy drops the
+ * rule. Set later, the copy Longhorn starts building at once could land on a
+ * pinned-only server and have to be moved again.
  *
  * Throws on transient errors (Longhorn CRD missing, API unreachable,
  * volume not bound yet) — caller decides whether to log + continue or
@@ -842,10 +860,20 @@ export async function patchTenantVolumeReplicas(
   }
   // Step 2: JSON-patch the Volume CR. Use replace; Longhorn rebuilds
   // replicas async after the spec changes.
+  const volume = await k8s.custom.getNamespacedCustomObject({
+    group: 'longhorn.io', version: 'v1beta2', namespace: 'longhorn-system', plural: 'volumes', name: pvName,
+  } as unknown as Parameters<typeof k8s.custom.getNamespacedCustomObject>[0]) as { spec?: { nodeSelector?: string[] | null } };
+  const selector = volume?.spec?.nodeSelector ?? [];
+  const nextSelector = targetReplicas > 1
+    ? (await haCopyServersReady(k8s) ? fencedSelector(selector) : unfencedSelector(selector))
+    : selector.filter((t) => t !== HA_COPIES_TAG);
+  const selectorOp = nextSelector.length === selector.length && nextSelector.every((t) => selector.includes(t))
+    ? []
+    : [{ op: 'add', path: '/spec/nodeSelector', value: nextSelector }];
   await k8s.custom.patchNamespacedCustomObject({
     group: 'longhorn.io', version: 'v1beta2',
     namespace: 'longhorn-system', plural: 'volumes', name: pvName,
-    body: [{ op: 'replace', path: '/spec/numberOfReplicas', value: targetReplicas }],
+    body: [...selectorOp, { op: 'replace', path: '/spec/numberOfReplicas', value: targetReplicas }],
   } as unknown as Parameters<typeof k8s.custom.patchNamespacedCustomObject>[0],
     JSON_PATCH);
 }

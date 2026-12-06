@@ -306,7 +306,7 @@ describe('UpgradesPage — whether tenant sites keep serving', () => {
     expect(screen.queryByTestId('upgrade-tenants-host-caveat')).toBeNull();
   });
 
-  it('with host changes, says a node\'s ingress restart makes sites briefly unreachable through it', async () => {
+  it('with host changes from a manifest that does not say what they interrupt, warns that one may restart the ingress', async () => {
     // Seen on a three-node staging upgrade: re-stamping the WAF plugin rolled Traefik node by
     // node, and each node refused connections for 3–7 s while the review said "keep serving".
     changes = { ...base, hostChanges: [{ key: '2026.7.0/0001-a.sh', phase: 'after-services', description: 'Rolls Traefik.', nodes: ['sv1', 'sv2'] }] };
@@ -315,6 +315,34 @@ describe('UpgradesPage — whether tenant sites keep serving', () => {
     expect(caveat).toHaveTextContent(/not restarted\. The host changes run on each node in turn: one that restarts a node's ingress \(Traefik\) makes sites unreachable through that node for a few seconds/);
     expect(within(screen.getByTestId('upgrade-interruption')).getByTestId('upgrade-tenants-host-caveat')).toBe(caveat);
     expect(screen.queryByTestId('upgrade-tenants-keep-serving')).toBeNull();
+  });
+
+  it('★ names the ingress restart, and how long it lasts, for a release whose host changes restart Traefik', async () => {
+    // Lab staging, 2026.12.3: the router-metrics change rolled Traefik node by node; each node refused
+    // connections for 3–7 s and answered one 404 before its routes loaded.
+    changes = { ...base, hostChanges: [
+      { key: '2026.7.0/0001-a.sh', phase: 'before-services', description: 'Moves the firewall config.', interrupts: 'none', nodes: ['sv1'] },
+      { key: '2026.7.0/0002-t.sh', phase: 'before-services', description: 'Rolls Traefik.', interrupts: 'ingress', nodes: ['sv1', 'sv2'] },
+    ] };
+    renderPage('/platform/updates?review=1');
+    const note = await screen.findByTestId('upgrade-tenants-ingress-restart');
+    expect(note).toHaveTextContent(/not restarted, but this release restarts the ingress \(Traefik\) on each node in turn/);
+    expect(note).toHaveTextContent(/unreachable through that node for a few seconds \(3–7 s per node, measured on a three-node cluster\)/);
+    expect(note).toHaveTextContent(/404/);
+    expect(within(screen.getByTestId('upgrade-interruption')).getByTestId('upgrade-tenants-ingress-restart')).toBe(note);
+    expect(screen.queryByTestId('upgrade-tenants-host-caveat')).toBeNull();
+    expect(screen.queryByTestId('upgrade-tenants-keep-serving')).toBeNull();
+  });
+
+  it('promises "keep serving" when every host change says it leaves the ingress alone', async () => {
+    changes = { ...base, hostChanges: [
+      { key: '2026.7.0/0001-a.sh', phase: 'before-services', description: 'Moves the firewall config.', interrupts: 'none', nodes: ['sv1'] },
+    ] };
+    renderPage('/platform/updates?review=1');
+    expect(await screen.findByTestId('upgrade-tenants-keep-serving'))
+      .toHaveTextContent('Tenant websites and databases keep serving throughout. The host changes run on each node in turn and do not restart its ingress.');
+    expect(screen.queryByTestId('upgrade-tenants-host-caveat')).toBeNull();
+    expect(screen.queryByTestId('upgrade-tenants-ingress-restart')).toBeNull();
   });
 
   it('when the host changes are not known, promises nothing beyond "not restarted"', async () => {

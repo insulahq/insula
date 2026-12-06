@@ -36,7 +36,8 @@ const TENANT_HOSTING_OPTIONS: ReadonlyArray<{ readonly value: NodeTenantHosting;
     label: 'PINNED TENANTS ONLY',
     hint: 'Only tenants you place here yourself: on create, with Placement → Move, or as a drain target. '
       + 'Auto never picks this node, and Kubernetes runs other tenants\' pods elsewhere whenever another node fits. '
-      + 'Local storage tier only — an HA-tier tenant is not held to one node. For a remote server, or one kept for particular customers.',
+      + 'Local storage tier only — an HA-tier tenant is not held to one node, and its data copies are moved off this node '
+      + '(one at a time, a new copy built elsewhere before the old one goes). For a remote server, or one kept for particular customers.',
   },
   {
     value: 'none',

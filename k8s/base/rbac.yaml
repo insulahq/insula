@@ -318,6 +318,13 @@ rules:
   - apiGroups: ["longhorn.io"]
     resources: ["nodes/status"]
     verbs: ["patch"]
+  # An HA-tier volume's copy on a server set to pinned tenants only is moved
+  # off it (tenant-placement/ha-copy-fence.ts): once a new copy elsewhere is
+  # healthy, the old one is deleted BY NAME. Lowering the count instead lets
+  # Longhorn delete a copy of its own choosing, perhaps the new one.
+  - apiGroups: ["longhorn.io"]
+    resources: ["replicas"]
+    verbs: ["delete"]
   # M13: platform-storage-policy patches volume.spec.numberOfReplicas
   # live on Longhorn Volume CRs to switch the platform's StatefulSets
   # (postgres, stalwart) between local (1×) and HA (3×) replication.

@@ -4,7 +4,7 @@ import { ALL_CATEGORIES } from '../notifications/categories/seed.js';
 // The grace window and the heal gate are OWNED by the reconciler. Importing them
 // keeps the two consoles from drifting away from the state machine that writes
 // the rows they render — the whole point of both panels reading one table.
-import { episodePastGraceSql, isHealable, type HealReason } from '../storage-lifecycle/workload-health.js';
+import { episodeDownMinutesSql, episodePastGraceSql, isHealable, type HealReason } from '../storage-lifecycle/workload-health.js';
 import type { Database } from '../../db/index.js';
 import { aliasNodeNames, type NodeLabels } from '../nodes/labels.js';
 import type { Section } from './section.js';
@@ -155,7 +155,7 @@ export async function buildAdminAlerts(db: Database): Promise<DashboardAlert[]> 
   }>(sql`
     SELECT COUNT(*) OVER ()::int AS total,
            e.tenant_id, t.name AS tenant_name, e.workload, e.reason,
-           FLOOR(EXTRACT(EPOCH FROM (now() - e.first_seen_at)) / 60)::int AS down_minutes,
+           ${episodeDownMinutesSql()} AS down_minutes,
            e.heal_attempts,
            (e.healed_at IS NOT NULL)::int AS healed,
            -- heal_attempts is incremented when an attempt is CLAIMED, so it
@@ -472,7 +472,7 @@ export async function buildTenantAlerts(
            -- page size.
            COUNT(*) OVER ()::int AS total,
            e.workload,
-           FLOOR(EXTRACT(EPOCH FROM (now() - e.first_seen_at)) / 60)::int AS down_minutes,
+           ${episodeDownMinutesSql()} AS down_minutes,
            e.reason, e.heal_attempts,
            -- See the admin card: heal_attempts counts CLAIMED attempts, so only
            -- last_heal_error can say an attempt actually failed.

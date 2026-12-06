@@ -4,6 +4,7 @@
 # allow-paths: none — operates solely on the cluster via helm + the node kubeconfig; helm's cache/config/data dirs are redirected to a private mktemp -d (PrivateTmp) and removed on EXIT, because ProtectHome=yes makes $HOME/.config unwritable.
 # blocks-on-failure: no    # ADR-056: on failure the cluster keeps the previous, working Traefik (catalog plugin) and the next converge retries; no later migration depends on this one.
 # phase: after-services    # ADR-064: needs the traefik-plugin-modsecurity ConfigMap, which Flux applies with this release's services
+# interrupts: ingress    # rolls the Traefik DaemonSet node by node: while a node's Traefik restarts, sites are unreachable through that node for a few seconds.
 set -euo pipefail
 
 # A copy of 2026.10.11/0002-traefik-modsecurity-plugin-local.sh, re-run because

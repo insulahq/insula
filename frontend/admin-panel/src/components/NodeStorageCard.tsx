@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { HardDrive, AlertTriangle, Loader2, Check, X } from 'lucide-react';
 import clsx from 'clsx';
 import { useNodeStorage, usePatchNodeDisk, type NodeDiskInfo } from '@/hooks/use-node-storage';
-import { triadFigures } from '@/lib/resource-triad';
+import { RESERVED_BAND, RESERVED_TITLE, triadFigures } from '@/lib/resource-triad';
 
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 ** 4) return `${(bytes / 1024 ** 4).toFixed(1)} TiB`;
@@ -67,9 +67,10 @@ function DiskRow({ nodeName, disk }: { readonly nodeName: string; readonly disk:
   const reserved = disk.storageReserved;
   // In use / committed / free, as every capacity figure in the panel reads
   // (lib/resource-triad.ts). Committed is Longhorn's "scheduled": the size of
-  // every volume replica placed on this disk.
-  const figures = triadFigures(Math.max(0, max - disk.storageAvailable), sched, max);
-  const usedPct = max > 0 ? Math.round(((sched + reserved) / max) * 100) : 0;
+  // every volume replica placed on this disk, told as a share of the disk
+  // less what is held back — the storage warning's figure.
+  const figures = triadFigures(Math.max(0, max - disk.storageAvailable), sched, max, null, reserved);
+  const usedPct = Math.round(figures.committedShare);
 
   // Over-provisioning: scheduled exceeds physical maximum minus reserved.
   // Longhorn allows over-provisioning by default (sum of replica sizes
@@ -123,10 +124,11 @@ function DiskRow({ nodeName, disk }: { readonly nodeName: string; readonly disk:
             )}
           </div>
           <div className="mt-0.5 text-xs tabular-nums text-gray-500 dark:text-gray-400" data-testid={`disk-${disk.diskKey}-figures`}>
-            In use {formatBytes(figures.inUse ?? 0)} · Committed {formatBytes(sched)} · Free {formatBytes(figures.free)} of {formatBytes(max)}
+            In use {formatBytes(figures.inUse ?? 0)} · Committed {formatBytes(sched)} ({usedPct}%) · Free {formatBytes(figures.free)}
             {reserved > 0 && (
-              <span title="Space Longhorn never commits to volumes (its storageReserved setting)"> · {formatBytes(reserved)} held back</span>
+              <span title={RESERVED_TITLE}> · {formatBytes(reserved)} held back</span>
             )}
+            {' '}of {formatBytes(max)}
           </div>
         </div>
         {!editing ? (
@@ -166,6 +168,10 @@ function DiskRow({ nodeName, disk }: { readonly nodeName: string; readonly disk:
       <div className="mt-2 flex h-1.5 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
         <div className={clsx('h-full transition-all', tone.used)} style={{ width: `${figures.inUsePct.toFixed(1)}%` }} />
         <div className={clsx('h-full transition-all', tone.committed)} style={{ width: `${Math.max(0, figures.committedPct - figures.inUsePct).toFixed(1)}%` }} />
+        {figures.reservedPct > 0 && (
+          <div data-band="reserved" title={RESERVED_TITLE} className={clsx('ml-auto h-full', RESERVED_BAND)}
+            style={{ width: `${figures.reservedPct.toFixed(1)}%` }} />
+        )}
       </div>
 
       {(overProvisioned || usedPct >= 90) && (
@@ -179,7 +185,7 @@ function DiskRow({ nodeName, disk }: { readonly nodeName: string; readonly disk:
             )}
             {usedPct >= 90 && !overProvisioned && (
               <div>
-                <span className="font-semibold">Capacity pressure:</span> {usedPct}% of the disk is committed or held back. Consider adding storage before the next provision.
+                <span className="font-semibold">Capacity pressure:</span> {usedPct}% of what can be committed on this disk is. Consider adding storage before the next provision.
               </div>
             )}
           </div>

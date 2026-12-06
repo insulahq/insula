@@ -125,6 +125,8 @@ describe.skipIf(!url)('placement reconciler tick (real Postgres)', () => {
     runPlacementTick({
       db, k8s, collect: async () => facts, now: () => new Date(iso), awaitRepair,
       logger: { info: () => undefined, warn: () => undefined },
+      // Its own reads and writes; covered by ha-copy-fence.test.ts.
+      fence: async () => ({ nodesTagged: 0, selectorsSet: 0, moves: [] }), follow: async () => ({ checked: 0, patched: [] }),
     });
 
   it('announces the salvage once, as one notification naming both tenants and the move', async () => {

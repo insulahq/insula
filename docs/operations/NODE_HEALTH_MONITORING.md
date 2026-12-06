@@ -158,6 +158,16 @@ shown, and nothing is lost:
 * **A flapping node stays held** while it keeps going NotReady and coming back
   within 10 minutes. Its signal is the going-down notice (once per node, boot
   and day) and the panel, which shows every held alert as firing.
+* **A node removed while it is held stays held for its 10 minutes.** Removing
+  a dead server from **Cluster → Nodes** deletes the Node and its inventory
+  row, and its series (node-exporter, kubelet) take a few minutes to leave the
+  monitoring store: without this, the next tick found no node to hold for and
+  "Scrape target down" fired for a server that no longer exists. The API
+  remembers each node it held, in memory: after a platform-api restart a
+  removed node's series are alerted as before. The same goes for a node removed
+  inside its join window (a failed join cleaned up). A node removed while
+  nothing about it was held is not held. Logged as `sv9 was removed from the cluster —
+  alerts suppressed until 12:10 UTC`.
 * `NODE_JOIN_ALERT_GRACE_MINUTES=0` turns off the join window only; the outage
   hold is a separate rule.
 
@@ -178,11 +188,53 @@ once, in the shape the outage was reported:
 | *Tenant moved off `<node>`* | the auto-repin, when the tenant has a spare copy |
 | *Workloads running again* | **one** notice for the group the down notice went out under, once none of it is still down — or once its first workload has been back 10 minutes, for those back by then. The downtime runs from the start the down notice reported: the node's return re-opens the episodes (volume re-attach), which no longer restarts that clock. Tenants get one copy each. |
 | *Storage failover* | **not announced** while a server the salvage involves (before, after, or the tenant's primary) is down or settling: moving a volume off a dead server, and re-attaching single-copy volumes on its return, are the outage itself. A volume salvaged again within an hour of an **announced** salvage is not announced again (a held one never counts as the first, so a flapping volume is still announced each hour). Every salvage is still recorded on the tenant's Placement card; `announced_at` marks the announced ones. |
-| *Custom deployment failed* | only when the namespace quota or admission refuses its pods for **3 minutes**, timed from the ReplicaSet's `ReplicaFailure` condition: while a dead server's pods still hold the quota, the refusal clears on its own once they are removed. Until then the deployment shows as pending, with the refusal as its message. (The `FailedCreate` event is only a fallback, logged when used: Kubernetes merges a repeated refusal into the earlier event for an hour, so its start time can be an earlier refusal's.) |
+| *Custom deployment failed* | **one notice per outage** with *workloads down*: whichever goes first speaks, the other stays quiet (see *A custom container's outage* below). Sent only when the namespace quota or admission refuses its pods for **3 minutes**, timed from the ReplicaSet's `ReplicaFailure` condition: while a dead server's pods still hold the quota, the refusal clears on its own once they are removed. Until then the deployment shows as pending, with the refusal as its message. (The `FailedCreate` event is only a fallback, logged when used: Kubernetes merges a repeated refusal into the earlier event for an hour, so its start time can be an earlier refusal's.) |
 | *API availability — high error rate* | judges the traffic **less** the 5xx of tenants already reported down (see MONITORING_OBSERVABILITY.md, *Availability rules*): their errors are theirs, and a fault elsewhere during the outage still pages |
 
 A production outage of one server for two hours sent 20 emails and 9 pushes
 before these rules; the same outage now sends five notices.
+
+### A workload that breaks again
+
+A workload that breaks again within an hour of recovering continues its
+episode: the restart budget and the reminder ladder (1 h → 6 h → daily) carry
+on, and the *running again* notice reports the downtime from the first break.
+The time it was **up** in between does not count toward the 8-minute window:
+before, a quota refusal of two minutes, four and a half healthy minutes and a
+second refusal sent *workloads down* 18 seconds into the second refusal (lab
+DEV), because the window counted from the first. It now waits for 8 minutes of
+time down. The minutes the notices quote (*down for N minutes*, *running again
+after N min*) are time down too; for a group, less only the time all of it was
+running. Recorded per episode in `tenant_workload_health_events.up_between_seconds`;
+a fresh outage (more than an hour after the last), a change of cause from a
+node outage, or a new rollout starts it at zero.
+
+### A custom container's outage
+
+A custom container is watched twice: by its own reconciler (*Custom deployment
+failed*: at once for a crash loop or a bad image, after 3 minutes for a quota
+refusal, after 60 for one that never starts) and by workload-health (*workloads
+down*, after 8 minutes). Both reached the operator and the tenant for the same
+outage (lab DEV: a quota refusal sent both, five minutes apart). Now:
+
+* workload-health does not send its first *workloads down* for a container
+  whose failure notice reached **both** the operator and the tenant during the
+  current break (or, for an episode's first break, in the 5 minutes before it
+  opened: a crash is reported before workload-health's minute tick). The outage still counts as announced:
+  the reminders and **one** *running again* follow as for any other;
+* a container entering *failed* does not send the copy — operator's, tenant's —
+  that workload-health's own *workloads down* already delivered during the break
+  (an unschedulable container: *down* at 8 minutes, *failed* at 60). The other
+  copy is still sent;
+* *reached* is a delivery sent (`notification_deliveries`), or queued in the
+  last two minutes — one still queued after that may bounce. A copy muted,
+  rate-limited, failed or held back by a dedupe key reached nobody, and
+  the other notice goes out as before. So does one about an **earlier** break of
+  the episode: a relapse within the hour continues the episode, while the
+  container's notice for the same reason is deduplicated for 30 days. A read
+  that fails sends the notice — a second notice beats none.
+* Recorded per episode: `down_since` (when the current break began),
+  `told_admin_at` / `told_tenant_at` (when its own notice last reached each).
 
 ## Node membership notifications
 

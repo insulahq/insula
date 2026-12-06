@@ -4,6 +4,7 @@
 # allow-paths: none — operates solely on the cluster via helm + the node kubeconfig; helm's cache/config/data dirs are redirected to a private mktemp -d (PrivateTmp) and removed on EXIT, because ProtectHome=yes makes $HOME/.config unwritable.
 # blocks-on-failure: no    # ADR-056: --atomic and the plugin check roll a failed upgrade back to the working Traefik; the next converge retries, at most three upgrade attempts per chart; no later migration depends on this one.
 # phase: before-services    # ADR-064: swaps the chart version under the release's own values; needs nothing from the new release's manifests
+# interrupts: ingress    # rolls the Traefik DaemonSet node by node: while a node's Traefik restarts, sites are unreachable through that node for a few seconds.
 set -euo pipefail
 
 # Backfills the Traefik chart bump onto EXISTING clusters. scripts/bootstrap.sh

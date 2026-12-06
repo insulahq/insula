@@ -12,9 +12,16 @@
  *   4. start the one-shot pin repair, if it has not run on this cluster;
  *   5. release data relocations whose copy is done;
  *   6. keep Longhorn's replica auto-balance off on volumes with one copy
- *      (auto-balance.ts) — every volume, the platform's own too.
+ *      (auto-balance.ts) — every volume, the platform's own too;
+ *   7. keep HA-tier copies off servers that take pinned tenants only, moving
+ *      one copy at a time (ha-copy-fence.ts);
+ *   8. keep the platform's own pods in a tenant namespace (tunnel server,
+ *      network-access proxies) placed as the tenant is now
+ *      (platform-pods-follow.ts).
  *
- * Read-only towards the cluster except for steps 4 to 6. Never moves a tenant.
+ * Read-only towards the cluster except for steps 4 to 8. Never moves a
+ * tenant's own pods; step 7 moves a data copy, never the last one; step 8
+ * restarts a platform pod whose placement no longer matches its tenant's.
  */
 import type { Database } from '../../db/index.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
@@ -27,6 +34,8 @@ import { notifyAdminTenantMisplaced, notifyAdminTenantStorageFailover } from '..
 import { computePlacements, observeStorageFailovers, type TenantPlacementObservation } from './compute.js';
 import { readCopyRefusalContext, type CopyRefusalContext } from './copy-refusal.js';
 import { applyAutoBalanceChanges, autoBalanceChanges } from './auto-balance.js';
+import { runHaCopyFence, type FenceResult } from './ha-copy-fence.js';
+import { runPlatformPodsFollow, type FollowResult } from './platform-pods-follow.js';
 import { failoverMessage, misplacedMessage, type NamedFailover, type NamedPlacement } from './messages.js';
 import { FAILOVER_REPEAT_QUIET_MS, nodesInOutage, selectFailoversToAnnounce } from './failover-notice.js';
 import {
@@ -63,6 +72,10 @@ export interface PlacementDeps {
   readonly readRefusals?: (k8s: K8sClients) => Promise<CopyRefusalContext | null>;
   /** Test seam: await the pin repair instead of letting it run in the background. */
   readonly awaitRepair?: boolean;
+  /** Test seam; defaults to the HA copy fence's own cluster pass. */
+  readonly fence?: typeof runHaCopyFence;
+  /** Test seam; defaults to the platform pods' placement pass. */
+  readonly follow?: typeof runPlatformPodsFollow;
 }
 
 export interface PlacementTickResult {
@@ -73,6 +86,10 @@ export interface PlacementTickResult {
   readonly repairStarted: boolean;
   readonly relocationsReleased: number;
   readonly autoBalanceChanged: number;
+  /** Null when the pass could not run (a failed read). */
+  readonly haCopyFence?: FenceResult | null;
+  /** Null when the pass could not run (a failed read). */
+  readonly platformPods?: FollowResult | null;
 }
 
 let repairRunning = false;
@@ -189,6 +206,26 @@ export async function runPlacementTick(deps: PlacementDeps): Promise<PlacementTi
       })
     : 0;
 
+  // 7. HA-tier copies off pinned-only servers. Its own reads: it needs the
+  //    nodes' labels, the volumes' selectors and the replicas' names, which the
+  //    fleet read does not carry.
+  //    Not on a tick whose Longhorn read failed (or a cluster without it).
+  const haCopyFence = facts.readError?.includes('longhorn')
+    ? null
+    : await (deps.fence ?? runHaCopyFence)({ db: deps.db, k8s: deps.k8s, now, log })
+      .catch((err: unknown) => {
+        log.warn('[ha-copy-fence] pass skipped, tried again next tick:', err);
+        return null;
+      });
+
+  // 8. The platform's pods in tenant namespaces, placed as their tenant is.
+  //    Database and Deployment reads only, so it runs whatever failed above.
+  const platformPods = await (deps.follow ?? runPlatformPodsFollow)({ db: deps.db, k8s: deps.k8s, log })
+    .catch((err: unknown) => {
+      log.warn('[platform-pods-follow] pass skipped, tried again next tick:', err);
+      return null;
+    });
+
   return {
     placements,
     newFailovers: inserted.length,
@@ -197,6 +234,8 @@ export async function runPlacementTick(deps: PlacementDeps): Promise<PlacementTi
     repairStarted,
     relocationsReleased,
     autoBalanceChanged,
+    haCopyFence,
+    platformPods,
   };
 }
 
