@@ -77,7 +77,13 @@ On **Platform Settings → Upgrades** (`super_admin`):
    left out). A node that has not reported its host state is named, never counted
    as done. Releases cut before 2026.10.7 do not list their changes, and the
    dialog says so. The upgrade applies the host changes on every node as part of
-   the run (see [The upgrade run](#the-upgrade-run)).
+   the run (see [The upgrade run](#the-upgrade-run)). Each host change states
+   whether it restarts the node's ingress (Traefik). When one does, the dialog
+   says so: tenant sites are unreachable through each node for a few seconds
+   while its Traefik restarts (3–7 s per node on a three-node test cluster), and
+   a node may answer 404 once before its routes are loaded. When none does, the
+   dialog says tenant sites keep serving throughout. This shows from 2026.12.4
+   on; for a release cut before it, the dialog gives the general warning.
    The dialog also names the services that run a **single replica**. Those see a
    short gap while they restart, even on a multi-node cluster. Services with more
    than one replica roll over without one.

@@ -48,13 +48,17 @@ tile and in its capacity tiles — reads the same three ways, with a two-band ba
 |---|---|---|
 | **In use** | what the node's pods use right now | everything on the disk |
 | **Committed** | what the node's pods have asked Kubernetes for | the size of every Longhorn volume placed on it |
-| **Free** | the total less whichever of the two is larger | the same |
+| **Free** | the total less whichever of the two is larger | the disk less what is held back and whichever of the two is larger: what can still be committed |
 
 A node's disk comes from Longhorn, the same source as the cluster Storage tile,
-and reads in GiB, like the Longhorn disk rows under it. Those rows say **held
-back** for the space Longhorn never commits to volumes (its `storageReserved`
-setting); **Over-committed** means the volumes placed on a disk add up to more
-than its size less what is held back.
+and reads in GiB, like the Longhorn disk rows under it. Longhorn **holds back**
+part of every disk and never commits it to volumes (its `storageReserved`
+setting). The disk's committed percentage, on the card's dot, in its bar and
+on the dashboard, is therefore taken of the disk less what is held back: the
+same figure the storage warning fires on. A disk whose volumes fill two thirds
+of it can read 80 % committed. The held-back space is drawn as a grey band at
+the end of the bar. **Over-committed** means the volumes placed on a disk add up
+to more than its size less what is held back.
 
 If the live figures cannot be read, the card says so and falls back to the
 node inventory: committed and total stay right, in use and disk do not.
@@ -189,9 +193,23 @@ start there, and prefer another server only when they have a choice.
 It takes **Local-tier** tenants only. An HA-tier tenant is not held to one node
 — it fails over to any node holding a copy of its data — so placing one there,
 switching one there to HA, and switching a node to pinned-only while HA-tier
-tenants are pinned to it are all refused (`NODE_PINNED_TENANTS_ONLY`). The
-setting does not decide where Longhorn keeps the second copy of an HA-tier
-tenant's volume: that copy can still land on a pinned-only node.
+tenants are pinned to it are all refused (`NODE_PINNED_TENANTS_ONLY`).
+
+HA-tier tenants' data copies stay off a pinned-only node too. Nodes that take
+all tenants carry the Longhorn node tag `tenant-ha`, and HA-tier volumes build
+new copies only on tagged nodes. A copy already on a node when it becomes
+pinned-only is moved by the placement tick, one volume at a time: a new copy is
+built on another node first, and the old one is deleted only once the others
+are complete, so the tenant never has fewer copies than it should. A detached,
+degraded or busy volume waits, and so does one that no other node has room for.
+Switching a node to pinned-only is refused while HA-tier tenants exist and
+fewer than two other nodes take all tenants and are ready in Longhorn. If fewer
+than two tagged nodes stay ready for 5 minutes, HA-tier volumes stop requiring
+the tag, so a degraded volume can still rebuild wherever there is room.
+
+An HA-tier tenant's platform pods (its private-worker server and network-access
+proxies) prefer the node its pods run on, and follow a tier change or a re-pin
+within a minute.
 
 On a server, a drain that keeps new tenants off sets a pinned-only node to No
 tenants; set it back to Pinned tenants only when it may take them again.
