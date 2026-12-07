@@ -6,5 +6,5 @@ metadata:
   name: platform-version
   namespace: platform
 data:
-  version: "2026.12.4-a8e9c21"
+  version: "2026.12.4-d1e278d"
   branch: "development"
