@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.5] - 2026-12-07
+
 > **Measured on lab staging** (three servers, 2026.12.4 → 2026.12.5-rc.1, applied from the Upgrades
 > API). The upgrade took 3 minutes 48 seconds. Mail ran on s2 with its standby copy on s1; every
 > disk shares its filesystem with the kubelet's, byte for byte. Before the upgrade, s2's reserve
