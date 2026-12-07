@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.5-rc.1] - 2026-12-07
+
 ### Fixed
 
 - **A server that joins later gets the platform's disk reserve.** Longhorn holds back 30 % of every
