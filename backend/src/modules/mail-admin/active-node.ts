@@ -128,33 +128,48 @@ export async function readLiveStalwartPod(
  */
 export async function deriveActiveNodeFromMailPvc(
   core: Pick<CoreV1Api, 'readNamespacedPersistentVolumeClaim' | 'readPersistentVolume'>,
+  opts: { readonly rethrow?: boolean } = {},
 ): Promise<string | null> {
+  // `rethrow`: for a caller that must tell "there is no mail PVC" (null) from
+  // "it exists but its node cannot be read" (throws).
+  const unresolved = (why: string): null => {
+    if (opts.rethrow) throw new Error(`${MAIL_NAMESPACE}/${MAIL_PVC_NAME}: ${why}`);
+    return null;
+  };
+  let pvc: { metadata?: { annotations?: Record<string, string> }; spec?: { volumeName?: string } };
   try {
-    const pvc = await core.readNamespacedPersistentVolumeClaim({
+    pvc = await core.readNamespacedPersistentVolumeClaim({
       name: MAIL_PVC_NAME,
       namespace: MAIL_NAMESPACE,
-    }) as { metadata?: { annotations?: Record<string, string> }; spec?: { volumeName?: string } };
-    const selectedNode = pvc.metadata?.annotations?.['volume.kubernetes.io/selected-node'];
-    if (selectedNode) return selectedNode;
-    const pvName = pvc.spec?.volumeName;
-    if (!pvName) return null;
-    const pv = await core.readPersistentVolume({ name: pvName }) as {
-      spec?: { nodeAffinity?: { required?: { nodeSelectorTerms?: ReadonlyArray<{
-        matchExpressions?: ReadonlyArray<{ key?: string; values?: string[] }>;
-      }> } } };
-    };
-    for (const term of pv.spec?.nodeAffinity?.required?.nodeSelectorTerms ?? []) {
-      for (const expr of term.matchExpressions ?? []) {
-        if (expr.key === 'kubernetes.io/hostname' && expr.values && expr.values.length > 0) {
-          return expr.values[0];
-        }
-      }
-    }
-    return null;
+    }) as typeof pvc;
   } catch (err) {
     if (isNotFound(err)) return null;
+    if (opts.rethrow) throw err;
     return null;
   }
+  const selectedNode = pvc.metadata?.annotations?.['volume.kubernetes.io/selected-node'];
+  if (selectedNode) return selectedNode;
+  const pvName = pvc.spec?.volumeName;
+  if (!pvName) return unresolved('not bound to a volume');
+  let pv: {
+    spec?: { nodeAffinity?: { required?: { nodeSelectorTerms?: ReadonlyArray<{
+      matchExpressions?: ReadonlyArray<{ key?: string; values?: string[] }>;
+    }> } } };
+  };
+  try {
+    pv = await core.readPersistentVolume({ name: pvName }) as typeof pv;
+  } catch (err) {
+    if (opts.rethrow) throw err;
+    return null;
+  }
+  for (const term of pv.spec?.nodeAffinity?.required?.nodeSelectorTerms ?? []) {
+    for (const expr of term.matchExpressions ?? []) {
+      if (expr.key === 'kubernetes.io/hostname' && expr.values && expr.values.length > 0) {
+        return expr.values[0];
+      }
+    }
+  }
+  return unresolved(`volume ${pvName} names no node`);
 }
 
 const PERSIST_DEBOUNCE_MS = 10_000;

@@ -5,6 +5,9 @@
 #   • scripts/bootstrap.sh          — sets it when Longhorn CREATES the disk (fresh install)
 #   • platform/host-migrations/2026.8.2/0002-longhorn-disk-reservation.sh
 #                                   — converges EXISTING nodes on the hourly timer
+#   • backend/src/modules/system-pod-placement/disk-reserve.ts
+#                                   — keeps every server on it, including ones that join
+#                                     later (its test runs bootstrap.sh's function)
 # They cannot share code: the migration is a standalone script embedded in the
 # signed binary and must run with no bootstrap.sh on disk. So the guard is a
 # test, not an abstraction — if the two ever compute different numbers, the value

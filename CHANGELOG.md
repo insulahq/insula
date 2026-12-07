@@ -12,6 +12,39 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Fixed
+
+- **A server that joins later gets the platform's disk reserve.** Longhorn holds back 30 % of every
+  disk it creates; the platform's rule for a server is 10 % of the disk plus 20 GiB, never more than
+  that 30 %. The installer applied it only to disks Longhorn already listed, and the host migration
+  that converged existing servers runs once, so a server installed later records it as done without
+  running it. Two production servers kept the 30 % default: one held back 188 GiB where the rule
+  gives 82 GiB, which put it at 82 % committed instead of 66 %. The platform API's placement
+  reconciler now applies the rule to every server's disk every 5 minutes. It replaces only
+  Longhorn's untouched default (its cluster-wide percentage of the disk, within 1 GiB) and only
+  lowers it, so a reserve set on the Longhorn disk card stays, higher or lower. It computes the same
+  bytes as `bootstrap.sh` (a test runs `bootstrap.sh`'s function). Workers keep their own rule,
+  10 % of the disk.
+  Expect a log line `Longhorn disk reserve on server <node>: X GiB → Y GiB` once per such disk.
+- **The disk reserve counts the mail data.** Mail is not a Longhorn volume. The mailboxes live on
+  the active mail node's filesystem and each standby keeps a full copy on its own, beside
+  Longhorn's default disk. Neither the reserve nor the committed figure counted that data. On
+  production a 150 GiB standby held a 60 GiB copy and read 25 % committed, though Longhorn's data
+  could only grow by about 60 GiB there before the disk filled. The placement reconciler now adds
+  the mail data, rounded up to a whole GiB, to the reserve of the disk that shares its filesystem,
+  on the active mail node and on every standby. A standby is reserved the full size from the
+  start. The live size is measured with `du` in the Stalwart pod at most once an hour. Without a
+  measurement from the last hour, the larger of the last one and the standbys' copy reports stands
+  in, and may only raise a reserve. A disk whose mail part cannot be told this tick (the mail PVC
+  unreadable, the filesystem size unknown) keeps its reserve; the second case is logged once per
+  node. Longhorn defines its reserve as the
+  space used and to be used by other software, so this is what it is for. The reconciler records
+  what it wrote in the `insula.host/disk-reserve` annotation on the Longhorn node. It follows the
+  mail data from there, and still leaves a reserve set by hand on the disk card. The disk card now
+  reads "96 GiB held back (61 GiB of it mail data)".
+  Expect one log line `… (N GiB of it mail data)` per mail node after the upgrade. The committed
+  figure on those nodes rises (a production standby from 25 % to about 54 %).
+
 ## [2026.12.4] - 2026-12-06
 
 > **Measured on lab staging** (three servers, 2026.12.3 → 2026.12.4-rc.1, applied from the Upgrades
