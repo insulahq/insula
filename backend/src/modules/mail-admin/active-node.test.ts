@@ -96,6 +96,21 @@ describe('resolveActiveMailNode — order', () => {
     expect(await deriveActiveNodeFromMailPvc(core as never)).toBe('w1');
   });
 
+  it('with rethrow, tells "no mail PVC" from "its node cannot be read"', async () => {
+    const rethrow = { rethrow: true };
+    expect(await deriveActiveNodeFromMailPvc(coreStub([]) as never, rethrow)).toBeNull();
+    await expect(deriveActiveNodeFromMailPvc(coreStub([], {}) as never, rethrow)).rejects.toThrow('not bound to a volume');
+    await expect(deriveActiveNodeFromMailPvc(coreStub([], new Error('etcd timeout')) as never, rethrow)).rejects.toThrow('etcd timeout');
+    // Without it, every one of those is just "no node".
+    expect(await deriveActiveNodeFromMailPvc(coreStub([], {}) as never)).toBeNull();
+    expect(await deriveActiveNodeFromMailPvc(coreStub([], new Error('etcd timeout')) as never)).toBeNull();
+  });
+
+  it('with rethrow, fails on a volume that names no node', async () => {
+    const core = { ...coreStub([], { volumeName: 'pv-1' }), readPersistentVolume: vi.fn(async () => ({ spec: {} })) };
+    await expect(deriveActiveNodeFromMailPvc(core as never, { rethrow: true })).rejects.toThrow('pv-1 names no node');
+  });
+
   it('prefers the PVC-bound node over a stale stored value when no pod runs (abandoned failover)', async () => {
     const { db } = dbStub('sv1');
     const r = await resolveActiveMailNode(db, coreStub([], { selectedNode: 'sv2' }) as never, { knownNodes: KNOWN });

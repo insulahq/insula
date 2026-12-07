@@ -2499,8 +2499,8 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
         // System pod placement: pin Helm-installed singletons (Longhorn
         // CSI controllers, Calico typha + kube-controllers, Longhorn UI)
         // to server-role nodes, scale Calico typha with HA size, and
-        // assert 10 % storageReserved on every worker disk so new
-        // workers automatically get the lower reserve.
+        // keep every node's Longhorn disk reserve on the platform's rule
+        // (disk-reserve.ts), so a node that joins later gets it too.
         const { startSystemPodPlacement } = await import('./modules/system-pod-placement/scheduler.js');
         const systemPodPlacementHandle = startSystemPodPlacement(app.db, k8sForImapsync);
         app.addHook('onClose', () => systemPodPlacementHandle.stop());

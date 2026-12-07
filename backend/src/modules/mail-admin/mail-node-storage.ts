@@ -235,27 +235,37 @@ function nodeHostname(n: NodeShape): string {
 }
 
 /**
- * Free bytes on a node's filesystem, via `/api/v1/nodes/<n>/proxy/stats/summary`.
+ * A node's root filesystem as kubelet sees it (`node.fs` in the Summary API),
+ * via `/api/v1/nodes/<n>/proxy/stats/summary`.
  *
  * Goes through the API-server proxy rather than dialling kubelet:10250
  * directly, so it needs no node certificates and no extra network path — the
  * same client that lists nodes serves it.
  *
- * Returns null when the field is absent rather than 0: a card showing "0 B
+ * A field that is absent reads as null rather than 0: a card showing "0 B
  * free" would read as a full disk, which is the opposite of "unknown".
+ * Also read by the disk-reserve reconciler in system-pod-placement.
  */
+export async function readNodeFsSummary(
+  core: import('@kubernetes/client-node').CoreV1Api,
+  nodeName: string,
+): Promise<{ readonly availableBytes: number | null; readonly capacityBytes: number | null }> {
+  const api = core as unknown as {
+    connectGetNodeProxyWithPath?: (p: { name: string; path: string }) => Promise<unknown>;
+  };
+  if (typeof api.connectGetNodeProxyWithPath !== 'function') return { availableBytes: null, capacityBytes: null };
+  const res = await api.connectGetNodeProxyWithPath({ name: nodeName, path: 'stats/summary' });
+  const parsed = typeof res === 'string' ? JSON.parse(res) : res;
+  const fs = (parsed as { node?: { fs?: { availableBytes?: unknown; capacityBytes?: unknown } } })?.node?.fs;
+  const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
+  return { availableBytes: num(fs?.availableBytes), capacityBytes: num(fs?.capacityBytes) };
+}
+
 async function readNodeFsAvailableBytes(
   core: import('@kubernetes/client-node').CoreV1Api,
   nodeName: string,
 ): Promise<number | null> {
-  const api = core as unknown as {
-    connectGetNodeProxyWithPath?: (p: { name: string; path: string }) => Promise<unknown>;
-  };
-  if (typeof api.connectGetNodeProxyWithPath !== 'function') return null;
-  const res = await api.connectGetNodeProxyWithPath({ name: nodeName, path: 'stats/summary' });
-  const parsed = typeof res === 'string' ? JSON.parse(res) : res;
-  const avail = (parsed as { node?: { fs?: { availableBytes?: unknown } } })?.node?.fs?.availableBytes;
-  return typeof avail === 'number' && Number.isFinite(avail) ? avail : null;
+  return (await readNodeFsSummary(core, nodeName)).availableBytes;
 }
 
 function nodeTotalBytes(n: NodeShape): number | null {
@@ -295,8 +305,9 @@ async function readStandbyReports(
 /**
  * Best-effort du in the active stalwart-mail pod. /var/lib/mail-stack
  * is the consolidated A2.5 PVC root (stalwart/ + bulwark/ subpaths).
+ * Also read by the disk-reserve reconciler in system-pod-placement.
  */
-async function tryDuInStalwartPod(
+export async function tryDuInStalwartPod(
   core: import('@kubernetes/client-node').CoreV1Api,
   exec: import('@kubernetes/client-node').Exec,
   log: { warn: (...args: unknown[]) => void },

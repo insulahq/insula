@@ -4,6 +4,8 @@ import clsx from 'clsx';
 import { useNodeStorage, usePatchNodeDisk, type NodeDiskInfo } from '@/hooks/use-node-storage';
 import { RESERVED_BAND, RESERVED_TITLE, triadFigures } from '@/lib/resource-triad';
 
+const MAIL_RESERVED_TITLE = 'Mail data on this disk\'s filesystem: the live mailboxes on the active mail node, or a standby\'s full copy. It is not a Longhorn volume, so the platform holds its space back from Longhorn.';
+
 function formatBytes(bytes: number): string {
   if (bytes >= 1024 ** 4) return `${(bytes / 1024 ** 4).toFixed(1)} TiB`;
   if (bytes >= 1024 ** 3) return `${(bytes / 1024 ** 3).toFixed(1)} GiB`;
@@ -65,6 +67,7 @@ function DiskRow({ nodeName, disk }: { readonly nodeName: string; readonly disk:
   const max = disk.storageMaximum;
   const sched = disk.storageScheduled;
   const reserved = disk.storageReserved;
+  const mailReserved = disk.mailReservedBytes ?? 0;
   // In use / committed / free, as every capacity figure in the panel reads
   // (lib/resource-triad.ts). Committed is Longhorn's "scheduled": the size of
   // every volume replica placed on this disk, told as a share of the disk
@@ -127,6 +130,11 @@ function DiskRow({ nodeName, disk }: { readonly nodeName: string; readonly disk:
             In use {formatBytes(figures.inUse ?? 0)} · Committed {formatBytes(sched)} ({usedPct}%) · Free {formatBytes(figures.free)}
             {reserved > 0 && (
               <span title={RESERVED_TITLE}> · {formatBytes(reserved)} held back</span>
+            )}
+            {reserved > 0 && mailReserved > 0 && (
+              <span title={MAIL_RESERVED_TITLE} data-testid={`disk-${disk.diskKey}-mail-reserved`}>
+                {' '}({formatBytes(mailReserved)} of it mail data)
+              </span>
             )}
             {' '}of {formatBytes(max)}
           </div>

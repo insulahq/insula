@@ -4,6 +4,8 @@ import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 import { MERGE_PATCH, STRATEGIC_MERGE_PATCH } from '../../shared/k8s-patch.js';
 import { countServers, type ServerCountNode } from '../platform-storage-policy/server-count.js';
 import { rebalanceReplicas } from './rebalance.js';
+import { reconcileDiskReserve } from './disk-reserve.js';
+import { mailOnDiskDeps } from './mail-on-disk.js';
 
 /**
  * Periodic reconciler that asserts these cluster-wide invariants:
@@ -19,11 +21,10 @@ import { rebalanceReplicas } from './rebalance.js';
  *     1 in Local, server-count in HA. Lets the cluster scale Typha out
  *     when more servers come online.
  *
- *  3. Each worker node's Longhorn disk carries
- *     `spec.disks.<id>.storageReserved = floor(max * WORKER_RESERVE_PCT/100)`,
- *     overriding the cluster-default reserve percentage. New workers
- *     automatically get the lower 10 % reserve at first sync — no manual
- *     post-bootstrap kubectl needed.
+ *  3. Every node's Longhorn disk carries the platform's reserve instead of
+ *     Longhorn's 30 % default: 10 % of the disk plus 20 GiB on a server
+ *     (lowered only), 10 % on a worker (disk-reserve.ts). A node that joins
+ *     later gets it at the next tick.
  *
  *  4. No server holds two replicas of one platform workload while another
  *     node has room for one (rebalance.ts).
@@ -37,7 +38,6 @@ const TICK_MS = 5 * 60 * 1000;
 const INITIAL_DELAY_MS = 60_000;
 const NODE_ROLE_LABEL = 'insula.host/node-role';
 const SERVER_ONLY_TAINT_KEY = 'insula.host/server-only';
-const WORKER_RESERVE_PCT = 10;
 
 interface ServerPinnedTarget {
   readonly namespace: string;
@@ -202,12 +202,6 @@ async function reconcileSingletonAffinity(k8s: K8sClients): Promise<{ readonly p
     }
   }
   return { patched, errors };
-}
-
-interface RawLhNode {
-  readonly metadata?: { readonly name?: string };
-  readonly spec?: { readonly disks?: Record<string, { readonly storageReserved?: number; readonly path?: string }> };
-  readonly status?: { readonly diskStatus?: Record<string, { readonly storageMaximum?: number }> };
 }
 
 /**
@@ -391,83 +385,15 @@ async function reconcileCnpgPrimaryOnlySnapshots(k8s: K8sClients): Promise<{ rea
   return { patched, errors };
 }
 
-async function reconcileWorkerStorageReserve(k8s: K8sClients): Promise<{ readonly patched: number; readonly errors: readonly string[] }> {
-  const errors: string[] = [];
-  let patched = 0;
-  const k8sNodesResp = await k8s.core.listNode({}) as { items?: ReadonlyArray<{ metadata?: { name?: string; labels?: Record<string, string> } }> };
-  const workerNames = new Set<string>();
-  for (const n of k8sNodesResp.items ?? []) {
-    const role = n.metadata?.labels?.[NODE_ROLE_LABEL] ?? 'worker';
-    if (role !== 'server' && n.metadata?.name) workerNames.add(n.metadata.name);
-  }
-  if (workerNames.size === 0) return { patched, errors };
-
-  let lhNodes: ReadonlyArray<RawLhNode> = [];
-  try {
-    const resp = await k8s.custom.listNamespacedCustomObject({
-      group: 'longhorn.io', version: 'v1beta2',
-      namespace: 'longhorn-system', plural: 'nodes',
-    } as unknown as Parameters<typeof k8s.custom.listNamespacedCustomObject>[0]) as { items?: readonly RawLhNode[] };
-    lhNodes = resp.items ?? [];
-  } catch (err) {
-    const status = (err as { code?: number; statusCode?: number }).code
-      ?? (err as { statusCode?: number }).statusCode;
-    if (status !== 404) errors.push(`list longhorn nodes: ${(err as Error).message}`);
-    return { patched, errors };
-  }
-
-  for (const lh of lhNodes) {
-    const name = lh.metadata?.name;
-    if (!name || !workerNames.has(name)) continue;
-    const disks = lh.spec?.disks ?? {};
-    const status = lh.status?.diskStatus ?? {};
-    const desiredDisks: Record<string, { storageReserved: number }> = {};
-    let needPatch = false;
-    for (const [diskId, disk] of Object.entries(disks)) {
-      const max = status[diskId]?.storageMaximum ?? 0;
-      if (max <= 0) continue;
-      const desired = Math.floor((max * WORKER_RESERVE_PCT) / 100);
-      const current = disk.storageReserved ?? 0;
-      // 1% slack — avoids noisy patches on rounding differences.
-      if (Math.abs(current - desired) > Math.max(1, Math.floor(max * 0.01))) {
-        desiredDisks[diskId] = { storageReserved: desired };
-        needPatch = true;
-      }
-    }
-    if (!needPatch) continue;
-
-    try {
-      await (k8s.custom as unknown as {
-        patchNamespacedCustomObject: (
-          a: { group: string; version: string; namespace: string; plural: string; name: string; body: unknown },
-          mw: typeof MERGE_PATCH,
-        ) => Promise<unknown>;
-      }).patchNamespacedCustomObject(
-        {
-          group: 'longhorn.io', version: 'v1beta2',
-          namespace: 'longhorn-system', plural: 'nodes',
-          name,
-          body: { spec: { disks: desiredDisks } },
-        },
-        MERGE_PATCH,
-      );
-      patched++;
-      console.log(`[system-pod-placement] patched worker ${name} storageReserved → ${WORKER_RESERVE_PCT}%`);
-    } catch (err) {
-      errors.push(`patch worker ${name}: ${(err as Error).message}`);
-    }
-  }
-  return { patched, errors };
-}
-
 export function startSystemPodPlacement(db: Database, k8s: K8sClients): { readonly stop: () => void } {
   let timer: NodeJS.Timeout | null = null;
   let stopped = false;
   console.log('[system-pod-placement] starting (5min cadence)');
+  const mailDeps = mailOnDiskDeps(k8s, db);
 
   const placementPass = async (): Promise<void> => {
     const a = await reconcileSingletonAffinity(k8s);
-    const b = await reconcileWorkerStorageReserve(k8s);
+    const b = await reconcileDiskReserve(k8s, mailDeps);
     const c = await reconcileCalicoInstallation(k8s);
     const d = await reconcileCnpgPrimaryOnlySnapshots(k8s);
     // Last: the placement patches above can roll a Deployment, and the
@@ -477,7 +403,7 @@ export function startSystemPodPlacement(db: Database, k8s: K8sClients): { readon
     const allErrors = [...a.errors, ...b.errors, ...cErrors, ...d.errors, ...e.errors];
     const total = a.patched + b.patched + (c.patched ? 1 : 0) + d.patched + e.evicted;
     if (total > 0 || allErrors.length > 0) {
-      console.log(`[system-pod-placement] tick: longhorn-deps=${a.patched} worker-disks=${b.patched} calico-installation=${c.patched ? 1 : 0} cnpg-primary-labels=${d.patched} replicas-moved=${e.evicted} errors=${allErrors.length}`);
+      console.log(`[system-pod-placement] tick: longhorn-deps=${a.patched} disk-reserves=${b.patched} calico-installation=${c.patched ? 1 : 0} cnpg-primary-labels=${d.patched} replicas-moved=${e.evicted} errors=${allErrors.length}`);
     }
     for (const e of allErrors) console.warn('[system-pod-placement]', e);
   };

@@ -12,6 +12,8 @@ export interface NodeDiskInfo {
   readonly storageReserved: number;
   readonly storageAvailable: number;
   readonly freeToSchedule: number;
+  /** The part of storageReserved that is mail data on the disk's filesystem. */
+  readonly mailReservedBytes?: number;
 }
 
 interface NodeStorageEnvelope {

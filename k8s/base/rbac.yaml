@@ -296,9 +296,12 @@ rules:
   # server-only taint), the API checks Longhorn's instance managers — which take
   # their tolerations from this setting — would still start there
   # (nodes/system-pods.ts). Without the read every such switch is refused.
+  # storage-reserved-percentage-for-default-disk: the disk-reserve reconciler
+  # lowers a server disk's reserve only while it is still Longhorn's default,
+  # which is this percentage of the disk (system-pod-placement/disk-reserve.ts).
   - apiGroups: ["longhorn.io"]
     resources: ["settings"]
-    resourceNames: ["storage-over-provisioning-percentage", "storage-minimal-available-percentage", "taint-toleration"]
+    resourceNames: ["storage-over-provisioning-percentage", "storage-minimal-available-percentage", "taint-toleration", "storage-reserved-percentage-for-default-disk"]
     verbs: ["get"]
   - apiGroups: ["longhorn.io"]
     resources: ["backuptargets"]
