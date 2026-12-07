@@ -12,6 +12,26 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+> **Measured on lab staging** (three servers, 2026.12.4 → 2026.12.5-rc.1, applied from the Upgrades
+> API). The upgrade took 3 minutes 48 seconds. Mail ran on s2 with its standby copy on s1; every
+> disk shares its filesystem with the kubelet's, byte for byte. Before the upgrade, s2's reserve
+> was set back to Longhorn's 30 % default so the active mail node took the same path as a
+> production server.
+> - Restarted: the platform API and the two panels. Traefik, mail, the platform database and every
+>   tenant workload kept running. No database or host migrations. The API, the panels and the
+>   tenant's site answered every probe during the run.
+> - Staging's mail data is 2.5 MB, which rounds up to 1 GiB, and a change of 1 GiB or less is left
+>   alone. So the first tick wrote only the record (`insula.host/disk-reserve`, 1 GiB of mail) on s1
+>   and s2 and moved no reserve; s3, with no mail, was not touched.
+> - With a 3 GiB file added to the mail data, s1's next copy report raised the standby by itself:
+>   `17 GiB → 21 GiB of a 57 GiB disk (4 GiB of it mail data)`, 9 minutes after the file appeared.
+>   The active node keeps its hourly measurement; with a fresh one (API pod deleted) s2 went
+>   `18 GiB → 22 GiB`, and s1 was not patched again. The storage endpoint reported 4 GiB of mail on
+>   both and none on s3.
+> - With the file removed and a fresh measurement, both came back down to the rule plus 1 GiB
+>   (s1 18 GiB, s2 19 GiB) in one tick. Every disk stayed schedulable throughout.
+> - The WAF's false-positive probe passed all 47 checks and the API smoke test all 46.
+
 ### Fixed
 
 - **A server that joins later gets the platform's disk reserve.** Longhorn holds back 30 % of every
