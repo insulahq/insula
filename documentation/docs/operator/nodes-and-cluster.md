@@ -56,7 +56,20 @@ part of every disk and never commits it to volumes (its `storageReserved`
 setting). On a server the platform sets it to 10 % of the disk plus 20 GiB,
 never more than Longhorn's own default of 30 %; on a worker, to 10 %. A server
 that joins later gets it within five minutes. On a server, a reserve you set on
-the Longhorn disk card is kept. The disk's committed percentage, on the card's dot, in its bar and
+the Longhorn disk card is kept.
+
+Mail data is held back on top of that. Mail is not a Longhorn volume: the
+mailboxes live on the active mail node's own filesystem, and each mail standby
+keeps a full copy on its own. Both share the filesystem of Longhorn's default
+disk, so the platform adds the mail data's size, rounded up to a whole GiB, to
+the reserve on that disk of those nodes. The Longhorn disk row then reads, for
+example, *96 GiB held back (61 GiB of it mail data)*. A standby is reserved
+the full size from the moment it is chosen, before its first copy finishes.
+The figure follows the mail data within the hour, and drops back when a node
+stops holding mail. While the mail data cannot be measured, the reserve may
+rise but does not fall. A reserve you set by hand to another value is still kept.
+
+The disk's committed percentage, on the card's dot, in its bar and
 on the dashboard, is therefore taken of the disk less what is held back: the
 same figure the storage warning fires on. A disk whose volumes fill two thirds
 of it can read 80 % committed. The held-back space is drawn as a grey band at

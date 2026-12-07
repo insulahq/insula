@@ -5,6 +5,7 @@ import { MERGE_PATCH, STRATEGIC_MERGE_PATCH } from '../../shared/k8s-patch.js';
 import { countServers, type ServerCountNode } from '../platform-storage-policy/server-count.js';
 import { rebalanceReplicas } from './rebalance.js';
 import { reconcileDiskReserve } from './disk-reserve.js';
+import { mailOnDiskDeps } from './mail-on-disk.js';
 
 /**
  * Periodic reconciler that asserts these cluster-wide invariants:
@@ -388,10 +389,11 @@ export function startSystemPodPlacement(db: Database, k8s: K8sClients): { readon
   let timer: NodeJS.Timeout | null = null;
   let stopped = false;
   console.log('[system-pod-placement] starting (5min cadence)');
+  const mailDeps = mailOnDiskDeps(k8s, db);
 
   const placementPass = async (): Promise<void> => {
     const a = await reconcileSingletonAffinity(k8s);
-    const b = await reconcileDiskReserve(k8s);
+    const b = await reconcileDiskReserve(k8s, mailDeps);
     const c = await reconcileCalicoInstallation(k8s);
     const d = await reconcileCnpgPrimaryOnlySnapshots(k8s);
     // Last: the placement patches above can roll a Deployment, and the

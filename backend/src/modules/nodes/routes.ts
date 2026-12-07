@@ -8,6 +8,7 @@ import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
 import { listNodes, listNodesEnriched, getNode, updateNode, buildDrainImpact, drainNode, deleteNode } from './service.js';
 import { JSON_PATCH } from '../../shared/k8s-patch.js';
 import { tenantHostingOf } from './tenant-hosting.js';
+import { appliedReserves } from '../system-pod-placement/disk-reserve.js';
 
 // RFC-1123 DNS subdomain label with dots — matches k8s' own node-name
 // validation. We reject anything else at the route boundary so a path
@@ -233,7 +234,7 @@ export async function nodeRoutes(app: FastifyInstance): Promise<void> {
     const kubeconfigPath = (app.config as Record<string, unknown>).KUBECONFIG_PATH as string | undefined;
     const k8s = createK8sClients(kubeconfigPath);
     interface LhNode {
-      metadata?: { name?: string };
+      metadata?: { name?: string; annotations?: Record<string, string> };
       spec?: { disks?: Record<string, { path?: string; storageReserved?: number; allowScheduling?: boolean; tags?: string[] }> };
       status?: { diskStatus?: Record<string, { storageAvailable?: number; storageMaximum?: number; storageScheduled?: number }> };
     }
@@ -244,11 +245,16 @@ export async function nodeRoutes(app: FastifyInstance): Promise<void> {
     if (!node) {
       return success({ nodeName: name, disks: [] });
     }
+    const applied = appliedReserves(node.metadata?.annotations);
     const disks = Object.entries(node.spec?.disks ?? {}).map(([key, d]) => {
       const status = node.status?.diskStatus?.[key] ?? {};
       const max = status.storageMaximum ?? 0;
       const sched = status.storageScheduled ?? 0;
       const reserved = d.storageReserved ?? 0;
+      // The mail data the platform counted into this reserve (disk-reserve.ts);
+      // 0 once someone changed the reserve by hand.
+      const last = applied[key];
+      const mailReservedBytes = last && Math.abs(last.reserved - reserved) <= 1024 ** 3 ? last.mail : 0;
       return {
         diskKey: key,
         path: d.path ?? '',
@@ -259,6 +265,7 @@ export async function nodeRoutes(app: FastifyInstance): Promise<void> {
         storageReserved: reserved,
         storageAvailable: status.storageAvailable ?? 0,
         freeToSchedule: Math.max(0, max - sched - reserved),
+        mailReservedBytes,
       };
     });
     return success({ nodeName: name, disks });
