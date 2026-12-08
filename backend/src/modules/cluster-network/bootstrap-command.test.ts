@@ -105,6 +105,8 @@ function deps(c: ClusterNetworkClients, extra: Partial<BootstrapCommandDeps> = {
     // Every server's API port answers unless a test says otherwise — and no
     // test ever opens a real connection.
     probeServer: vi.fn().mockResolvedValue(true),
+    // A release that names no files, read without touching the network.
+    readReleasePins: vi.fn().mockResolvedValue({ commit: null, assets: {} }),
     ...extra,
   };
 }
@@ -541,6 +543,45 @@ describe('generateBootstrapCommand — release pinning', () => {
     expect(r.platformVersion).toBe('2026.10.2');
     expect(r.joinScript?.url).toBe('https://raw.githubusercontent.com/example/fork/d847808/scripts/join-node.sh');
     expect(r.script).toContain("bash join-node.sh --release '2026.10.2' --repo 'example/fork' --join-as worker");
+  });
+
+  it("passes on the CLI hashes the release's signed manifest names", async () => {
+    const c = fakeClients({ cpp: cpp('w3', '198.51.100.50', 'worker'), nodes: [SERVER] });
+    const pins = { commit: null, assets: { 'insula-linux-amd64': 'a'.repeat(64), 'insula-linux-arm64': 'b'.repeat(64) } };
+    const r = await generateBootstrapCommand('w3', {}, deps(c, { readReleasePins: vi.fn().mockResolvedValue(pins) }));
+    expect(r.script).toContain(`--cli-sha256-amd64 ${'a'.repeat(64)} --cli-sha256-arm64 ${'b'.repeat(64)}`);
+  });
+
+  it('a mirror cluster: the script and CLI from the mirror, the script still pinned by the image\'s copy', async () => {
+    const c = fakeClients({ cpp: cpp('w3', '198.51.100.50', 'worker'), nodes: [SERVER] });
+    const mirror = 'https://releases.example.test/insula';
+    const imageSha = createHash('sha256').update(readFileSync(JOIN_NODE)).digest('hex');
+    const pins = { commit: null, assets: { 'insula-linux-amd64': 'a'.repeat(64), 'insula-linux-arm64': 'b'.repeat(64), 'join-node.sh': imageSha } };
+    const readReleasePins = vi.fn().mockResolvedValue(pins);
+    const r = await generateBootstrapCommand('w3', {}, deps(c, { releaseSource: { driver: 'http', base: mirror }, readReleasePins }));
+    expect(r.joinScript).toEqual({ url: `${mirror}/v2026.10.2/join-node.sh`, sha256: imageSha });
+    expect(r.script).toContain(`--release '2026.10.2' --release-base '${mirror}' --cli-sha256-amd64`);
+    expect(r.script).not.toContain('github');
+    // The manifest is read through the cluster's source.
+    expect(readReleasePins.mock.calls[0]?.[0]?.source).toEqual({ driver: 'http', base: mirror });
+  });
+
+  it('a saved GitHub fork wins over the environment', async () => {
+    const c = fakeClients({ cpp: cpp('w3', '198.51.100.50', 'worker'), nodes: [SERVER] });
+    const r = await generateBootstrapCommand('w3', {}, deps(c, {
+      env: { ...BASE_ENV, PLATFORM_RELEASES_REPO: 'example/env-fork' },
+      releaseSource: { driver: 'github', repo: 'example/saved-fork' },
+    }));
+    expect(r.script).toContain("--repo 'example/saved-fork'");
+  });
+
+  it('a release that cannot be verified mints no token and renders nothing', async () => {
+    const c = fakeClients({ cpp: cpp('w3', '198.51.100.50', 'worker'), nodes: [SERVER] });
+    const refused = Object.assign(new Error('Release manifest not verified'), { code: 'JOIN_RELEASE_UNVERIFIED', status: 503 });
+    await expect(
+      generateBootstrapCommand('w3', {}, deps(c, { readReleasePins: vi.fn().mockRejectedValue(refused) })),
+    ).rejects.toMatchObject({ code: 'JOIN_RELEASE_UNVERIFIED' });
+    expect(c.createSecret).not.toHaveBeenCalled();
   });
 
   it('keeps an rc tag verbatim', async () => {

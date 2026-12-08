@@ -1,6 +1,6 @@
 # Configurable release source
 
-> **Roadmap item [R49](ROADMAP.md#r49--configurable-release-source).** Status: P1 implemented (release source setting, both drivers, poller, service, self-upgrade, bootstrap, `insula release mirror`). P2 in part: the manifest names its commit and every published file's SHA-256, self-upgrade and the mirror check them, and each release publishes `join-node.sh`. The git pin is open: the commit ref as designed below was measured too costly (§3); P3–P4 open.
+> **Roadmap item [R49](ROADMAP.md#r49--configurable-release-source).** Status: P1 implemented (release source setting, both drivers, poller, service, self-upgrade, bootstrap, `insula release mirror`). P2 in part: the manifest names its commit and every published file's SHA-256, self-upgrade and the mirror check them, and each release publishes `join-node.sh`; a join follows the release source and checks the CLI against the manifest. The git pin is open: the commit ref as designed below was measured too costly (§3); P3–P4 open.
 
 ## Goal
 

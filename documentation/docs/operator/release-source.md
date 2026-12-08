@@ -14,10 +14,10 @@ version, is refused too. Choosing a source decides how releases travel, not
 which ones are trusted.
 
 !!! note "What still comes from GitHub"
-    The release source covers new-release discovery, release notes and the
-    `insula` binary on every server. In this release the cluster still fetches
-    its manifests (the Flux source) from GitHub and its container images from
-    GHCR; moving those is planned.
+    The release source covers new-release discovery, release notes, the
+    `insula` binary on every server, and what a joining node downloads. In this
+    release the cluster still fetches its manifests (the Flux source) from
+    GitHub and its container images from GHCR; moving those is planned.
 
 ## See and change the source
 
@@ -108,3 +108,18 @@ downloads its own `insula` binary from it, and platform-api adopts it as the
 saved setting when it first starts. A joining server is refused the flag: it
 uses the cluster's source. On a cluster that already has a source, the flag
 changes nothing: change it under Platform Settings → Updates.
+
+## Joining a node
+
+The join command (Security → Network trust → Pending peers → **Get bootstrap
+command**) follows the source too. With a mirror, the new node fetches
+`join-node.sh` and the `insula` CLI from `<mirror>/v<version>/`, and needs no
+access to GitHub. The panel reads the release's signed manifest first, and the
+command carries the CLI's SHA-256 from it, so the new node refuses any other
+binary.
+
+The panel renders the command only when the release names the same
+`join-node.sh` this cluster runs. A mirror serves the copy the release
+published, and the command checks the script against the cluster's own copy, so
+the two must agree. A DEV build whose join script changed since its release
+cannot join from a mirror; switch the source to GitHub for that join.

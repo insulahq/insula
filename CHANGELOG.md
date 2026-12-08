@@ -35,6 +35,15 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   release does not name; `insula release mirror` checks every file the same way and also copies
   `join-node.sh`, which each release now publishes beside its binaries. A release from before
   this change names no files and is installed on its signature, as before.
+- **A new node joins from the cluster's release source, and installs only the binary the
+  release names.** The join command (**Get bootstrap command**) now follows the release source:
+  with a mirror, the new node fetches `join-node.sh` and the `insula` CLI from the mirror and
+  needs no access to GitHub; with a fork saved as the source, from that fork. Before handing the
+  command out, the platform reads the release's signed manifest and passes the CLI's SHA-256
+  on, so the new node refuses a validly signed binary of another release, as `self-upgrade`
+  does. A manifest that cannot be verified renders no command (`JOIN_RELEASE_UNVERIFIED`); a
+  mirror whose release does not publish this cluster's own `join-node.sh` is refused with what
+  to do (`JOIN_SCRIPT_NOT_ON_SOURCE`).
 
 ### Fixed
 

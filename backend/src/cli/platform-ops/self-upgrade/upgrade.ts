@@ -15,7 +15,8 @@
 
 import { createHash } from 'node:crypto';
 import { isValidVersion, isNewerVersion } from '../../../modules/platform-updates/poller/semver.js';
-import { checkPinnedAsset, releasePinsFrom, type ReleasePins } from '../../../modules/release-source/pins.js';
+import { checkPinnedAsset } from '../../../modules/release-source/pins.js';
+import { readSignedManifestPins, type SignedManifestResult } from '../../../modules/release-source/signed-manifest.js';
 import { releaseTagFor } from './release-tag.js';
 import type {
   SelfUpgradeDeps,
@@ -124,7 +125,7 @@ export async function runSelfUpgrade(
 
 /**
  * Verify the release manifest against the pinned key and bind it to `target`'s
- * release tag (a DEV build stamp maps to its release, as the download does).
+ * release (a DEV build stamp maps to its release tag), then read its pins.
  */
 function verifiedReleasePins(
   manifest: Buffer,
@@ -132,20 +133,6 @@ function verifiedReleasePins(
   pub: string,
   target: string,
   deps: Pick<SelfUpgradeDeps, 'verify'>,
-): { readonly ok: true; readonly pins: ReleasePins } | { readonly ok: false; readonly reason: string } {
-  if (!deps.verify(manifest, sig.toString('utf8').trim(), pub)) {
-    return { ok: false, reason: 'the release manifest signature did not verify' };
-  }
-  let parsed: { version?: unknown; commit?: unknown; assets?: unknown };
-  try {
-    parsed = JSON.parse(manifest.toString('utf8')) as typeof parsed;
-  } catch {
-    return { ok: false, reason: 'the release manifest is not valid JSON' };
-  }
-  const want = releaseTagFor(target);
-  if (parsed.version !== want) {
-    return { ok: false, reason: `the release manifest is for ${JSON.stringify(parsed.version)}, not ${want}` };
-  }
-  const pins = releasePinsFrom(parsed);
-  return pins.ok ? { ok: true, pins: pins.pins } : { ok: false, reason: `the release manifest's pins are malformed: ${pins.reason}` };
+): SignedManifestResult {
+  return readSignedManifestPins(manifest, sig, pub, releaseTagFor(target), deps.verify);
 }
