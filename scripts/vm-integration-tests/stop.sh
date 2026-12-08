@@ -77,4 +77,5 @@ for d in "${ordered[@]}"; do
 done
 
 for d in "${ordered[@]}"; do printf '  %-28s %s\n' "$d" "$(VIRSH domstate "$d" 2>/dev/null)"; done
+trim_fast_disk
 echo "run ${RUN} stopped (disks, OS and platform kept). Resume: $HERE/start.sh ${RUN}"

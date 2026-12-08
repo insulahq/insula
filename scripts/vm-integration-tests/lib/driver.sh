@@ -114,6 +114,21 @@ ensure_fast_disk() {
   " >&2 || echo "  WARN: fast-disk setup failed — using the pool FS (slow fsync). VMTEST_FAST_DISK=0 to silence." >&2
 }
 
+# trim_fast_disk — hand the space ext4 has freed inside the loop image back to the host pool.
+# The loop is mounted without `discard`, so blocks freed by deleted VM disks and by the guests'
+# own discards (domains use discard='unmap') otherwise stay allocated in the host file, and the
+# image only ever grows (measured: 399 GB held on the pool for 110 GB in use). fstrim releases
+# only blocks no file uses: safe with VMs running, a few seconds. Best effort — a failed trim
+# never fails the stop or teardown it follows.
+trim_fast_disk() {
+  [[ "${VMTEST_FAST_DISK:-1}" == "1" ]] || return 0
+  on_host "
+    mountpoint -q '${VMTEST_DISK_DIR}' || exit 0
+    out=\$(fstrim -v '${VMTEST_DISK_DIR}' 2>&1) || { echo \"  WARN: fstrim on ${VMTEST_DISK_DIR} failed: \$out\" >&2; exit 0; }
+    echo \"  fast-disk: \${out#*: } back to the host pool\" >&2
+  " >&2 || true
+}
+
 # ensure_ksm — enable Kernel Same-page Merging on the HOST so the run's near-identical guests
 # (shared OS goldens + k3s/containerd + the same base container images on every node) dedup
 # their identical anonymous pages down to one physical copy. qemu marks guest RAM MADV_MERGEABLE

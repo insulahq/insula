@@ -95,7 +95,8 @@ case "${1:-} ${2:-}" in
       echo "lab: a lab cluster is still running — it resolves names and orders certificates through ${LAB_SVC_VM}; stop it first" >&2
       exit 1
     fi
-    VIRSH shutdown "$LAB_SVC_VM" >/dev/null && echo "${LAB_SVC_VM} shutting down" ;;
+    VIRSH shutdown "$LAB_SVC_VM" >/dev/null && echo "${LAB_SVC_VM} shutting down"
+    trim_fast_disk ;;
   "status "*) lab_status ;;
   "ca-root "*) lab_ca_root ;;
   *) usage ;;
