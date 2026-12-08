@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { generateKeyPairSync, sign as cryptoSign, type KeyObject } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { ReleaseSourceClient } from '../../modules/release-source/client.js';
@@ -99,6 +99,8 @@ describe('mirrorReleases', () => {
     const marker = JSON.parse(readFileSync(join(to, 'v1.0.0', COMPLETE_MARKER), 'utf8'));
     expect(Object.keys(marker.sha256)).toContain('insula-linux-amd64');
     expect(existsSync(join(to, LOCK_FILE))).toBe(false);
+    // Served by a web server that is not this user: the folder must be readable by others.
+    expect(statSync(join(to, 'v1.0.0')).mode & 0o777).toBe(0o755);
   });
 
   it('does not download a release it already holds', async () => {

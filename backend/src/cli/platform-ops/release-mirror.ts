@@ -17,7 +17,7 @@
  * leaves the previous mirror intact and is resumed by running it again.
  */
 import { createHash } from 'node:crypto';
-import { closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
+import { chmodSync, closeSync, existsSync, mkdirSync, mkdtempSync, openSync, readdirSync, renameSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { verifyCosignSignature } from '../../modules/platform-updates/poller/verify.js';
 import { compareVersions, isPrerelease, isValidVersion } from '../../modules/platform-updates/poller/semver.js';
@@ -189,6 +189,9 @@ export async function mirrorReleases(opts: MirrorOptions, io: MirrorIo): Promise
       }
       io.log(`${tag}: downloading`);
       const partial = mkdtempSync(join(opts.to, `.partial-${tag}-`));
+      // mkdtemp makes the folder 0700; a web server that does not run as this
+      // user could not read the release it is meant to serve.
+      chmodSync(partial, 0o755);
       try {
         await fetchRelease(io, tag, partial, opts.publicKeyPem);
         rmSync(join(opts.to, tag), { recursive: true, force: true }); // an incomplete earlier copy
