@@ -58,6 +58,7 @@
 | [R43](#r43--drop-the-retired-plan-ai-budget-column) | Drop the retired plan AI-budget column | P3 | ✅ **Done on `development` 2026-10-06** — migration 0150 drops the column; ships in the next release (upgrade through v2026.10.6, see the entry) |
 | [R44](#r44--one-upgrade-procedure-nodes-first-pushed-done-means-done) | One upgrade procedure: nodes first, pushed, "done" means done | P1 | In progress (ADR-064) — P0 truthful status shipped in v2026.10.7-rc.2; P1 node push + hosts-first order (upgrade runs) lands for v2026.10.7-rc.3; P2 UX, P3 auto-update + parity, P4 Kubernetes step open |
 | [R48](#r48--database-data-directories-are-reachable-through-the-file-manager-and-sftp) | Database data directories are reachable through the file manager and SFTP | P2 | ✅ **Done on `development` 2026-11-26** — one protected `database/` folder, masked in the file manager; Detach/Attach for raw access. Ships in the next release |
+| [R49](#r49--configurable-release-source) | Configurable release source | P2 | Proposed 2026-12-08 — every install pulls its updates from GitHub, and most of the update path hard-codes it; design in [CONFIGURABLE_RELEASE_SOURCE.md](CONFIGURABLE_RELEASE_SOURCE.md) |
 
 ---
 
@@ -2435,3 +2436,16 @@ root-ownership work catches it: a lost platform login alerts within 5 minutes
 and Repair restores it; the hardening pass (daily and in every new pod)
 removes a second way in.
 
+## R49 — Configurable release source
+
+**Proposed 2026-12-08.** Design: [CONFIGURABLE_RELEASE_SOURCE.md](CONFIGURABLE_RELEASE_SOURCE.md).
+
+Every install takes its release list, signed manifest, host binary, join script,
+Flux manifests and images from GitHub. Most of those paths hard-code it, and the
+binary mirror given to bootstrap is forgotten at the first self-upgrade. The
+plan: one `release_source` setting with a `github` driver (today's behaviour) and
+an `http` driver (a static tree any HTTPS server or bucket can serve). The signed
+manifest grows to pin the git commit, the image digests and the join script, so
+a mirror is untrusted transport and the cosign key stays the only trust anchor.
+It has to ship **before** any move off GitHub, because an install only honours
+the setting once it runs the release that introduced it.
