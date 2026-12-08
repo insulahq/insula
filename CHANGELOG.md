@@ -44,6 +44,23 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   does. A manifest that cannot be verified renders no command (`JOIN_RELEASE_UNVERIFIED`); a
   mirror whose release does not publish this cluster's own `join-node.sh` is refused with what
   to do (`JOIN_SCRIPT_NOT_ON_SOURCE`).
+- **Staging and production apply the platform from a signed artifact, not from a git tag.**
+  Until now Flux applied `k8s/` from the release's git tag, so a tag moved on GitHub (or on a
+  mirror) would have been applied within minutes. Each release now also publishes its `k8s/`
+  tree as an OCI artifact (about 0.4 MB, `ghcr.io/insulahq/insula/platform-manifests`), signed
+  with the release key, and its signed manifest names the artifact's digest. A switched cluster
+  reads it through a Flux `OCIRepository` that verifies the signature against the platform's
+  key before anything is applied; production is pinned to the digest, so a moved or forged tag
+  is never fetched, and staging follows the newest verified release. An upgrade re-pins the
+  source to the target's signed digest and refuses a release that names none. An artifact that
+  fails verification leaves the source not Ready (the *Flux resources not ready* alert) and the
+  platform on the last verified release. Existing clusters switch after this upgrade through
+  host-migration `2026.12.6/0001` (after the services roll; a failure leaves the cluster on git
+  and the next pass retries); a fresh install switches at the end of bootstrap. The switch
+  re-applies the same manifests, so nothing restarts. `insula platform-source status` shows the
+  source, and `insula platform-source use-git` goes back; a rollback to a release from before
+  the switch asks for it. DEV keeps following its branch. Design:
+  `docs/roadmap/CONFIGURABLE_RELEASE_SOURCE.md` §3.
 
 ### Fixed
 

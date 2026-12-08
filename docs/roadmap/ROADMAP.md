@@ -58,7 +58,7 @@
 | [R43](#r43--drop-the-retired-plan-ai-budget-column) | Drop the retired plan AI-budget column | P3 | ✅ **Done on `development` 2026-10-06** — migration 0150 drops the column; ships in the next release (upgrade through v2026.10.6, see the entry) |
 | [R44](#r44--one-upgrade-procedure-nodes-first-pushed-done-means-done) | One upgrade procedure: nodes first, pushed, "done" means done | P1 | In progress (ADR-064) — P0 truthful status shipped in v2026.10.7-rc.2; P1 node push + hosts-first order (upgrade runs) lands for v2026.10.7-rc.3; P2 UX, P3 auto-update + parity, P4 Kubernetes step open |
 | [R48](#r48--database-data-directories-are-reachable-through-the-file-manager-and-sftp) | Database data directories are reachable through the file manager and SFTP | P2 | ✅ **Done on `development` 2026-11-26** — one protected `database/` folder, masked in the file manager; Detach/Attach for raw access. Ships in the next release |
-| [R49](#r49--configurable-release-source) | Configurable release source | P2 | P1 implemented (release discovery, notes and the host binary from GitHub or an own mirror). P2 in part: the manifest names every published file; self-upgrade, the mirror and a joining node check them, and a join follows the release source. Open: the git source (the commit pin was measured too costly; signed tags or a signed OCI artifact instead), image digests + registry mirror; design in [CONFIGURABLE_RELEASE_SOURCE.md](CONFIGURABLE_RELEASE_SOURCE.md) |
+| [R49](#r49--configurable-release-source) | Configurable release source | P2 | P1 implemented (release discovery, notes and the host binary from GitHub or an own mirror). P2 implemented: the manifest names every published file; self-upgrade, the mirror and a joining node check them, a join follows the release source, and staging/production apply `k8s/` from a cosign-signed OCI artifact pinned by its signed digest (`insula platform-source`). Open: image digests + registry mirror (P3), acceptance with GitHub blocked (P4); design in [CONFIGURABLE_RELEASE_SOURCE.md](CONFIGURABLE_RELEASE_SOURCE.md) |
 
 ---
 
@@ -2438,7 +2438,7 @@ removes a second way in.
 
 ## R49 — Configurable release source
 
-**Proposed 2026-12-08; P1 implemented.** Design: [CONFIGURABLE_RELEASE_SOURCE.md](CONFIGURABLE_RELEASE_SOURCE.md).
+**Proposed 2026-12-08; P1 and P2 implemented.** Design: [CONFIGURABLE_RELEASE_SOURCE.md](CONFIGURABLE_RELEASE_SOURCE.md).
 Operator guide: [Release source](../../documentation/docs/operator/release-source.md).
 
 Every install takes its release list, signed manifest, host binary, join script,

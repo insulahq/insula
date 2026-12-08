@@ -1,7 +1,8 @@
 /**
  * Upgrade rollback (ADR-045 W16). Two halves:
  *   1. REVISION rollback (safe, proven reversible by the PR-18 spike): re-pin the
- *      Flux GitRepository back to the ref recorded before the upgrade.
+ *      platform's Flux source (a GitRepository, or since R49 the signed
+ *      OCIRepository) back to the ref recorded before the upgrade.
  *   2. DATA restore (destructive, opt-in): revert the Longhorn rescue snapshots
  *      taken before the upgrade — only when the operator explicitly asks.
  *
@@ -15,12 +16,15 @@ import { platformUpgradeSnapshots } from '../../db/schema.js';
 import type { Database } from '../../db/index.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 import {
-  readGitRepositoryRef,
+  readSourceRef,
   repinGitRepositoryRef,
-  resolveUpgradeGitRepository,
-  type GitRepoRef,
+  resolvePlatformSource,
+  type FluxSourceKind,
+  type PlatformSource,
   type RepinResult,
+  type SourceRef,
 } from './flux-repin.js';
+import { restoreOciRef } from './oci-repin.js';
 
 export interface RescueSnapshot {
   readonly volumeName: string;
@@ -33,27 +37,30 @@ export interface RollbackManifest {
   readonly id: string;
   readonly fromVersion: string | null;
   readonly toVersion: string;
+  /** The name of the source the upgrade re-pinned. */
   readonly gitRepository: string;
-  readonly previousRef: GitRepoRef;
+  /** Its kind. Recorded as `kind` in the stored ref; rows from before R49 are git. */
+  readonly sourceKind: FluxSourceKind;
+  readonly previousRef: SourceRef;
   readonly rescueSnapshots: readonly RescueSnapshot[];
   readonly status: string;
   readonly createdAt: string;
 }
 
 export interface RollbackDeps {
-  resolveGitRepository: () => Promise<string | null>;
-  readRef: (name: string) => Promise<GitRepoRef | null>;
+  resolveSource: () => Promise<PlatformSource | null>;
+  readRef: (source: PlatformSource) => Promise<SourceRef | null>;
   captureRescue: (label: string) => Promise<{ snapshots: RescueSnapshot[]; failures: number }>;
   recordManifest: (m: {
     fromVersion: string | null;
     toVersion: string;
-    gitRepository: string;
-    previousRef: GitRepoRef;
+    source: PlatformSource;
+    previousRef: SourceRef;
     rescueSnapshots: RescueSnapshot[];
   }) => Promise<RollbackManifest>;
   getLatestManifest: () => Promise<RollbackManifest | null>;
   markRolledBack: (id: string) => Promise<void>;
-  repinRef: (name: string, ref: GitRepoRef) => Promise<RepinResult>;
+  repinRef: (source: PlatformSource, ref: SourceRef) => Promise<RepinResult>;
   /** DESTRUCTIVE: revert a Longhorn volume to its rescue snapshot. */
   revertVolume: (snapshot: RescueSnapshot) => Promise<void>;
 }
@@ -73,15 +80,15 @@ export interface CaptureResult {
  */
 export async function captureUpgradeRescue(
   deps: RollbackDeps,
-  input: { fromVersion: string | null; toVersion: string; gitRepository?: string },
+  input: { fromVersion: string | null; toVersion: string; source?: PlatformSource },
 ): Promise<CaptureResult> {
   // Reuse the already-resolved source when the caller has one (avoids a second
   // resolve + the race window between them); otherwise resolve here.
-  const gitRepository = input.gitRepository ?? (await deps.resolveGitRepository());
-  if (!gitRepository) return { ok: false, reason: 'no Flux GitRepository to roll back to' };
+  const source = input.source ?? (await deps.resolveSource());
+  if (!source) return { ok: false, reason: 'no platform Flux source to roll back to' };
 
-  const previousRef = await deps.readRef(gitRepository);
-  if (!previousRef || (!previousRef.tag && !previousRef.branch && !previousRef.commit)) {
+  const previousRef = await deps.readRef(source);
+  if (!previousRef || (!previousRef.tag && !previousRef.branch && !previousRef.commit && !previousRef.digest)) {
     return { ok: false, reason: 'current Flux ref is empty — cannot record a rollback target' };
   }
 
@@ -95,7 +102,7 @@ export async function captureUpgradeRescue(
   const manifest = await deps.recordManifest({
     fromVersion: input.fromVersion,
     toVersion: input.toVersion,
-    gitRepository,
+    source,
     previousRef,
     rescueSnapshots: rescue.snapshots,
   });
@@ -126,6 +133,19 @@ export async function runRollback(
     return { ok: false, manifest, dataRestored: false, reason: 'already rolled back', summary: `the latest upgrade (${manifest.toVersion}) was already rolled back` };
   }
 
+  // The ref only means something on the source it was read from. Between an
+  // upgrade and its rollback a cluster may have been switched to the signed OCI
+  // source (R49), which platform-api can neither undo nor re-pin to a git ref.
+  const current = await deps.resolveSource();
+  if (!current || current.kind !== manifest.sourceKind || current.name !== manifest.gitRepository) {
+    const now = current ? `${current.kind}/${current.name}` : 'no platform Flux source';
+    const back = manifest.sourceKind === 'GitRepository' && current?.kind === 'OCIRepository'
+      ? ' Switch it back first: run `insula platform-source use-git` on a server, then roll back.'
+      : '';
+    const reason = `the upgrade to ${manifest.toVersion} re-pinned ${manifest.sourceKind}/${manifest.gitRepository}, but the cluster now reads ${now}.${back}`;
+    return { ok: false, manifest, dataRestored: false, reason, summary: `rollback refused: ${reason}` };
+  }
+
   const refStr = JSON.stringify(manifest.previousRef);
   if (!opts.apply) {
     return {
@@ -136,7 +156,7 @@ export async function runRollback(
     };
   }
 
-  const repin = await deps.repinRef(manifest.gitRepository, manifest.previousRef);
+  const repin = await deps.repinRef(current, manifest.previousRef);
   if (!repin.ok) {
     return { ok: false, manifest, repin, dataRestored: false, reason: repin.reason, summary: `rollback re-pin failed: ${repin.reason}` };
   }
@@ -168,9 +188,10 @@ export async function runRollback(
 
 export function realRollbackDeps(db: Database, k8s: K8sClients): RollbackDeps {
   return {
-    resolveGitRepository: () => resolveUpgradeGitRepository(k8s),
-    readRef: (name) => readGitRepositoryRef(k8s, name),
-    repinRef: (name, ref) => repinGitRepositoryRef(k8s, name, ref),
+    resolveSource: () => resolvePlatformSource(k8s),
+    readRef: (source) => readSourceRef(k8s, source),
+    repinRef: (source, ref) =>
+      source.kind === 'OCIRepository' ? restoreOciRef(k8s, source.name, ref) : repinGitRepositoryRef(k8s, source.name, ref),
 
     async captureRescue(label) {
       const snap = await import('../system-snapshots/service.js');
@@ -203,8 +224,9 @@ export function realRollbackDeps(db: Database, k8s: K8sClients): RollbackDeps {
         .values({
           fromVersion: m.fromVersion ?? null,
           toVersion: m.toVersion,
-          gitRepository: m.gitRepository,
-          previousRef: m.previousRef as Record<string, string>,
+          gitRepository: m.source.name,
+          // Rows from before R49 carry no kind and are git; an OCI row says so.
+          previousRef: (m.source.kind === 'OCIRepository' ? { ...m.previousRef, kind: m.source.kind } : m.previousRef) as Record<string, string>,
           rescueSnapshots: m.rescueSnapshots as unknown as Array<Record<string, string>>,
         })
         .returning();
@@ -223,12 +245,14 @@ export function realRollbackDeps(db: Database, k8s: K8sClients): RollbackDeps {
 }
 
 function toManifest(row: typeof platformUpgradeSnapshots.$inferSelect): RollbackManifest {
+  const { kind, ...previousRef } = (row.previousRef ?? {}) as Record<string, string>;
   return {
     id: row.id,
     fromVersion: row.fromVersion,
     toVersion: row.toVersion,
     gitRepository: row.gitRepository,
-    previousRef: row.previousRef as GitRepoRef,
+    sourceKind: kind === 'OCIRepository' ? 'OCIRepository' : 'GitRepository',
+    previousRef: previousRef as SourceRef,
     rescueSnapshots: (row.rescueSnapshots as unknown as RescueSnapshot[]) ?? [],
     status: row.status,
     createdAt: row.createdAt instanceof Date ? row.createdAt.toISOString() : String(row.createdAt),

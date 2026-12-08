@@ -15,9 +15,10 @@ which ones are trusted.
 
 !!! note "What still comes from GitHub"
     The release source covers new-release discovery, release notes, the
-    `insula` binary on every server, and what a joining node downloads. In this
-    release the cluster still fetches its manifests (the Flux source) from
-    GitHub and its container images from GHCR; moving those is planned.
+    `insula` binary on every server, and what a joining node downloads. The
+    cluster's manifests come from a signed artifact on GHCR (see
+    [Signed manifests](#signed-manifests)), and its container images from GHCR;
+    serving those from your own registry is planned.
 
 ## See and change the source
 
@@ -123,3 +124,47 @@ The panel renders the command only when the release names the same
 published, and the command checks the script against the cluster's own copy, so
 the two must agree. A DEV build whose join script changed since its release
 cannot join from a mirror; switch the source to GitHub for that join.
+
+## Signed manifests
+
+A staging or production cluster applies the platform's Kubernetes manifests
+from an OCI artifact each release publishes beside its images
+(`ghcr.io/insulahq/insula/platform-manifests:v<version>`, about 0.4 MB). The
+release pipeline signs it with the release key, and the release's signed
+manifest names its digest.
+
+- **Flux verifies before it applies.** The source is a Flux `OCIRepository`
+  that checks the artifact's signature against the platform's key
+  (`/etc/platform/cosign.pub`, held in the `flux-system/platform-release-key`
+  Secret). An artifact that does not verify is never applied: the source goes
+  not Ready, the *Flux resources not ready* alert fires, and the cluster keeps
+  running the last verified release.
+- **Production is pinned by digest.** An upgrade sets the source to the target's
+  tag and the digest from its signed manifest, and Flux fetches by digest, so a
+  tag moved or replaced on the registry is never fetched. An upgrade to a
+  release that names no artifact is refused.
+- **Staging follows its channel**, the newest release candidate or release
+  whose artifact verifies.
+- **DEV** follows its branch from git, as before.
+
+A cluster installed before this change switches after its upgrade, through a
+host-migration on a server; a new install switches at the end of bootstrap.
+The switch re-applies the same manifests, so nothing restarts. If it cannot
+switch, the cluster keeps applying from its git tag and the next pass retries.
+
+Check or change it on a server:
+
+```bash
+insula platform-source status    # which source the platform applies from, and its state
+insula platform-source use-oci   # switch to the signed artifact (safe to repeat)
+insula platform-source use-git   # back to the git tag
+```
+
+`use-oci` reads the running release's signed manifest through the release
+source, and refuses a tag that no longer names the commit the release was
+signed for. It waits until Flux has verified the artifact and applied it, and
+points the platform back at the tag if the apply fails. A rollback to a release
+from before the switch asks you to run `use-git` first.
+
+For a manifests registry behind a private CA, pass it once:
+`insula platform-source use-oci --registry-ca /path/to/ca.pem`.

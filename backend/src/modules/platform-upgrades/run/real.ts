@@ -10,6 +10,7 @@ import type { K8sClients } from '../../k8s-provisioner/k8s-client.js';
 import { resolvePlatformImage } from '../../../shared/platform-images.js';
 import { finalizeByRef, progressByRef, start as startTask } from '../../tasks/service.js';
 import { dbSettings, runUpgrade } from '../orchestrate.js';
+import { podReleasePinsReader } from '../../release-source/pins-reader.js';
 import { captureUpgradeRescue, realRollbackDeps } from '../rollback.js';
 import { readHostMigrationStatus } from '../host-migration-status.js';
 import { buildNodePlan, NODE_PLAN_KINDS, type NodePlanKind } from './node-plan.js';
@@ -62,6 +63,7 @@ export function realRunMachineDeps(db: Database, k8s: K8sClients, run: PlatformU
         ...servicesRepinFor(run),
         apply: true,
         rollback: { capture: (input) => captureUpgradeRescue(realRollbackDeps(db, k8s), input).then((c) => ({ ok: c.ok, reason: c.reason })) },
+        releasePins: await podReleasePinsReader(db),
       });
       return { applied: r.applied, summary: r.summary };
     },

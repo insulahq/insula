@@ -11993,6 +11993,31 @@ install_platform_ops_cli() {
   stamp_host_migration_baseline "$root"
 }
 
+# R49: a staging or production cluster applies the platform from the release's
+# cosign-signed OCI artifact, not from a git tag: Flux verifies it against the
+# platform's key before applying, and a production release is fetched by the
+# digest its signed manifest names, so a moved or forged tag is never applied
+# (docs/roadmap/CONFIGURABLE_RELEASE_SOURCE.md §3). install_flux still creates
+# the git source; the CLI switches once the platform has applied from it, the
+# same way host-migration 2026.12.6/0001 switches existing clusters (that one is
+# baselined on this fresh node, so it is not run here). DEV follows its branch.
+# A failure leaves the cluster on git, which works as before — never fatal.
+switch_to_signed_manifests() {
+  local bin="${PLATFORM_OPS_BIN:-/usr/local/bin/insula}"
+  [[ "$SKIP_FLUX" == true ]] && return 0
+  case "$PLATFORM_ENV" in staging|production) ;; *) return 0 ;; esac
+  if [[ ! -x "$bin" ]]; then
+    warn "the platform applies from its git tag: the insula CLI is not installed, so it was not switched to the signed manifests artifact. Later, on a server: insula platform-source use-oci"
+    return 0
+  fi
+  log "Switching the platform's Flux source to the release's signed manifests artifact..."
+  if "$bin" platform-source use-oci --kubeconfig "$KUBECONFIG" --timeout 300; then
+    log "Flux applies the platform from the signed manifests artifact."
+  else
+    warn "the platform still applies from its git tag: the switch to the signed manifests artifact failed (above). Retry on a server: ${bin} platform-source use-oci"
+  fi
+}
+
 # The release tree this script ships in (holds platform/VERSION): scripts/.. on
 # the git-clone path, beside the flattened script on --remote.
 bootstrap_release_root() {
@@ -12543,6 +12568,7 @@ run_create_cluster() {
   configure_backup_target_s3 || true
 
   install_platform_ops_cli
+  switch_to_signed_manifests
 
   # Phase 5: post-install cluster-network smoke. Advisory by default;
   # the operator can wire it into CI with --require-smoke-pass. Create

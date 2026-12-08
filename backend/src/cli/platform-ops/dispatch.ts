@@ -36,6 +36,7 @@ import {
 } from './housekeeping.js';
 import { operatorKeyCommand } from './operator-key-ops.js';
 import { releaseCommand } from './release.js';
+import { platformSourceCommand } from './platform-source/index.js';
 
 const HELP = `platform-ops — Insula operator CLI
 
@@ -124,6 +125,9 @@ Commands:
                  [--prereleases] [--prune] [--key <cosign.pub>]
                          Fill a release-mirror folder for an https:// release
                          source; every release is verified before it is written
+  platform-source status | use-oci [--registry-ca <pem>] | use-git
+                         Where Flux applies the platform from: a git tag, or the
+                         release's signed OCI artifact (verified, digest-pinned)
   host-config apply [--dry-run] | host-config status
                          Converge host sysctls (host-config-desired) + OS packages
                          (host-packages-desired, additive-only) + host-migration
@@ -207,6 +211,8 @@ export async function dispatch(argv: string[], deps: Deps): Promise<number> {
       return selfUpgrade(rest, deps);
     case 'release':
       return releaseCommand(rest, deps);
+    case 'platform-source':
+      return platformSourceCommand(rest, deps);
     case 'host-config':
       return hostConfigCommand(rest, deps);
     case 'node':

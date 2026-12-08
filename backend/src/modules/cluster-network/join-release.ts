@@ -14,12 +14,10 @@
  * A release from before R49 P2 names no files: its join runs on the signature
  * alone, as before, and only from GitHub (a mirror then has no join script).
  */
-import { releaseTagFor } from '../../cli/platform-ops/self-upgrade/release-tag.js';
 import { ApiError } from '../../shared/errors.js';
 import type { ReleaseSourceClient } from '../release-source/client.js';
-import { MANIFEST_ASSET, SIGNATURE_ASSET } from '../release-source/client.js';
 import { JOIN_SCRIPT_ASSET, type ReleasePins } from '../release-source/pins.js';
-import { readSignedManifestPins } from '../release-source/signed-manifest.js';
+import { fetchSignedReleasePins } from '../release-source/signed-manifest.js';
 import type { JoinNodeScript, JoinRelease } from './join-script.js';
 
 export const JOIN_ARCHES = ['amd64', 'arm64'] as const;
@@ -32,9 +30,6 @@ export interface JoinDownloads {
   readonly joinScript: JoinNodeScript;
   readonly cliSha256: JoinCliHashes;
 }
-
-const MANIFEST_MAX_BYTES = 1024 * 1024;
-const MANIFEST_TIMEOUT_MS = 15_000;
 
 interface UnverifiedDetail {
   readonly code: 'JOIN_RELEASE_UNVERIFIED' | 'JOIN_SCRIPT_NOT_ON_SOURCE';
@@ -69,21 +64,8 @@ export async function readJoinReleasePins(
   release: JoinRelease,
   publicKeyPem: string,
 ): Promise<ReleasePins> {
-  const tag = `v${release.tag}`;
-  const where = client.source.driver === 'github' ? `github.com/${client.source.repo}` : client.source.base;
-  const fetchOne = async (name: string): Promise<Buffer> => {
-    let reason = 'not found';
-    const body = await client.fetchAsset(
-      client.assetUrl(tag, name),
-      { maxBytes: MANIFEST_MAX_BYTES, timeoutMs: MANIFEST_TIMEOUT_MS },
-      (why) => { reason = why; },
-    );
-    if (!body) throw unverified(release.tag, where, `${name}: ${reason}`);
-    return body;
-  };
-  const [manifest, signature] = await Promise.all([fetchOne(MANIFEST_ASSET), fetchOne(SIGNATURE_ASSET)]);
-  const read = readSignedManifestPins(manifest, signature, publicKeyPem, releaseTagFor(release.version));
-  if (!read.ok) throw unverified(release.tag, where, read.reason);
+  const read = await fetchSignedReleasePins(client, release.version, publicKeyPem);
+  if (!read.ok) throw unverified(release.tag, read.where, read.reason);
   return read.pins;
 }
 

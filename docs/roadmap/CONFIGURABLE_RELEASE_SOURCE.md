@@ -1,6 +1,6 @@
 # Configurable release source
 
-> **Roadmap item [R49](ROADMAP.md#r49--configurable-release-source).** Status: P1 implemented (release source setting, both drivers, poller, service, self-upgrade, bootstrap, `insula release mirror`). P2 in part: the manifest names its commit and every published file's SHA-256, self-upgrade and the mirror check them, and each release publishes `join-node.sh`; a join follows the release source and checks the CLI against the manifest. The git pin is open: the commit ref as designed below was measured too costly (§3); P3–P4 open.
+> **Roadmap item [R49](ROADMAP.md#r49--configurable-release-source).** Status: P1 implemented (release source setting, both drivers, poller, service, self-upgrade, bootstrap, `insula release mirror`). P2 in part: the manifest names its commit and every published file's SHA-256, self-upgrade and the mirror check them, and each release publishes `join-node.sh`; a join follows the release source and checks the CLI against the manifest. Staging and production apply the cluster's manifests from a signed OCI artifact pinned by its signed digest (§3; the git commit pin was measured too costly). P3–P4 open.
 
 ## Goal
 
@@ -138,32 +138,104 @@ working for forks as the `github` driver's default `repo`.
 A mirror is only safe as transport if everything an install pulls is pinned by
 something signed:
 
-- **Git (6).** `release.yml` adds `"commit": "<sha of the tag>"` to
-  `release-manifest.json` (done). The plan was for the upgrade re-pin to set
-  `spec.url` from `release_git_url` and pin `spec.ref.commit` from the verified
-  manifest, not only the tag. This would also close a gap that exists **today**:
-  a moved tag on GitHub would currently be followed.
+- **Manifests (6): a signed OCI artifact, not a git tag.** Production and
+  staging apply `k8s/` from a cosign-signed OCI artifact that Flux verifies
+  before anything is applied. DEV keeps following the `development` branch.
 
-  **Measured on lab DEV, and set aside.** Flux gives `spec.ref.commit`
-  precedence over the tag and fetches it with a full, unshallow clone, with no
-  "nothing changed" shortcut, on every interval (source-controller
-  `cloneCommit`). For this repository (about 5,000 commits, 93 MB for `main`)
-  a commit-pinned source took 35 s, and source-controller's anonymous memory
-  rose from 34–158 MiB to 519–608 MiB (`main` only, and all branches); its
-  limit is 1 GiB. Bootstrap gives the source a 1-minute interval. A daily
-  interval would bound how often that happens, but every upgrade, every
-  source-controller restart and every interval would still take half a GiB on
-  a node, and more as the history grows. Two cheaper ways to refuse a moved or
-  forged tag are open:
-  1. **Signed tags.** `cut-release.sh` signs each tag with an SSH key, and the
-     cluster checks it with Flux's `spec.verify` (`mode: Tag`, the public key in a
-     `.sshpub` secret). The clone stays shallow; the cost is one more key to hold.
-  2. **A signed OCI artifact** instead of a git source. `release.yml` pushes the
-     manifests as an OCI artifact and signs it with the existing cosign key; a
-     Flux `OCIRepository` verifies it before anything is applied. A mirror then
-     needs no git server at all, only the release folder and a registry (which
-     §4 needs anyway). This is the larger change: production's source kind, the
-     upgrade re-pin, rollback and bootstrap all move.
+  *Why not pin the git commit.* `release.yml` records the commit each tag names
+  (done), and the first plan pinned Flux to it. Measured on lab DEV: Flux fetches
+  a `spec.ref.commit` with a full, unshallow clone on every interval
+  (source-controller `cloneCommit`). For this repository that was 93 MB and
+  35 s, with source-controller's anonymous memory rising by 450-575 MiB against
+  its 1 GiB limit. A check of `status.artifact.revision` against the signed
+  commit is no substitute. kustomize-controller applies a new source revision
+  within seconds of the fetch, and the source re-reads its tag every minute, so
+  the check could only report a moved tag after it was applied. Suspending the
+  source between upgrades is no fix either: Flux documents that a suspended
+  source loses its stored artifact when source-controller restarts.
+
+  *Publish.* `release.yml` pushes the tagged tree's `k8s/` with `flux push
+  artifact` to `ghcr.io/<owner>/<repo>/platform-manifests:v<version>` (a fork
+  publishes to its own). The artifact root holds `k8s/`, so the Kustomization's
+  `path` is unchanged, and its `org.opencontainers.image.revision` annotation
+  records `v<version>@sha1:<commit>`. The workflow signs the digest with the
+  release key as it signs the binaries, offline (`cosign sign
+  --tlog-upload=false`), and warns when the package cannot be pulled without
+  credentials (GHCR creates a new package private). The signed release manifest
+  names where it is and its digest: `"artifacts": {"platform-manifests":
+  {"repository": "ghcr.io/…/platform-manifests", "digest": "sha256:<hex>"}}`.
+
+  *On the cluster.* The source keeps its name and becomes an `OCIRepository`:
+  `url: oci://<repository from the signed manifest>` with
+  `verify: {provider: cosign, secretRef: {name: platform-release-key}}`. The
+  Secret holds `/etc/platform/cosign.pub`, the key every install already pins.
+  - **Production** pins `ref: {tag: v<version>, digest: <from the manifest>}`.
+    The digest wins over the tag, so a moved tag is never fetched.
+  - **Staging** keeps its channel as `ref: {semver: ">=0.0.0-0"}`. A forged or
+    moved tag fails verification, and the source keeps serving the last
+    verified artifact.
+  - **Upgrades.** The upgrade reads the target's signed manifest through the
+    release source and re-pins `spec.ref` to its tag and digest
+    (`platform-upgrades/oci-repin.ts`). It refuses a target that names no
+    artifact, or one published in another repository than the source reads
+    (platform-api may not change the URL). A channel source gets only the tag,
+    as a git one does, since Flux ranks semver above a tag. The admission policy
+    `platform-api-flux-scope` covers OCIRepository: `spec.ref` only, a release
+    tag and a `sha256:` digest. RBAC gains `ocirepositories` get/list/patch, and
+    the Flux status collector watches them. Rollback records the source's kind
+    with its ref, re-pins the recorded `{tag, digest}`, and refuses when the
+    cluster reads another source than the one it recorded (a rollback across
+    the switch needs `use-git` first).
+  - **What a signature does not stop.** It proves an artifact came out of the
+    release pipeline, not which release it is. So whoever chooses the ref can
+    choose an older release: platform-api could already pin any older git tag,
+    and on OCI it can pin any older signed digest. The admission policy keeps
+    it to `spec.ref` and stops it from dropping a digest pin, emptying the ref
+    or turning a channel into a pin, but choosing the release is its job. A
+    registry or mirror cannot downgrade production, because the upgrade takes
+    the digest from the target's own signed manifest. A staging channel does
+    trust the registry's tag order: a registry could serve an older signed
+    artifact under a new high tag. The artifact's
+    `org.opencontainers.image.revision` annotation is covered by the signed
+    digest, so a later check can compare it with the tag Flux picked; until
+    then this is accepted for the test channel.
+
+  *Switching an existing cluster.* platform-api can neither create Flux objects
+  nor change a Kustomization's source; the admission policy forbids it, by
+  design. The switch therefore runs host-side, as root with the admin
+  kubeconfig, through `insula platform-source use-oci`. Host-migration
+  `2026.12.6/0001` (after-services, non-blocking) runs it on existing clusters,
+  and bootstrap runs it at the end of a fresh install, once the CLI is installed
+  (the migration is baselined there). It is idempotent:
+  1. It does nothing on a branch-following (DEV) source, or when the platform
+     Kustomization already reads an OCIRepository.
+  2. It reads and verifies the running release's manifest (production: the
+     pinned tag; staging: the tag its channel fetched). A release without an
+     artifact fails the switch, and so does a git tag that no longer names the
+     commit the release was signed for. It also requires the Kustomization to
+     be Ready on git, so a failed apply afterwards is the switch's own.
+  3. It writes the key Secret and the OCIRepository, and waits until Flux reports
+     it Ready and SourceVerified.
+  4. It points the Kustomization at it and waits for a successful apply. The
+     content is the same tree, so the apply changes nothing; if it fails, the
+     Kustomization is pointed back at git.
+  5. It suspends the GitRepository and keeps it, so going back is one patch.
+
+  *Measured on lab DEV* (Flux 2.10.1, source-controller v1.10.2), with an
+  in-cluster registry, a test key and `k8s/` at this commit:
+
+  | Case | Result |
+  |------|--------|
+  | Artifact signed with the trusted key | Ready, SourceVerified, 432 KB stored |
+  | Newer tag signed with another key | Refused, nothing stored |
+  | Digest pin, tag pointing at the forged artifact | The digest's artifact, verified |
+  | `semver` channel, newest tag forged | Refused, nothing stored |
+  | A verified tag later moved to a forged artifact | Ready=False, still serving the verified artifact |
+
+  The repository comes from the signed manifest, so a fork works unchanged;
+  §4 makes it follow a registry mirror. A registry behind a private CA takes
+  `--registry-ca`, written to a Secret the source's `certSecretRef` names. A new
+  GHCR package is private until its visibility is set to public once, by hand.
 - **Images (7)**, only needed once a registry mirror is used. `release.yml`
   writes the digest of every platform image it builds into the manifest. The
   upgrade sets them as `digest` overrides on the Flux `Kustomization`
@@ -241,7 +313,7 @@ source needed to repair the cluster.
 | Phase | Scope | Done when |
 |-------|-------|-----------|
 | P1 | `ReleaseSource` (github + http), setting + UI + audit, poller, service, self-upgrade via ConfigMap + RBAC, bootstrap `--release-source`, `insula release mirror` | Unit tests for both drivers. On lab staging, an install pointed at an `http` mirror polls, upgrades and self-upgrades its nodes |
-| P2 | Manifest `commit` and each binary's sha256; re-pin sets `spec.url` + `spec.ref.commit`; self-upgrade checks the binary against the manifest; join script fetched from the source with its sha256 | A staging upgrade pins a commit; a tampered `join-node.sh` and a binary from another release are refused |
+| P2 | Manifest `commit` and each file's sha256; self-upgrade, the mirror and a join check them (done). The manifests as a cosign-signed OCI artifact: published by `release.yml`, re-pinned by digest on upgrade, existing clusters switched host-side | A tampered `join-node.sh` and a binary from another release are refused (done). On lab staging a switched cluster applies a release from the verified artifact; a forged or moved artifact is not applied |
 | P3 | Image digests in the manifest, `Kustomization.spec.images` overrides, `registries.yaml` mirror from the converger | A swapped tag on the mirror is not pulled |
 | P4 | Acceptance | On lab staging, with egress to `github.com`, `*.githubusercontent.com` and `ghcr.io` dropped: the poller finds an RC, the upgrade applies, every node self-upgrades, a new node joins and release notes render. A default install with no setting behaves as before |
 
