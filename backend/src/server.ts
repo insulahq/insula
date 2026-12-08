@@ -7,6 +7,7 @@ import { runAutoUpgradePass } from './modules/deployments/auto-upgrade-cron.js';
 import { createK8sClients } from './modules/k8s-provisioner/k8s-client.js';
 import { bootstrapSystemTenant } from './modules/system-tenant/bootstrap.js';
 import { persistInstalledVersion } from './modules/platform-updates/service.js';
+import { reconcileReleaseSourceAtStartup } from './modules/release-source/routes.js';
 import { runExclusive } from './shared/exclusive-run.js';
 import { releaseAllSchedulerLeases, setAbandonedRunReporter, withSchedulerLease } from './shared/scheduler-lease.js';
 import { installK8sConnectionPool } from './shared/k8s-connection-pool.js';
@@ -164,6 +165,11 @@ const startupK8s = (() => {
     app.log.warn({ err }, '[version-spine] failed to persist installed version (continuing)');
   }
 })();
+
+// Release source (R49): make the hosts' ConfigMap say what the saved setting
+// says, adopting a bootstrap-written value when nothing is saved yet. Post-listen
+// and non-fatal like the passes above; a save from the admin panel retries it.
+void reconcileReleaseSourceAtStartup(app);
 
 // Platform-migration registry (W9 / ADR-045). Runs the pending TypeScript
 // cluster-migrations (DaemonSets, baselines, reconciler enablement) exactly

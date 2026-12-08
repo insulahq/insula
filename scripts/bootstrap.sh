@@ -781,6 +781,10 @@ MARKER_DIR="/var/lib/hosting-platform"
 KUBECONFIG="/etc/rancher/k3s/k3s.yaml"
 REPO_URL="https://github.com/insulahq/insula.git"
 RELEASE_TAG=""
+# --release-source <owner/repo|https://…> (R49): where this cluster fetches releases
+# from. Seeds the platform-release-source ConfigMap, which platform-api adopts as
+# the saved setting on first start (later changes: Platform Settings → Updates).
+RELEASE_SOURCE=""
 
 # ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -868,6 +872,16 @@ OPTIONS:
   --skip-flux            Skip Flux v2 GitOps
   --skip-hardening       Skip SSH/firewall hardening
   --skip-longhorn        Skip Longhorn storage (use local-path)
+  --release-source <owner/repo|https://url>
+                         Where this cluster fetches releases from (R49): a
+                         GitHub owner/repo, or the https:// root of a release
+                         mirror (index.json + one folder per tag; see
+                         `insula release mirror`). Used for this node's binary
+                         and handed to the platform, which every server then
+                         self-upgrades from. Change it later under
+                         Platform Settings → Updates. Signatures are still
+                         verified against the in-repo key: a source is never
+                         trusted.
   --platform-ops-release-base <url|dir>
                          Fetch the signed `insula` binary from this base
                          instead of GitHub Releases — an internal mirror or a
@@ -1197,6 +1211,70 @@ log()   { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*"; }
 warn()  { echo "[$(date '+%Y-%m-%d %H:%M:%S')] WARN: $*" >&2; }
 error() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] ERROR: $*" >&2; exit 1; }
 
+# --release-source (R49). A GitHub owner/repo, or the https:// root of a release
+# mirror. Checked here so a typo fails before anything is installed; platform-api
+# applies the full rule again (it refuses loopback and link-local hosts too).
+set_release_source() {
+  local v="${1%/}"
+  # `]` first inside the host bracket so it is literal (IPv6 [..] hosts);
+  # POSIX treats a backslash inside brackets as a plain character.
+  local repo_re='^[A-Za-z0-9_.-]+/[A-Za-z0-9_.-]+$'
+  local dots_re='(^|/)\.+(/|$)'   # a segment of dots only would climb the API path
+  local url_re='^https://[][A-Za-z0-9.:-]+(/[A-Za-z0-9._~%/+-]*)?$'
+  if [[ "$v" =~ $repo_re && ! "$v" =~ $dots_re ]]; then
+    RELEASE_SOURCE="$v"
+    PLATFORM_OPS_REPO="${PLATFORM_OPS_REPO:-$v}"; export PLATFORM_OPS_REPO
+  elif [[ "$v" =~ $url_re ]]; then
+    local host="${v#https://}"; host="${host%%/*}"
+    # The host without its port, lowercased, trailing dots dropped (`localhost.` is localhost).
+    local name
+    if [[ "$host" == \[* ]]; then name="${host%%]*}]"; else name="${host%%:*}"; fi
+    name="${name,,}"
+    while [[ "$name" == *. ]]; do name="${name%.}"; done
+    # curl reads 2130706433, 0x7f.1 and 0177.0.0.1 as 127.0.0.1: an IPv4 address
+    # must be four plain decimal numbers to be judged at all.
+    local num_re='^(0x[0-9a-f]*|[0-9]+)(\.(0x[0-9a-f]*|[0-9]+))*$'
+    local quad_re='^(0|[1-9][0-9]{0,2})(\.(0|[1-9][0-9]{0,2})){3}$'
+    if [[ "$name" =~ $num_re && ! "$name" =~ $quad_re ]]; then
+      error "--release-source: write an IPv4 address as four plain decimal numbers (got: ${name})"
+    fi
+    case "$name" in
+      localhost|*.localhost|127.*|0.*|169.254.*|'[::]'|'[::1]'|\[fe[89ab]*|\[::ffff:*)
+        error "--release-source must not point at this machine or a link-local address: ${v}" ;;
+    esac
+    RELEASE_SOURCE="$v"
+    PLATFORM_OPS_RELEASE_TREE="$v"; export PLATFORM_OPS_RELEASE_TREE
+  else
+    error "--release-source takes a GitHub owner/repo or an https:// URL without credentials, query or fragment (got: ${1:-<empty>})"
+  fi
+}
+
+# Hand --release-source to the platform: platform-api adopts a ConfigMap marked
+# origin=bootstrap as the saved setting when nothing is saved yet, then owns it.
+# An existing ConfigMap is left alone: the cluster already has a source (change
+# it under Platform Settings → Updates), and overwriting it would point the hosts
+# elsewhere until platform-api next restarts.
+seed_release_source_configmap() {
+  [[ -n "${RELEASE_SOURCE:-}" ]] || return 0
+  if kctl get configmap platform-release-source --namespace=platform >/dev/null 2>&1; then
+    log "release source: this cluster already has one — --release-source left it unchanged (Platform Settings → Updates)."
+    return 0
+  fi
+  local data=()
+  if [[ "$RELEASE_SOURCE" == https://* ]]; then
+    data=(--from-literal=driver=http --from-literal=base="$RELEASE_SOURCE")
+  else
+    data=(--from-literal=driver=github --from-literal=repo="$RELEASE_SOURCE")
+  fi
+  if kctl create configmap platform-release-source --namespace=platform "${data[@]}" --dry-run=client -o yaml \
+       | kctl annotate --local -f - insula.host/release-source-origin=bootstrap -o yaml \
+       | kctl apply -f - >/dev/null; then
+    log "release source handed to the platform: ${RELEASE_SOURCE}"
+  else
+    warn "could not write the platform-release-source ConfigMap — set the release source under Platform Settings → Updates instead."
+  fi
+}
+
 marker_exists() { [[ -f "${MARKER_DIR}/.${1}" ]]; }
 marker_set()    { mkdir -p "$MARKER_DIR"; touch "${MARKER_DIR}/.${1}"; }
 marker_clear()  { rm -f "${MARKER_DIR}/.${1}"; }
@@ -1404,7 +1482,7 @@ PYEOF
 # carrying one is refused rather than ignored — silently ignoring --domain on a
 # join is how an operator ends up believing they reconfigured something.
 JOIN_REJECTED_FLAGS=(
-  --domain --env --release-tag
+  --domain --env --release-tag --release-source
   --acme-email --acme-server --acme-skip-tls-verify --acme-ca --trust-ca
   --stalwart-acme-directory --stalwart-external-ip
   --calico-wg-public --calico-mtu
@@ -1517,6 +1595,7 @@ parse_args() {
       # verification exactly as a tampered release would.
       --platform-ops-release-base)
                          PLATFORM_OPS_RELEASE_BASE="$2"; export PLATFORM_OPS_RELEASE_BASE; shift 2 ;;
+      --release-source)  set_release_source "${2:-}"; shift 2 ;;
       # Force the plain, one-line-per-event renderer even on a terminal. For
       # piping into a pager or a log collector that would otherwise be fed
       # cursor movement and colour codes. Auto-detection already picks plain
@@ -8536,6 +8615,7 @@ create_platform_configmap() {
   kctl create secret generic platform-extra-ca-trust --namespace=mail \
     --from-file=ca-bundle.crt="${extra_ca_src}" --dry-run=client -o yaml | kctl apply -f - >/dev/null 2>&1 || true
   log "platform-extra-ca-trust secret ready ($([[ "$extra_ca_src" == /dev/null ]] && echo 'empty — built-in roots only' || echo "seeded from ${TRUST_CA_FILE}"))."
+  seed_release_source_configmap
   # Stalwart trusts only its system store, rebuilt from this Secret by the stalwart-extra-ca
   # component's init container. It must exist BEFORE the Stalwart pod first starts: the
   # bootstrap's own Stalwart configure creates the ACME provider, and that fails with a

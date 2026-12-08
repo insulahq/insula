@@ -162,6 +162,7 @@ import { pleskMigrationRoutes } from './modules/plesk-migration/routes.js';
 import { webmailSettingsRoutes } from './modules/webmail-settings/routes.js';
 import { platformUrlsRoutes } from './modules/platform-urls/routes.js';
 import { platformUpdateRoutes } from './modules/platform-updates/routes.js';
+import { releaseSourceRoutes } from './modules/release-source/routes.js';
 import { platformUpgradeRoutes } from './modules/platform-upgrades/routes.js';
 import { sslCertRoutes } from './modules/ssl-certs/routes.js';
 import { eolScannerRoutes } from './modules/eol-scanner/routes.js';
@@ -822,6 +823,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   const { platformDomainRoutes } = await import('./modules/platform-domain/routes.js');
   await app.register(platformDomainRoutes, { prefix: '/api/v1' });
   await app.register(platformUpdateRoutes, { prefix: '/api/v1' });
+  await app.register(releaseSourceRoutes, { prefix: '/api/v1' });
   await app.register(platformUpgradeRoutes, { prefix: '/api/v1' });
   await app.register(sslCertRoutes, { prefix: '/api/v1' });
   await app.register(eolScannerRoutes, { prefix: '/api/v1' });

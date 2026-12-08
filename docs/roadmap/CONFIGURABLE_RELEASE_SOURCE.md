@@ -1,6 +1,6 @@
 # Configurable release source
 
-> **Roadmap item [R49](ROADMAP.md#r49--configurable-release-source).** Status: proposed 2026-12-08, not started.
+> **Roadmap item [R49](ROADMAP.md#r49--configurable-release-source).** Status: P1 implemented (release source setting, both drivers, poller, service, self-upgrade, bootstrap, `insula release mirror`); P2–P4 open.
 
 ## Goal
 
@@ -67,18 +67,26 @@ release_git_url = "https://github.com/insulahq/insula"                    # defa
   no forge API:
 
   ```
-  <base>/index.json                          [{ "tag": "v2026.12.5", "prerelease": false }, …]
+  <base>/index.json                          { "releases": [{ "tag": "v2026.12.5", "prerelease": false }, …] }
   <base>/v<ver>/release-manifest.json(.sig)
   <base>/v<ver>/insula-linux-<arch>(.sig)
-  <base>/v<ver>/join-node.sh
+  <base>/v<ver>/join-node.sh                 (P2)
   <base>/v<ver>/RELEASE_NOTES.md
   ```
+
+  `index.json` is an object, not a bare array, so fields can be added later
+  without breaking older readers. A tag with a `-` suffix counts as a
+  prerelease whatever the flag says. Redirects are followed only on the base's
+  own host (and port): a mirror serves its files itself, and a redirect to
+  another host is refused rather than re-checked. The GitHub token is never
+  sent to an `http` source.
 
   A static tree is preferred to a third "forgejo" driver because it does not
   depend on any forge's release API, so it survives a change of forge. It also
   works from object storage, and it is trivial to mirror (`rclone sync`).
 
-The setting is editable by `super_admin` only, under **Settings → Updates**. It
+The setting is editable by `super_admin` only, under **Platform Settings →
+Updates → Release source**. It
 is guarded by a step-up freshness check (`auth/step-up-service.ts`, a new
 purpose), because it decides where host
 binaries come from, and every change is written to the audit log. The existing
@@ -100,12 +108,25 @@ working for forks as the `github` driver's default `repo`.
   in the `platform` namespace from the setting. `self-upgrade` reads it with the
   same kubeconfig it already uses for `platform-version`. When the cluster is
   unreachable there is no target version anyway, so no host-side copy is needed.
+  Only a **saved** source is projected: with nothing saved the ConfigMap is
+  absent (the reconciler removes a stale one), so each host keeps its own
+  fallback, `PLATFORM_OPS_REPO` then `PLATFORM_RELEASES_REPO` then the default.
+  Writing the API's default there would override a fork that points its hosts
+  elsewhere through their environment.
   The unit still sets no environment, so no new seam reaches the trust anchor.
   The worker kubeconfig's RBAC (`k8s/base/host-config-reader/rbac.yaml`) scopes
   `get` by `resourceNames`; the new ConfigMap has to be added there.
 - **Bootstrap (3)** keeps `--platform-ops-release-base` and adds
-  `--release-source` / `--release-git-url`. It writes them into the initial
-  setting, so an install that was bootstrapped from a mirror stays on it.
+  `--release-source` (P1) and `--release-git-url` (P2). Bootstrap cannot write
+  the database setting itself, so it writes the ConfigMap with the annotation
+  `insula.host/release-source-origin: bootstrap`; platform-api adopts such a
+  ConfigMap as the saved setting once, when nothing is saved yet, and then owns
+  it. An install that was bootstrapped from a mirror stays on it.
+- **Private CAs.** The host binary adds the operating system's certificate
+  store to Node's bundled roots before it fetches from an `http` source, so a
+  mirror behind a private CA needs only the usual `update-ca-certificates`.
+  platform-api and the version poller trust the `platform-extra-ca-trust`
+  secret (bootstrap `--trust-ca`).
 - **Join (5)**: the generated command fetches `join-node.sh` from the source
   (`<base>/v<ver>/join-node.sh`, or raw GitHub for `github`). It checks the
   script against a sha256 that the **signed manifest** carries, embedded in the
@@ -148,9 +169,13 @@ Insula cluster it serves**, so a cluster outage does not also take down the
 source needed to repair the cluster.
 
 - **Git:** a Forgejo/Gitea pull mirror of `insulahq/insula`.
-- **Release tree:** an `insula release mirror --to <dir|rclone remote>`
-  subcommand. It downloads a release from GitHub, verifies it with the pinned
-  key, writes the static tree and regenerates `index.json`. Run it on a timer.
+- **Release tree:** `insula release mirror --to <dir>` downloads the newest
+  releases from GitHub (or from another mirror), verifies every manifest and
+  binary with the pinned key, writes each release into place only once it is
+  complete and regenerates `index.json`. Run it on a timer; sync the folder
+  elsewhere (`rclone sync`) if it should live in object storage. Because it
+  builds the tree from any published release, `release.yml` does not publish a
+  second copy.
 - **Images:** `skopeo sync` of the platform images for each release, into any
   OCI registry. A pull-through cache is not enough, because it only holds what
   was already pulled.
@@ -174,6 +199,13 @@ source needed to repair the cluster.
   and `self-upgrade` refuses a downgrade without `--force`. The
   Updates page shows the newest release the source has published, so an
   operator can see that a source has gone quiet.
+- **A ConfigMap deleted by hand.** A missing ConfigMap is the normal state of an
+  install with no saved source, so a host cannot tell a deleted one from none,
+  and falls back to its default until platform-api restarts or the source is
+  saved again. Fail-closed: a host that cannot reach GitHub fails its download.
+- **A binary is not bound to its tag.** The signature covers the bytes only, so
+  a mirror could serve an older, validly signed binary under a newer tag (a
+  GitHub repo owner could too). P2's manifest carries each binary's sha256.
 - **Host-side fetch of an operator-chosen URL.** This is bounded by HTTPS, the
   refused address ranges, the size caps that already exist (1 MiB for a
   manifest, 300 MiB for the binary) and signature verification before anything
@@ -183,8 +215,8 @@ source needed to repair the cluster.
 
 | Phase | Scope | Done when |
 |-------|-------|-----------|
-| P1 | `ReleaseSource` (github + http), setting + UI + audit, poller, service, self-upgrade via ConfigMap + RBAC, bootstrap flags persisted, `release.yml` publishes the static tree, `insula release mirror` | Unit tests for both drivers. On lab staging, an install pointed at an `http` mirror polls, upgrades and self-upgrades its nodes |
-| P2 | Manifest `commit`; re-pin sets `spec.url` + `spec.ref.commit`; join script fetched from the source with its sha256 | A staging upgrade pins a commit; a tampered `join-node.sh` is refused |
+| P1 | `ReleaseSource` (github + http), setting + UI + audit, poller, service, self-upgrade via ConfigMap + RBAC, bootstrap `--release-source`, `insula release mirror` | Unit tests for both drivers. On lab staging, an install pointed at an `http` mirror polls, upgrades and self-upgrades its nodes |
+| P2 | Manifest `commit` and each binary's sha256; re-pin sets `spec.url` + `spec.ref.commit`; self-upgrade checks the binary against the manifest; join script fetched from the source with its sha256 | A staging upgrade pins a commit; a tampered `join-node.sh` and a binary from another release are refused |
 | P3 | Image digests in the manifest, `Kustomization.spec.images` overrides, `registries.yaml` mirror from the converger | A swapped tag on the mirror is not pulled |
 | P4 | Acceptance | On lab staging, with egress to `github.com`, `*.githubusercontent.com` and `ghcr.io` dropped: the poller finds an RC, the upgrade applies, every node self-upgrades, a new node joins and release notes render. A default install with no setting behaves as before |
 

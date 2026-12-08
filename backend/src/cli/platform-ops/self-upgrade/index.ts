@@ -3,8 +3,9 @@
  *
  * `realSelfUpgradeOps` binds the pure orchestrator (upgrade.ts) to real I/O: the
  * platform-version ConfigMap (the target; no fallback when the cluster is down),
- * GitHub release-asset downloads (host-allowlisted, size-capped), the
- * pinned host cosign key (/etc/platform/cosign.pub), the W11 verifier (pure Node
+ * release-asset downloads from the configured release source (R49: the
+ * platform-release-source ConfigMap — GitHub by default, or an http mirror;
+ * host-allowlisted on every redirect, size-capped), the pinned host cosign key (/etc/platform/cosign.pub), the W11 verifier (pure Node
  * crypto), and an atomic same-dir-temp + rename binary replacement.
  *
  * Every heavy import is dynamic so the lean subcommands (version/cluster/shell)
@@ -19,8 +20,16 @@ import { releaseTagFor } from './release-tag.js';
 import type { SelfUpgradeOps } from '../deps.js';
 import { runSelfUpgrade } from './upgrade.js';
 import type { SelfUpgradeDeps } from './types.js';
+import type { ReleaseSource } from '@insula/api-contracts';
+import { createReleaseSourceClient, isGithubHostUrl, type ReleaseSourceClient } from '../../../modules/release-source/client.js';
+import {
+  describeReleaseSource,
+  hostReleaseSource,
+  RELEASE_SOURCE_CONFIGMAP,
+  type HostConfigMapRead,
+} from '../../../modules/release-source/resolve.js';
+import { trustSystemCertificates } from '../../../modules/release-source/system-ca.js';
 
-const DEFAULT_REPO = 'insulahq/insula';
 const DEFAULT_BIN = '/usr/local/bin/insula';
 const DEFAULT_PUBKEY = '/etc/platform/cosign.pub';
 // The binary was renamed platform-ops→insula (ADR-055). Accept EITHER name as a
@@ -28,34 +37,10 @@ const DEFAULT_PUBKEY = '/etc/platform/cosign.pub';
 // /usr/local/bin/platform-ops, or a PLATFORM_OPS_BIN pointing there) is never
 // stranded. New installs are `insula`.
 const BINARY_NAME_RE = /(^|[-/])(insula|platform-ops)$/;
-// Release assets must come from GitHub (SSRF guard on the download URL).
-// github.com 302s a release-asset download to a pre-signed CDN URL; GitHub
-// migrated that CDN from objects.githubusercontent.com to
-// release-assets.githubusercontent.com (2025), so allow both — anything else is
-// refused. (Without release-assets.* the redirect hop is rejected and EVERY
-// self-upgrade download fails.)
-const ASSET_HOST_ALLOWLIST = [
-  'github.com',
-  'objects.githubusercontent.com',
-  'release-assets.githubusercontent.com',
-];
 // The binary download is large; give it a generous timeout + a hard size cap so
 // a hostile/oversize asset can't exhaust memory.
 const DOWNLOAD_TIMEOUT_MS = 180_000;
 const MAX_BINARY_BYTES = 300 * 1024 * 1024; // 300 MiB
-
-const VALID_REPO_RE = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-// GitHub redirects the github.com download URL to a pre-signed objects.*. URL.
-const MAX_REDIRECTS = 5;
-
-function resolveRepo(env: NodeJS.ProcessEnv): string {
-  // PLATFORM_OPS_REPO is the self-upgrade-specific override (matches the
-  // bootstrap install phase's env name); PLATFORM_RELEASES_REPO is the shared
-  // name the in-cluster poller uses — honoured as a fallback so a fork only
-  // needs to set one. Either way the value is strictly validated below.
-  const requested = (env.PLATFORM_OPS_REPO ?? env.PLATFORM_RELEASES_REPO ?? DEFAULT_REPO).trim();
-  return VALID_REPO_RE.test(requested) ? requested : DEFAULT_REPO;
-}
 
 function archToken(): string {
   switch (process.arch) {
@@ -80,135 +65,93 @@ function currentVersion(buildVersion: string): string {
   return 'unknown';
 }
 
+/** The GitHub-source download allowlist (an http source allows exactly its own host). */
 export function isAllowedHost(rawUrl: string): boolean {
-  let u: URL;
-  try { u = new URL(rawUrl); } catch { return false; }
-  if (u.protocol !== 'https:') return false;
-  return ASSET_HOST_ALLOWLIST.some((h) => u.hostname === h || u.hostname.endsWith('.' + h));
+  return isGithubHostUrl(rawUrl);
 }
 
-function githubHeaders(env: NodeJS.ProcessEnv, accept: string, withAuth = true): Record<string, string> {
-  const headers: Record<string, string> = {
-    Accept: accept,
-    'User-Agent': 'insula-platform-ops',
-    // Pin the REST API version (matches the in-cluster poller) so a binary that
-    // lives on a host for months isn't broken by a future GitHub API default.
-    'X-GitHub-Api-Version': '2022-11-28',
-  };
-  const token = env.GITHUB_TOKEN?.trim();
-  // Only attach the token on the FIRST (github.com) hop — never on a cross-origin
-  // redirect target (objects.githubusercontent.com is a pre-signed URL that needs
-  // no auth; forwarding the bearer would leak it).
-  if (token && withAuth) headers.Authorization = `Bearer ${token}`;
-  return headers;
-}
-
-async function readRunningVersion(env: NodeJS.ProcessEnv): Promise<string | null> {
+/**
+ * Read a ConfigMap in the `platform` namespace with the host's kubeconfig — the
+ * same resolution order the host-config converger uses: the k3s admin
+ * kubeconfig on control-plane nodes, else the least-privilege kubeconfig the
+ * host-config-kubeconfig DaemonSet writes onto WORKER hosts (whose RBAC names
+ * each ConfigMap it may read: k8s/base/host-config-reader/rbac.yaml).
+ */
+async function readPlatformConfigMap(env: NodeJS.ProcessEnv, name: string): Promise<HostConfigMapRead> {
   try {
     const { createK8sClients } = await import('../../../modules/k8s-provisioner/k8s-client.js');
-    // Same resolution order the host-config converger uses: the k3s admin
-    // kubeconfig on control-plane nodes, else the least-privilege kubeconfig the
-    // host-config-kubeconfig DaemonSet writes onto WORKER hosts.
-    //
-    // This used to hardcode /etc/rancher/k3s/k3s.yaml, which k3s AGENTS do not
-    // have. The fallback then tried in-cluster config, which needs a projected
-    // ServiceAccount token a host process has no mount for — so the read always
-    // threw on a worker, readRunningVersion returned null, and self-upgrade
-    // silently dropped to the `releases` path. That path only ever returns the
-    // newest STABLE release, so a worker could never select a prerelease: host
-    // state (firewall shape, sysctls, packages, migrations) diverged from the
-    // control plane for the entire life of every RC.
     const { resolveHostConfigKubeconfig } = await import('../host-config/index.js');
     const kubeconfig = resolveHostConfigKubeconfig(env);
     const k8s = kubeconfig && existsSync(kubeconfig)
       ? createK8sClients(kubeconfig)
       : createK8sClients();
     const cm = (await k8s.core.readNamespacedConfigMap({
-      name: 'platform-version',
+      name,
       namespace: 'platform',
     } as unknown as Parameters<typeof k8s.core.readNamespacedConfigMap>[0])) as { data?: Record<string, string> };
-    const v = cm.data?.['version']?.trim().replace(/^v/, '');
-    return v ?? null;
-  } catch {
-    return null; // cluster unreachable / no kubeconfig → no target (never a guess)
+    return { found: true, data: cm.data ?? {} };
+  } catch (err) {
+    const e = err as { statusCode?: number; code?: number; message?: string } | null;
+    const status = e?.statusCode ?? (typeof e?.code === 'number' ? e.code : null);
+    return { found: false, status, error: e?.message };
   }
 }
 
-function downloadBaseFor(env: NodeJS.ProcessEnv, version: string): string {
-  const repo = resolveRepo(env);
-  // releaseTagFor, not the raw version: a DEV cluster's platform-version
-  // ConfigMap carries build-deploy's `-<short-sha>` stamp, which is not a tag
-  // and 404s. Comparison upstream still uses the full version.
-  return `https://github.com/${repo}/releases/download/v${releaseTagFor(version)}`;
+async function readRunningVersion(env: NodeJS.ProcessEnv): Promise<string | null> {
+  // This used to hardcode /etc/rancher/k3s/k3s.yaml, which k3s AGENTS do not
+  // have. The fallback then tried in-cluster config, which needs a projected
+  // ServiceAccount token a host process has no mount for — so the read always
+  // threw on a worker, readRunningVersion returned null, and self-upgrade
+  // silently dropped to the `releases` path. That path only ever returns the
+  // newest STABLE release, so a worker could never select a prerelease: host
+  // state (firewall shape, sysctls, packages, migrations) diverged from the
+  // control plane for the entire life of every RC.
+  const r = await readPlatformConfigMap(env, 'platform-version');
+  if (!r.found) return null; // cluster unreachable / no kubeconfig → no target (never a guess)
+  const v = r.data['version']?.trim().replace(/^v/, '');
+  return v ?? null;
 }
 
-async function streamCapped(resp: Response): Promise<Buffer | null> {
-  // Pre-flight reject on a declared oversize; absent content-length (0) is fine —
-  // the streaming cap below is the authoritative guard against an unbounded body.
-  const declared = Number(resp.headers.get('content-length') ?? '0');
-  if (Number.isFinite(declared) && declared > MAX_BINARY_BYTES) return null;
-  const reader = resp.body?.getReader();
-  if (!reader) return null;
-  const chunks: Uint8Array[] = [];
-  let total = 0;
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    if (value) {
-      total += value.byteLength;
-      if (total > MAX_BINARY_BYTES) {
-        await reader.cancel().catch(() => undefined);
-        return null;
-      }
-      chunks.push(value);
-    }
-  }
-  return Buffer.concat(chunks);
+/** The release source this host downloads from (see hostReleaseSource). */
+async function readReleaseSource(env: NodeJS.ProcessEnv, log: (level: 'info' | 'warn', msg: string) => void): Promise<ReleaseSource> {
+  return hostReleaseSource(await readPlatformConfigMap(env, RELEASE_SOURCE_CONFIGMAP), env, (msg) => log('warn', msg));
 }
 
 /**
- * Download a release asset, following redirects MANUALLY so the host allowlist
- * is re-checked on EVERY hop (Node's fetch would silently follow a redirect off
- * the allowlist). GitHub's github.com download URL 302s to a pre-signed
- * objects.githubusercontent.com URL — both are allowlisted; anything else is
- * refused. The auth token is dropped after the first hop (see githubHeaders).
+ * Download one release asset of `version` from the configured source.
  *
- * NOTE: deliberately a SEPARATE implementation from the W11 poller's fetchAsset
- * — the poller caps at 1 MiB (a tiny manifest); the binary needs 300 MiB. Keep
- * them apart; don't "dedupe" them into one cap.
+ * The client follows redirects MANUALLY and re-checks the host on every hop
+ * (Node's fetch would silently follow one off the allowlist): GitHub's download
+ * URL 302s to a pre-signed CDN URL, which is allowed; an http source may only
+ * serve from its own host. A GitHub token goes to the first GitHub hop only.
+ *
+ * NOTE: the cap here is the binary's (300 MiB), not the poller's 1 MiB manifest
+ * cap — the client takes the cap per call; keep them apart.
  */
 async function downloadAsset(
-  env: NodeJS.ProcessEnv,
+  client: ReleaseSourceClient,
   version: string,
   arch: string,
   kind: 'bin' | 'sig',
+  log: (level: 'info' | 'warn', msg: string) => void,
 ): Promise<Buffer | null> {
-  // Fetch the `insula-linux-<arch>` asset (ADR-055). Every release from the
+  // releaseTagFor, not the raw version: a DEV cluster's platform-version
+  // ConfigMap carries build-deploy's `-<short-sha>` stamp, which is not a tag
+  // and 404s. Comparison upstream still uses the full version.
+  //
+  // The `insula-linux-<arch>` asset (ADR-055). Every release from the
   // transition onward publishes it; older binaries that still fetch
   // `platform-ops-linux-<arch>` keep working because the transition release
   // publishes BOTH names.
-  let url = `${downloadBaseFor(env, version)}/insula-linux-${arch}${kind === 'sig' ? '.sig' : ''}`;
+  let url: string;
   try {
-    for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-      if (!isAllowedHost(url)) return null;
-      const resp = await fetch(url, {
-        signal: AbortSignal.timeout(DOWNLOAD_TIMEOUT_MS),
-        redirect: 'manual',
-        headers: githubHeaders(env, 'application/octet-stream', hop === 0),
-      });
-      if (resp.status >= 300 && resp.status < 400) {
-        const loc = resp.headers.get('location');
-        if (!loc) return null;
-        url = new URL(loc, url).toString(); // resolve relative redirects against the current URL
-        continue;
-      }
-      if (!resp.ok) return null;
-      return await streamCapped(resp);
-    }
-    return null; // too many redirects
-  } catch {
+    url = client.assetUrl(`v${releaseTagFor(version)}`, `insula-linux-${arch}${kind === 'sig' ? '.sig' : ''}`);
+  } catch (err) {
+    log('warn', err instanceof Error ? err.message : String(err));
     return null;
   }
+  return client.fetchAsset(url, { maxBytes: MAX_BINARY_BYTES, timeoutMs: DOWNLOAD_TIMEOUT_MS },
+    (reason) => log('warn', `download of ${kind === 'sig' ? 'the signature' : 'the binary'} failed: ${reason}`));
 }
 
 function readPublicKey(env: NodeJS.ProcessEnv): string | null {
@@ -261,15 +204,30 @@ async function atomicReplace(env: NodeJS.ProcessEnv, binary: Buffer): Promise<bo
 }
 
 export function realSelfUpgradeDeps(env: NodeJS.ProcessEnv, buildVersion: string): SelfUpgradeDeps {
+  const log = (level: 'info' | 'warn', msg: string) => process.stderr.write(`[${level}] ${msg}\n`);
+  // Resolved once per run, on first download: a run that finds nothing to do
+  // never reads the ConfigMap.
+  let client: Promise<ReleaseSourceClient> | null = null;
+  const clientFor = (): Promise<ReleaseSourceClient> => {
+    client ??= readReleaseSource(env, log).then((source) => {
+      if (source.driver === 'http') {
+        // A mirror may sit behind a private CA the operator installed on this host.
+        trustSystemCertificates();
+      }
+      log('info', `release source: ${describeReleaseSource(source)}`);
+      return createReleaseSourceClient(source, { githubToken: env.GITHUB_TOKEN, userAgent: 'insula-platform-ops' });
+    });
+    return client;
+  };
   return {
     currentVersion: () => currentVersion(buildVersion),
     arch: archToken,
     readRunningVersion: () => readRunningVersion(env),
-    downloadAsset: (version, arch, kind) => downloadAsset(env, version, arch, kind),
+    downloadAsset: async (version, arch, kind) => downloadAsset(await clientFor(), version, arch, kind, log),
     readPublicKey: () => readPublicKey(env),
     verify: (binary, sigB64, pubPem) => verifyCosignSignature(binary, sigB64, pubPem),
     atomicReplace: (binary) => atomicReplace(env, binary),
-    log: (level, msg) => process.stderr.write(`[${level}] ${msg}\n`),
+    log,
   };
 }
 

@@ -32,6 +32,13 @@ vi.mock('../hooks/use-platform-updates', () => ({
   }),
   useCheckForUpdates: () => ({ mutate: checkMutate, isPending: false }),
   useUpdateSettings: () => ({ mutate: vi.fn(), isPending: false }),
+  // The release source card (R49); covered in release-source-settings.test.tsx.
+  useReleaseSource: () => ({
+    data: { data: { source: { driver: 'github', repo: 'insulahq/insula' }, origin: 'default', savedValueInvalid: false } },
+    isLoading: false, isError: false,
+  }),
+  useSaveReleaseSource: () => ({ mutateAsync: vi.fn(), reset: vi.fn(), isPending: false, isError: false }),
+  useCheckReleaseSource: () => ({ mutate: vi.fn(), reset: vi.fn(), isPending: false, isError: false, data: undefined }),
   // Used by ChangelogModal, which the review modal can open.
   usePlatformChangelog: (version: string | undefined) => ({
     data: { data: { version: version ?? '', notes: changelogNotes, source: changelogNotes ? 'release' : 'none', url: 'https://example.test/release' } },

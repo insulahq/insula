@@ -183,7 +183,7 @@ export const ADMIN_SEARCH_REGISTRY: readonly RegistryEntry[] = [
 
   // ─── Platform Settings ─────────────────────────────────────────────────────
   { id: 'platform.updates', label: 'Updates', group: 'Platform Settings', to: '/platform/updates',
-    roles: ['super_admin', 'admin'], keywords: ['upgrade', 'version', 'release', 'patch', 'changelog'] },
+    roles: ['super_admin', 'admin'], keywords: ['upgrade', 'version', 'release', 'patch', 'changelog', 'release source', 'mirror'] },
   { id: 'platform.identity', label: 'Platform Identity', group: 'Platform Settings', to: '/platform/identity',
     roles: ['super_admin', 'admin'], keywords: ['branding', 'name', 'logo', 'apex', 'domain', 'company'] },
   { id: 'platform.plans', label: 'Hosting Plans', group: 'Platform Settings', to: '/platform/plans',

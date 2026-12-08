@@ -35,6 +35,7 @@ import {
   backupCommand,
 } from './housekeeping.js';
 import { operatorKeyCommand } from './operator-key-ops.js';
+import { releaseCommand } from './release.js';
 
 const HELP = `platform-ops — Insula operator CLI
 
@@ -119,6 +120,10 @@ Commands:
                          proven restore script — DESTRUCTIVE break-glass)
   self-upgrade [--check] [--force] [--version X.Y.Z]
                          Update this binary: cosign-verified atomic replace
+  release mirror --to <dir> [--from <owner/repo|https://…>] [--keep N]
+                 [--prereleases] [--prune] [--key <cosign.pub>]
+                         Fill a release-mirror folder for an https:// release
+                         source; every release is verified before it is written
   host-config apply [--dry-run] | host-config status
                          Converge host sysctls (host-config-desired) + OS packages
                          (host-packages-desired, additive-only) + host-migration
@@ -200,6 +205,8 @@ export async function dispatch(argv: string[], deps: Deps): Promise<number> {
       return snapshotCommand(rest, deps);
     case 'self-upgrade':
       return selfUpgrade(rest, deps);
+    case 'release':
+      return releaseCommand(rest, deps);
     case 'host-config':
       return hostConfigCommand(rest, deps);
     case 'node':

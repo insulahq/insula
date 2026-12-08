@@ -12,6 +12,31 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Added
+
+- **A cluster can take its releases from a mirror you host, or from a fork, instead of GitHub
+  `insulahq/insula`.** **Platform Settings → Updates → Release source** shows where releases
+  come from; a super_admin can switch it to another GitHub repository or to an `https://`
+  mirror, check it first the way the version poller reads it, and save it after confirming
+  it is them. The source decides where the poller finds new releases, where release notes come
+  from and where every server's `self-upgrade` downloads the `insula` binary. It does not
+  decide what is trusted: every manifest and binary is still checked against the platform's
+  signing key, so a mirror can only serve what the release pipeline signed. `insula release
+  mirror --to <dir>` fills a mirror folder from GitHub (or from another mirror), checking each
+  release before it is written, and `insula bootstrap --release-source <owner/repo|https://…>`
+  sets the source at install time. The cluster's manifests (the Flux source) and its container
+  images still come from GitHub and GHCR; moving those is the next step (roadmap R49). Without
+  a saved source nothing changes. Guide: `documentation/docs/operator/release-source.md`.
+
+### Fixed
+
+- **Release notes on a fork came from upstream.** The release notes in the upgrade review were
+  always read from `insulahq/insula`, even on a cluster whose poller followed a fork through
+  `PLATFORM_RELEASES_REPO`. They now come from the cluster's release source.
+- **A server installed from a mirror went back to GitHub at its first self-upgrade.** Bootstrap's
+  `--platform-ops-release-base` was used for the first download only. With `--release-source`
+  the choice is handed to the platform, and every later self-upgrade on every server uses it.
+
 ## [2026.12.5] - 2026-12-07
 
 > **Measured on lab staging** (three servers, 2026.12.4 → 2026.12.5-rc.1, applied from the Upgrades
