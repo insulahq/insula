@@ -16,6 +16,7 @@ import { verifyCosignSignature } from './verify.js';
 import { selectRelease } from './select.js';
 import { isValidVersion } from './semver.js';
 import { releaseContentsFrom } from './release-contents.js';
+import { releasePinsFrom } from '../../release-source/pins.js';
 import {
   SETTING_KEYS,
   type GithubRelease,
@@ -127,6 +128,14 @@ export async function evaluateNewestRelease(deps: EvaluateDeps, includePrereleas
   if (!manifestVersionMatchesTag(version, tag)) {
     deps.log('warn', `[version-poller] manifest version '${version}' != release tag '${tag}' — refusing`);
     return { kind: 'invalid-manifest', tag, releasesFound, reason: 'manifest/tag version mismatch' };
+  }
+  // R49 P2: the commit and file hashes the release names. Absent is fine (an
+  // older release); present but malformed means the manifest is not what
+  // release.yml wrote, so nothing it says is used.
+  const pins = releasePinsFrom(manifest);
+  if (!pins.ok) {
+    deps.log('warn', `[version-poller] manifest for ${tag}: ${pins.reason} — refusing`);
+    return { kind: 'invalid-manifest', tag, releasesFound, reason: `manifest pins: ${pins.reason}` };
   }
   return { kind: 'verified', tag, version, manifest, releasesFound };
 }

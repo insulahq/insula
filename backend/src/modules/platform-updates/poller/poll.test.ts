@@ -315,3 +315,27 @@ describe('pollAvailableVersion — release contents (ADR-064 §6)', () => {
     });
   });
 });
+
+describe('pollAvailableVersion — release pins (R49 P2)', () => {
+  const signed = (body: Record<string, unknown>) => {
+    const manifest = Buffer.from(JSON.stringify({ version: '2026.6.5', ...body }));
+    return { manifest, sig: Buffer.from(signB64(manifest, priv)) };
+  };
+  const release = () => releaseWithSignedManifest('v2026.6.5', priv).release;
+
+  it('verifies a release that names its commit and file hashes', async () => {
+    const { manifest, sig } = signed({ commit: '0123456789abcdef0123456789abcdef01234567', assets: { 'insula-linux-amd64': { sha256: 'a'.repeat(64) } } });
+    const h = build({ releases: [release()], manifestBytes: manifest, sigBytes: sig });
+    expect((await pollAvailableVersion(h.deps)).status).toBe('verified');
+    expect(h.settings.get(SETTING_KEYS.availableVersion)).toBe('2026.6.5');
+  });
+
+  it('refuses a signed manifest whose pins are malformed, and records nothing of it', async () => {
+    const { manifest, sig } = signed({ commit: 'v2026.6.5' });
+    const h = build({ releases: [release()], manifestBytes: manifest, sigBytes: sig });
+    const res = await pollAvailableVersion(h.deps);
+    expect(res.status).toBe('invalid-manifest');
+    expect(res.reason).toContain('commit');
+    expect(h.settings.has(SETTING_KEYS.availableVersion)).toBe(false);
+  });
+});

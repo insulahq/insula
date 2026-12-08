@@ -5,11 +5,13 @@
  *   <to>/index.json                         { "releases": [{ "tag", "prerelease" }] }
  *   <to>/<tag>/release-manifest.json(.sig)
  *   <to>/<tag>/insula-linux-<arch>(.sig)
+ *   <to>/<tag>/join-node.sh                 (when the release names it)
  *   <to>/<tag>/RELEASE_NOTES.md             (when the source has notes)
  *   <to>/<tag>/.complete                    (written last; a tag without it is not listed)
  *
  * Every manifest and binary is checked against the signing key before it is
- * written, so a mirror only ever serves what the release pipeline signed. The
+ * written, and every file the manifest names against the SHA-256 it gives, so a
+ * mirror only ever serves what the release pipeline signed. The
  * hosts check again on download: the mirror is a copy, never a trust decision.
  *
  * Each tag is downloaded into a `.partial-*` folder and renamed into place, and
@@ -23,12 +25,14 @@ import { verifyCosignSignature } from '../../modules/platform-updates/poller/ver
 import { compareVersions, isPrerelease, isValidVersion } from '../../modules/platform-updates/poller/semver.js';
 import { INDEX_FILE, MANIFEST_ASSET, NOTES_ASSET, RELEASE_TAG_RE, SIGNATURE_ASSET, type ReleaseSourceClient } from '../../modules/release-source/client.js';
 import { describeReleaseSource } from '../../modules/release-source/resolve.js';
+import { checkPinnedAsset, JOIN_SCRIPT_ASSET, releasePinsFrom, type ReleasePins } from '../../modules/release-source/pins.js';
 
 export const COMPLETE_MARKER = '.complete';
 export const LOCK_FILE = '.mirror.lock';
 export const MIRROR_ARCHES = ['amd64', 'arm64'] as const;
 
 const MANIFEST_MAX_BYTES = 1024 * 1024;
+const SCRIPT_MAX_BYTES = 1024 * 1024;
 const SIG_MAX_BYTES = 64 * 1024;
 const BINARY_MAX_BYTES = 300 * 1024 * 1024;
 const SMALL_TIMEOUT_MS = 30_000;
@@ -108,6 +112,13 @@ function verified(blob: Buffer, sig: Buffer, publicKeyPem: string, name: string)
 
 const sha256 = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
 
+/** A file the release names must be exactly that file (R49 P2). */
+function pinned(pins: ReleasePins, name: string, body: Buffer): void {
+  const check = checkPinnedAsset(pins, name, sha256(body));
+  if (check === 'mismatch') throw new MirrorError(`${name}: not the file the release manifest names (SHA-256 differs)`);
+  if (check === 'missing') throw new MirrorError(`${name}: the release manifest names files, but not this one`);
+}
+
 /** Download, verify and write one release into `dir`. Throws MirrorError with the reason. */
 async function fetchRelease(io: MirrorIo, tag: string, dir: string, publicKeyPem: string): Promise<void> {
   const files: Record<string, string> = {};
@@ -119,15 +130,18 @@ async function fetchRelease(io: MirrorIo, tag: string, dir: string, publicKeyPem
   const manifestSig = await download(io, tag, SIGNATURE_ASSET, SIG_MAX_BYTES, SMALL_TIMEOUT_MS);
   const manifest = await download(io, tag, MANIFEST_ASSET, MANIFEST_MAX_BYTES, SMALL_TIMEOUT_MS);
   verified(manifest, manifestSig, publicKeyPem, MANIFEST_ASSET);
-  let declared: unknown;
+  let parsed: { version?: unknown; commit?: unknown; assets?: unknown };
   try {
-    declared = (JSON.parse(manifest.toString('utf8')) as { version?: unknown }).version;
+    parsed = JSON.parse(manifest.toString('utf8')) as typeof parsed;
   } catch {
     throw new MirrorError(`${MANIFEST_ASSET}: not valid JSON`);
   }
-  if (declared !== versionOf(tag)) {
-    throw new MirrorError(`${MANIFEST_ASSET}: signed for version ${JSON.stringify(declared)}, not ${versionOf(tag)}`);
+  if (parsed.version !== versionOf(tag)) {
+    throw new MirrorError(`${MANIFEST_ASSET}: signed for version ${JSON.stringify(parsed.version)}, not ${versionOf(tag)}`);
   }
+  const read = releasePinsFrom(parsed);
+  if (!read.ok) throw new MirrorError(`${MANIFEST_ASSET}: ${read.reason}`);
+  const pins = read.pins;
   keep(MANIFEST_ASSET, manifest);
   keep(SIGNATURE_ASSET, manifestSig);
 
@@ -137,8 +151,17 @@ async function fetchRelease(io: MirrorIo, tag: string, dir: string, publicKeyPem
     const sig = await download(io, tag, `${name}.sig`, SIG_MAX_BYTES, SMALL_TIMEOUT_MS);
     const binary = await download(io, tag, name, BINARY_MAX_BYTES, BINARY_TIMEOUT_MS);
     verified(binary, sig, publicKeyPem, name);
+    pinned(pins, name, binary);
     keep(name, binary);
     keep(`${name}.sig`, sig);
+  }
+
+  // The join script a new node runs (R49 P2). Only a release that names it
+  // publishes it; an older one is mirrored without, and joins from GitHub.
+  if (pins.assets[JOIN_SCRIPT_ASSET] !== undefined) {
+    const script = await download(io, tag, JOIN_SCRIPT_ASSET, SCRIPT_MAX_BYTES, SMALL_TIMEOUT_MS);
+    pinned(pins, JOIN_SCRIPT_ASSET, script);
+    keep(JOIN_SCRIPT_ASSET, script);
   }
 
   const notes = await io.client.releaseNotes(tag);

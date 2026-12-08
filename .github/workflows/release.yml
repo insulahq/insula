@@ -188,6 +188,11 @@ jobs:
           # earlier tag's with the runner's kubectl kustomize (fetch-depth 0 above brings
           # the tags). Fails the release if this tag's own overlay does not render.
           python3 scripts/release-workload-changes.py --version "$VERSION" > "$RUNNER_TEMP/workload-changes.json"
+          # R49 P2: the commit this tag names, recorded in the signed manifest.
+          # Nothing enforces it yet: the cluster's Flux source still follows the
+          # tag (docs/roadmap/CONFIGURABLE_RELEASE_SOURCE.md).
+          RELEASE_COMMIT="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+          export RELEASE_COMMIT
           # Build the JSON with python (no heredoc-whitespace pitfalls). The
           # `version` field MUST equal the tag (the poller binds them) — it's the
           # tag-validated platform/VERSION, so they match by construction.
@@ -252,6 +257,26 @@ jobs:
               os.path.basename(p)[:-3] for p in glob.glob("backend/src/modules/platform-upgrades/migrations/[0-9]*.ts")
               if not p.endswith(".test.ts"))
 
+          # R49 P2: the SHA-256 of every file this release publishes beside the
+          # manifest. A signature says the platform's key signed some bytes, not
+          # which release they belong to; these name the exact files, so a mirror
+          # cannot serve another release's binary or an edited join script under
+          # this tag. Hosts, `insula release mirror` and the join check them.
+          import hashlib
+          def file_sha256(path):
+              digest = hashlib.sha256()
+              with open(path, "rb") as fh:
+                  for chunk in iter(lambda: fh.read(1 << 20), b""):
+                      digest.update(chunk)
+              return digest.hexdigest()
+          published = {f"{name}-linux-{arch}": f"dist-platform-ops/{name}-linux-{arch}"
+                       for name in ("insula", "platform-ops") for arch in ("amd64", "arm64")}
+          published["join-node.sh"] = "scripts/join-node.sh"
+          assets = {name: {"sha256": file_sha256(path)} for name, path in sorted(published.items())}
+          commit = os.environ["RELEASE_COMMIT"]
+          if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+              raise SystemExit(f"release-manifest: {commit!r} is not a commit id")
+
           print(json.dumps({
               "version": v,
               "images": {
@@ -265,6 +290,8 @@ jobs:
               "migrations": {"sql": sql_migrations, "platform": platform_migrations},
               "kubernetes": {"k3s": k3s_pin.group(1)} if k3s_pin else None,
               "workloadChanges": json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "workload-changes.json"), encoding="utf-8")),
+              "commit": commit,
+              "assets": assets,
           }, separators=(",", ":")))
           PY
           echo "manifest: $(head -c 4000 dist-release/release-manifest.json)…"
@@ -312,6 +339,7 @@ jobs:
             dist-platform-ops/platform-ops-linux-arm64.sig
             dist-release/release-manifest.json
             dist-release/release-manifest.json.sig
+            scripts/join-node.sh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

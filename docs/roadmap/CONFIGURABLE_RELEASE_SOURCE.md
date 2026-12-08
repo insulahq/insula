@@ -1,6 +1,6 @@
 # Configurable release source
 
-> **Roadmap item [R49](ROADMAP.md#r49--configurable-release-source).** Status: P1 implemented (release source setting, both drivers, poller, service, self-upgrade, bootstrap, `insula release mirror`); P2–P4 open.
+> **Roadmap item [R49](ROADMAP.md#r49--configurable-release-source).** Status: P1 implemented (release source setting, both drivers, poller, service, self-upgrade, bootstrap, `insula release mirror`). P2 in part: the manifest names its commit and every published file's SHA-256, self-upgrade and the mirror check them, and each release publishes `join-node.sh`. The git pin is open: the commit ref as designed below was measured too costly (§3); P3–P4 open.
 
 ## Goal
 
@@ -139,19 +139,41 @@ A mirror is only safe as transport if everything an install pulls is pinned by
 something signed:
 
 - **Git (6).** `release.yml` adds `"commit": "<sha of the tag>"` to
-  `release-manifest.json`. The upgrade re-pin then sets `spec.url` from
-  `release_git_url` and pins `spec.ref.commit` from the verified manifest, not
-  only the tag. `flux-repin.ts` already supports `commit` for rollback. This
-  also closes a gap that exists **today**: a moved tag on GitHub would currently
-  be followed.
+  `release-manifest.json` (done). The plan was for the upgrade re-pin to set
+  `spec.url` from `release_git_url` and pin `spec.ref.commit` from the verified
+  manifest, not only the tag. This would also close a gap that exists **today**:
+  a moved tag on GitHub would currently be followed.
+
+  **Measured on lab DEV, and set aside.** Flux gives `spec.ref.commit`
+  precedence over the tag and fetches it with a full, unshallow clone, with no
+  "nothing changed" shortcut, on every interval (source-controller
+  `cloneCommit`). For this repository (about 5,000 commits, 93 MB for `main`)
+  a commit-pinned source took 35 s, and source-controller's anonymous memory
+  rose from 34–158 MiB to 519–608 MiB (`main` only, and all branches); its
+  limit is 1 GiB. Bootstrap gives the source a 1-minute interval. A daily
+  interval would bound how often that happens, but every upgrade, every
+  source-controller restart and every interval would still take half a GiB on
+  a node, and more as the history grows. Two cheaper ways to refuse a moved or
+  forged tag are open:
+  1. **Signed tags.** `cut-release.sh` signs each tag with an SSH key, and the
+     cluster checks it with Flux's `spec.verify` (`mode: Tag`, the public key in a
+     `.sshpub` secret). The clone stays shallow; the cost is one more key to hold.
+  2. **A signed OCI artifact** instead of a git source. `release.yml` pushes the
+     manifests as an OCI artifact and signs it with the existing cosign key; a
+     Flux `OCIRepository` verifies it before anything is applied. A mirror then
+     needs no git server at all, only the release folder and a registry (which
+     §4 needs anyway). This is the larger change: production's source kind, the
+     upgrade re-pin, rollback and bootstrap all move.
 - **Images (7)**, only needed once a registry mirror is used. `release.yml`
   writes the digest of every platform image it builds into the manifest. The
   upgrade sets them as `digest` overrides on the Flux `Kustomization`
   (`spec.images`), so a tag swapped on a mirror cannot be pulled. The digests
   cannot go into the overlays at cut time, because `cut-release.sh` tags before
   `release.yml` builds the images.
-- **Notes and the join script** come from the manifest as well: the notes
-  section and the `join-node.sh` sha256.
+- **The join script** is published with each release (done) and named in the
+  manifest by its SHA-256, so a mirror holds a copy the release vouches for. The
+  join command still checks the script against the platform-api image's own
+  copy, which is the stronger anchor.
 
 Manifest fields are optional on first release. An install enforces each pin
 once it is present, and after one release cycle a missing pin is refused.
@@ -203,9 +225,12 @@ source needed to repair the cluster.
   install with no saved source, so a host cannot tell a deleted one from none,
   and falls back to its default until platform-api restarts or the source is
   saved again. Fail-closed: a host that cannot reach GitHub fails its download.
-- **A binary is not bound to its tag.** The signature covers the bytes only, so
-  a mirror could serve an older, validly signed binary under a newer tag (a
-  GitHub repo owner could too). P2's manifest carries each binary's sha256.
+- **A binary is not bound to its tag** (closed in P2). The signature covers the
+  bytes only, so a mirror could serve an older, validly signed binary under a
+  newer tag (a GitHub repo owner could too). The manifest now carries each
+  published file's SHA-256, and self-upgrade and `insula release mirror` refuse a
+  file the release does not name. A release from before P2 names none and is
+  still installed on its signature alone.
 - **Host-side fetch of an operator-chosen URL.** This is bounded by HTTPS, the
   refused address ranges, the size caps that already exist (1 MiB for a
   manifest, 300 MiB for the binary) and signature verification before anything

@@ -27,6 +27,14 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   sets the source at install time. The cluster's manifests (the Flux source) and its container
   images still come from GitHub and GHCR; moving those is the next step (roadmap R49). Without
   a saved source nothing changes. Guide: `documentation/docs/operator/release-source.md`.
+- **Each release names the exact files it publishes, so a mirror cannot swap one for another.**
+  The signed release manifest now carries the SHA-256 of the `insula` binaries and of
+  `join-node.sh`, and the commit its tag names. A signature only says the platform's key signed
+  some bytes, so until now a source could serve an older, validly signed binary under a newer
+  tag. A server's `self-upgrade` now reads the release's manifest first and refuses a binary the
+  release does not name; `insula release mirror` checks every file the same way and also copies
+  `join-node.sh`, which each release now publishes beside its binaries. A release from before
+  this change names no files and is installed on its signature, as before.
 
 ### Fixed
 

@@ -19,9 +19,9 @@ import { verifyCosignSignature } from '../../../modules/platform-updates/poller/
 import { releaseTagFor } from './release-tag.js';
 import type { SelfUpgradeOps } from '../deps.js';
 import { runSelfUpgrade } from './upgrade.js';
-import type { SelfUpgradeDeps } from './types.js';
+import type { AssetKind, SelfUpgradeDeps } from './types.js';
 import type { ReleaseSource } from '@insula/api-contracts';
-import { createReleaseSourceClient, isGithubHostUrl, type ReleaseSourceClient } from '../../../modules/release-source/client.js';
+import { createReleaseSourceClient, isGithubHostUrl, MANIFEST_ASSET, SIGNATURE_ASSET, type ReleaseSourceClient } from '../../../modules/release-source/client.js';
 import {
   describeReleaseSource,
   hostReleaseSource,
@@ -41,6 +41,8 @@ const BINARY_NAME_RE = /(^|[-/])(insula|platform-ops)$/;
 // a hostile/oversize asset can't exhaust memory.
 const DOWNLOAD_TIMEOUT_MS = 180_000;
 const MAX_BINARY_BYTES = 300 * 1024 * 1024; // 300 MiB
+/** A signature or the release manifest — the poller's manifest cap. */
+const MAX_SMALL_ASSET_BYTES = 1024 * 1024;
 
 function archToken(): string {
   switch (process.arch) {
@@ -117,6 +119,16 @@ async function readReleaseSource(env: NodeJS.ProcessEnv, log: (level: 'info' | '
   return hostReleaseSource(await readPlatformConfigMap(env, RELEASE_SOURCE_CONFIGMAP), env, (msg) => log('warn', msg));
 }
 
+const ASSET_LABEL: Record<AssetKind, string> = {
+  bin: 'the binary', sig: 'the signature', manifest: 'the release manifest', 'manifest-sig': 'the release manifest signature',
+};
+
+function assetName(arch: string, kind: AssetKind): string {
+  if (kind === 'manifest') return MANIFEST_ASSET;
+  if (kind === 'manifest-sig') return SIGNATURE_ASSET;
+  return `insula-linux-${arch}${kind === 'sig' ? '.sig' : ''}`;
+}
+
 /**
  * Download one release asset of `version` from the configured source.
  *
@@ -125,14 +137,14 @@ async function readReleaseSource(env: NodeJS.ProcessEnv, log: (level: 'info' | '
  * URL 302s to a pre-signed CDN URL, which is allowed; an http source may only
  * serve from its own host. A GitHub token goes to the first GitHub hop only.
  *
- * NOTE: the cap here is the binary's (300 MiB), not the poller's 1 MiB manifest
- * cap — the client takes the cap per call; keep them apart.
+ * The client takes the size cap per call: the binary gets MAX_BINARY_BYTES,
+ * every other asset (signatures, the release manifest) MAX_SMALL_ASSET_BYTES.
  */
 async function downloadAsset(
   client: ReleaseSourceClient,
   version: string,
   arch: string,
-  kind: 'bin' | 'sig',
+  kind: AssetKind,
   log: (level: 'info' | 'warn', msg: string) => void,
 ): Promise<Buffer | null> {
   // releaseTagFor, not the raw version: a DEV cluster's platform-version
@@ -145,13 +157,14 @@ async function downloadAsset(
   // publishes BOTH names.
   let url: string;
   try {
-    url = client.assetUrl(`v${releaseTagFor(version)}`, `insula-linux-${arch}${kind === 'sig' ? '.sig' : ''}`);
+    url = client.assetUrl(`v${releaseTagFor(version)}`, assetName(arch, kind));
   } catch (err) {
     log('warn', err instanceof Error ? err.message : String(err));
     return null;
   }
-  return client.fetchAsset(url, { maxBytes: MAX_BINARY_BYTES, timeoutMs: DOWNLOAD_TIMEOUT_MS },
-    (reason) => log('warn', `download of ${kind === 'sig' ? 'the signature' : 'the binary'} failed: ${reason}`));
+  const maxBytes = kind === 'bin' ? MAX_BINARY_BYTES : MAX_SMALL_ASSET_BYTES;
+  return client.fetchAsset(url, { maxBytes, timeoutMs: DOWNLOAD_TIMEOUT_MS },
+    (reason) => log('warn', `download of ${ASSET_LABEL[kind]} failed: ${reason}`));
 }
 
 function readPublicKey(env: NodeJS.ProcessEnv): string | null {

@@ -8,8 +8,10 @@ a cluster at a fork on GitHub, or at a **release mirror** you host yourself.
 Every release is checked against the platform's signing key, whichever source
 it comes from. A mirror can only serve what the release pipeline signed: a
 changed binary or manifest is refused, by the version poller and by every
-server. Choosing a source decides how releases travel, not which ones are
-trusted.
+server. The signed manifest also names the SHA-256 of every file its release
+publishes, so a binary of another release, served under this release's
+version, is refused too. Choosing a source decides how releases travel, not
+which ones are trusted.
 
 !!! note "What still comes from GitHub"
     The release source covers new-release discovery, release notes and the
@@ -61,12 +63,14 @@ index.json                         the releases it holds
 v2026.12.5/release-manifest.json   + .sig
 v2026.12.5/insula-linux-amd64      + .sig
 v2026.12.5/insula-linux-arm64      + .sig
+v2026.12.5/join-node.sh            releases that publish it
 v2026.12.5/RELEASE_NOTES.md
 ```
 
 `insula release mirror` fills it. It downloads each release, checks every file
-against the signing key, and only then moves it into place and lists it in
-`index.json`:
+against the signing key and against the SHA-256 the release names, and only
+then moves it into place and lists it in `index.json`. Serve the folder as it
+is: the web server only needs to read it.
 
 ```bash
 insula release mirror --to /srv/insula-releases --keep 5

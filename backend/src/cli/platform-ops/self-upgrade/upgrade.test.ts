@@ -1,7 +1,8 @@
 import { describe, it, expect, beforeAll, vi } from 'vitest';
-import { generateKeyPairSync, sign as cryptoSign, type KeyObject } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign as cryptoSign, type KeyObject } from 'node:crypto';
 import { runSelfUpgrade } from './upgrade.js';
-import type { SelfUpgradeDeps, SelfUpgradeOptions } from './types.js';
+import type { AssetKind, SelfUpgradeDeps, SelfUpgradeOptions } from './types.js';
+import { releaseTagFor } from './release-tag.js';
 import { verifyCosignSignature } from '../../../modules/platform-updates/poller/verify.js';
 
 // Real EC P-256 keys so the orchestrator runs the REAL verify (not a stub).
@@ -20,6 +21,12 @@ const BIN = Buffer.from('#!/platform-ops fake binary bytes\n');
 function sigFor(bin: Buffer, key: KeyObject): Buffer {
   return Buffer.from(cryptoSign('sha256', bin, key).toString('base64'));
 }
+const sha256 = (b: Buffer): string => createHash('sha256').update(b).digest('hex');
+
+/** The release manifest release.yml writes: its version, and the binary's hash. */
+function manifestFor(version: string, body: Record<string, unknown> = { assets: { 'insula-linux-amd64': { sha256: sha256(BIN) } } }): Buffer {
+  return Buffer.from(JSON.stringify({ version: releaseTagFor(version), ...body }));
+}
 
 interface Harness {
   deps: SelfUpgradeDeps;
@@ -35,6 +42,9 @@ interface Over {
   sigBytes?: Buffer | null;
   pub?: string | null;
   replaceOk?: boolean;
+  /** The release manifest served for the target (default: names BIN's hash). */
+  manifest?: (version: string) => Buffer | null;
+  manifestSig?: (manifest: Buffer) => Buffer | null;
 }
 
 function harness(over: Over = {}): Harness {
@@ -45,8 +55,13 @@ function harness(over: Over = {}): Harness {
     currentVersion: () => over.current ?? '2026.6.2',
     arch: () => 'amd64',
     readRunningVersion: async () => over.running ?? null,
-    downloadAsset: async (version, arch, kind) => {
+    downloadAsset: async (version, arch, kind: AssetKind) => {
       downloads.push({ version, arch, kind });
+      if (kind === 'manifest' || kind === 'manifest-sig') {
+        const manifest = over.manifest ? over.manifest(version) : manifestFor(version);
+        if (kind === 'manifest' || !manifest) return manifest;
+        return over.manifestSig ? over.manifestSig(manifest) : sigFor(manifest, priv);
+      }
       if (kind === 'sig') return over.sigBytes !== undefined ? over.sigBytes : sigFor(BIN, priv);
       return over.binBytes !== undefined ? over.binBytes : BIN;
     },
@@ -156,6 +171,8 @@ describe('runSelfUpgrade — verify + replace (fail-closed)', () => {
     expect(r.action).toBe('upgraded');
     expect(h.replaced.value).toEqual(BIN);
     expect(h.downloads).toEqual([
+      { version: '2026.6.5', arch: 'amd64', kind: 'manifest' },
+      { version: '2026.6.5', arch: 'amd64', kind: 'manifest-sig' },
       { version: '2026.6.5', arch: 'amd64', kind: 'bin' },
       { version: '2026.6.5', arch: 'amd64', kind: 'sig' },
     ]);
@@ -195,6 +212,59 @@ describe('runSelfUpgrade — verify + replace (fail-closed)', () => {
     const r = await runSelfUpgrade(apply, h.deps);
     expect(r.action).toBe('replace-failed');
     expect(r.ok).toBe(false);
+  });
+
+  it('refuses a validly signed binary of another release served under this tag', async () => {
+    const other = Buffer.from('#!/platform-ops binary of an older release\n');
+    const h = harness({ current: '2026.6.2', running: '2026.6.5', binBytes: other, sigBytes: sigFor(other, priv) });
+    const r = await runSelfUpgrade(apply, h.deps);
+    expect(r.action).toBe('verify-failed');
+    expect(r.reason).toBe('the binary is not the one release 2026.6.5 names');
+    expect(h.replaced.value).toBeNull();
+  });
+
+  it('installs a release that names no checksum on its signature alone, and says so', async () => {
+    const h = harness({ current: '2026.6.2', running: '2026.6.5', manifest: (v) => manifestFor(v, {}) });
+    const r = await runSelfUpgrade(apply, h.deps);
+    expect(r.action).toBe('upgraded');
+    expect(h.logs.some((l) => /names no checksum for insula-linux-amd64/.test(l.msg))).toBe(true);
+  });
+
+  it('refuses the binary when the release names its files but not this one', async () => {
+    const onlyJoin = { assets: { 'join-node.sh': { sha256: 'a'.repeat(64) } } };
+    const h = harness({ current: '2026.6.2', running: '2026.6.5', manifest: (v) => manifestFor(v, onlyJoin) });
+    const r = await runSelfUpgrade(apply, h.deps);
+    expect(r.action).toBe('verify-failed');
+    expect(r.reason).toBe('the binary is not the one release 2026.6.5 names');
+    expect(h.logs.some((l) => /is not a file release 2026\.6\.5 names/.test(l.msg))).toBe(true);
+    expect(h.replaced.value).toBeNull();
+  });
+
+  it('checks a DEV build stamp against its release\'s manifest', async () => {
+    const h = harness({ current: '2026.6.2', running: '2026.6.5-d847808' });
+    const r = await runSelfUpgrade(apply, h.deps);
+    expect(r.action).toBe('upgraded');
+  });
+
+  it.each([
+    ['unsigned by the pinned key', { manifestSig: (m: Buffer) => sigFor(m, wrongPriv) }, 'signature did not verify'],
+    ['for another version', { manifest: () => manifestFor('2026.6.4') }, 'is for "2026.6.4", not 2026.6.5'],
+    ['not JSON', { manifest: () => Buffer.from('{oops') }, 'not valid JSON'],
+    ['with malformed pins', { manifest: (v: string) => manifestFor(v, { commit: 'main' }) }, 'pins are malformed'],
+  ])('refuses a release manifest %s, before downloading the binary', async (_label, over, reason) => {
+    const h = harness({ current: '2026.6.2', running: '2026.6.5', ...over });
+    const r = await runSelfUpgrade(apply, h.deps);
+    expect(r.action).toBe('verify-failed');
+    expect(r.reason).toContain(reason);
+    expect(h.downloads.map((d) => d.kind)).toEqual(['manifest', 'manifest-sig']);
+    expect(h.replaced.value).toBeNull();
+  });
+
+  it('reports download-failed when the release manifest cannot be fetched', async () => {
+    const h = harness({ current: '2026.6.2', running: '2026.6.5', manifest: () => null });
+    const r = await runSelfUpgrade(apply, h.deps);
+    expect(r.action).toBe('download-failed');
+    expect(r.reason).toBe('release manifest download failed');
   });
 
   it('never downloads when the version gate already says current (efficiency + safety)', async () => {
