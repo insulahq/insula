@@ -1,5 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { PlatformChangelogResponse, MaintenanceWindow, AutoUpdateStatus } from '@insula/api-contracts';
+import type {
+  PlatformChangelogResponse, MaintenanceWindow, AutoUpdateStatus,
+  ReleaseSource, ReleaseSourceResponse, ReleaseSourceCheckResponse,
+} from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 interface PlatformVersionResponse {
@@ -94,6 +97,58 @@ export function useUpdateSettings() {
         body: JSON.stringify(vars),
       }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['platform-version'] }),
+  });
+}
+
+const RELEASE_SOURCE_KEY = ['platform-release-source'] as const;
+
+/** Where this cluster fetches releases from (R49), and where that came from. */
+export function useReleaseSource() {
+  return useQuery({
+    queryKey: RELEASE_SOURCE_KEY,
+    queryFn: () => apiFetch<ReleaseSourceResponse>('/api/v1/admin/platform/release-source'),
+    staleTime: 60 * 1000,
+  });
+}
+
+/**
+ * Save the release source (super_admin; the server asks for a step-up). The
+ * source query is refreshed on failure too: a 502 RELEASE_SOURCE_HOSTS_NOT_UPDATED
+ * means the setting WAS saved and only the hosts' copy is behind.
+ *
+ * After a save the version card is re-checked against the NEW source (the same
+ * verified poll as "Check for updates"), so it does not keep offering a release
+ * the previous source had until the next hourly poll.
+ */
+export function useSaveReleaseSource() {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (source: ReleaseSource) =>
+      apiFetch<ReleaseSourceResponse>('/api/v1/admin/platform/release-source', {
+        method: 'PUT',
+        body: JSON.stringify({ source }),
+      }),
+    onSuccess: () => {
+      // Not awaited: the save is done; the poll may take a while against a slow source.
+      apiFetch<PlatformVersionResponse>('/api/v1/admin/platform/version/check', { method: 'POST' })
+        .then((res) => queryClient.setQueryData(['platform-version'], res))
+        .catch(() => { /* the hourly poll catches up */ });
+    },
+    onSettled: () => {
+      void queryClient.invalidateQueries({ queryKey: RELEASE_SOURCE_KEY });
+      void queryClient.invalidateQueries({ queryKey: ['platform-version'] });
+    },
+  });
+}
+
+/** Read a source the way the poller would (list, newest release, signature). Saves nothing. */
+export function useCheckReleaseSource() {
+  return useMutation({
+    mutationFn: (source: ReleaseSource) =>
+      apiFetch<ReleaseSourceCheckResponse>('/api/v1/admin/platform/release-source/check', {
+        method: 'POST',
+        body: JSON.stringify({ source }),
+      }),
   });
 }
 

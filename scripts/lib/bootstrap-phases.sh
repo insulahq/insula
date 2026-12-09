@@ -19,6 +19,8 @@
 # all defaulting to the real production value:
 #   PLATFORM_OPS_REPO            GitHub owner/repo            (insulahq/insula)
 #   PLATFORM_OPS_RELEASE_BASE    release asset base URL/dir   (derived from repo+version)
+#   PLATFORM_OPS_RELEASE_TREE    release-mirror root (R49)    (unset; --release-source https://…)
+#                                — the base becomes <tree>/v<version>
 #   PLATFORM_OPS_BIN             install destination          (/usr/local/bin/insula)
 #   PLATFORM_OPS_OPENSSL_BIN     openssl executable (verify)  (openssl)
 #   PLATFORM_OPS_COSIGN_PUB_SRC  in-repo trust anchor         (<root>/platform/cosign.pub)
@@ -354,7 +356,13 @@ phase_platform_ops() {
     return 0
   fi
 
-  base="${PLATFORM_OPS_RELEASE_BASE:-https://github.com/${PLATFORM_OPS_REPO:-insulahq/insula}/releases/download/v${version}}"
+  if [ -n "${PLATFORM_OPS_RELEASE_BASE:-}" ]; then
+    base="$PLATFORM_OPS_RELEASE_BASE"
+  elif [ -n "${PLATFORM_OPS_RELEASE_TREE:-}" ]; then
+    base="${PLATFORM_OPS_RELEASE_TREE%/}/v${version}"
+  else
+    base="https://github.com/${PLATFORM_OPS_REPO:-insulahq/insula}/releases/download/v${version}"
+  fi
   asset="${base}/insula-linux-${arch}"
   sig_url="${asset}.sig"
 

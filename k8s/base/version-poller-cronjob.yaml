@@ -93,7 +93,14 @@ spec:
                 # PLATFORM_RELEASES_REPO is intentionally unset — the code
                 # defaults to insulahq/insula. Forks override it via an overlay
                 # patch (and the pinned key in their own image) to poll their
-                # own releases.
+                # own releases. The release source an admin saves under
+                # Settings → Updates (R49) takes precedence over both.
+                #
+                # Extra root CAs, as on platform-api: a release mirror (R49) may
+                # sit behind a private CA. The secret is optional; without it Node
+                # trusts its built-in roots only (a missing file is a benign warning).
+                - name: NODE_EXTRA_CA_CERTS
+                  value: /etc/ssl/platform-extra-ca/ca-bundle.crt
               securityContext:
                 allowPrivilegeEscalation: false
                 readOnlyRootFilesystem: true
@@ -102,6 +109,9 @@ spec:
               volumeMounts:
                 - name: tmp
                   mountPath: /tmp
+                - name: extra-ca-trust
+                  mountPath: /etc/ssl/platform-extra-ca
+                  readOnly: true
               resources:
                 requests:
                   cpu: 25m
@@ -112,3 +122,7 @@ spec:
           volumes:
             - name: tmp
               emptyDir: {}
+            - name: extra-ca-trust
+              secret:
+                secretName: platform-extra-ca-trust
+                optional: true

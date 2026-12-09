@@ -6,7 +6,7 @@
  * No network, no k8s.
  */
 import { describe, it, expect, beforeAll } from 'vitest';
-import { generateKeyPairSync, sign as cryptoSign, type KeyObject } from 'node:crypto';
+import { createHash, generateKeyPairSync, sign as cryptoSign, type KeyObject } from 'node:crypto';
 import { mkdtempSync, writeFileSync, readFileSync, rmSync, statSync, existsSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -40,7 +40,13 @@ function realDepsWithLocalAssets(
   return {
     ...realSelfUpgradeDeps(env, buildVersion),
     readRunningVersion: async () => target.running ?? null,
-    downloadAsset: async (_v, _a, kind) => (kind === 'sig' ? newSig : newBinary),
+    downloadAsset: async (v, _a, kind) => {
+      if (kind === 'manifest' || kind === 'manifest-sig') {
+        const manifest = Buffer.from(JSON.stringify({ version: v, assets: { 'insula-linux-amd64': { sha256: createHash('sha256').update(newBinary).digest('hex') } } }));
+        return kind === 'manifest' ? manifest : sigB64(manifest);
+      }
+      return kind === 'sig' ? newSig : newBinary;
+    },
     readPublicKey: () => pubPem,
     log: () => undefined,
   };

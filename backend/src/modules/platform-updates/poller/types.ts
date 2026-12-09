@@ -35,6 +35,10 @@ export interface ReleaseManifest {
   readonly kubernetes?: unknown;
   /** Per earlier version, the workloads an upgrade from it restarts (scripts/release-workload-changes.py). */
   readonly workloadChanges?: unknown;
+  /** R49 P2: the commit the release tag names — read with releasePinsFrom. */
+  readonly commit?: unknown;
+  /** R49 P2: { "<file>": { "sha256": "<hex>" } } for every published file — read with releasePinsFrom. */
+  readonly assets?: unknown;
 }
 
 /**

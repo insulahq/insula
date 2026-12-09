@@ -201,6 +201,13 @@ creation and rewritten after any platform reinstall on the same VM.
   freed inside a VM is returned to the loop filesystem. Without it qcow2 files only ever grow — a
   long-lived three-server run filled a 216 GB backing image on 2026-10-08 and libvirt paused the
   VMs on the failed write.
+- **The host image is trimmed after every stop** (`lab.sh down`, `stop.sh`, `teardown.sh` call
+  `trim_fast_disk`). The loop filesystem is mounted without `discard`, so space it frees (deleted
+  VM disks, the guests' discards) otherwise stays allocated in `vmdisk-ext4.img` and the image only
+  grows: it held 399 GB on the pool for 110 GB in use before the first trim. `fstrim` releases
+  only unused blocks, so it is safe while VMs run.
+- `VMTEST_DISK_DIR` (`<pool>/disks` by default) is the mount point of that image, not a second
+  copy: a size listing of the pool directory counts the VM disks twice.
 
 ## Capacity
 

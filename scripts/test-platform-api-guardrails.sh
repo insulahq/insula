@@ -89,20 +89,42 @@ if kubectl -n mail get svc stalwart-mgmt >/dev/null 2>&1; then
 else skip "services/proxy to mail/stalwart-mgmt" "no such service"; fi
 
 # ── Flux ───────────────────────────────────────────────────────────────────
-echo "== Flux Kustomization / GitRepository (platform-api-flux-scope)"
+echo "== Flux Kustomization / platform source (platform-api-flux-scope)"
 if kubectl -n flux-system get kustomization platform >/dev/null 2>&1; then
   suspend="$(kubectl -n flux-system get kustomization platform -o jsonpath='{.spec.suspend}')"
   [[ "$suspend" == true ]] || suspend=false
   GR="$(kubectl -n flux-system get kustomization platform -o jsonpath='{.spec.sourceRef.name}')"
+  SRC_KIND="$(kubectl -n flux-system get kustomization platform -o jsonpath='{.spec.sourceRef.kind}')"
   expect allowed "Kustomization: spec.suspend" as_dry -n flux-system patch kustomization platform --type merge -p "{\"spec\":{\"suspend\":${suspend}}}"
   expect denied  "Kustomization: spec.path" as_dry -n flux-system patch kustomization platform --type merge -p '{"spec":{"path":"./probe"}}'
   expect denied  "Kustomization: spec.serviceAccountName" as_dry -n flux-system patch kustomization platform --type merge -p '{"spec":{"serviceAccountName":"probe"}}'
-  expect allowed "GitRepository: pin release tag" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":{"tag":"v2099.1.1","branch":null,"commit":null}}}'
-  expect allowed "GitRepository: pin development branch" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":{"branch":"development","tag":null,"commit":null}}}'
-  expect denied  "GitRepository: other branch" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":{"branch":"probe","tag":null,"commit":null}}}'
-  expect denied  "GitRepository: ref.name (pull-request ref)" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":{"name":"refs/pull/1/head"}}}'
-  expect denied  "GitRepository: non-release tag" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":{"tag":"latest","branch":null,"commit":null}}}'
-  expect denied  "GitRepository: spec.url" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"url":"https://example.test/probe.git"}}'
+  if [[ "$SRC_KIND" == "OCIRepository" ]]; then
+    D="sha256:$(printf '%064d' 0)"
+    expect allowed "OCIRepository: pin release tag + digest" as_dry -n flux-system patch ocirepository "$GR" --type merge -p "{\"spec\":{\"ref\":{\"tag\":\"v2099.1.1\",\"digest\":\"$D\"}}}"
+    expect denied  "OCIRepository: short digest" as_dry -n flux-system patch ocirepository "$GR" --type merge -p '{"spec":{"ref":{"tag":"v2099.1.1","digest":"sha256:abc"}}}'
+    expect denied  "OCIRepository: non-release tag" as_dry -n flux-system patch ocirepository "$GR" --type merge -p '{"spec":{"ref":{"tag":"latest"}}}'
+    expect denied  "OCIRepository: ref.semver" as_dry -n flux-system patch ocirepository "$GR" --type merge -p '{"spec":{"ref":{"semver":">=0.0.0"}}}'
+    expect denied  "OCIRepository: spec.url" as_dry -n flux-system patch ocirepository "$GR" --type merge -p '{"spec":{"url":"oci://example.test/probe"}}'
+    expect denied  "OCIRepository: spec.verify" as_dry -n flux-system patch ocirepository "$GR" --type merge -p '{"spec":{"verify":null}}'
+    expect denied  "OCIRepository: empty spec.ref" as_dry -n flux-system patch ocirepository "$GR" --type merge -p '{"spec":{"ref":null}}'
+    if [[ -n "$(kubectl -n flux-system get ocirepository "$GR" -o jsonpath='{.spec.ref.digest}')" ]]; then
+      expect denied "OCIRepository: drop the digest pin" as_dry -n flux-system patch ocirepository "$GR" --type merge -p '{"spec":{"ref":{"tag":"v2099.1.1","digest":null}}}'
+    fi
+    if [[ -n "$(kubectl -n flux-system get ocirepository "$GR" -o jsonpath='{.spec.ref.semver}')" ]]; then
+      expect denied "OCIRepository: drop ref.semver (channel -> pin)" as_dry -n flux-system patch ocirepository "$GR" --type merge -p '{"spec":{"ref":{"tag":"v2099.1.1","semver":null}}}'
+    fi
+  else
+    expect allowed "GitRepository: pin release tag" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":{"tag":"v2099.1.1","branch":null,"commit":null}}}'
+    expect allowed "GitRepository: pin development branch" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":{"branch":"development","tag":null,"commit":null}}}'
+    expect denied  "GitRepository: other branch" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":{"branch":"probe","tag":null,"commit":null}}}'
+    expect denied  "GitRepository: ref.name (pull-request ref)" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":{"name":"refs/pull/1/head"}}}'
+    expect denied  "GitRepository: non-release tag" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":{"tag":"latest","branch":null,"commit":null}}}'
+    expect denied  "GitRepository: spec.url" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"url":"https://example.test/probe.git"}}'
+    expect denied  "GitRepository: empty spec.ref" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":null}}'
+    if [[ -n "$(kubectl -n flux-system get gitrepository "$GR" -o jsonpath='{.spec.ref.semver}')" ]]; then
+      expect denied "GitRepository: drop ref.semver (channel -> pin)" as_dry -n flux-system patch gitrepository "$GR" --type merge -p '{"spec":{"ref":{"tag":"v2099.1.1","semver":null}}}'
+    fi
+  fi
 else skip "Flux checks" "no flux-system/platform Kustomization"; fi
 
 # ── namespaces + RBAC ──────────────────────────────────────────────────────

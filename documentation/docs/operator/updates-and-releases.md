@@ -33,7 +33,8 @@ with the one you are on beside it: *Platform update available: v2026.6.6
 Insula uses a **pull model** — the cluster fetches and verifies releases itself;
 nothing is pushed at it.
 
-1. A **version poller** notices a newer release is available.
+1. A **version poller** notices a newer release is available, from the
+   cluster's [release source](release-source.md) (GitHub, or your own mirror).
 2. You open **Platform Settings → Upgrades** and review the version spine
    (installed → available) and the pre-flight checks. The *update available*
    banner's **Review & apply** takes you straight into the review dialog rather
@@ -116,12 +117,13 @@ On **Platform Settings → Upgrades** (`super_admin`):
    not a detour. **Cancel** returns to the review with the pre-flight result
    intact.
 
-    Notes are fetched by the platform, not by your browser, so a workstation
-    with no route to GitHub still sees them. Two things it may tell you instead
-    of notes, and they mean different things: *no release notes were published*
-    (normal for a development build, which has no release page) versus *could
-    not be fetched* (this cluster has no outbound access to GitHub — which says
-    nothing about the release). Neither blocks the upgrade.
+    Notes are fetched by the platform from its release source, not by your
+    browser, so a workstation with no route to GitHub still sees them. Two
+    things it may tell you instead of notes, and they mean different things:
+    *no release notes were published* (normal for a development build, which has
+    no release page) versus *could not be fetched* (this cluster cannot reach
+    its release source — which says nothing about the release). Neither blocks
+    the upgrade.
 
 While the upgrade rolls, a **Post-flight** panel appears and tracks convergence
 to the pending version. If the cluster is not converging after several

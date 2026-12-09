@@ -240,6 +240,39 @@ yes "idempotent re-run → host-config converge timer STILL installed" \
   "[ -s '$SB/sysd/platform-ops-host-config.timer' ]"
 rm -rf "$SB"
 
+# 4g. RELEASE TREE (R49, --release-source https://…): the base is
+#     <tree>/v<version>, the layout a release mirror serves.
+SB=$(sandbox); TREE="$SB/tree"
+cp "$KEYDIR/pub.pem" "$SB/repo/platform/cosign.pub"
+make_signed_release "$TREE/v2026.6.1" 2026.6.1 "$KEYDIR/priv.pem"
+(
+  PLATFORM_OPS_BIN="$SB/bin/platform-ops" \
+  PLATFORM_OPS_COSIGN_PUB_SRC="$SB/repo/platform/cosign.pub" \
+  PLATFORM_OPS_COSIGN_PUB_DST="$SB/etc/cosign.pub" \
+  PLATFORM_OPS_RELEASE_TREE="$TREE/" \
+  PLATFORM_OPS_SYSTEMD_DIR="$SB/sysd" PLATFORM_OPS_SKIP_SYSTEMCTL=1 \
+  phase_platform_ops "$SB/repo"
+) >/dev/null 2>&1; rc=$?
+yes "release tree → returns 0" "[ $rc -eq 0 ]"
+yes "release tree → binary installed from <tree>/v<version>" "[ -x '$SB/bin/platform-ops' ]"
+rm -rf "$SB"
+
+# 4h. An explicit --platform-ops-release-base beats the tree.
+SB=$(sandbox); TREE="$SB/tree"; REL="$SB/rel"
+cp "$KEYDIR/pub.pem" "$SB/repo/platform/cosign.pub"
+make_signed_release "$REL" 2026.6.1 "$KEYDIR/priv.pem"
+mkdir -p "$TREE/v2026.6.1"   # empty: installing from it would fail
+(
+  PLATFORM_OPS_BIN="$SB/bin/platform-ops" \
+  PLATFORM_OPS_COSIGN_PUB_SRC="$SB/repo/platform/cosign.pub" \
+  PLATFORM_OPS_COSIGN_PUB_DST="$SB/etc/cosign.pub" \
+  PLATFORM_OPS_RELEASE_BASE="$REL" PLATFORM_OPS_RELEASE_TREE="$TREE" \
+  PLATFORM_OPS_SYSTEMD_DIR="$SB/sysd" PLATFORM_OPS_SKIP_SYSTEMCTL=1 \
+  phase_platform_ops "$SB/repo"
+) >/dev/null 2>&1; rc=$?
+yes "release base + tree → the base wins" "[ $rc -eq 0 ] && [ -x '$SB/bin/platform-ops' ]"
+rm -rf "$SB"
+
 # ── 5. Real-repo guard: phase_platform_ops on the actual checkout returns 0
 #      without installing anything. platform/cosign.pub now ships in the repo, so
 #      the dormancy gate no longer applies; point RELEASE_BASE at an EMPTY local

@@ -132,9 +132,9 @@ export function realCatchUpDeps(db: Database, k8s: K8sClients): CatchUpDeps {
   const settings = dbSettings(db);
   return {
     followsChannel: async () => {
-      const { resolveUpgradeGitRepository, readGitRepositoryRef } = await import('./flux-repin.js');
-      const name = await resolveUpgradeGitRepository(k8s);
-      const ref = name ? await readGitRepositoryRef(k8s, name) : null;
+      const { resolvePlatformSource, readSourceRef } = await import('./flux-repin.js');
+      const source = await resolvePlatformSource(k8s);
+      const ref = source ? await readSourceRef(k8s, source) : null;
       return !!ref?.semver;
     },
     installed: async () => (await settings.get('installed_platform_version'))?.trim() || null,

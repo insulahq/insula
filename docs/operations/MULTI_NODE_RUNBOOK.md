@@ -69,7 +69,7 @@ adding worker nodes. Pairs with ADR-031 (architecture) and
   ```bash
   curl -fsSL --proto '=https' --proto-redir '=https' -o join-node.sh 'https://raw.githubusercontent.com/<repo>/<ref>/scripts/join-node.sh' \
     && echo '<sha256>  join-node.sh' | sha256sum -c - \
-    && bash join-node.sh --release '<version>' --join-as <role> --server '<server-ipv4>' [--dual-stack] [--check-dns '<host:port>']... [--token '<worker token>']
+    && bash join-node.sh --release '<version>' [--repo '<fork>' | --release-base '<mirror>'] [--cli-sha256-amd64 <hex> --cli-sha256-arm64 <hex>] --join-as <role> --server '<server-ipv4>' [--dual-stack] [--check-dns '<host:port>']... [--token '<worker token>']
   ```
 
   `<ref>` is the tag (or, on DEV, the commit) the platform-api was built from,
@@ -78,7 +78,11 @@ adding worker nodes. Pairs with ADR-031 (architecture) and
   so GitHub cannot hand out a different script. The script downloads the
   cluster's own release of `insula`, verifies it with `openssl` against the
   release key written into the script (the key the cluster pins,
-  `platform/cosign.pub`), installs it, and runs `insula bootstrap --join-as
+  `platform/cosign.pub`) and, for a release whose signed manifest names its
+  files, against the SHA-256 the manifest gives for the CLI (`--cli-sha256-*`,
+  read and verified by the platform-api when it renders the line; a manifest
+  that cannot be verified renders nothing, `JOIN_RELEASE_UNVERIFIED`). It then
+  installs it, and runs `insula bootstrap --join-as
   <role> --server '<server-ipv4>' --token …`. Without `--token` it asks for the
   token (hidden input). Further flags go through to `insula bootstrap`.
   `--dual-stack` (and any non-default `--pod-cidr-v6`/`--service-cidr-v6`) comes
@@ -86,6 +90,13 @@ adding worker nodes. Pairs with ADR-031 (architecture) and
   `podCIDRs`. On a private-underlay cluster (server ExternalIP ≠ InternalIP) the
   panel tells you to append `--cluster-network-cidr <cidr>` instead of guessing
   it — the cluster does not record that CIDR.
+  - **Release source (R49):** the downloads follow the cluster's release
+    source (Platform Settings → Updates). A GitHub fork adds `--repo`. An https
+    mirror adds `--release-base`, and the script and the CLI both come from
+    `<mirror>/v<version>/`; the line is rendered only when the release's manifest
+    names this cluster's own `join-node.sh`, since a mirror can only serve the
+    copy the release publishes (`JOIN_SCRIPT_NOT_ON_SOURCE` otherwise, e.g. a
+    DEV build whose script changed since its release).
   - **DNS server API reachability (`--check-dns`):** the line carries the
     host:port of every enabled DNS server's management API (never a
     credential). Before installing anything, `join-node.sh` opens a TCP

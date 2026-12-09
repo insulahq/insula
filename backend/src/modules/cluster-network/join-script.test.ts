@@ -5,6 +5,7 @@
  * the cluster's copy never runs, and a binary whose signature fails is never
  * installed or run.
  */
+import { releaseSourceBaseProblem } from '@insula/api-contracts';
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
 import { spawnSync } from 'node:child_process';
 import { createServer, type Server } from 'node:net';
@@ -35,7 +36,7 @@ function input(over: Partial<JoinScriptInput> = {}): JoinScriptInput {
     nodeIp: '198.51.100.50',
     role: 'worker',
     serverIp: '198.51.100.10',
-    release: { version: '2026.10.2', tag: '2026.10.2', repo: 'insulahq/insula' },
+    release: { version: '2026.10.2', tag: '2026.10.2', repo: 'insulahq/insula', base: null },
     joinScript: { url: SCRIPT_URL, sha256: JOIN_NODE_SHA256 },
     token: { kind: 'bootstrap', value: WORKER_TOKEN, expiresAt: '2026-10-01T14:00:00Z' },
     dualStack: false,
@@ -44,6 +45,10 @@ function input(over: Partial<JoinScriptInput> = {}): JoinScriptInput {
     ...over,
   };
 }
+
+/** The SHA-256 of the "insula" the curl stub delivers. */
+const STUB_CLI_SHA256 = createHash('sha256').update('#!/bin/sh\necho "insula $*" >> "$STUB_LOG"\n').digest('hex');
+const MIRROR = 'https://releases.example.test/insula';
 
 const HAS_TOOLS = spawnSync('bash', ['-c', 'command -v sha256sum base64 && [ "$(uname -m)" = x86_64 -o "$(uname -m)" = aarch64 ]']).status === 0;
 
@@ -55,7 +60,7 @@ const STUBS: Record<string, string> = {
     'echo "curl $*" >> "$STUB_LOG"',
     'out=""; url=""; while [ $# -gt 0 ]; do case "$1" in -o) out="$2"; shift ;; https://*) url="$1" ;; esac; shift; done',
     'case "$url" in',
-    '  */scripts/join-node.sh) cp "$STUB_SCRIPT_SRC" "$out" ;;',
+    '  */join-node.sh) cp "$STUB_SCRIPT_SRC" "$out" ;;',
     '  *.sig) [ "${STUB_CURL_RC:-0}" = 0 ] || exit "$STUB_CURL_RC"; printf "${STUB_SIG:-c2ln}" > "$out" ;;',
     '  *) [ "${STUB_CURL_RC:-0}" = 0 ] || exit "$STUB_CURL_RC"; printf \'#!/bin/sh\\necho "insula $*" >> "$STUB_LOG"\\n\' > "$out" ;;',
     'esac',
@@ -182,7 +187,7 @@ describe.skipIf(!HAS_TOOLS)('the rendered join line — executed', () => {
 
   it('passes extra node flags through and honours a fork repository', () => {
     const fork = input({
-      release: { version: '2026.10.2', tag: '2026.10.2', repo: 'example/fork' },
+      release: { version: '2026.10.2', tag: '2026.10.2', repo: 'example/fork', base: null },
       joinScript: { url: 'https://raw.githubusercontent.com/example/fork/v2026.10.2/scripts/join-node.sh', sha256: JOIN_NODE_SHA256 },
       extraFlags: [['--pod-cidr-v6', 'fd00:1::/56']],
       dualStack: true,
@@ -193,6 +198,60 @@ describe.skipIf(!HAS_TOOLS)('the rendered join line — executed', () => {
     expect(r.calls.at(-1)).toBe(
       `insula bootstrap --join-as worker --server 198.51.100.10 --token ${WORKER_TOKEN} --pod-cidr-v6 fd00:1::/56 --dual-stack`,
     );
+  });
+
+  it('a mirror cluster: the script and the CLI come from the mirror, the CLI checked against the release', () => {
+    const mirror = input({
+      release: { version: '2026.10.2', tag: '2026.10.2', repo: 'insulahq/insula', base: MIRROR },
+      joinScript: { url: `${MIRROR}/v2026.10.2/join-node.sh`, sha256: JOIN_NODE_SHA256 },
+      cliSha256: { amd64: STUB_CLI_SHA256, arm64: STUB_CLI_SHA256 },
+    });
+    const r = run(renderJoin(mirror).script);
+    expect(r.status, r.out).toBe(0);
+    expect(r.calls[0]).toContain(`-o join-node.sh ${MIRROR}/v2026.10.2/join-node.sh`);
+    expect(r.calls[1]).toMatch(/-o insula https:\/\/releases\.example\.test\/insula\/v2026\.10\.2\/insula-linux-(amd64|arm64)$/);
+    expect(r.calls.some((c) => c.includes('github.com'))).toBe(false);
+    expect(r.out).toContain('signature and checksum verified');
+    expect(r.calls.at(-1)).toBe(`insula bootstrap --join-as worker --server 198.51.100.10 --token ${WORKER_TOKEN}`);
+  });
+
+  it('a validly signed CLI that is not the one the release names is never installed or run', () => {
+    const r = run(renderJoin(input({ cliSha256: { amd64: 'b'.repeat(64), arm64: 'b'.repeat(64) } })).script);
+    expect(r.status).not.toBe(0);
+    expect(r.out).toContain('it is not the insula CLI release 2026.10.2 names');
+    expect(r.calls.some((c) => c.startsWith('install'))).toBe(false);
+    expect(r.calls.some((c) => c.startsWith('insula'))).toBe(false);
+    expect(existsSync(join(binDir, 'insula'))).toBe(false);
+  });
+
+  it.each([
+    ['--repo and --release-base together', `--repo example/fork --release-base ${MIRROR}`, 'not both'],
+    ['a plain-http mirror', '--release-base http://releases.example.test', 'must be the https:// URL'],
+    ['a mirror URL with a query', `--release-base '${MIRROR}?x=1'`, 'must be the https:// URL'],
+    ['a mirror URL with credentials', "--release-base 'https://u:p@releases.example.test/r'", 'must be the https:// URL'],
+    ['a mirror URL with no host', "--release-base 'https:///r'", 'must be the https:// URL'],
+    ['a malformed CLI hash', `--cli-sha256-amd64 ${'Z'.repeat(64)} --cli-sha256-arm64 ${'a'.repeat(64)}`, 'must be a SHA-256'],
+    ['one architecture\'s hash only', `--cli-sha256-amd64 ${'a'.repeat(64)}`, 'together'],
+  ])('join-node.sh refuses %s before downloading anything', (_label, flags, reason) => {
+    const r = run(`bash ${JOIN_NODE} --release 2026.10.2 --join-as worker --server 198.51.100.10 --token x ${flags}`);
+    expect(r.status).toBe(1);
+    expect(r.out).toContain(reason);
+    expect(r.calls).toEqual([]);
+  });
+
+  it.each([
+    'https://[2001:db8::1]:8443/insula',
+    'https://releases.example.test/a:b,c=d/(x)',
+    'https://releases.example.test//double',
+    'https://releases.example.test',
+  ])('accepts a mirror the panel saves: %s', (base) => {
+    expect(releaseSourceBaseProblem(base)).toBeNull();
+    const r = run(renderJoin(input({
+      release: { version: '2026.10.2', tag: '2026.10.2', repo: 'insulahq/insula', base },
+      joinScript: { url: `${base}/v2026.10.2/join-node.sh`, sha256: JOIN_NODE_SHA256 },
+    })).script);
+    expect(r.status, r.out).toBe(0);
+    expect(r.calls[1]).toContain(`-o insula ${base}/v2026.10.2/insula-linux-`);
   });
 
   it('leaves no temp dir behind, though it ends in exec', () => {
@@ -332,8 +391,23 @@ describe('renderJoin', () => {
     expect(() => renderJoin(input({ checkDns: ['no-port'] }))).toThrow(/malformed --check-dns/);
   });
 
+  it('passes the release source and the CLI hashes to join-node.sh, and says what is checked', () => {
+    const r = renderJoin(input({
+      release: { version: '2026.10.2', tag: '2026.10.2', repo: 'insulahq/insula', base: MIRROR },
+      cliSha256: { amd64: 'a'.repeat(64), arm64: 'b'.repeat(64) },
+    }));
+    expect(r.script).toContain(`--release '2026.10.2' --release-base '${MIRROR}' --cli-sha256-amd64 ${'a'.repeat(64)} --cli-sha256-arm64 ${'b'.repeat(64)} --join-as worker`);
+    expect(r.script).not.toContain('--repo');
+    expect(r.steps.at(-1)?.note).toContain('it is the binary the release names');
+    expect(renderJoin(input()).steps.at(-1)?.note).not.toContain('the binary the release names');
+  });
+
+  it('refuses to render a malformed CLI hash', () => {
+    expect(() => renderJoin(input({ cliSha256: { amd64: 'nope', arm64: 'a'.repeat(64) } }))).toThrow(/malformed CLI hash/);
+  });
+
   it('neutralises shell metacharacters in the release tag shown in the note', () => {
-    const r = renderJoin(input({ release: { version: '2026.10.2', tag: '2026.10.2$(id)', repo: 'insulahq/insula' } }));
+    const r = renderJoin(input({ release: { version: '2026.10.2', tag: '2026.10.2$(id)', repo: 'insulahq/insula', base: null } }));
     expect(r.steps.at(-1)?.note).not.toContain('$(id)');
   });
 });
@@ -352,10 +426,18 @@ describe('resolveJoinRelease', () => {
       version: '2026.10.2-abc1234',
       tag: '2026.10.2',
       repo: 'insulahq/insula',
+      base: null,
     });
     expect(resolveJoinRelease({ PLATFORM_VERSION: '2026.10.2', PLATFORM_OPS_REPO: '../evil' }).repo).toBe(
       'insulahq/insula',
     );
+  });
+
+  it('follows the cluster\'s release source over the environment', () => {
+    const env = { PLATFORM_VERSION: '2026.10.2', PLATFORM_RELEASES_REPO: 'example/env-fork' };
+    expect(resolveJoinRelease(env).repo).toBe('example/env-fork');
+    expect(resolveJoinRelease(env, { driver: 'github', repo: 'example/saved-fork' })).toMatchObject({ repo: 'example/saved-fork', base: null });
+    expect(resolveJoinRelease(env, { driver: 'http', base: MIRROR })).toMatchObject({ base: MIRROR });
   });
 
   it('throws PLATFORM_VERSION_UNKNOWN with an operator envelope', () => {

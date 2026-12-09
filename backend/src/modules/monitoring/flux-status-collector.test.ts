@@ -41,8 +41,8 @@ beforeEach(() => {
 });
 
 describe('FLUX_RESOURCE_KINDS', () => {
-  it('covers the two Flux kinds the platform deploys', () => {
-    expect(FLUX_RESOURCE_KINDS.map((k) => k.kind).sort()).toEqual(['GitRepository', 'Kustomization']);
+  it('covers the Flux kinds the platform deploys, including the signed OCI source (R49)', () => {
+    expect(FLUX_RESOURCE_KINDS.map((k) => k.kind).sort()).toEqual(['GitRepository', 'Kustomization', 'OCIRepository']);
   });
 });
 
@@ -51,11 +51,12 @@ describe('collectFluxUnreadyOnce', () => {
     const custom = listerFor({
       kustomizations: [ready('False'), ready('True'), ready('False')],
       gitrepositories: [ready('True')],
+      ocirepositories: [ready('False')],
     });
 
     const counts = await collectFluxUnreadyOnce(custom, log);
 
-    expect(counts).toEqual({ Kustomization: 2, GitRepository: 0 });
+    expect(counts).toEqual({ Kustomization: 2, GitRepository: 0, OCIRepository: 1 });
     expect(await gaugeValue('Kustomization')).toBe(2);
     expect(await gaugeValue('GitRepository')).toBe(0);
   });
@@ -84,7 +85,7 @@ describe('collectFluxUnreadyOnce', () => {
 
     const counts = await collectFluxUnreadyOnce(custom, log);
 
-    expect(counts).toEqual({ Kustomization: 0, GitRepository: 0 });
+    expect(counts).toEqual({ Kustomization: 0, GitRepository: 0, OCIRepository: 0 });
   });
 
   it('sets -1 for a kind whose list fails and keeps counting the others', async () => {
@@ -95,7 +96,7 @@ describe('collectFluxUnreadyOnce', () => {
 
     const counts = await collectFluxUnreadyOnce(custom, log);
 
-    expect(counts).toEqual({ Kustomization: -1, GitRepository: 1 });
+    expect(counts).toEqual({ Kustomization: -1, GitRepository: 1, OCIRepository: 0 });
     expect(await gaugeValue('Kustomization')).toBe(-1);
     expect(await gaugeValue('GitRepository')).toBe(1);
     expect(log.warn).toHaveBeenCalled();

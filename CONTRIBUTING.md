@@ -1,10 +1,12 @@
 # Contributing to Insula
 
-Thanks for your interest in improving Insula. This guide covers the dev setup,
-the conventions the CI enforces, and how releases are cut.
+> **Insula does not accept outside contributions.** Issues, pull requests and
+> feature requests are closed without action, and there is no support channel.
+> Security reports are the exception: see [SECURITY.md](SECURITY.md).
 
-By contributing you agree your contributions are licensed under the project's
-[AGPL-3.0](LICENSE).
+This guide documents how the project itself is developed: the dev setup, the
+conventions the CI enforces, and how releases are cut. It is published for
+anyone who forks Insula under the [AGPL-3.0](LICENSE).
 
 ## Development setup
 
@@ -44,7 +46,7 @@ Never define API request/response types in `backend/src` or `frontend/.../types`
 
 ## Quality bar (CI-enforced)
 
-Before opening a PR, run the same gates CI does:
+Before pushing, run the same gates CI does:
 
 ```bash
 npm run lint -w @insula/backend && npm run typecheck -w @insula/backend
@@ -82,27 +84,33 @@ the body and the CHANGELOG entry (see below) — the auto-upgrade path keys off 
 The platform version uses **CalVer `YYYY.M.PATCH`** — e.g. `2026.6.1` (no
 leading-zero month, so it stays valid SemVer and orders correctly under
 `sort -V` / the `semver` library; **never compare versions as raw strings**). It
-will live in a `platform/VERSION` file introduced by the version-spine PR; until
-then CI derives the build version from the latest git tag. Cadence is
-**ad-hoc**: a release is cut when accumulated changes warrant it, not on a fixed
-schedule.
+lives in `platform/VERSION`. Cadence is **ad-hoc**: a release is cut when
+accumulated changes warrant it, not on a fixed schedule.
 
 - Day-to-day PRs do **not** touch `platform/VERSION`; CI stamps a
   `<version>-<sha>` build for the dev cluster automatically.
 - Bumping: same-month patch → bump `PATCH`; first release of a new month →
   `YYYY.M.1`. Pre-releases are `-rc.N`.
-- Releases are cut manually (a `scripts/cut-release.sh` helper is on the
-  roadmap). A `### BREAKING` CHANGELOG section gates auto-upgrade.
+- Releases are cut manually from `main` with `scripts/cut-release.sh`
+  (`--prerelease` for an RC). It promotes the CHANGELOG `[Unreleased]` section,
+  bumps `platform/VERSION` and tags; pushing the tag runs
+  `.github/workflows/release.yml`. A `### BREAKING` CHANGELOG section gates
+  auto-upgrade.
 
-## Pull requests
+## Branches
 
-1. Branch from `main` (`feat/…`, `fix/…`, `docs/…`).
-2. Keep PRs focused; fill in the PR template (summary + test plan).
+1. Work lands on `development`, the integration branch the DEV cluster deploys
+   from (ADR-053). Use topic branches (`feat/…`, `fix/…`, `docs/…`) and rebase
+   onto `development` before pushing; never force-push.
+2. `development` is promoted to `main` by a reviewed PR once it has been tested
+   on DEV; releases are cut from `main`.
 3. Green CI (lint, typecheck, tests, infra guards) is required.
 4. A local `pre-push` hook may lint+typecheck all workspaces — keep it; don't
    bypass with `--no-verify`.
 
-## Reporting bugs / requesting features
+## Issues
 
-Use the issue templates. For **security** vulnerabilities, do **not** open a
-public issue — follow [SECURITY.md](SECURITY.md).
+Issues are not accepted (see the top of this file). The tracker carries the
+project's own automated reports, such as the component watch and the image
+scan. For **security** vulnerabilities, do **not** open a public issue — follow
+[SECURITY.md](SECURITY.md).

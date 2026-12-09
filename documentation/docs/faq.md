@@ -52,10 +52,12 @@ you point a backup target at it.
 
 **A page in this manual doesn't match what I see.**
 The manual is versioned with the platform — check the version in the footer
-against **Settings → Updates** in your admin panel, and please
-[open an issue](https://github.com/insulahq/insula/issues) so we fix the page.
+against **Settings → Updates** in your admin panel. A page written for a newer
+or older release than the one you run will not match.
 
 **Where do I get help?**
-[GitHub issues](https://github.com/insulahq/insula/issues) for bugs and
-feature requests; [discussions](https://github.com/insulahq/insula/discussions)
-for questions.
+There is no support channel. Insula's source is published, but it is not run
+as a community project: issues, pull requests and feature requests are not
+accepted. Security vulnerabilities are the exception — report them privately as
+described in the repository's
+[security policy](https://github.com/insulahq/insula/blob/main/SECURITY.md).

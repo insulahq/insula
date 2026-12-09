@@ -58,6 +58,7 @@ import {
 } from './cluster-pending-peers.js';
 import { generateBootstrapCommand } from './bootstrap-command.js';
 import { listDnsApiEndpoints } from '../dns-servers/endpoints.js';
+import { loadReleaseSourceState } from '../release-source/store.js';
 import { setNodeExposure, setNodeExposureRequestSchema } from './node-exposure.js';
 
 interface AuthedRequest {
@@ -278,6 +279,7 @@ export async function clusterNetworkRoutes(app: FastifyInstance): Promise<void> 
         {
           log: (msg, err) => app.log.warn({ name, err: String((err as Error)?.message ?? err).slice(0, 300) }, msg),
           dnsEndpoints: () => listDnsApiEndpoints(app.db),
+          releaseSource: (await loadReleaseSourceState(app.db)).source,
         },
         { server: body.server },
       );

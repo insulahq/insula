@@ -306,6 +306,7 @@ lab_cluster_down() {
     [[ "$(VIRSH domstate "$vm" 2>/dev/null || true)" == running ]] && { echo "  ${vm} did not shut down — powering off"; VIRSH destroy "$vm" >/dev/null; }
     printf '  %-14s %s\n' "$vm" "$(VIRSH domstate "$vm" 2>/dev/null || true)"
   done
+  trim_fast_disk
 }
 
 # lab_vm_autostart <vm> <0|1> — libvirt's start-with-the-host flag, set to the setting on

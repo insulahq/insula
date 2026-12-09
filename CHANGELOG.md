@@ -12,6 +12,88 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Added
+
+- **A cluster can take its releases from a mirror you host, or from a fork, instead of GitHub
+  `insulahq/insula`.** **Platform Settings → Updates → Release source** shows where releases
+  come from; a super_admin can switch it to another GitHub repository or to an `https://`
+  mirror, check it first the way the version poller reads it, and save it after confirming
+  it is them. The source decides where the poller finds new releases, where release notes come
+  from and where every server's `self-upgrade` downloads the `insula` binary. It does not
+  decide what is trusted: every manifest and binary is still checked against the platform's
+  signing key, so a mirror can only serve what the release pipeline signed. `insula release
+  mirror --to <dir>` fills a mirror folder from GitHub (or from another mirror), checking each
+  release before it is written, and `insula bootstrap --release-source <owner/repo|https://…>`
+  sets the source at install time. The cluster's manifests (the Flux source) and its container
+  images still come from GitHub and GHCR; moving those is the next step (roadmap R49). Without
+  a saved source nothing changes. Guide: `documentation/docs/operator/release-source.md`.
+- **Each release names the exact files it publishes, so a mirror cannot swap one for another.**
+  The signed release manifest now carries the SHA-256 of the `insula` binaries and of
+  `join-node.sh`, and the commit its tag names. A signature only says the platform's key signed
+  some bytes, so until now a source could serve an older, validly signed binary under a newer
+  tag. A server's `self-upgrade` now reads the release's manifest first and refuses a binary the
+  release does not name; `insula release mirror` checks every file the same way and also copies
+  `join-node.sh`, which each release now publishes beside its binaries. A release from before
+  this change names no files and is installed on its signature, as before.
+- **A new node joins from the cluster's release source, and installs only the binary the
+  release names.** The join command (**Get bootstrap command**) now follows the release source:
+  with a mirror, the new node fetches `join-node.sh` and the `insula` CLI from the mirror and
+  needs no access to GitHub; with a fork saved as the source, from that fork. Before handing the
+  command out, the platform reads the release's signed manifest and passes the CLI's SHA-256
+  on, so the new node refuses a validly signed binary of another release, as `self-upgrade`
+  does. A manifest that cannot be verified renders no command (`JOIN_RELEASE_UNVERIFIED`); a
+  mirror whose release does not publish this cluster's own `join-node.sh` is refused with what
+  to do (`JOIN_SCRIPT_NOT_ON_SOURCE`).
+- **Staging and production apply the platform from a signed artifact, not from a git tag.**
+  Until now Flux applied `k8s/` from the release's git tag, so a tag moved on GitHub (or on a
+  mirror) would have been applied within minutes. Each release now also publishes its `k8s/`
+  tree as an OCI artifact (about 0.4 MB, `ghcr.io/insulahq/insula/platform-manifests`), signed
+  with the release key, and its signed manifest names the artifact's digest. A switched cluster
+  reads it through a Flux `OCIRepository` that verifies the signature against the platform's
+  key before anything is applied; production is pinned to the digest, so a moved or forged tag
+  is never fetched, and staging follows the newest verified release. An upgrade re-pins the
+  source to the target's signed digest and refuses a release that names none. An artifact that
+  fails verification leaves the source not Ready (the *Flux resources not ready* alert) and the
+  platform on the last verified release. Existing clusters switch after this upgrade through
+  host-migration `2026.12.6/0001` (after the services roll; a failure leaves the cluster on git
+  and the next pass retries); a fresh install switches at the end of bootstrap. The switch
+  re-applies the same manifests, so nothing restarts. `insula platform-source status` shows the
+  source, and `insula platform-source use-git` goes back; a rollback to a release from before
+  the switch asks for it. DEV keeps following its branch. Design:
+  `docs/roadmap/CONFIGURABLE_RELEASE_SOURCE.md` §3.
+
+### Fixed
+
+- **Release notes on a fork came from upstream.** The release notes in the upgrade review were
+  always read from `insulahq/insula`, even on a cluster whose poller followed a fork through
+  `PLATFORM_RELEASES_REPO`. They now come from the cluster's release source.
+- **A server installed from a mirror went back to GitHub at its first self-upgrade.** Bootstrap's
+  `--platform-ops-release-base` was used for the first download only. With `--release-source`
+  the choice is handed to the platform, and every later self-upgrade on every server uses it.
+
+### Changed
+
+- **k3s v1.36.6+k3s1 → v1.36.7+k3s1** (Kubernetes 1.36.7, runc 1.5.3; containerd 2.3.7 and etcd
+  3.6.14 stay). New installs get it directly. On an existing cluster, the review of the upgrade
+  to this release offers **Also upgrade Kubernetes v1.36.6+k3s1 → v1.36.7+k3s1** (off by
+  default), or run `insula cluster upgrade`. The k3s install script is byte-identical to
+  v1.36.6's, so its pinned digest is unchanged. The image scan's two CRITICAL findings in k3s
+  (pion/dtls, CVE-2026-135388/135389) are still in 1.36.7 and do not reach the platform: k3s uses
+  that library only for its embedded registry mirror, which the platform never turns on, and even
+  that opens no DTLS connection. They are recorded in `security/cve-ledger.yaml`.
+- **Bulwark webmail 1.22.2, up from 1.22.1.** No advisory: favourite folders, saved searches,
+  saving a mail as a template, and the webmail now waits a minute after the mail server refuses a
+  remembered password instead of retrying. The image's HIGH findings drop from 7 to 0. The webmail
+  talks to no new outside host, and rolling back to 1.22.1 is safe.
+- **The OpenZiti tunneler image is 1.22.1, up from 1.20.0.** Its security fixes are for Windows
+  only. HIGH findings drop from 38 to 30, with no CRITICAL in either. Known issue, unchanged by
+  this bump: the Ziti mode of deployment network access starts the tunneler with a command it
+  does not have, so that mode has never reached a running proxy (roadmap R51).
+- **age stays at 1.3.2 on purpose.** age 1.4 generates post-quantum keys by default, which the age
+  that Debian and Ubuntu install from their packages (1.0 to 1.2) cannot use, so a disaster-recovery
+  key made on one server could not be used on another. It moves together with post-quantum keys for
+  the secrets bundle.
+
 ## [2026.12.5] - 2026-12-07
 
 > **Measured on lab staging** (three servers, 2026.12.4 → 2026.12.5-rc.1, applied from the Upgrades

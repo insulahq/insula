@@ -29,4 +29,5 @@ on_host "rm -rf ${VMTEST_DISK_DIR}/vmt-${RUN}-*.qcow2 ${VMTEST_DISK_DIR}/seed-${
 rm -rf "${VMTEST_TMP_DIR}/ud-${RUN}-"* "${VMTEST_TMP_DIR}/md-${RUN}-"* 2>/dev/null || true
 rm -f  "${VMTEST_TMP_DIR}/vmtest-${RUN}.key" "${VMTEST_TMP_DIR}/vmtest-${RUN}.key.pub" 2>/dev/null || true
 
+trim_fast_disk
 echo "  run ${RUN} reclaimed (cached OS images in ${VMTEST_IMAGE_CACHE_DIR} kept)."

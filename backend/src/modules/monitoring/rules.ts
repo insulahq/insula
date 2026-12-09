@@ -579,7 +579,7 @@ export const SLO_RULES: ReadonlyArray<SloRule> = [
   {
     id: 'flux-reconcile-errors',
     name: 'Flux resources not ready',
-    description: 'One or more Flux resources (Kustomization / GitRepository) have been Ready=False for 15m+.',
+    description: 'One or more Flux resources (Kustomization / GitRepository / OCIRepository) have been Ready=False for 15m+.',
     severity: 'warning',
     // Platform-side gauge, NOT controller_runtime_reconcile_errors_total:
     // Flux handles build/apply failures via status conditions + requeue

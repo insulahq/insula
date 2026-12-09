@@ -34,10 +34,13 @@ export type StepUpMethod = z.infer<typeof stepUpMethodSchema>;
 //   dkim_private_key  showing an email domain's DKIM signing key
 //   cert_download     a domain's certificate + private key, and minting a
 //                     token that can fetch them unattended
+//   release_source    changing where the cluster and its hosts fetch releases
+//                     (and with them the host binary) from
 export const stepUpPurposeSchema = z.union([
   z.literal('node_terminal'),
   z.literal('dkim_private_key'),
   z.literal('cert_download'),
+  z.literal('release_source'),
 ]);
 export type StepUpPurpose = z.infer<typeof stepUpPurposeSchema>;
 
