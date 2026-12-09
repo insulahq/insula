@@ -87,6 +87,18 @@ export async function deploymentNetworkAccessRoutes(app: FastifyInstance): Promi
         tenantId,
         { waitMs: TUNNELER_START_WAIT_MS },
       );
+      // Before any 502: the Ingress rebuild is what takes a Ziti-mode app off
+      // the public internet (it works out the suppression), and that must
+      // happen whether or not the tunneler started.
+      let ingressSynced = false;
+      if (outcome.namespace) {
+        try {
+          await reconcileIngress(app.db, k8s, tenantId, outcome.namespace);
+          ingressSynced = true;
+        } catch (err) {
+          request.log.warn({ err, tenantId, did }, 'Network-access saved, but Ingress sync failed');
+        }
+      }
       if (outcome.error) {
         // Nothing retries on a timer: the reconcile runs when these settings are saved.
         throw new ApiError(
@@ -95,10 +107,13 @@ export async function deploymentNetworkAccessRoutes(app: FastifyInstance): Promi
           502,
         );
       }
-      try {
-        await reconcileIngress(app.db, k8s, tenantId, outcome.namespace);
-      } catch (err) {
-        request.log.warn({ err, tenantId, did }, 'Network-access saved + proxy provisioned, but Ingress sync failed');
+      if (!ingressSynced) {
+        // Not a 200: in Ziti mode the app would still be public.
+        throw new ApiError(
+          'RECONCILE_FAILED',
+          'Config saved, but the public routes could not be updated, so they may not match it yet. Save again.',
+          502,
+        );
       }
       // What the reconcile just recorded (provisioned, suppression), not the row before it.
       return success((await getConfig(app.db, did)) ?? cfg);

@@ -81,8 +81,17 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   Secret. The "forward mesh identity headers" option is no longer offered in Ziti mode, because
   the tunneler forwards TCP and cannot add headers. A save now waits for the tunneler and, when it
   stops, says why (a spent or revoked token, an unreachable controller); a new token saved on the
-  provider reaches the running tunneler at once. Switching an app back to public now brings its
-  public routes back: they used to stay suppressed for good. Roadmap R51.
+  provider reaches the running tunneler at once. Roadmap R51.
+- **An app in Ziti mode stays off the public internet, and an app that leaves it comes back.**
+  Which of a tenant's domains are kept off the public Ingress used to be written per app, and
+  only when its network-access settings were saved. An app switched back to public stayed
+  offline for good. An app in zrok mode on the same domain as a Ziti-mode app made that domain
+  public again. A route added to a Ziti-mode app, or re-pointed to it, was served publicly. An
+  app whose tunneler failed to start on the first save stayed public. Now each Ingress rebuild
+  works it out for the whole tenant: a domain is kept off exactly when an app in Ziti mode has
+  a route on it. A public app that shares such a domain is told why in its **Network Access**
+  section. A save whose Ingress could not be rebuilt now answers with an error, where it used to
+  report success.
 
 ### Changed
 

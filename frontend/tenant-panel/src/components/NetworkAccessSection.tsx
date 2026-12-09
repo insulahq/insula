@@ -107,10 +107,17 @@ export default function NetworkAccessSection({ tenantId, deploymentId, deploymen
       {isMeshOnly && (
         <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 p-3 text-sm text-amber-900 dark:text-amber-200">
           <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
-          <span>
-            Public Ingress is suppressed for <strong>{deploymentName}</strong>. End users
-            cannot reach this app via public DNS — they must be on the Ziti mesh.
-          </span>
+          {existing?.mode === 'tunneler' ? (
+            <span>
+              Public Ingress is suppressed for <strong>{deploymentName}</strong>. End users
+              cannot reach this app via public DNS — they must be on the Ziti mesh.
+            </span>
+          ) : (
+            <span data-testid="network-access-shared-domain">
+              <strong>{deploymentName}</strong> is not reachable via public DNS: it shares a
+              domain with an app in Ziti mode, and that domain stays off the public internet.
+            </span>
+          )}
         </div>
       )}
 

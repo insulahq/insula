@@ -29,11 +29,8 @@ import {
 } from '../../db/schema.js';
 import { decrypt } from '../oidc/crypto.js';
 import {
-  clearDomainSuppression,
   listMeshDeploymentsForTenant,
   listPublicModeDeployments,
-  meshOnlyDomainIds,
-  setDomainSuppression,
   markReconciled,
 } from './service.js';
 import type { Database } from '../../db/index.js';
@@ -114,6 +111,10 @@ export async function reconcileTenant(
   let action: ReconcileOutcome['action'] = 'noop';
 
   try {
+    // Public Ingress suppression is not done here: the Ingress reconciler
+    // works it out on every rebuild (suppression.ts), and the routes call it
+    // after this, also when the tunneler below fails to start.
+
     // ─── Ziti tunneler ──────────────────────────────────────────
     if (tunnelerDeps.length > 0) {
       const provider = await loadZitiProvider(deps.db, deps.encryptionKey, tunnelerDeps[0]!.zitiProviderId!);
@@ -135,18 +136,10 @@ export async function reconcileTenant(
       if (torn && action === 'noop') action = 'torn_down';
     }
 
-    // ─── Per-deployment Ingress suppression (only tunneler mode) ─
-    // Public deployments get their routes back, except on a domain a
-    // Ziti-mode deployment shares: that one is never cleared at all.
-    const keep = await meshOnlyDomainIds(deps.db, tenantId);
     for (const deploymentId of await listPublicModeDeployments(deps.db, tenantId)) {
-      await clearDomainSuppression(deps.db, deploymentId, keep);
       await markReconciled(deps.db, deploymentId, true, null, false, false);
     }
     for (const d of meshDeps) {
-      // eslint-disable-next-line no-await-in-loop
-      await setDomainSuppression(deps.db, d.deploymentId, d.mode === 'tunneler');
-      // eslint-disable-next-line no-await-in-loop
       await markReconciled(deps.db, d.deploymentId, true, null, true, d.mode === 'tunneler');
     }
 
@@ -154,7 +147,6 @@ export async function reconcileTenant(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     for (const d of meshDeps) {
-      // eslint-disable-next-line no-await-in-loop
       await markReconciled(deps.db, d.deploymentId, false, msg, false, false);
     }
     return { tenantId, namespace, tunnelerDeployments: tunnelerDeps.length, zrokDeployments: zrokDeps.length, action: 'noop', error: msg };

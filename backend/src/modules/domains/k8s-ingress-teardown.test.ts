@@ -9,7 +9,14 @@
  * their HTTPS redirect — and with it any mTLS router and TLSOption.
  */
 import { describe, it, expect, vi } from 'vitest';
+
+const suppression = vi.hoisted(() => ({ ids: new Set<string>() }));
+vi.mock('../deployment-network-access/suppression.js', () => ({
+  syncDomainSuppression: vi.fn(async () => suppression.ids),
+}));
+
 import { reconcileIngress } from './k8s-ingress.js';
+import { syncDomainSuppression } from '../deployment-network-access/suppression.js';
 
 const NS = 'tenant-acme';
 
@@ -90,6 +97,28 @@ describe('reconcileIngress — a tenant that serves nothing', () => {
       forceHttps: 1, wwwRedirect: 'none', servicePort: null,
     };
     await reconcileIngress(makeDb([domain], [route]).db, k8s, 't1', NS);
+    expect(deleted(custom)).toEqual(expect.arrayContaining(EVERYTHING));
+    expect(custom.createNamespacedCustomObject).not.toHaveBeenCalled();
+    expect(custom.replaceNamespacedCustomObject).not.toHaveBeenCalled();
+  });
+
+  it('its only route on a domain a Ziti-mode app uses: the same, from the sync, not the stale flag', async () => {
+    // The domain row still says public: a route re-pointed at a Ziti-mode app
+    // since the last network-access save. The sync is what decides.
+    suppression.ids = new Set(['d1']);
+    const { k8s, custom } = makeK8s();
+    const domain = { id: 'd1', tenantId: 't1', domainName: 'shop.example.test', deploymentId: null, suppressPublicIngress: false };
+    const route = {
+      id: 'abcd1234-0000-0000-0000-000000000000', domainId: 'd1', hostname: 'shop.example.test', path: '/',
+      deploymentId: 'dep-ziti', privateWorkerId: null, redirectUrl: null, status: 'active', enabled: true,
+      forceHttps: 1, wwwRedirect: 'none', servicePort: null,
+    };
+    try {
+      await reconcileIngress(makeDb([domain], [route]).db, k8s, 't1', NS);
+    } finally {
+      suppression.ids = new Set();
+    }
+    expect(syncDomainSuppression).toHaveBeenCalledWith(expect.anything(), 't1');
     expect(deleted(custom)).toEqual(expect.arrayContaining(EVERYTHING));
     expect(custom.createNamespacedCustomObject).not.toHaveBeenCalled();
     expect(custom.replaceNamespacedCustomObject).not.toHaveBeenCalled();

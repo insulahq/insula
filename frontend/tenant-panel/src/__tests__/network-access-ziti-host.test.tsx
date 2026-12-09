@@ -64,4 +64,10 @@ describe('NetworkAccessSection — Ziti tunneler', () => {
     renderSection();
     expect(screen.queryByText(/Forward mesh identity headers/)).toBeNull();
   });
+
+  it('a public app on a domain a Ziti-mode app uses is told why it is not public', () => {
+    state.config = config({ mode: 'public', zitiProviderId: null, zitiServiceName: null, provisioned: false, zitiHost: null });
+    renderSection();
+    expect(screen.getByTestId('network-access-shared-domain')).toHaveTextContent(/shares a\s+domain with an app in Ziti mode/);
+  });
 });
