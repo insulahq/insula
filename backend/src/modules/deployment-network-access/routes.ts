@@ -22,6 +22,9 @@ import { createK8sClients, type K8sClients } from '../k8s-provisioner/k8s-client
 import { reconcileIngress } from '../domains/k8s-ingress.js';
 import type { ZodError } from 'zod';
 
+/** How long a save waits to see the Ziti tunneler enroll and stay up. */
+const TUNNELER_START_WAIT_MS = 45_000;
+
 function zodMessage(err: ZodError): string {
   return err.issues
     .map((i) => (i.path.length > 0 ? `${i.path.join('.')}: ${i.message}` : i.message))
@@ -79,11 +82,16 @@ export async function deploymentNetworkAccessRoutes(app: FastifyInstance): Promi
     if (k8s) {
       // Reconcile the per-tenant mesh proxy AND re-sync ingresses
       // so the suppress_public_ingress flag is honoured.
-      const outcome = await reconcileTenant({ db: app.db, k8s: { core: k8s.core, apps: k8s.apps, networking: k8s.networking, custom: k8s.custom }, encryptionKey }, tenantId);
+      const outcome = await reconcileTenant(
+        { db: app.db, k8s: { core: k8s.core, apps: k8s.apps, networking: k8s.networking, custom: k8s.custom }, encryptionKey },
+        tenantId,
+        { waitMs: TUNNELER_START_WAIT_MS },
+      );
       if (outcome.error) {
+        // Nothing retries on a timer: the reconcile runs when these settings are saved.
         throw new ApiError(
           'RECONCILE_FAILED',
-          `Config saved but mesh-proxy reconcile failed: ${outcome.error}. The next scheduler tick will retry.`,
+          `Config saved, but the mesh proxy did not start: ${outcome.error}. Fix the cause and save again.`,
           502,
         );
       }

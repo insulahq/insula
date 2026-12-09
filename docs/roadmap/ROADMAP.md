@@ -60,7 +60,7 @@
 | [R48](#r48--database-data-directories-are-reachable-through-the-file-manager-and-sftp) | Database data directories are reachable through the file manager and SFTP | P2 | ✅ **Done on `development` 2026-11-26** — one protected `database/` folder, masked in the file manager; Detach/Attach for raw access. Ships in the next release |
 | [R49](#r49--configurable-release-source) | Configurable release source | P2 | P1 implemented (release discovery, notes and the host binary from GitHub or an own mirror). P2 implemented: the manifest names every published file; self-upgrade, the mirror and a joining node check them, a join follows the release source, and staging/production apply `k8s/` from a cosign-signed OCI artifact pinned by its signed digest (`insula platform-source`). Open: image digests + registry mirror (P3), acceptance with GitHub blocked (P4); design in [CONFIGURABLE_RELEASE_SOURCE.md](CONFIGURABLE_RELEASE_SOURCE.md) |
 | [R50](#r50--post-quantum-keys-for-the-tier-1-secrets-bundle) | Post-quantum keys for the Tier-1 secrets bundle | P2 | Not started — age is held at 1.3.2 until this lands |
-| [R51](#r51--the-openziti-tunneler-runs-a-command-ziti-edge-tunnel-does-not-have) | The OpenZiti tunneler runs a command `ziti-edge-tunnel` does not have | P2 | Not started — found 2026-12-09; the Ziti path of deployment network access has never started |
+| [R51](#r51--the-openziti-tunneler-runs-a-command-ziti-edge-tunnel-does-not-have) | The OpenZiti tunneler runs a command `ziti-edge-tunnel` does not have | P2 | ✅ Fixed 2026-12-09 — the tunneler runs `run-host` and keeps its enrolled identity on the tenant volume |
 
 ---
 
@@ -2490,3 +2490,22 @@ command has been in place since the feature landed (2026-04-29), so the Ziti
 path has never reached a running proxy. Fix: pick the tunneler that has the
 mode the design needs, and prove it against a real OpenZiti controller end to
 end.
+
+**Fixed 2026-12-09.** Ziti mode suppresses the public Ingress and expects end
+users to reach the app through their own Ziti client — the hosting direction,
+which is `ziti-edge-tunnel run-host` (userspace, no tun device). The pod now
+runs that through the image's own entrypoint, and each Ziti service its
+identity may Bind is forwarded to the address in the service's `host.v1`
+config; the panel shows the deployment's in-cluster address for it
+(`host-target.ts`, the same Service and port the Ingress would use). Two more
+faults came out of the same read: the enrolled identity lived in an emptyDir,
+although the controller accepts an enrollment token only once, so the first
+pod restart would have left the tunneler unable to enroll again — it now lives
+under `.platform/ziti-tunneler` on the tenant volume — and the token sat in a
+ConfigMap, now a Secret. The `proxy` design's Service on :8080 and the
+identity-header option (the tunneler forwards TCP) are gone.
+
+Still open: a tenant runs one tunneler with one identity — the provider of
+its first Ziti-mode deployment. A second deployment pointing at a different
+provider is accepted and silently served by the first provider's identity.
+Either refuse a second provider per tenant or run one tunneler per provider.

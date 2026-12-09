@@ -27,6 +27,11 @@ import {
   deleteProvider,
 } from './service.js';
 import type { ZodError } from 'zod';
+import { createK8sClients, type K8sClients } from '../k8s-provisioner/k8s-client.js';
+import { reconcileTenant } from '../deployment-network-access/reconciler.js';
+
+/** How long a new token waits to see the Ziti tunneler enroll and stay up. */
+const TUNNELER_START_WAIT_MS = 45_000;
 
 function zodMessage(err: ZodError): string {
   return err.issues
@@ -38,6 +43,14 @@ export async function zitiProvidersRoutes(app: FastifyInstance): Promise<void> {
   const encryptionKey = app.config?.PLATFORM_ENCRYPTION_KEY
     ?? process.env.PLATFORM_ENCRYPTION_KEY
     ?? '0'.repeat(64);
+
+  let k8s: K8sClients | undefined;
+  try {
+    const kp = (app.config as Record<string, unknown> | undefined)?.KUBECONFIG_PATH as string | undefined;
+    k8s = createK8sClients(kp);
+  } catch (err) {
+    app.log.warn({ err }, 'ziti-providers: k8s unavailable — a new token reaches the tunneler at the next network-access save');
+  }
 
   app.addHook('onRequest', authenticate);
   app.addHook('onRequest', requireRole('super_admin', 'admin', 'tenant_admin'));
@@ -68,6 +81,22 @@ export async function zitiProvidersRoutes(app: FastifyInstance): Promise<void> {
       throw new ApiError('VALIDATION_ERROR', zodMessage(parsed.error), 400);
     }
     const updated = await updateProvider(app.db, encryptionKey, tenantId, pid, parsed.data);
+    // A new token is how a tenant recovers a tunneler whose identity is gone:
+    // hand it to the running tunneler now, not at the next network-access save.
+    if (k8s && parsed.data.enrollmentJwt && updated.consumerCount > 0) {
+      const outcome = await reconcileTenant(
+        { db: app.db, k8s: { core: k8s.core, apps: k8s.apps, networking: k8s.networking, custom: k8s.custom }, encryptionKey },
+        tenantId,
+        { waitMs: TUNNELER_START_WAIT_MS },
+      );
+      if (outcome.error) {
+        throw new ApiError(
+          'RECONCILE_FAILED',
+          `Token saved, but the Ziti tunneler did not start with it: ${outcome.error}`,
+          502,
+        );
+      }
+    }
     return success(updated);
   });
 

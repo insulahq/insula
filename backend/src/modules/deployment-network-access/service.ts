@@ -21,6 +21,7 @@ import {
 } from '../../db/schema.js';
 import { ApiError } from '../../shared/errors.js';
 import type { Database } from '../../db/index.js';
+import { loadZitiHostTarget } from './host-target.js';
 import type {
   DeploymentNetworkAccessInput,
   DeploymentNetworkAccessResponse,
@@ -35,6 +36,7 @@ export async function getConfig(
     .select()
     .from(deploymentNetworkAccessConfigs)
     .where(eq(deploymentNetworkAccessConfigs.deploymentId, deploymentId));
+  const zitiHost = await loadZitiHostTarget(db, deploymentId);
   if (!row) {
     // No row = effectively 'public'. Return a synthesized default so
     // the UI can render the section without a 404.
@@ -50,9 +52,10 @@ export async function getConfig(
       lastError: null,
       lastReconciledAt: null,
       publicIngressSuppressed: false,
+      zitiHost,
     };
   }
-  return rowToResponse(row);
+  return rowToResponse(row, zitiHost);
 }
 
 export async function upsertConfig(
@@ -224,7 +227,10 @@ interface RawRow {
   readonly lastReconciledAt: Date | null;
 }
 
-function rowToResponse(row: RawRow): DeploymentNetworkAccessResponse {
+function rowToResponse(
+  row: RawRow,
+  zitiHost: DeploymentNetworkAccessResponse['zitiHost'],
+): DeploymentNetworkAccessResponse {
   return {
     deploymentId: row.deploymentId,
     mode: row.mode as NetworkAccessMode,
@@ -237,5 +243,6 @@ function rowToResponse(row: RawRow): DeploymentNetworkAccessResponse {
     publicIngressSuppressed: row.publicIngressSuppressed,
     lastError: row.lastError,
     lastReconciledAt: row.lastReconciledAt?.toISOString() ?? null,
+    zitiHost,
   };
 }
