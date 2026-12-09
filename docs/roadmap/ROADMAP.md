@@ -59,6 +59,8 @@
 | [R44](#r44--one-upgrade-procedure-nodes-first-pushed-done-means-done) | One upgrade procedure: nodes first, pushed, "done" means done | P1 | In progress (ADR-064) — P0 truthful status shipped in v2026.10.7-rc.2; P1 node push + hosts-first order (upgrade runs) lands for v2026.10.7-rc.3; P2 UX, P3 auto-update + parity, P4 Kubernetes step open |
 | [R48](#r48--database-data-directories-are-reachable-through-the-file-manager-and-sftp) | Database data directories are reachable through the file manager and SFTP | P2 | ✅ **Done on `development` 2026-11-26** — one protected `database/` folder, masked in the file manager; Detach/Attach for raw access. Ships in the next release |
 | [R49](#r49--configurable-release-source) | Configurable release source | P2 | P1 implemented (release discovery, notes and the host binary from GitHub or an own mirror). P2 implemented: the manifest names every published file; self-upgrade, the mirror and a joining node check them, a join follows the release source, and staging/production apply `k8s/` from a cosign-signed OCI artifact pinned by its signed digest (`insula platform-source`). Open: image digests + registry mirror (P3), acceptance with GitHub blocked (P4); design in [CONFIGURABLE_RELEASE_SOURCE.md](CONFIGURABLE_RELEASE_SOURCE.md) |
+| [R50](#r50--post-quantum-keys-for-the-tier-1-secrets-bundle) | Post-quantum keys for the Tier-1 secrets bundle | P2 | Not started — age is held at 1.3.2 until this lands |
+| [R51](#r51--the-openziti-tunneler-runs-a-command-ziti-edge-tunnel-does-not-have) | The OpenZiti tunneler runs a command `ziti-edge-tunnel` does not have | P2 | Not started — found 2026-12-09; the Ziti path of deployment network access has never started |
 
 ---
 
@@ -2450,3 +2452,41 @@ manifest grows to pin the git commit, the image digests and the join script, so
 a mirror is untrusted transport and the cosign key stays the only trust anchor.
 It has to ship **before** any move off GitHub, because an install only honours
 the setting once it runs the release that introduced it.
+
+## R50 — Post-quantum keys for the Tier-1 secrets bundle
+
+**Proposed 2026-12-09.** The Tier-1 secrets bundle (SECRETS_LIFECYCLE.md) is
+encrypted with an X25519 age key. age 1.4 (2026-12-01) makes post-quantum keys
+the default and its author recommends re-encrypting long-lived files, since
+recorded X25519 ciphertext could become decryptable later. The bundle holds
+cluster credentials that stay valid for a long time, so it is that kind of file.
+
+Why it is not a version bump: bootstrap takes the distro's age package where
+there is one, and Debian 12/13 and Ubuntu 22.04/24.04 ship 1.0.0 to 1.2.1, which
+can neither encrypt to nor decrypt with an `age1pq1…` key (post-quantum
+recipients arrived in 1.3.0). The pinned 1.3.2 fallback only installs where the
+distro has none. Moving to 1.4 alone would let one server mint a key the others,
+and `dr-restore.sh`, cannot use. `security/components.yaml` holds age below 1.4
+until this lands.
+
+Scope: install the pinned age (>= 1.3) on every OS rather than the distro
+package; generate post-quantum operator keys (`age-keygen`, default in 1.4);
+accept `AGE-SECRET-KEY-PQ-1` identities in `dr-restore.sh` (its first-line check
+knows only `AGE-SECRET-KEY-1`); a host-migration that installs the pinned age on
+existing servers; `insula operator-key rotate` to move an existing cluster to a
+post-quantum key and re-encrypt its bundles; check that the backend image's
+Alpine age (1.3.2) encrypts to the new recipients.
+
+## R51 — The OpenZiti tunneler runs a command `ziti-edge-tunnel` does not have
+
+**Found 2026-12-09**, while bumping the image to 1.22.1. The `ziti-tunneler`
+Deployment that deployment network access creates
+(`deployment-network-access/reconciler.ts`) enrolls the identity and then runs
+`ziti-edge-tunnel proxy --identity … --proxy-listen 0.0.0.0:8080`. Neither
+1.20.0 nor 1.22.1 has a `proxy` command (`ziti-edge-tunnel: proxy: unknown
+command`): the C tunneler offers `run` (needs a tun device) and `run-host`. An
+HTTP proxy mode is in the Go CLI (`ziti tunnel proxy`), a different image. The
+command has been in place since the feature landed (2026-04-29), so the Ziti
+path has never reached a running proxy. Fix: pick the tunneler that has the
+mode the design needs, and prove it against a real OpenZiti controller end to
+end.

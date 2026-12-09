@@ -6,8 +6,10 @@
  * that tenant in the matching mode. Reference-counted: provisioned on
  * first deployment, torn down when the last deployment leaves the mode.
  *
- * Userspace mode for Ziti — uses ziti-edge-tunnel's `proxy` subcommand
- * which runs without NET_ADMIN/TUN. The proxy listens on a TCP port
+ * Userspace mode for Ziti — meant to use a `proxy` subcommand that
+ * ziti-edge-tunnel does not have (1.20.0 and 1.22.1 both answer "proxy:
+ * unknown command"), so this pod has never started its proxy; see
+ * ROADMAP R51. The design: runs without NET_ADMIN/TUN. The proxy listens on a TCP port
  * per tunnelled service inside the pod; we expose it via a Service
  * + sibling K8s Service per (deployment) that points at the upstream
  * Service inside the customer's Ziti network. Cluster-internal calls
@@ -47,7 +49,7 @@ export const ZROK_FRONTDOOR_NAME = 'zrok-frontdoor';
 // manifest digests, so pinning changed no behaviour today; it only stops the
 // image drifting under us on the next upstream push.
 const ZITI_TUNNEL_IMAGE = process.env.ZITI_EDGE_TUNNEL_IMAGE
-  ?? 'openziti/ziti-edge-tunnel:1.20.0';
+  ?? 'openziti/ziti-edge-tunnel:1.22.1';
 const ZROK_FRONTDOOR_IMAGE = process.env.ZROK_FRONTDOOR_IMAGE
   ?? 'openziti/zrok:1.1.13';
 

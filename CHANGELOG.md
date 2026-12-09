@@ -71,6 +71,29 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   `--platform-ops-release-base` was used for the first download only. With `--release-source`
   the choice is handed to the platform, and every later self-upgrade on every server uses it.
 
+### Changed
+
+- **k3s v1.36.6+k3s1 → v1.36.7+k3s1** (Kubernetes 1.36.7, runc 1.5.3; containerd 2.3.7 and etcd
+  3.6.14 stay). New installs get it directly. On an existing cluster, the review of the upgrade
+  to this release offers **Also upgrade Kubernetes v1.36.6+k3s1 → v1.36.7+k3s1** (off by
+  default), or run `insula cluster upgrade`. The k3s install script is byte-identical to
+  v1.36.6's, so its pinned digest is unchanged. The image scan's two CRITICAL findings in k3s
+  (pion/dtls, CVE-2026-135388/135389) are still in 1.36.7 and do not reach the platform: k3s uses
+  that library only for its embedded registry mirror, which the platform never turns on, and even
+  that opens no DTLS connection. They are recorded in `security/cve-ledger.yaml`.
+- **Bulwark webmail 1.22.2, up from 1.22.1.** No advisory: favourite folders, saved searches,
+  saving a mail as a template, and the webmail now waits a minute after the mail server refuses a
+  remembered password instead of retrying. The image's HIGH findings drop from 7 to 0. The webmail
+  talks to no new outside host, and rolling back to 1.22.1 is safe.
+- **The OpenZiti tunneler image is 1.22.1, up from 1.20.0.** Its security fixes are for Windows
+  only. HIGH findings drop from 38 to 30, with no CRITICAL in either. Known issue, unchanged by
+  this bump: the Ziti mode of deployment network access starts the tunneler with a command it
+  does not have, so that mode has never reached a running proxy (roadmap R51).
+- **age stays at 1.3.2 on purpose.** age 1.4 generates post-quantum keys by default, which the age
+  that Debian and Ubuntu install from their packages (1.0 to 1.2) cannot use, so a disaster-recovery
+  key made on one server could not be used on another. It moves together with post-quantum keys for
+  the secrets bundle.
+
 ## [2026.12.5] - 2026-12-07
 
 > **Measured on lab staging** (three servers, 2026.12.4 → 2026.12.5-rc.1, applied from the Upgrades

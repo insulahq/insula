@@ -61,7 +61,7 @@ components:
     name: k3s (Kubernetes distribution / kube-apiserver, kubelet, etcd, kube-proxy)
     tier: "0"
     kind: binary
-    pinned: "v1.36.6+k3s1"
+    pinned: "v1.36.7+k3s1"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     repos: [rancher/k3s]
@@ -316,11 +316,11 @@ components:
     name: Bulwark webmail (JMAP-native SPA)
     tier: "0"
     kind: image
-    pinned: "sha256:fa3f75716ebce58fdea0fe31d0202b5d42c5396ad943c774ff311556c433c307"
+    pinned: "sha256:707097284fdb66163c6fc4a6349fb0b82029054097063eb257b017eee2832e83"
     pin_source: k8s/base/bulwark/deployment.yaml
     pin_check: true
     repos: [bulwarkmail/webmail]
-    watch: { type: github_releases, repo: bulwarkmail/webmail, advisories: bulwarkmail/webmail, pinned_version: "1.22.1" }
+    watch: { type: github_releases, repo: bulwarkmail/webmail, advisories: bulwarkmail/webmail, pinned_version: "1.22.2" }
     scan: trivy
     owner: platform
     notes: Internet-facing webmail, handles mail creds/content. Digest-pinned (good). Upstream advisories sparse → also watch manually.
@@ -608,12 +608,12 @@ components:
     name: OpenZiti edge tunnel (deployment network access)
     tier: "2"
     kind: image
-    pinned: "1.20.0"
+    pinned: "1.22.1"
     pin_source: backend/src/modules/deployment-network-access/reconciler.ts
     pin_check: true
     repos: [openziti/ziti-edge-tunnel]
     # GitHub releases, not Docker Hub: the image is tagged for prereleases too
-    # (1.22.x on Docker Hub are GitHub prereleases; its `latest` is 1.20.0), and
+    # (1.22.0 on Docker Hub was a GitHub prerelease), and
     # only the release stream skips them.
     watch: { type: github_releases, repo: openziti/ziti-tunnel-sdk-c, advisories: openziti/ziti-tunnel-sdk-c }
     scan: trivy
@@ -756,6 +756,7 @@ components:
     pinned: ci-pinned
     pin_source: k8s/base/platform-config.yaml
     pin_check: false
+    repos: [insulahq/insula/claim-validator]
     watch: { type: first_party }
     scan: trivy+osv
     deps: [images/claim-validator/Dockerfile]
@@ -769,7 +770,21 @@ components:
     pinned: "v1.3.2"
     pin_source: scripts/bootstrap.sh
     pin_check: true
-    watch: { type: github_releases, repo: FiloSottile/age, advisories: FiloSottile/age }
+    watch:
+      type: github_releases
+      repo: FiloSottile/age
+      advisories: FiloSottile/age
+      hold:
+        below: "1.4"
+        reason: >-
+          age-keygen 1.4 makes post-quantum keys the default, and the age that Debian
+          12/13 and Ubuntu 22.04/24.04 install from their packages (1.0.0 to 1.2.1) can
+          neither encrypt to nor decrypt with one: post-quantum recipients arrived in
+          1.3.0. This pin only installs where a distro has no age package, so a cluster
+          whose first server took 1.4 would hand its Debian and Ubuntu servers, and
+          dr-restore.sh, an operator key they cannot use. Lift with the move of the Tier-1
+          bundle to post-quantum keys: one pinned age >= 1.3 on every OS, and
+          dr-restore.sh accepting AGE-SECRET-KEY-PQ-1 identities.
     scan: manual
     owner: platform
     notes: >-
