@@ -30,6 +30,7 @@ import { ingressRoutes, deployments, domains, catalogEntries, privateWorkers, te
 import { isAutoTlsEnabled } from '../tls-settings/service.js';
 import { ensureRouteCertificate } from '../certificates/service.js';
 import { createRoute } from '../ingress-routes/service.js';
+import { syncDomainSuppression } from '../deployment-network-access/suppression.js';
 import {
   ensureRedirectSinkService,
   REDIRECT_SINK_SERVICE_NAME,
@@ -277,14 +278,12 @@ export async function reconcileIngress(
 
   // Re-fetch routes after migration
   const updatedAllRoutes = await db.select().from(ingressRoutes);
-  // Exclude routes whose domain has suppress_public_ingress=true. The
-  // deployment-network-access reconciler sets this flag for domains
-  // pointing at deployments in mesh-only modes (mode='tunneler'). The
-  // public Ingress is then never created for that hostname — true
-  // zero-trust on the network layer.
-  const suppressedDomainIds = new Set(
-    tenantDomains.filter((d) => d.suppressPublicIngress).map((d) => d.id),
-  );
+  // Exclude routes on a domain that a deployment in Ziti mode (tunneler) uses:
+  // its public Ingress is never created — zero-trust on the network layer.
+  // Worked out now, from the routes and modes as they are, not read from the
+  // flag above: a route added or re-pointed since the last network-access
+  // save would otherwise publish a Ziti-mode app.
+  const suppressedDomainIds = await syncDomainSuppression(db, tenantId);
   // A switched-off route (enabled=false) is left out here and in
   // buildAllRouteSpecs alike: no router, no Middlewares. Its row, DNS records
   // and certificate stay, so switching it back on rebuilds the same thing.

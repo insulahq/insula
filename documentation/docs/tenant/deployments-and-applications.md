@@ -352,6 +352,60 @@ Click **Details** on a card to see and change:
   default; toggle **Stream Live** to watch new lines as they arrive. This is
   the first place to look when an app misbehaves.
 
+### Network access: public, Ziti or zrok
+
+The **Network Access** section at the bottom of the details panel decides who
+can reach the app. The mode covers every route that points at the app.
+
+| Mode | Who reaches the app |
+|---|---|
+| **Public** | Anyone on the internet, over HTTPS. This is the default. |
+| **Ziti Tunneler** | Only people on your own OpenZiti network. The app's routes are taken off the public internet. |
+| **zrok Private Share** | Callers who connect with `zrok access private <token>`. The public hostname keeps working. |
+
+#### Ziti mode
+
+Ziti mode needs an OpenZiti controller of your own. Set it up once:
+
+1. Under **Settings → OpenZiti Providers**, add the controller: a name, its
+   URL, and an enrollment token (JWT) for an identity it issued. A token works
+   only once. The platform's tunneler enrolls with it when it first starts and
+   keeps the identity it gets in your file area, under
+   `.platform/ziti-tunneler`. Your backups include that folder, so a restore
+   keeps the identity. To switch to another identity, paste a new token into
+   the provider, and the apps that use it switch with it.
+2. On the controller, set up the service. When you pick Ziti mode for an app,
+   the panel shows the address and port to forward to. Give the service a
+   `host.v1` config that forwards TCP there. Let the provider's identity
+   **Bind** the service, and let your users **Dial** it.
+
+Then, in the app's **Network Access**, pick **Ziti Tunneler**, the provider
+and the service name, and click **Save**. The save waits until the tunneler is
+running. If the tunneler cannot start, for example because the token was
+already used or the controller cannot be reached, the save fails and tells
+you why, quoting the tunneler's own log. The setting is kept anyway, so the
+app stays off the public internet until you switch it back to **Public**.
+
+!!! warning "Ziti mode takes the whole domain off the public internet"
+    Routes go off the public internet a domain at a time. Once a Ziti-mode app
+    has a route on a domain, every route on that domain is offline to the
+    public, including routes to your other apps. Each of those apps says so in
+    its own Network Access section. If other apps on a domain must stay
+    public, give the Ziti-mode app a domain of its own.
+
+Switching the app back to **Public** brings its routes back. A save can also
+answer that the public routes could not be updated. The setting is then saved,
+but the routes may not match it yet, so save again.
+
+#### zrok mode
+
+Add your zrok account under **Settings → Zrok Providers**. Then, in the app's
+**Network Access**, pick **zrok Private Share**, the account and the share
+token. The public hostname keeps working, but only callers that connect
+through `zrok access private <token>` reach the app. Tick **Forward mesh
+identity headers to upstream** if the app should receive the caller's
+identity.
+
 ### Updating an app, or changing version
 
 When a newer version is available, the card shows an **Update available** badge.

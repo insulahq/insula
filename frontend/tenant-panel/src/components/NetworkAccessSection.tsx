@@ -32,7 +32,7 @@ const MODE_INFO: Record<NetworkAccessMode, { label: string; icon: typeof Globe; 
   tunneler: {
     label: 'Ziti Tunneler',
     icon: Network,
-    description: 'App is advertised as a Ziti service. Public Ingress is suppressed; end users must run a Ziti tunneler on their device to reach the app via the mesh.',
+    description: 'App is hosted into your Ziti network. Public Ingress is suppressed; end users must run a Ziti client on their device to reach the app via the mesh.',
   },
   zrok: {
     label: 'zrok Private Share',
@@ -107,10 +107,17 @@ export default function NetworkAccessSection({ tenantId, deploymentId, deploymen
       {isMeshOnly && (
         <div className="mb-4 flex items-start gap-2 rounded-lg border border-amber-300 dark:border-amber-700 bg-amber-50 dark:bg-amber-900/20 p-3 text-sm text-amber-900 dark:text-amber-200">
           <AlertTriangle size={14} className="mt-0.5 flex-shrink-0" />
-          <span>
-            Public Ingress is suppressed for <strong>{deploymentName}</strong>. End users
-            cannot reach this app via public DNS — they must be on the Ziti mesh.
-          </span>
+          {existing?.mode === 'tunneler' ? (
+            <span>
+              Public Ingress is suppressed for <strong>{deploymentName}</strong>. End users
+              cannot reach this app via public DNS — they must be on the Ziti mesh.
+            </span>
+          ) : (
+            <span data-testid="network-access-shared-domain">
+              <strong>{deploymentName}</strong> is not reachable via public DNS: it shares a
+              domain with an app in Ziti mode, and that domain stays off the public internet.
+            </span>
+          )}
         </div>
       )}
 
@@ -198,6 +205,7 @@ export default function NetworkAccessSection({ tenantId, deploymentId, deploymen
                 The name of the Ziti service to bind to (must already exist on your Ziti controller).
               </p>
             </div>
+            <ZitiHostHint host={existing?.zitiHost ?? null} serviceName={zitiServiceName} />
           </fieldset>
         )}
 
@@ -245,7 +253,7 @@ export default function NetworkAccessSection({ tenantId, deploymentId, deploymen
           </fieldset>
         )}
 
-        {(mode === 'tunneler' || mode === 'zrok') && (
+        {mode === 'zrok' && (
           <label className="flex items-center gap-2">
             <input
               type="checkbox"
@@ -286,5 +294,38 @@ export default function NetworkAccessSection({ tenantId, deploymentId, deploymen
         </div>
       </form>
     </section>
+  );
+}
+
+interface ZitiHostHintProps {
+  readonly host: { readonly address: string; readonly port: number } | null;
+  readonly serviceName: string;
+}
+
+/**
+ * What the tenant sets up on their own controller. The tunneler hosts every
+ * service its identity may Bind and forwards each to the address in that
+ * service's host.v1 config — an in-cluster name the tenant cannot look up.
+ */
+function ZitiHostHint({ host, serviceName }: ZitiHostHintProps) {
+  if (!host) {
+    return (
+      <p className="rounded-lg bg-amber-50 dark:bg-amber-900/20 p-3 text-xs text-amber-900 dark:text-amber-200" data-testid="network-ziti-host">
+        This app has no web port for the tunneler to forward to.
+      </p>
+    );
+  }
+  return (
+    <div className="rounded-lg bg-gray-50 dark:bg-gray-900/40 p-3 text-xs text-gray-600 dark:text-gray-300 space-y-1" data-testid="network-ziti-host">
+      <p>On your Ziti controller:</p>
+      <ul className="list-disc pl-5 space-y-1">
+        <li>
+          give <strong className="text-gray-900 dark:text-gray-100">{serviceName || 'the service'}</strong> a <code>host.v1</code> config
+          forwarding TCP to <code className="break-all text-gray-900 dark:text-gray-100" data-testid="network-ziti-host-address">{host.address}</code> port{' '}
+          <code className="text-gray-900 dark:text-gray-100" data-testid="network-ziti-host-port">{host.port}</code>;
+        </li>
+        <li>let the identity this provider&apos;s enrollment token created <strong>Bind</strong> the service, and your users <strong>Dial</strong> it.</li>
+      </ul>
+    </div>
   );
 }
