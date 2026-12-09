@@ -79,7 +79,10 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   (`.platform/ziti-tunneler`), because the controller accepts an enrollment token only once and
   the identity used to be lost at the first pod restart. The token moves from a ConfigMap to a
   Secret. The "forward mesh identity headers" option is no longer offered in Ziti mode, because
-  the tunneler forwards TCP and cannot add headers. Roadmap R51.
+  the tunneler forwards TCP and cannot add headers. A save now waits for the tunneler and, when it
+  stops, says why (a spent or revoked token, an unreachable controller); a new token saved on the
+  provider reaches the running tunneler at once. Switching an app back to public now brings its
+  public routes back: they used to stay suppressed for good. Roadmap R51.
 
 ### Changed
 

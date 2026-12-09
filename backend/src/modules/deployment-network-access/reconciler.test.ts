@@ -3,11 +3,16 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 const mesh = vi.hoisted(() => ({
   deployments: [] as Array<{ deploymentId: string; mode: string; zitiProviderId: string | null; zitiServiceName: string | null; zrokProviderId: null; zrokShareToken: null }>,
   reconciled: [] as Array<{ deploymentId: string; ok: boolean; error: string | null }>,
+  leaving: [] as string[],
+  suppression: [] as Array<{ deploymentId: string; suppress: boolean }>,
 }));
 
 vi.mock('./service.js', () => ({
   listMeshDeploymentsForTenant: vi.fn(async () => mesh.deployments),
-  setDomainSuppression: vi.fn(async () => undefined),
+  listDeploymentsLeavingMeshMode: vi.fn(async () => mesh.leaving),
+  setDomainSuppression: vi.fn(async (_db: unknown, deploymentId: string, suppress: boolean) => {
+    mesh.suppression.push({ deploymentId, suppress });
+  }),
   markReconciled: vi.fn(async (_db: unknown, deploymentId: string, ok: boolean, error: string | null) => {
     mesh.reconciled.push({ deploymentId, ok, error });
   }),
@@ -89,6 +94,8 @@ const TUNNELER = { deploymentId: 'dep-1', mode: 'tunneler', zitiProviderId: 'zp-
 beforeEach(() => {
   mesh.deployments = [];
   mesh.reconciled = [];
+  mesh.leaving = [];
+  mesh.suppression = [];
 });
 
 describe('reconcileTenant — Ziti tunneler', () => {
@@ -226,5 +233,23 @@ describe('reconcileTenant — Ziti tunneler', () => {
     const k = fakeK8s();
     await reconcileTenant(deps(db, k), 't-1');
     expect(k.clients.core.listNamespacedPod).not.toHaveBeenCalled();
+  });
+
+  it('a deployment switched back to public gets its public routes back, before Ziti-mode ones are suppressed', async () => {
+    mesh.deployments = [{ ...TUNNELER }];
+    mesh.leaving = ['dep-back-to-public'];
+    const db = fakeDb(new Map<unknown, unknown[]>([
+      [tenants, [{ ns: 'tenant-a', id: 't-1' }]],
+      [tenantZitiProviders, [{ controllerUrl: 'https://ctrl.example.test', enrollmentJwtEncrypted: 'enc:the-jwt' }]],
+      [tenantMeshProxyState, []],
+    ]));
+    const out = await reconcileTenant(deps(db, fakeK8s()), 't-1');
+    expect(out.error).toBeNull();
+    // Order matters: a domain both share ends suppressed.
+    expect(mesh.suppression).toEqual([
+      { deploymentId: 'dep-back-to-public', suppress: false },
+      { deploymentId: 'dep-1', suppress: true },
+    ]);
+    expect(mesh.reconciled).toContainEqual({ deploymentId: 'dep-back-to-public', ok: true, error: null });
   });
 });

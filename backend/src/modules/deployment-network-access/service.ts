@@ -10,7 +10,7 @@
  * suppress_public_ingress flag on domains) lives in reconciler.ts.
  */
 
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   deploymentNetworkAccessConfigs,
   deployments,
@@ -121,9 +121,34 @@ export async function upsertConfig(
 }
 
 export async function deleteConfig(db: Database, deploymentId: string): Promise<void> {
+  // Without its row the reconciler no longer sees this deployment, so its
+  // public routes come back here. A domain another Ziti-mode deployment
+  // shares is suppressed again by the reconcile that follows.
+  await setDomainSuppression(db, deploymentId, false);
   await db
     .delete(deploymentNetworkAccessConfigs)
     .where(eq(deploymentNetworkAccessConfigs.deploymentId, deploymentId));
+}
+
+/**
+ * Reconciler-facing: deployments switched back to public whose public
+ * Ingress is still suppressed. listMeshDeploymentsForTenant leaves them
+ * out, so without this they stayed offline publicly for good.
+ */
+export async function listDeploymentsLeavingMeshMode(
+  db: Database,
+  tenantId: string,
+): Promise<ReadonlyArray<string>> {
+  const rows = await db
+    .select({ deploymentId: deploymentNetworkAccessConfigs.deploymentId })
+    .from(deploymentNetworkAccessConfigs)
+    .innerJoin(deployments, eq(deployments.id, deploymentNetworkAccessConfigs.deploymentId))
+    .where(and(
+      eq(deployments.tenantId, tenantId),
+      eq(deploymentNetworkAccessConfigs.mode, 'public'),
+      eq(deploymentNetworkAccessConfigs.publicIngressSuppressed, true),
+    ));
+  return rows.map((r) => r.deploymentId);
 }
 
 /**

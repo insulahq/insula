@@ -29,6 +29,7 @@ import {
 } from '../../db/schema.js';
 import { decrypt } from '../oidc/crypto.js';
 import {
+  listDeploymentsLeavingMeshMode,
   listMeshDeploymentsForTenant,
   setDomainSuppression,
   markReconciled,
@@ -133,6 +134,14 @@ export async function reconcileTenant(
     }
 
     // ─── Per-deployment Ingress suppression (only tunneler mode) ─
+    // Back to public first, so a domain a Ziti-mode deployment shares is
+    // suppressed again by the loop below.
+    for (const deploymentId of await listDeploymentsLeavingMeshMode(deps.db, tenantId)) {
+      // eslint-disable-next-line no-await-in-loop
+      await setDomainSuppression(deps.db, deploymentId, false);
+      // eslint-disable-next-line no-await-in-loop
+      await markReconciled(deps.db, deploymentId, true, null, false, false);
+    }
     for (const d of meshDeps) {
       // eslint-disable-next-line no-await-in-loop
       await setDomainSuppression(deps.db, d.deploymentId, d.mode === 'tunneler');
