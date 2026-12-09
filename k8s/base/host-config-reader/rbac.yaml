@@ -106,3 +106,42 @@ subjects:
   - kind: ServiceAccount
     name: host-config-reader
     namespace: platform-system
+---
+# `platform-release-source` (roadmap R49): where self-upgrade downloads the
+# `insula` binary from — GitHub, or an http mirror the operator configured.
+# platform-api writes it from the saved setting. Without this grant a WORKER's
+# read 403s and it downloads from the default source instead of the mirror (it
+# says so in its log); control-plane nodes use the k3s admin kubeconfig.
+#
+# Same least-privilege shape as the platform-version grant: `get` on ONE
+# ConfigMap by name, and nothing else.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: host-config-reader-release-source
+  namespace: platform
+  labels:
+    app.kubernetes.io/name: host-config-reader
+    app.kubernetes.io/part-of: hosting-platform
+rules:
+  - apiGroups: [""]
+    resources: ["configmaps"]
+    resourceNames: ["platform-release-source"]
+    verbs: ["get"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: host-config-reader-release-source
+  namespace: platform
+  labels:
+    app.kubernetes.io/name: host-config-reader
+    app.kubernetes.io/part-of: hosting-platform
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: host-config-reader-release-source
+subjects:
+  - kind: ServiceAccount
+    name: host-config-reader
+    namespace: platform-system

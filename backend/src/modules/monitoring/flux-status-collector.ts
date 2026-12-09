@@ -21,10 +21,15 @@ export interface FluxKindSpec {
   readonly kind: string;
 }
 
-/** The Flux kinds the platform deploys (RBAC grants get/list on both). */
+/**
+ * The Flux kinds the platform deploys (RBAC grants get/list on each). An
+ * OCIRepository that refuses an artifact whose signature does not verify (R49)
+ * goes Ready=False, so a forged or moved release raises this alert.
+ */
 export const FLUX_RESOURCE_KINDS: ReadonlyArray<FluxKindSpec> = [
   { group: 'kustomize.toolkit.fluxcd.io', version: 'v1', plural: 'kustomizations', kind: 'Kustomization' },
   { group: 'source.toolkit.fluxcd.io', version: 'v1', plural: 'gitrepositories', kind: 'GitRepository' },
+  { group: 'source.toolkit.fluxcd.io', version: 'v1', plural: 'ocirepositories', kind: 'OCIRepository' },
 ];
 
 interface FluxObject {

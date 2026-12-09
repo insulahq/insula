@@ -44,6 +44,9 @@ export interface SelfUpgradeResult {
   readonly reason?: string;
 }
 
+/** What self-upgrade downloads from a release. */
+export type AssetKind = 'bin' | 'sig' | 'manifest' | 'manifest-sig';
+
 export interface SelfUpgradeDeps {
   /** The version compiled into the running binary (PLATFORM_OPS_VERSION → /etc/platform/VERSION → 'unknown'). */
   readonly currentVersion: () => string;
@@ -51,8 +54,11 @@ export interface SelfUpgradeDeps {
   readonly arch: () => string;
   /** Cluster-up: the cluster's RUNNING version from the platform-version ConfigMap; null if unreachable. */
   readonly readRunningVersion: () => Promise<string | null>;
-  /** Download a release asset (the binary or its .sig) for version+arch; null on any failure. */
-  readonly downloadAsset: (version: string, arch: string, kind: 'bin' | 'sig') => Promise<Buffer | null>;
+  /**
+   * Download a release asset of `version`: the arch's binary or its .sig, or the
+   * release's signed manifest (`manifest` / `manifest-sig`). Null on any failure.
+   */
+  readonly downloadAsset: (version: string, arch: string, kind: AssetKind) => Promise<Buffer | null>;
   /** The pinned cosign public key PEM (host trust anchor, /etc/platform/cosign.pub); null if unreadable. */
   readonly readPublicKey: () => string | null;
   /** Verify a cosign-format signature over the binary bytes (pure Node crypto). */

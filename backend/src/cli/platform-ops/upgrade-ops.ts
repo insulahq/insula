@@ -40,16 +40,20 @@ export function realUpgradeOps(env: NodeJS.ProcessEnv): UpgradeOps {
       if (!env.DATABASE_URL) return fail('NO_DATABASE_URL', 'DATABASE_URL is required to plan an upgrade');
       try {
         return await withPlatform(env, async ({ db, k8s }) => {
-          const [{ runUpgrade, dbSettings }, { captureUpgradeRescue, realRollbackDeps }, { collectPreflightFacts }, { evaluatePreflight }] = await Promise.all([
+          const [{ runUpgrade, dbSettings }, { captureUpgradeRescue, realRollbackDeps }, { collectPreflightFacts }, { evaluatePreflight }, { releasePinsReader }, { readFileSync }] = await Promise.all([
             import('../../modules/platform-upgrades/orchestrate.js'),
             import('../../modules/platform-upgrades/rollback.js'),
             import('../../modules/platform-upgrades/collect-preflight.js'),
             import('../../modules/platform-upgrades/preflight.js'),
+            import('../../modules/release-source/pins-reader.js'),
+            import('node:fs'),
           ]);
+          // The key this host pins, as its self-upgrade reads it.
+          const releasePins = releasePinsReader(db, () => readFileSync((env.PLATFORM_OPS_COSIGN_PUB ?? '/etc/platform/cosign.pub').trim(), 'utf8'), env);
           const excluded = [...(opts.excludeNodes ?? [])];
           const pf = evaluatePreflight(await collectPreflightFacts(db, k8s, Date.now(), excluded));
           const blocking = pf.gates.filter((g) => g.status === 'fail').map((g) => `${g.label}: ${g.detail}`);
-          const plan = await runUpgrade(dbSettings(db), k8s, { mode: opts.mode, requestedVersion: opts.requestedVersion, apply: false });
+          const plan = await runUpgrade(dbSettings(db), k8s, { mode: opts.mode, requestedVersion: opts.requestedVersion, apply: false, releasePins });
           const base = {
             action: plan.decision.action, target: plan.decision.target, reason: plan.decision.reason,
             proceed: plan.decision.proceed, gitRepository: plan.gitRepository, blocking,
@@ -63,8 +67,8 @@ export function realUpgradeOps(env: NodeJS.ProcessEnv): UpgradeOps {
             return { ...base, ok: false, applied: false, errorCode: 'PREFLIGHT_FAILED', summary: `pre-flight has ${pf.failures} blocking failure(s)` };
           }
           if (opts.direct) {
-            const rollback = { capture: (input: { fromVersion: string | null; toVersion: string }) => captureUpgradeRescue(realRollbackDeps(db, k8s), input).then((c) => ({ ok: c.ok, reason: c.reason })) };
-            const r = await runUpgrade(dbSettings(db), k8s, { mode: opts.mode, requestedVersion: opts.requestedVersion, apply: true, rollback });
+            const rollback = { capture: (input: Parameters<typeof captureUpgradeRescue>[1]) => captureUpgradeRescue(realRollbackDeps(db, k8s), input).then((c) => ({ ok: c.ok, reason: c.reason })) };
+            const r = await runUpgrade(dbSettings(db), k8s, { mode: opts.mode, requestedVersion: opts.requestedVersion, apply: true, rollback, releasePins });
             return {
               ...base, ok: !(r.decision.proceed && !r.applied), applied: r.applied,
               summary: `${r.summary}${r.applied ? ' — services only (break-glass): each node catches up on its hourly update check' : ''}`,

@@ -8,6 +8,9 @@ HA fleet.
 
 > **Status:** In production. Signed CalVer releases; upgrades are pulled on the
 > operator's command, never pushed. License: **AGPL-3.0** (see [LICENSE](LICENSE)).
+> The source is published, but this is not a community project: issues, pull
+> requests and feature requests are not accepted
+> ([details](#contributions-and-support)).
 
 ---
 
@@ -224,12 +227,19 @@ container images are a third, non-catalog path (ADR-036).
 | User manual (operator · admin · tenant) | [insulahq.github.io](https://insulahq.github.io/) (source in `documentation/`) |
 | Foundation services (DNS · mesh · IAM) | [insulahq/backbone](https://github.com/insulahq/backbone) |
 
-## Contributing & security
+## Contributions and support
 
-- Contribution guide, dev workflow, and release/versioning conventions:
-  [CONTRIBUTING.md](CONTRIBUTING.md).
-- Vulnerability disclosure: [SECURITY.md](SECURITY.md) (please **do not** open a
-  public issue for security reports).
+Insula's source is published under the AGPL so it can be read, run and forked.
+It is not run as a community project:
+
+- **Issues, pull requests and feature requests are not accepted**, and there is
+  no support channel. Pull requests are closed without being merged; that is
+  not a judgement of the change.
+- **You are free to fork it** and run or modify it under the AGPL.
+- **Security vulnerabilities are the exception:** report them privately as
+  described in [SECURITY.md](SECURITY.md), never in a public issue.
+- [CONTRIBUTING.md](CONTRIBUTING.md) documents how the project itself is built,
+  tested and released, which is useful if you fork it.
 
 ## License
 

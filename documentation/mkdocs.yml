@@ -99,6 +99,7 @@ nav:
       - CPU & capacity: operator/cpu-and-capacity.md
       - High availability: operator/high-availability.md
       - Updates & releases: operator/updates-and-releases.md
+      - Release source: operator/release-source.md
       - Backup targets: operator/backup-targets.md
       - System backups & DR: operator/system-backups-dr.md
       - Tenant backups: operator/tenant-backups.md

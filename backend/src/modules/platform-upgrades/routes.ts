@@ -17,6 +17,7 @@ import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
 import { collectPreflightFacts } from './collect-preflight.js';
 import { evaluatePreflight } from './preflight.js';
 import { runUpgrade, dbSettings } from './orchestrate.js';
+import { podReleasePinsReader } from '../release-source/pins-reader.js';
 import { runRollback, realRollbackDeps } from './rollback.js';
 import { readPostflightState } from './collect-postflight.js';
 import { readHostMigrationsPreview } from './host-migrations-preview.js';
@@ -327,7 +328,9 @@ export async function platformUpgradeRoutes(app: FastifyInstance): Promise<void>
       // RUN (ADR-064): the nodes take the release first; the run re-pins Flux (with
       // the rescue capture) only once every included node is ready.
       const settings = dbSettings(app.db);
-      const r = await runUpgrade(settings, k8s, { mode: 'manual', requestedVersion: parsed.data.version, apply: false });
+      const r = await runUpgrade(settings, k8s, {
+        mode: 'manual', requestedVersion: parsed.data.version, apply: false, releasePins: await podReleasePinsReader(app.db),
+      });
       if (apply && r.decision.proceed && r.decision.target) {
         // ADR-064 §8: the Kubernetes step only for the release whose pin it is, and
         // only for a safe hop — the same offer the review shows.

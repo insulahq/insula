@@ -1,5 +1,5 @@
 import { describe, it, expect, vi } from 'vitest';
-import { gitTagForVersion, readFluxSuspension, repinGitRepositoryTag, repinGitRepositoryRef } from './flux-repin.js';
+import { gitTagForVersion, readFluxSuspension, repinGitRepositoryTag, repinGitRepositoryRef, resolvePlatformSource } from './flux-repin.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 
 describe('gitTagForVersion', () => {
@@ -150,7 +150,34 @@ describe('readFluxSuspension', () => {
     expect(calls.find(([a]) => a.plural === 'gitrepositories')?.[0].namespace).toBe('releases');
   });
 
+  it('names a suspended OCIRepository, read under its own plural', async () => {
+    const k8s = k8sWith({ sourceRef: { kind: 'OCIRepository', name: 'hosting-platform-production' } }, { suspend: true });
+    expect(await readFluxSuspension(k8s)).toEqual(['OCIRepository/hosting-platform-production']);
+    const calls = (k8s.custom.getNamespacedCustomObject as unknown as { mock: { calls: Array<[{ plural: string }]> } }).mock.calls;
+    expect(calls.map(([a]) => a.plural)).toEqual(['kustomizations', 'ocirepositories']);
+  });
+
   it('a Kustomization without a GitRepository source still reports its own suspension', async () => {
     expect(await readFluxSuspension(k8sWith({ suspend: true }, {}))).toEqual(['Kustomization/platform']);
+  });
+});
+
+describe('resolvePlatformSource', () => {
+  function k8sWith(sourceRef: unknown): K8sClients {
+    return {
+      custom: { getNamespacedCustomObject: vi.fn(async () => ({ spec: { sourceRef } })) },
+    } as unknown as K8sClients;
+  }
+
+  it('names the kind and name the platform Kustomization reads', async () => {
+    expect(await resolvePlatformSource(k8sWith({ kind: 'GitRepository', name: 'a' }))).toEqual({ kind: 'GitRepository', name: 'a' });
+    expect(await resolvePlatformSource(k8sWith({ kind: 'OCIRepository', name: 'a' }))).toEqual({ kind: 'OCIRepository', name: 'a' });
+    expect(await resolvePlatformSource(k8sWith({ name: 'a' }))).toEqual({ kind: 'GitRepository', name: 'a' });
+  });
+
+  it('a kind it cannot re-pin, or a source in another namespace, is no platform source', async () => {
+    expect(await resolvePlatformSource(k8sWith({ kind: 'Bucket', name: 'a' }))).toBeNull();
+    expect(await resolvePlatformSource(k8sWith({ kind: 'OCIRepository', name: 'a', namespace: 'elsewhere' }))).toBeNull();
+    expect(await resolvePlatformSource(k8sWith({ kind: 'GitRepository' }))).toBeNull();
   });
 });

@@ -63,12 +63,19 @@ import {
   type BootstrapTokenParts,
 } from './join-token.js';
 import {
+  joinScriptUnavailable,
   loadJoinNodeScript,
+  loadPinnedReleaseKey,
   renderJoin,
   resolveJoinRelease,
   type JoinNodeScript,
+  type JoinRelease,
   type JoinTokenInput,
 } from './join-script.js';
+import { planJoinDownloads, readJoinReleasePins, type JoinDownloads } from './join-release.js';
+import { createReleaseSourceClient, type ReleaseSourceClient } from '../release-source/client.js';
+import type { ReleasePins } from '../release-source/pins.js';
+import type { ReleaseSource } from '@insula/api-contracts';
 
 const CLUSTER_CIDRS_CM = { name: 'platform-cluster-cidrs', namespace: 'platform' } as const;
 /** bootstrap.sh's IPv6 defaults; a cluster created with others needs them on every join. */
@@ -167,6 +174,22 @@ async function readClusterCidrs(c: ClusterNetworkClients): Promise<Record<string
 
 export type BootstrapCommandOptions = LoadOptions;
 
+/** The release's pins, read through its source (join-release.ts); a seam for tests. */
+export type ReadJoinReleasePins = (client: ReleaseSourceClient, release: JoinRelease, publicKeyPem: string) => Promise<ReleasePins>;
+
+/**
+ * Where the join downloads from and what it must receive: read before any
+ * write, so a release that cannot be verified mints no token.
+ */
+async function joinDownloads(release: JoinRelease, imageScript: JoinNodeScript, env: NodeJS.ProcessEnv, deps: BootstrapCommandDeps): Promise<JoinDownloads> {
+  const pem = loadPinnedReleaseKey(env);
+  if (!pem) throw joinScriptUnavailable('the release key this cluster pins is not readable here.');
+  const source: ReleaseSource = release.base ? { driver: 'http', base: release.base } : { driver: 'github', repo: release.repo };
+  const client = deps.releaseClient ?? createReleaseSourceClient(source, { githubToken: env.GITHUB_TOKEN, userAgent: 'insula-platform-api' });
+  const pins = await (deps.readReleasePins ?? readJoinReleasePins)(client, release, pem);
+  return planJoinDownloads(client, release, imageScript, pins);
+}
+
 /** Seams for tests; production uses the defaults. */
 export interface BootstrapCommandDeps {
   readonly clients?: ClusterNetworkClients;
@@ -176,6 +199,13 @@ export interface BootstrapCommandDeps {
   readonly generateToken?: () => BootstrapTokenParts;
   /** join-node.sh's URL + hash; undefined → hash this image's copy. */
   readonly joinNodeScript?: JoinNodeScript;
+  /** The cluster's release source (R49). Undefined → the GitHub repository the
+   *  environment names, as before the setting existed. */
+  readonly releaseSource?: ReleaseSource;
+  /** A client for that source; undefined → one is built for it. */
+  readonly releaseClient?: ReleaseSourceClient;
+  /** Reads the release's signed manifest; undefined → readJoinReleasePins. */
+  readonly readReleasePins?: ReadJoinReleasePins;
   /** Receives a minting failure (never the token). */
   readonly log?: (msg: string, err: unknown) => void;
   /** Does <ip>:6443 answer right now? null = could not check. Default:
@@ -263,10 +293,12 @@ export async function generateBootstrapCommand(
 ): Promise<BootstrapCommandResponse> {
   const env = deps.env ?? process.env;
   // Fail before any write: an unknown cluster version has no CLI to pin.
-  const release = resolveJoinRelease(env);
-  const joinScript = deps.joinNodeScript ?? loadJoinNodeScript(release, env);
+  const release = resolveJoinRelease(env, deps.releaseSource);
+  const imageScript = deps.joinNodeScript ?? loadJoinNodeScript(release, env);
   const c = deps.clients ?? (await loadClusterNetworkClients(opts));
   const { peer: cpp, uid } = await getPendingPeerRecord(cppName, opts, c);
+  // Before any write: a release that cannot be verified mints no token.
+  const { joinScript, cliSha256 } = await joinDownloads(release, imageScript, env, deps);
   const nodes = summariseNodes(((await c.core.listNode()) as NodeListShape).items ?? []);
   // Validate an explicit pick before any probe or write.
   if (request.server) requestedJoinTarget(nodes.servers, request.server);
@@ -344,6 +376,7 @@ export async function generateBootstrapCommand(
     serverIp,
     release,
     joinScript,
+    cliSha256,
     token: minted.token,
     dualStack: cidrs.dualStack,
     extraFlags: cidrs.extraFlags,

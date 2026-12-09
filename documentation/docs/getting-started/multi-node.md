@@ -74,9 +74,11 @@ and checks it against the SHA-256 of the cluster's own copy —
 `sha256sum` must print `join-node.sh: OK`, or nothing runs. The script then:
 
 1. downloads the signed `insula` CLI of the **release the cluster runs** (never
-   `latest`),
-2. verifies its signature against the cluster's release key, and installs it
-   only if it matches,
+   `latest`), from the cluster's
+   [release source](../operator/release-source.md): GitHub, or your own mirror,
+2. verifies its signature against the cluster's release key and, for a release
+   that names its files, that it is the binary the release names; installs it
+   only if both match,
 3. joins: `insula bootstrap --join-as <role> --server '<existing-server-ip>'
    --token … [--dual-stack]`.
 

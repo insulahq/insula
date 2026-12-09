@@ -167,6 +167,76 @@ jobs:
             echo "::warning::COSIGN_PRIVATE_KEY not set — uploading UNSIGNED binaries; bootstrap auto-install stays dormant (fail-closed)."
           fi
 
+      # R49: the release's k8s/ tree as a signed OCI artifact (about 0.4 MB). A
+      # cluster switched to it pulls it by the digest the signed manifest below
+      # names, and Flux verifies this signature against the platform's key before
+      # anything is applied, so a moved tag or a forged artifact is never applied.
+      # Signed offline like everything else here (--tlog-upload=false). The flux
+      # CLI is the version bootstrap.sh installs, checked against its checksums.
+      - name: Push & sign the manifests artifact
+        id: manifests
+        env:
+          COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
+          COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
+        run: |
+          set -euo pipefail
+          FLUX_VERSION="$(sed -n 's/^FLUX_VERSION="\([0-9.]*\)"$/\1/p' scripts/bootstrap.sh)"
+          [ -n "$FLUX_VERSION" ] || { echo "::error::FLUX_VERSION not found in scripts/bootstrap.sh"; exit 1; }
+          FLUX_DL="$RUNNER_TEMP/flux-dl"
+          mkdir -p "$FLUX_DL" "$RUNNER_TEMP/bin"
+          base="https://github.com/fluxcd/flux2/releases/download/v${FLUX_VERSION}"
+          curl -fsSL -o "$FLUX_DL/flux.tar.gz" "${base}/flux_${FLUX_VERSION}_linux_amd64.tar.gz"
+          curl -fsSL -o "$FLUX_DL/checksums.txt" "${base}/flux_${FLUX_VERSION}_checksums.txt"
+          want="$(awk -v f="flux_${FLUX_VERSION}_linux_amd64.tar.gz" '$2 == f { print $1 }' "$FLUX_DL/checksums.txt")"
+          echo "${want}  $FLUX_DL/flux.tar.gz" | sha256sum -c -
+          tar -xzf "$FLUX_DL/flux.tar.gz" -C "$RUNNER_TEMP/bin" flux
+
+          # Exactly the tagged tree, with k8s/ at the artifact root so the
+          # Kustomization's path (./k8s/overlays/<env>) is the same as from git.
+          TREE="$RUNNER_TEMP/manifests-tree"
+          mkdir -p "$TREE"
+          git archive "${GITHUB_REF_NAME}" k8s | tar -x -C "$TREE"
+          # The cluster sees only this tree: an overlay that reaches outside k8s/
+          # must fail the release here, not the apply on every cluster.
+          for overlay in production staging; do
+            kubectl kustomize "$TREE/k8s/overlays/${overlay}" > /dev/null \
+              || { echo "::error::k8s/overlays/${overlay} does not render from k8s/ alone"; exit 1; }
+          done
+          REPO="$(printf '%s/platform-manifests' "$IMAGE_PREFIX" | tr '[:upper:]' '[:lower:]')"
+          COMMIT="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+          "$RUNNER_TEMP/bin/flux" push artifact "oci://${REPO}:${GITHUB_REF_NAME}" \
+            --path="$TREE" \
+            --source="${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}" \
+            --revision="${GITHUB_REF_NAME}@sha1:${COMMIT}" \
+            --output json > "$RUNNER_TEMP/manifests-push.json"
+          DIGEST="$(python3 -c 'import json,sys; print(json.load(open(sys.argv[1]))["digest"])' "$RUNNER_TEMP/manifests-push.json")"
+          if ! printf '%s' "$DIGEST" | grep -Eq '^sha256:[0-9a-f]{64}$'; then
+            echo "::error::flux push returned no digest: $(head -c 500 "$RUNNER_TEMP/manifests-push.json")"
+            exit 1
+          fi
+          echo "manifests artifact: ${REPO}@${DIGEST}"
+          if [ -n "${COSIGN_PRIVATE_KEY:-}" ]; then
+            cosign sign --key env://COSIGN_PRIVATE_KEY --tlog-upload=false --yes "${REPO}@${DIGEST}"
+            echo "manifests artifact: signed"
+          else
+            echo "::warning::COSIGN_PRIVATE_KEY not set — the manifests artifact is UNSIGNED; a cluster's OCI source refuses it (fail-closed)."
+          fi
+
+          # A cluster pulls it without credentials. GHCR creates a new package
+          # private, so the first release that publishes it needs its visibility
+          # set to public once (Package settings → Change visibility).
+          name="${REPO#ghcr.io/}"
+          token="$(curl -fsS "https://ghcr.io/token?scope=repository:${name}:pull" | python3 -c 'import json,sys; print(json.load(sys.stdin).get("token",""))' || true)"
+          if ! curl -fsS -o /dev/null -H "Authorization: Bearer ${token}" \
+               -H 'Accept: application/vnd.oci.image.manifest.v1+json' \
+               "https://ghcr.io/v2/${name}/manifests/${DIGEST}"; then
+            echo "::warning::${REPO} is not pullable without credentials — set the package's visibility to public, or clusters cannot switch to (or upgrade on) the signed manifests source."
+          fi
+          {
+            echo "repository=${REPO}"
+            echo "digest=${DIGEST}"
+          } >> "$GITHUB_OUTPUT"
+
       # W11 version-poller trust artifact: a tiny cosign-signed manifest naming
       # the released version + image refs. The in-cluster poller downloads THIS
       # (a few hundred bytes — never the 120 MB binaries) and verifies the
@@ -179,6 +249,8 @@ jobs:
           COSIGN_PRIVATE_KEY: ${{ secrets.COSIGN_PRIVATE_KEY }}
           COSIGN_PASSWORD: ${{ secrets.COSIGN_PASSWORD }}
           VERSION: ${{ steps.version.outputs.version }}
+          MANIFESTS_REPOSITORY: ${{ steps.manifests.outputs.repository }}
+          MANIFESTS_DIGEST: ${{ steps.manifests.outputs.digest }}
         run: |
           set -euo pipefail
           mkdir -p dist-release
@@ -188,6 +260,11 @@ jobs:
           # earlier tag's with the runner's kubectl kustomize (fetch-depth 0 above brings
           # the tags). Fails the release if this tag's own overlay does not render.
           python3 scripts/release-workload-changes.py --version "$VERSION" > "$RUNNER_TEMP/workload-changes.json"
+          # R49 P2: the commit this tag names, recorded in the signed manifest. What
+          # a switched cluster applies is pinned by the manifests artifact's digest
+          # (`artifacts` below; docs/roadmap/CONFIGURABLE_RELEASE_SOURCE.md §3).
+          RELEASE_COMMIT="$(git rev-parse "${GITHUB_REF_NAME}^{commit}")"
+          export RELEASE_COMMIT
           # Build the JSON with python (no heredoc-whitespace pitfalls). The
           # `version` field MUST equal the tag (the poller binds them) — it's the
           # tag-validated platform/VERSION, so they match by construction.
@@ -252,6 +329,33 @@ jobs:
               os.path.basename(p)[:-3] for p in glob.glob("backend/src/modules/platform-upgrades/migrations/[0-9]*.ts")
               if not p.endswith(".test.ts"))
 
+          # R49 P2: the SHA-256 of every file this release publishes beside the
+          # manifest. A signature says the platform's key signed some bytes, not
+          # which release they belong to; these name the exact files, so a mirror
+          # cannot serve another release's binary or an edited join script under
+          # this tag. Hosts, `insula release mirror` and the join check them.
+          import hashlib
+          def file_sha256(path):
+              digest = hashlib.sha256()
+              with open(path, "rb") as fh:
+                  for chunk in iter(lambda: fh.read(1 << 20), b""):
+                      digest.update(chunk)
+              return digest.hexdigest()
+          published = {f"{name}-linux-{arch}": f"dist-platform-ops/{name}-linux-{arch}"
+                       for name in ("insula", "platform-ops") for arch in ("amd64", "arm64")}
+          published["join-node.sh"] = "scripts/join-node.sh"
+          assets = {name: {"sha256": file_sha256(path)} for name, path in sorted(published.items())}
+          commit = os.environ["RELEASE_COMMIT"]
+          if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+              raise SystemExit(f"release-manifest: {commit!r} is not a commit id")
+          # R49: where this release's k8s/ artifact lives and its digest. A
+          # cluster's upgrade pins its OCI source to exactly this digest.
+          manifests = {"repository": os.environ["MANIFESTS_REPOSITORY"], "digest": os.environ["MANIFESTS_DIGEST"]}
+          if not re.fullmatch(r"[a-z0-9][a-z0-9.-]*(:[0-9]+)?(/[a-z0-9]+([._-][a-z0-9]+)*)+", manifests["repository"]):
+              raise SystemExit(f"release-manifest: {manifests['repository']!r} is not a registry repository")
+          if not re.fullmatch(r"sha256:[0-9a-f]{64}", manifests["digest"]):
+              raise SystemExit(f"release-manifest: {manifests['digest']!r} is not a sha256 digest")
+
           print(json.dumps({
               "version": v,
               "images": {
@@ -265,6 +369,9 @@ jobs:
               "migrations": {"sql": sql_migrations, "platform": platform_migrations},
               "kubernetes": {"k3s": k3s_pin.group(1)} if k3s_pin else None,
               "workloadChanges": json.load(open(os.path.join(os.environ["RUNNER_TEMP"], "workload-changes.json"), encoding="utf-8")),
+              "commit": commit,
+              "assets": assets,
+              "artifacts": {"platform-manifests": manifests},
           }, separators=(",", ":")))
           PY
           echo "manifest: $(head -c 4000 dist-release/release-manifest.json)…"
@@ -312,6 +419,7 @@ jobs:
             dist-platform-ops/platform-ops-linux-arm64.sig
             dist-release/release-manifest.json
             dist-release/release-manifest.json.sig
+            scripts/join-node.sh
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 

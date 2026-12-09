@@ -150,5 +150,6 @@ the platform.
 
 ---
 
-*Insula is licensed under AGPL-3.0. Source, issues, and contributions:
-[github.com/insulahq/insula](https://github.com/insulahq/insula).*
+*Insula is licensed under AGPL-3.0. Source:
+[github.com/insulahq/insula](https://github.com/insulahq/insula) — published
+as-is; issues and contributions are not accepted.*

@@ -291,7 +291,7 @@ spec:
         - name: feature-css-injector
           # Same digest as the `bulwark` container below — see the note there
           # for the version and how to re-resolve it. Both must move together.
-          image: ghcr.io/bulwarkmail/webmail@sha256:fa3f75716ebce58fdea0fe31d0202b5d42c5396ad943c774ff311556c433c307
+          image: ghcr.io/bulwarkmail/webmail@sha256:707097284fdb66163c6fc4a6349fb0b82029054097063eb257b017eee2832e83
           imagePullPolicy: IfNotPresent
           # busybox-style sh is available in the Bulwark image (Alpine
           # base). The script is intentionally tiny + has no error
@@ -331,7 +331,7 @@ spec:
               readOnly: true
       containers:
         - name: bulwark
-          # Bulwark 1.22.1 stable. Bump per ADR-039; the digest is
+          # Bulwark 1.22.2 stable. Bump per ADR-039; the digest is
           # also recorded in security/components.yaml (component `bulwark`),
           # which ci-component-watch-check.sh asserts against this file.
           #
@@ -360,7 +360,7 @@ spec:
           #
           # Digest provenance: `gh attestation verify oci://…@<digest> --owner
           # bulwarkmail` — SLSA v1, built by the upstream release workflow
-          # from tag 1.22.1.
+          # from tag 1.22.2.
           #
           # 1.16.0 stops an HTML attachment preview from running the sender's
           # script in the webmail origin, and makes delete/move act on the
@@ -441,7 +441,16 @@ spec:
           # /api/health, the image's user, port and static CSS path, and the
           # /contacts, /calendar and /files nav links are unchanged.
           # Do not roll back past 1.22.1.
-          image: ghcr.io/bulwarkmail/webmail@sha256:fa3f75716ebce58fdea0fe31d0202b5d42c5396ad943c774ff311556c433c307
+          #
+          # 1.22.2 has no advisory: favourite folders, saved searches, a mail
+          # saved as a template, SSO from an iPhone Home Screen web app (this
+          # Deployment sets no SSO), and the client waits a minute after Stalwart
+          # refuses a stored password instead of retrying. DOMPurify 3.5.0,
+          # postal-mime 4.2.1. The Dockerfile, /api/health, the impersonation
+          # route and its app password, and the nav links are untouched; the
+          # server talks to no new outside host. Settings only gain keys
+          # (favoriteFolders, savedSearches), so 1.22.1 reads them.
+          image: ghcr.io/bulwarkmail/webmail@sha256:707097284fdb66163c6fc4a6349fb0b82029054097063eb257b017eee2832e83
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

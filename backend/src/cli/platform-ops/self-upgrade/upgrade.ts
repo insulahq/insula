@@ -13,7 +13,11 @@
  * `SelfUpgradeDeps` so the whole flow is unit-testable.
  */
 
+import { createHash } from 'node:crypto';
 import { isValidVersion, isNewerVersion } from '../../../modules/platform-updates/poller/semver.js';
+import { checkPinnedAsset } from '../../../modules/release-source/pins.js';
+import { readSignedManifestPins, type SignedManifestResult } from '../../../modules/release-source/signed-manifest.js';
+import { releaseTagFor } from './release-tag.js';
 import type {
   SelfUpgradeDeps,
   SelfUpgradeOptions,
@@ -63,7 +67,29 @@ export async function runSelfUpgrade(
     return { ok: true, action: 'already-current', target, source, ...base };
   }
 
-  // 3) Download the arch-specific binary + its detached signature.
+  const pub = deps.readPublicKey();
+  if (!pub) {
+    deps.log('warn', '[self-upgrade] pinned cosign public key unreadable — refusing (fail-closed)');
+    return { ok: false, action: 'verify-failed', target, source, ...base, reason: 'public key unreadable' };
+  }
+
+  // 3) The release's signed manifest (R49 P2). A binary's signature says the
+  //    platform's key signed those bytes, not which release they belong to; the
+  //    manifest names the SHA-256 of each binary its release publishes, so a
+  //    source cannot serve another release's binary under this tag.
+  const manifest = await deps.downloadAsset(target, arch, 'manifest');
+  const manifestSig = await deps.downloadAsset(target, arch, 'manifest-sig');
+  if (!manifest || !manifestSig) {
+    deps.log('warn', `[self-upgrade] failed to download the release manifest of ${target}`);
+    return { ok: false, action: 'download-failed', target, source, ...base, reason: 'release manifest download failed' };
+  }
+  const release = verifiedReleasePins(manifest, manifestSig, pub, target, deps);
+  if (!release.ok) {
+    deps.log('warn', `[self-upgrade] release manifest of ${target} refused: ${release.reason} — refusing (fail-closed)`);
+    return { ok: false, action: 'verify-failed', target, source, ...base, reason: release.reason };
+  }
+
+  // 4) Download the arch-specific binary + its detached signature.
   const bin = await deps.downloadAsset(target, arch, 'bin');
   const sig = await deps.downloadAsset(target, arch, 'sig');
   if (!bin || !sig) {
@@ -71,18 +97,21 @@ export async function runSelfUpgrade(
     return { ok: false, action: 'download-failed', target, source, ...base, reason: 'asset download failed' };
   }
 
-  // 4) cosign-verify the downloaded binary. The ONLY trust gate — fail-closed.
-  const pub = deps.readPublicKey();
-  if (!pub) {
-    deps.log('warn', '[self-upgrade] pinned cosign public key unreadable — refusing (fail-closed)');
-    return { ok: false, action: 'verify-failed', target, source, ...base, reason: 'public key unreadable' };
-  }
+  // 5) cosign-verify the downloaded binary, then match it to the release.
   if (!deps.verify(bin, sig.toString('utf8'), pub)) {
     deps.log('warn', `[self-upgrade] signature verification FAILED for ${target} — refusing (fail-closed)`);
     return { ok: false, action: 'verify-failed', target, source, ...base, reason: 'cosign signature did not verify' };
   }
+  const asset = `insula-linux-${arch}`;
+  const check = checkPinnedAsset(release.pins, asset, createHash('sha256').update(bin).digest('hex'));
+  if (check === 'mismatch' || check === 'missing') {
+    const why = check === 'mismatch' ? 'is not the binary' : 'is not a file';
+    deps.log('warn', `[self-upgrade] ${asset} is signed but ${why} release ${target} names — refusing (fail-closed)`);
+    return { ok: false, action: 'verify-failed', target, source, ...base, reason: `the binary is not the one release ${target} names` };
+  }
+  if (check === 'unpinned') deps.log('info', `[self-upgrade] release ${target} names no checksum for ${asset}; the signature alone vouches for it`);
 
-  // 5) Atomic replace (same-dir temp + rename; the running process keeps its
+  // 6) Atomic replace (same-dir temp + rename; the running process keeps its
   //    old inode, so replacing a live binary is safe on Linux).
   const replaced = await deps.atomicReplace(bin);
   if (!replaced) {
@@ -92,4 +121,18 @@ export async function runSelfUpgrade(
 
   deps.log('info', `[self-upgrade] upgraded ${current} → ${target} (via ${source})`);
   return { ok: true, action: 'upgraded', target, source, ...base };
+}
+
+/**
+ * Verify the release manifest against the pinned key and bind it to `target`'s
+ * release (a DEV build stamp maps to its release tag), then read its pins.
+ */
+function verifiedReleasePins(
+  manifest: Buffer,
+  sig: Buffer,
+  pub: string,
+  target: string,
+  deps: Pick<SelfUpgradeDeps, 'verify'>,
+): SignedManifestResult {
+  return readSignedManifestPins(manifest, sig, pub, releaseTagFor(target), deps.verify);
 }

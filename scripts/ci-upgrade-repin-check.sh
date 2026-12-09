@@ -2,11 +2,12 @@
 # ci-upgrade-repin-check.sh — guard the platform upgrade re-pin (ADR-045 W13).
 #
 # `platform-ops upgrade` / the backend orchestrator move the cluster's deployed
-# revision by PATCHing a Flux GitRepository's spec.ref to a release TAG — a
+# revision by PATCHing the platform's Flux source's spec.ref to a release TAG (a
+# GitRepository, or since R49 an OCIRepository with the tag's signed digest) — a
 # cluster-wide action. The load-bearing invariants:
 #   1. DRY-RUN BY DEFAULT — the CLI re-pins only with an explicit --apply.
 #   2. The re-pin target is RESOLVED from the live Kustomization's sourceRef,
-#      never a hardcoded GitRepository name (works for any cluster).
+#      never a hardcoded source name (works for any cluster).
 #   3. The tag is a clean release tag (vX.Y.Z) — a dev pin (-<sha>) is refused.
 #   4. The decision logic keeps the auto-off + BREAKING short-circuits.
 
@@ -27,10 +28,10 @@ echo "ci-upgrade-repin-check: verifying W13 re-pin invariants..."
 
 # (2) target resolved from the Kustomization, not hardcoded
 if [[ -f "$ORCH" ]]; then
-  grep -q 'resolveUpgradeGitRepository' "$ORCH" || fail "orchestrate must resolve the GitRepository from the Kustomization sourceRef"
+  grep -q 'resolvePlatformSource' "$ORCH" || fail "orchestrate must resolve the platform source from the Kustomization sourceRef"
   # no hardcoded live source name baked into the orchestrator/repin
-  if grep -qE "'hosting-platform-(production|staging|stable)'" "$ORCH" "$REPIN"; then
-    fail "a hardcoded live GitRepository name is baked in — resolve it from the Kustomization instead"
+  if grep -qE "'hosting-platform-(production|staging|stable)'" "$ORCH" "$REPIN" "$REPO_ROOT/backend/src/modules/platform-upgrades/oci-repin.ts"; then
+    fail "a hardcoded live source name is baked in — resolve it from the Kustomization instead"
   fi
 else
   fail "orchestrate.ts is missing"

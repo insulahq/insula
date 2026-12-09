@@ -77,6 +77,7 @@ export * from './system-pvc.js';
 export * from './smtp-relay.js';
 export * from './webmail-settings.js';
 export * from './platform-updates.js';
+export * from './release-source.js';
 export * from './platform-urls.js';
 export * from './ssl-certs.js';
 export * from './storage-settings.js';

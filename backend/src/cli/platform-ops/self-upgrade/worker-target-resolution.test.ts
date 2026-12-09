@@ -73,3 +73,30 @@ describe('worker target resolution — RBAC for platform-version', () => {
     }
   });
 });
+
+describe('worker release source — RBAC for platform-release-source (R49)', () => {
+  const rbac = readFileSync(RBAC_MANIFEST, 'utf8');
+  const block = rbac.slice(rbac.indexOf('name: host-config-reader-release-source'));
+
+  it('grants get on exactly that ConfigMap, in the platform namespace', () => {
+    expect(block).toMatch(/namespace:\s*platform\b/);
+    expect(block).toMatch(/resourceNames:\s*\["platform-release-source"\]/);
+  });
+
+  it('stays least-privilege: get only', () => {
+    const verbs = block.match(/verbs:\s*\[([^\]]*)\]/);
+    expect(verbs?.[1].replace(/[\s"]/g, '')).toBe('get');
+  });
+
+  it('is bound to the workers\' ServiceAccount', () => {
+    const binding = rbac.slice(rbac.lastIndexOf('kind: RoleBinding'));
+    expect(binding).toMatch(/name:\s*host-config-reader-release-source/);
+    expect(binding).toMatch(/kind:\s*ServiceAccount\s*\n\s*name:\s*host-config-reader\s*\n\s*namespace:\s*platform-system/);
+  });
+
+  it('is the ConfigMap name self-upgrade reads', () => {
+    expect(readFileSync(new URL('../../../modules/release-source/resolve.ts', import.meta.url), 'utf8'))
+      .toContain("RELEASE_SOURCE_CONFIGMAP = 'platform-release-source'");
+  });
+});
+

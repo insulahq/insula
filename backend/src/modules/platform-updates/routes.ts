@@ -6,6 +6,7 @@ import * as service from './service.js';
 import { runVersionPoll, readPinnedPublicKey } from './poller/index.js';
 import { getImageInventory } from './image-inventory.js';
 import { getStorageInventory } from './storage-inventory.js';
+import { loadReleaseSourceState } from '../release-source/store.js';
 import { success } from '../../shared/response.js';
 import { parseBody } from '../../shared/validate-body.js';
 import { ApiError } from '../../shared/errors.js';
@@ -85,7 +86,7 @@ export async function platformUpdateRoutes(app: FastifyInstance): Promise<void> 
   app.post('/admin/platform/version/check', {
     schema: {
       tags: ['Platform Updates'],
-      summary: 'Check GitHub for a newer release now (verified, same path as the hourly poller)',
+      summary: 'Check the release source for a newer release now (verified, same path as the hourly poller)',
       security: [{ bearerAuth: [] }],
     },
   }, async () => {
@@ -99,7 +100,7 @@ export async function platformUpdateRoutes(app: FastifyInstance): Promise<void> 
       });
       app.log.info({ status: result.status, available: result.availableVersion }, 'on-demand version check complete');
     } catch (err) {
-      // Unreadable key / network / GitHub outage — report what we already know.
+      // Unreadable key / network / release-source outage — report what we already know.
       app.log.warn(
         { err: err instanceof Error ? err.message : String(err) },
         'on-demand version check failed — returning last known version info',
@@ -204,7 +205,8 @@ export async function platformUpdateRoutes(app: FastifyInstance): Promise<void> 
         400,
       );
     }
-    return success(await service.getReleaseNotes(parsed.data.version));
+    const { source } = await loadReleaseSourceState(app.db);
+    return success(await service.getReleaseNotes(parsed.data.version, source));
   });
 
   // GET /api/v1/admin/platform/images — enumerate platform-owned images

@@ -10,6 +10,7 @@ import PlatformUpgradeProgressModal from '@/components/PlatformUpgradeProgressMo
 import HostMigrationsCard from '@/components/platform/HostMigrationsCard';
 import UpgradeHistoryCard from '@/components/platform/UpgradeHistoryCard';
 import AutoUpdateSettings from '@/components/platform/AutoUpdateSettings';
+import ReleaseSourceSettings from '@/components/platform/ReleaseSourceSettings';
 import { formatVersion } from '@/lib/format-version';
 
 /**
@@ -113,7 +114,7 @@ export default function UpgradesPage() {
                 <dd className={`mt-0.5 text-sm font-mono font-semibold ${v.updateAvailable ? 'text-green-600 dark:text-green-400' : 'text-gray-900 dark:text-gray-100'}`} data-testid="latest-version">
                   {v.available || v.latestVersion ? formatVersion(v.available ?? v.latestVersion) : (
                     v.latestSource === 'unreachable'
-                      ? <span className="font-sans font-normal text-amber-700 dark:text-amber-300">GitHub unreachable</span>
+                      ? <span className="font-sans font-normal text-amber-700 dark:text-amber-300">release source unreachable</span>
                       : <span className="font-sans font-normal text-gray-500 dark:text-gray-400">no releases published</span>
                   )}
                   {v.availableVerifyStatus && v.availableVerifyStatus !== 'verified' && (
@@ -159,6 +160,9 @@ export default function UpgradesPage() {
           <p className="text-sm text-gray-500 dark:text-gray-400">Unable to fetch version information.</p>
         )}
       </div>
+
+      {/* Where releases come from (R49): GitHub or an own mirror. Read for admins, edit for super_admin. */}
+      <ReleaseSourceSettings canEdit={isSuperAdmin} className={CARD} />
 
       {/* Rollback — super_admin only */}
       {isSuperAdmin && (

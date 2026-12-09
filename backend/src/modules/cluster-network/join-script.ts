@@ -20,6 +20,8 @@ import type { BootstrapStep } from '@insula/api-contracts';
 import { ApiError } from '../../shared/errors.js';
 import { parseVersion } from '../platform-updates/poller/semver.js';
 import { releaseTagFor } from '../../cli/platform-ops/self-upgrade/release-tag.js';
+import type { ReleaseSource } from '@insula/api-contracts';
+import type { JoinCliHashes } from './join-release.js';
 
 const DEFAULT_RELEASES_REPO = 'insulahq/insula';
 /** GitHub owner (alnum + hyphen) / repo (never `.` or `..` — it lands in a URL path). */
@@ -39,8 +41,10 @@ export interface JoinRelease {
   readonly version: string;
   /** The release tag that publishes the CLI for it, without the `v`. */
   readonly tag: string;
-  /** owner/repo hosting the release assets. */
+  /** owner/repo hosting the release assets (a GitHub source). */
   readonly repo: string;
+  /** The https release mirror the assets come from instead (R49), else null. */
+  readonly base: string | null;
 }
 
 /**
@@ -49,7 +53,7 @@ export interface JoinRelease {
  * exactly as the node self-upgrade does. No guessing: an unknown version is
  * an operator-facing error, not a silent `latest`.
  */
-export function resolveJoinRelease(env: NodeJS.ProcessEnv = process.env): JoinRelease {
+export function resolveJoinRelease(env: NodeJS.ProcessEnv = process.env, source?: ReleaseSource): JoinRelease {
   const version = (env.PLATFORM_VERSION ?? '').trim().replace(/^v/, '');
   if (!parseVersion(version)) {
     throw new ApiError(
@@ -73,9 +77,12 @@ export function resolveJoinRelease(env: NodeJS.ProcessEnv = process.env): JoinRe
       },
     );
   }
-  const requested = (env.PLATFORM_RELEASES_REPO ?? env.PLATFORM_OPS_REPO ?? DEFAULT_RELEASES_REPO).trim();
+  // The cluster's release source decides (R49); without one, the environment
+  // override a fork sets, as before the setting existed.
+  if (source?.driver === 'http') return { version, tag: releaseTagFor(version), repo: DEFAULT_RELEASES_REPO, base: source.base };
+  const requested = (source?.repo ?? env.PLATFORM_RELEASES_REPO ?? env.PLATFORM_OPS_REPO ?? DEFAULT_RELEASES_REPO).trim();
   const repo = VALID_REPO_RE.test(requested) ? requested : DEFAULT_RELEASES_REPO;
-  return { version, tag: releaseTagFor(version), repo };
+  return { version, tag: releaseTagFor(version), repo, base: null };
 }
 
 /** The release-signing public key the cluster pins, or null when it is not
@@ -108,7 +115,7 @@ export function joinNodeScriptRef(version: string): string {
   return GIT_SHA_RE.test(only) ? only : `v${version}`;
 }
 
-function joinScriptUnavailable(detail: string): ApiError {
+export function joinScriptUnavailable(detail: string): ApiError {
   return new ApiError('JOIN_SCRIPT_UNAVAILABLE', `The platform-api cannot vouch for the join script: ${detail}`, 503, {
     operatorError: {
       code: 'JOIN_SCRIPT_UNAVAILABLE',
@@ -180,6 +187,9 @@ export interface JoinScriptInput {
   readonly serverName?: string;
   readonly release: JoinRelease;
   readonly joinScript: JoinNodeScript;
+  /** The CLI's SHA-256 per architecture, from the release's signed manifest;
+   *  null for a release that names no files (its signature alone vouches). */
+  readonly cliSha256?: JoinCliHashes;
   readonly token: JoinTokenInput;
   readonly dualStack: boolean;
   /** Extra node-scoped flags as [flag, value] (e.g. a custom --pod-cidr-v6). */
@@ -229,12 +239,19 @@ const HEX64_RE = /^[0-9a-f]{64}$/;
 function joinLine(input: JoinScriptInput): string {
   if (!HEX64_RE.test(input.joinScript.sha256)) throw new Error('refusing to render a join with a malformed script hash');
   const tokenArgs = input.token.kind === 'bootstrap' ? ['--token', shellQuote(input.token.value)] : [];
-  const repoArgs = input.release.repo === DEFAULT_RELEASES_REPO ? [] : ['--repo', shellQuote(input.release.repo)];
+  const sourceArgs = input.release.base
+    ? ['--release-base', shellQuote(input.release.base)]
+    : input.release.repo === DEFAULT_RELEASES_REPO ? [] : ['--repo', shellQuote(input.release.repo)];
+  const hashArgs = Object.entries(input.cliSha256 ?? {}).flatMap(([arch, sha]) => {
+    if (!HEX64_RE.test(sha) || !/^(amd64|arm64)$/.test(arch)) throw new Error('refusing to render a join with a malformed CLI hash');
+    return [`--cli-sha256-${arch}`, sha];
+  });
   return [
     `curl -fsSL --proto '=https' --proto-redir '=https' -o join-node.sh ${shellQuote(input.joinScript.url)}`,
     `&& echo '${input.joinScript.sha256}  join-node.sh' | sha256sum -c -`,
     `&& bash join-node.sh --release ${shellQuote(input.release.tag)}`,
-    ...repoArgs,
+    ...sourceArgs,
+    ...hashArgs,
     ...bootstrapFlags(input),
     ...(input.checkDns ?? []).flatMap((ep) => ['--check-dns', shellQuote(checkDnsTarget(ep))]),
     ...tokenArgs,
@@ -277,7 +294,7 @@ export function renderJoin(input: JoinScriptInput): RenderedJoin {
     note:
       'sha256sum must print "join-node.sh: OK": the script is checked against this cluster\'s own copy before it runs. ' +
       `It then downloads the insula CLI ${commentSafe(input.release.tag)}, installs it only if its signature matches the ` +
-      `cluster's release key, and joins. ${tokenNote}` +
+      `cluster's release key${input.cliSha256 ? ' and it is the binary the release names' : ''}, and joins. ${tokenNote}` +
       (input.privateUnderlay ? ' Append the same --cluster-network-cidr <cidr> the existing servers use to the end of the line.' : ''),
   });
   const token = input.token.kind === 'bootstrap' ? shellQuote(input.token.value) : '<token>';

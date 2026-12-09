@@ -3,6 +3,6 @@ contact_links:
   - name: Security vulnerability
     url: https://github.com/insulahq/insula/security/advisories/new
     about: Report security issues privately — do NOT open a public issue (see SECURITY.md).
-  - name: Questions & discussion
-    url: https://github.com/insulahq/insula/discussions
-    about: Usage questions, ideas, and general discussion.
+  - name: Issues and feature requests are not accepted
+    url: https://github.com/insulahq/insula#contributions-and-support
+    about: The source is published, but this is not a community project. Forks are welcome under the AGPL.

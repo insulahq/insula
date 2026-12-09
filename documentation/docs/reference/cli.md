@@ -41,6 +41,7 @@ platform-ops <command> [args]
 | `operator-key rotate [--recipient age1…] [--yes] [--skip-bundle]` | Re-generate the operator age key (bundle encryption) — the recovery path when the private key is lost. Updates the cluster recipient and triggers a fresh bundle export. Bundles from **before** the rotation stay readable only with the old key |
 | `operator-key status [--json]` | Show the cluster recipient and whether the key file on this host matches it |
 | `self-upgrade [--check] [--force] [--version X.Y.Z]` | Update the binary itself (signature-verified, atomic) |
+| `release mirror --to <dir> [--from <owner/repo\|https://…>] [--keep N] [--prereleases] [--prune] [--key <cosign.pub>]` | Fill a [release mirror](../operator/release-source.md) folder from GitHub (or from another mirror). Every release is checked against the signing key before it is written; run it again to pick up new releases |
 | `host-config status` | Report drift between this host and the cluster's host policy |
 | `host-config apply [--dry-run]` | Converge host sysctls, OS packages (additive-only), and host-migration scripts to policy |
 | `shell` | Shell with cluster-admin environment (`KUBECONFIG` set) |
