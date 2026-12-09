@@ -100,6 +100,8 @@ export async function deploymentNetworkAccessRoutes(app: FastifyInstance): Promi
       } catch (err) {
         request.log.warn({ err, tenantId, did }, 'Network-access saved + proxy provisioned, but Ingress sync failed');
       }
+      // What the reconcile just recorded (provisioned, suppression), not the row before it.
+      return success((await getConfig(app.db, did)) ?? cfg);
     }
     return success(cfg);
   });

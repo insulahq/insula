@@ -203,14 +203,16 @@ describe('reconcileTenant — Ziti tunneler', () => {
         metadata: { name: 'ziti-tunneler-abc', annotations: { 'insula.host/ziti-identity': basename } },
         status: { containerStatuses: [{ name: 'tunneler', restartCount: 1, state: { waiting: { reason: 'CrashLoopBackOff' } } }] },
       }],
-      log: 'INFO: enrolling token\nERROR: failed to enroll with token from /var/run/secrets/netfoundry.io/enrollment-token/x.jwt (812B)\n',
+      log: [
+        '(10)[        0.099]   ERROR ziti-sdk:ziti_enroll.c:455 enroll_cb() failed to enroll with controller: https://ctrl.example.test INVALID_ENROLLMENT_TOKEN[The supplied token is not valid] reason[]',
+        'ERROR: failed to enroll with token from /var/run/secrets/netfoundry.io/enrollment-token/x.jwt (1033B)',
+        '',
+      ].join('\n'),
     });
 
     const out = await reconcileTenant(deps(db, k), 't-1', { waitMs: 1_000 });
 
-    expect(out.error).toBe(
-      'the Ziti tunneler stopped (CrashLoopBackOff): ERROR: failed to enroll with token from /var/run/secrets/netfoundry.io/enrollment-token/x.jwt (812B)',
-    );
+    expect(out.error).toMatch(/^the Ziti tunneler stopped \(CrashLoopBackOff\): the controller refused the enrollment token/);
     expect(mesh.reconciled).toEqual([{ deploymentId: 'dep-1', ok: false, error: out.error }]);
   });
 

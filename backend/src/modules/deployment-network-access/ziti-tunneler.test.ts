@@ -7,6 +7,8 @@ import {
   ZITI_STABLE_MS,
   buildZitiEnrollmentSecret,
   buildZitiTunnelerDeployment,
+  explainTunnelerLog,
+  isKubeletLogPlaceholder,
   tunnelerStartState,
   zitiIdentityBasename,
 } from './ziti-tunneler.js';
@@ -150,5 +152,33 @@ describe('tunnelerStartState', () => {
     const leaving = pod('id-a', status({ terminated: { exitCode: 0, reason: 'Completed' } }), { deletionTimestamp: new Date(NOW) });
     expect(tunnelerStartState([oldCrashing, leaving, pod('id-a', runningFor(ZITI_STABLE_MS))], 'id-a', NOW))
       .toEqual({ state: 'running' });
+  });
+});
+
+describe('reading why the tunneler stopped', () => {
+  it('a kubelet placeholder is not a log', () => {
+    expect(isKubeletLogPlaceholder('unable to retrieve container logs for containerd://9a66')).toBe(true);
+    expect(isKubeletLogPlaceholder('previous terminated container "tunneler" in pod "z" not found')).toBe(true);
+    expect(isKubeletLogPlaceholder('INFO: found identity file /ziti-edge-tunnel/identity-x.json')).toBe(false);
+  });
+
+  it('a spent token, as ziti-edge-tunnel 1.22.1 reports it against a v2 controller', () => {
+    const log = [
+      '(10)[        0.099]   ERROR ziti-sdk:ziti_ctrl.c:547 ctrl_body_cb() ctrl[https://ctrl.example.test:1280] API request[/enroll] failed code[INVALID_ENROLLMENT_TOKEN] message[The supplied token is not valid]',
+      '(10)[        0.099]   ERROR ziti-edge-tunnel:ziti-edge-tunnel.c:2070 enroll_cb() enrollment failed: JWT not accepted by controller(-3)',
+      'ERROR: failed to enroll with token from /var/run/secrets/netfoundry.io/enrollment-token/identity-x.jwt (1033B)',
+    ].join('\n');
+    expect(explainTunnelerLog(log)).toMatch(/refused the enrollment token.*new enrollment/);
+  });
+
+  it('an unreachable controller', () => {
+    expect(explainTunnelerLog('ERROR ziti-sdk: ctrl[https://ctrl.example.test] request failed: connection refused'))
+      .toBe('the controller could not be reached from the cluster');
+  });
+
+  it('anything else: the last error line, without the SDK prefix', () => {
+    expect(explainTunnelerLog('INFO starting\n(16)[        0.2]   ERROR tunnel-sdk: something odd\nINFO bye\n'))
+      .toBe('it said: ERROR tunnel-sdk: something odd');
+    expect(explainTunnelerLog('')).toBe('it left no log');
   });
 });

@@ -41,6 +41,8 @@ import {
   ZITI_TUNNELER_NAME,
   buildZitiEnrollmentSecret,
   buildZitiTunnelerDeployment,
+  explainTunnelerLog,
+  isKubeletLogPlaceholder,
   tunnelerStartState,
   zitiIdentityBasename,
 } from './ziti-tunneler.js';
@@ -221,22 +223,24 @@ async function waitForTunneler(core: k8s.CoreV1Api, namespace: string, basename:
     const s = tunnelerStartState(pods.items, basename, now);
     if (s.state === 'running') return;
     if (s.state === 'failed') {
-      const log = await lastLogLine(core, namespace, s.pod);
-      throw new Error(`the Ziti tunneler stopped (${s.reason})${log ? `: ${log}` : ''}`);
+      const log = await tunnelerLog(core, namespace, s.pod);
+      throw new Error(`the Ziti tunneler stopped (${s.reason}): ${explainTunnelerLog(log)}`);
     }
     if (now >= deadline) return;
     await new Promise((r) => setTimeout(r, POLL_MS));
   }
 }
 
-/** The last thing the tunneler said, from its previous run when it restarted. */
-async function lastLogLine(core: k8s.CoreV1Api, namespace: string, pod: string): Promise<string> {
-  for (const previous of [true, false]) {
+/**
+ * The end of the tunneler's log. The current container first: a stopped one
+ * still has its log there, while the kubelet often no longer has the run
+ * before it and answers with a placeholder instead.
+ */
+async function tunnelerLog(core: k8s.CoreV1Api, namespace: string, pod: string): Promise<string> {
+  for (const previous of [false, true]) {
     try {
-      const log = await core.readNamespacedPodLog({ name: pod, namespace, container: 'tunneler', tailLines: 5, previous } as never);
-      const lines = String(log).trim().split('\n').filter((l) => l.trim() !== '');
-      const last = lines.at(-1);
-      if (last) return last.slice(0, 300);
+      const log = String(await core.readNamespacedPodLog({ name: pod, namespace, container: 'tunneler', tailLines: 12, previous } as never));
+      if (log.trim() !== '' && !isKubeletLogPlaceholder(log)) return log;
     } catch { /* no log from this run: try the other */ }
   }
   return '';

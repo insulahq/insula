@@ -164,3 +164,31 @@ export function tunnelerStartState(pods: ReadonlyArray<k8s.V1Pod>, basename: str
   }
   return { state: 'starting' };
 }
+
+/**
+ * What the kubelet returns in place of a log it no longer has — the body of
+ * a 200, not an error, so it must not be mistaken for the tunneler's words.
+ */
+export function isKubeletLogPlaceholder(body: string): boolean {
+  return /^(unable to retrieve container logs|previous terminated container .* not found|container .* is waiting to start)/i
+    .test(body.trim());
+}
+
+/** Why the tunneler stopped, from its log, in the tenant's terms. Pure. */
+export function explainTunnelerLog(log: string): string {
+  if (/INVALID_ENROLLMENT_TOKEN|JWT not accepted|token is not valid/i.test(log)) {
+    return 'the controller refused the enrollment token: it has been used or revoked. '
+      + 'Create a new enrollment for the identity on your controller and save it on the provider';
+  }
+  if (/certificate verify failed|x509|self[- ]signed|unknown authority/i.test(log)) {
+    return 'the controller\'s TLS certificate is not trusted';
+  }
+  if (/could not resolve|no such host|connection refused|ECONNREFUSED|timed out|timeout|unreachable/i.test(log)) {
+    return 'the controller could not be reached from the cluster';
+  }
+  const lines = log.split('\n').map((l) => l.trim()).filter((l) => l !== '');
+  const error = [...lines].reverse().find((l) => /\bERROR\b/.test(l));
+  // Drop the SDK's "(pid)[ seconds]" prefix.
+  const said = (error ?? lines.at(-1) ?? '').replace(/^\(\d+\)\[\s*[\d.]+\]\s*/, '');
+  return said ? `it said: ${said.slice(0, 300)}` : 'it left no log';
+}
