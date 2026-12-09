@@ -4,12 +4,17 @@ const mesh = vi.hoisted(() => ({
   deployments: [] as Array<{ deploymentId: string; mode: string; zitiProviderId: string | null; zitiServiceName: string | null; zrokProviderId: null; zrokShareToken: null }>,
   reconciled: [] as Array<{ deploymentId: string; ok: boolean; error: string | null }>,
   leaving: [] as string[],
+  cleared: [] as Array<{ deploymentId: string; keep: string[] }>,
   suppression: [] as Array<{ deploymentId: string; suppress: boolean }>,
 }));
 
 vi.mock('./service.js', () => ({
   listMeshDeploymentsForTenant: vi.fn(async () => mesh.deployments),
-  listDeploymentsLeavingMeshMode: vi.fn(async () => mesh.leaving),
+  listPublicModeDeployments: vi.fn(async () => mesh.leaving),
+  meshOnlyDomainIds: vi.fn(async () => new Set(['dom-shared'])),
+  clearDomainSuppression: vi.fn(async (_db: unknown, deploymentId: string, keep: ReadonlySet<string>) => {
+    mesh.cleared.push({ deploymentId, keep: [...keep] });
+  }),
   setDomainSuppression: vi.fn(async (_db: unknown, deploymentId: string, suppress: boolean) => {
     mesh.suppression.push({ deploymentId, suppress });
   }),
@@ -95,6 +100,7 @@ beforeEach(() => {
   mesh.deployments = [];
   mesh.reconciled = [];
   mesh.leaving = [];
+  mesh.cleared = [];
   mesh.suppression = [];
 });
 
@@ -235,7 +241,7 @@ describe('reconcileTenant — Ziti tunneler', () => {
     expect(k.clients.core.listNamespacedPod).not.toHaveBeenCalled();
   });
 
-  it('a deployment switched back to public gets its public routes back, before Ziti-mode ones are suppressed', async () => {
+  it('a deployment switched back to public gets its public routes back, never those a Ziti-mode one shares', async () => {
     mesh.deployments = [{ ...TUNNELER }];
     mesh.leaving = ['dep-back-to-public'];
     const db = fakeDb(new Map<unknown, unknown[]>([
@@ -245,11 +251,9 @@ describe('reconcileTenant — Ziti tunneler', () => {
     ]));
     const out = await reconcileTenant(deps(db, fakeK8s()), 't-1');
     expect(out.error).toBeNull();
-    // Order matters: a domain both share ends suppressed.
-    expect(mesh.suppression).toEqual([
-      { deploymentId: 'dep-back-to-public', suppress: false },
-      { deploymentId: 'dep-1', suppress: true },
-    ]);
+    // The shared domain is kept out of the clearing, not cleared and suppressed again.
+    expect(mesh.cleared).toEqual([{ deploymentId: 'dep-back-to-public', keep: ['dom-shared'] }]);
+    expect(mesh.suppression).toEqual([{ deploymentId: 'dep-1', suppress: true }]);
     expect(mesh.reconciled).toContainEqual({ deploymentId: 'dep-back-to-public', ok: true, error: null });
   });
 });

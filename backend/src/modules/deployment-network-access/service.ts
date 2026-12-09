@@ -37,6 +37,10 @@ export async function getConfig(
     .from(deploymentNetworkAccessConfigs)
     .where(eq(deploymentNetworkAccessConfigs.deploymentId, deploymentId));
   const zitiHost = await loadZitiHostTarget(db, deploymentId);
+  // From the domains, which the Ingress reconciler obeys — not the config
+  // row, which a failed reconcile can leave saying otherwise.
+  const publicIngressSuppressed = (await listDomainsForDeployment(db, deploymentId))
+    .some((d) => d.suppressPublicIngress);
   if (!row) {
     // No row = effectively 'public'. Return a synthesized default so
     // the UI can render the section without a 404.
@@ -51,11 +55,11 @@ export async function getConfig(
       provisioned: false,
       lastError: null,
       lastReconciledAt: null,
-      publicIngressSuppressed: false,
+      publicIngressSuppressed,
       zitiHost,
     };
   }
-  return rowToResponse(row, zitiHost);
+  return { ...rowToResponse(row, zitiHost), publicIngressSuppressed };
 }
 
 export async function upsertConfig(
@@ -122,20 +126,29 @@ export async function upsertConfig(
 
 export async function deleteConfig(db: Database, deploymentId: string): Promise<void> {
   // Without its row the reconciler no longer sees this deployment, so its
-  // public routes come back here. A domain another Ziti-mode deployment
-  // shares is suppressed again by the reconcile that follows.
-  await setDomainSuppression(db, deploymentId, false);
+  // public routes come back here — except on a domain a Ziti-mode deployment
+  // of the tenant shares, which stays suppressed.
+  const [dep] = await db
+    .select({ tenantId: deployments.tenantId })
+    .from(deployments)
+    .where(eq(deployments.id, deploymentId));
+  if (dep) {
+    await clearDomainSuppression(db, deploymentId, await meshOnlyDomainIds(db, dep.tenantId, deploymentId));
+  }
   await db
     .delete(deploymentNetworkAccessConfigs)
     .where(eq(deploymentNetworkAccessConfigs.deploymentId, deploymentId));
 }
 
 /**
- * Reconciler-facing: deployments switched back to public whose public
- * Ingress is still suppressed. listMeshDeploymentsForTenant leaves them
- * out, so without this they stayed offline publicly for good.
+ * Reconciler-facing: every deployment of the tenant whose config says public.
+ * listMeshDeploymentsForTenant leaves them out, so one switched back from
+ * Ziti mode stayed offline publicly for good. All of them, not only those
+ * whose row says suppressed: the row can disagree with the domains (a failed
+ * reconcile writes it without touching them), and clearing is a no-op for a
+ * domain that is not suppressed.
  */
-export async function listDeploymentsLeavingMeshMode(
+export async function listPublicModeDeployments(
   db: Database,
   tenantId: string,
 ): Promise<ReadonlyArray<string>> {
@@ -146,7 +159,6 @@ export async function listDeploymentsLeavingMeshMode(
     .where(and(
       eq(deployments.tenantId, tenantId),
       eq(deploymentNetworkAccessConfigs.mode, 'public'),
-      eq(deploymentNetworkAccessConfigs.publicIngressSuppressed, true),
     ));
   return rows.map((r) => r.deploymentId);
 }
@@ -201,6 +213,38 @@ export async function listDomainsForDeployment(
   // Distinct domain ids
   const seen = new Set<string>();
   return rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
+}
+
+/**
+ * The domains a Ziti-mode deployment of the tenant routes through: they stay
+ * suppressed whatever another deployment on them does. Never clearing them,
+ * rather than clearing and suppressing again, leaves no moment in which an
+ * Ingress sync could publish a mesh-only app.
+ */
+export async function meshOnlyDomainIds(
+  db: Database,
+  tenantId: string,
+  excludeDeploymentId?: string,
+): Promise<ReadonlySet<string>> {
+  const tunnelers = (await listMeshDeploymentsForTenant(db, tenantId))
+    .filter((d) => d.mode === 'tunneler' && d.deploymentId !== excludeDeploymentId);
+  const ids = new Set<string>();
+  for (const t of tunnelers) {
+    for (const d of await listDomainsForDeployment(db, t.deploymentId)) ids.add(d.id);
+  }
+  return ids;
+}
+
+/** Lift the suppression from this deployment's domains, except those in `keep`. */
+export async function clearDomainSuppression(
+  db: Database,
+  deploymentId: string,
+  keep: ReadonlySet<string>,
+): Promise<void> {
+  for (const d of await listDomainsForDeployment(db, deploymentId)) {
+    if (!d.suppressPublicIngress || keep.has(d.id)) continue;
+    await db.update(domains).set({ suppressPublicIngress: false }).where(eq(domains.id, d.id));
+  }
 }
 
 export async function setDomainSuppression(
