@@ -10,7 +10,7 @@
  * suppress_public_ingress flag on domains) lives in reconciler.ts.
  */
 
-import { eq } from 'drizzle-orm';
+import { and, eq } from 'drizzle-orm';
 import {
   deploymentNetworkAccessConfigs,
   deployments,
@@ -21,6 +21,8 @@ import {
 } from '../../db/schema.js';
 import { ApiError } from '../../shared/errors.js';
 import type { Database } from '../../db/index.js';
+import { loadZitiHostTarget } from './host-target.js';
+import { syncDomainSuppression } from './suppression.js';
 import type {
   DeploymentNetworkAccessInput,
   DeploymentNetworkAccessResponse,
@@ -35,6 +37,11 @@ export async function getConfig(
     .select()
     .from(deploymentNetworkAccessConfigs)
     .where(eq(deploymentNetworkAccessConfigs.deploymentId, deploymentId));
+  const zitiHost = await loadZitiHostTarget(db, deploymentId);
+  // From the domains, which the Ingress reconciler obeys — not the config
+  // row, which a failed reconcile can leave saying otherwise.
+  const publicIngressSuppressed = (await listDomainsForDeployment(db, deploymentId))
+    .some((d) => d.suppressPublicIngress);
   if (!row) {
     // No row = effectively 'public'. Return a synthesized default so
     // the UI can render the section without a 404.
@@ -49,10 +56,11 @@ export async function getConfig(
       provisioned: false,
       lastError: null,
       lastReconciledAt: null,
-      publicIngressSuppressed: false,
+      publicIngressSuppressed,
+      zitiHost,
     };
   }
-  return rowToResponse(row);
+  return { ...rowToResponse(row, zitiHost), publicIngressSuppressed };
 }
 
 export async function upsertConfig(
@@ -118,9 +126,36 @@ export async function upsertConfig(
 }
 
 export async function deleteConfig(db: Database, deploymentId: string): Promise<void> {
+  const [dep] = await db
+    .select({ tenantId: deployments.tenantId })
+    .from(deployments)
+    .where(eq(deployments.id, deploymentId));
   await db
     .delete(deploymentNetworkAccessConfigs)
     .where(eq(deploymentNetworkAccessConfigs.deploymentId, deploymentId));
+  // Without its row the deployment counts as public, so its domains come
+  // back — unless a Ziti-mode deployment of the tenant still uses them.
+  if (dep) await syncDomainSuppression(db, dep.tenantId);
+}
+
+/**
+ * Reconciler-facing: every deployment of the tenant whose config says public,
+ * so the reconcile can record it as reconciled (no proxy, no error).
+ * listMeshDeploymentsForTenant leaves them out.
+ */
+export async function listPublicModeDeployments(
+  db: Database,
+  tenantId: string,
+): Promise<ReadonlyArray<string>> {
+  const rows = await db
+    .select({ deploymentId: deploymentNetworkAccessConfigs.deploymentId })
+    .from(deploymentNetworkAccessConfigs)
+    .innerJoin(deployments, eq(deployments.id, deploymentNetworkAccessConfigs.deploymentId))
+    .where(and(
+      eq(deployments.tenantId, tenantId),
+      eq(deploymentNetworkAccessConfigs.mode, 'public'),
+    ));
+  return rows.map((r) => r.deploymentId);
 }
 
 /**
@@ -153,11 +188,7 @@ export async function listMeshDeploymentsForTenant(
   return rows.filter((r) => r.mode !== 'public') as never;
 }
 
-/**
- * Reconciler-facing: list domain rows whose deployments are in a
- * mesh-only mode (tunneler). Used to set/clear the
- * suppress_public_ingress flag on each.
- */
+/** The distinct domains this deployment's ingress routes use, with their flag. */
 export async function listDomainsForDeployment(
   db: Database,
   deploymentId: string,
@@ -173,22 +204,6 @@ export async function listDomainsForDeployment(
   // Distinct domain ids
   const seen = new Set<string>();
   return rows.filter((r) => (seen.has(r.id) ? false : (seen.add(r.id), true)));
-}
-
-export async function setDomainSuppression(
-  db: Database,
-  deploymentId: string,
-  suppress: boolean,
-): Promise<void> {
-  const ds = await listDomainsForDeployment(db, deploymentId);
-  for (const d of ds) {
-    if (d.suppressPublicIngress === suppress) continue;
-    // eslint-disable-next-line no-await-in-loop
-    await db
-      .update(domains)
-      .set({ suppressPublicIngress: suppress })
-      .where(eq(domains.id, d.id));
-  }
 }
 
 export async function markReconciled(
@@ -224,7 +239,10 @@ interface RawRow {
   readonly lastReconciledAt: Date | null;
 }
 
-function rowToResponse(row: RawRow): DeploymentNetworkAccessResponse {
+function rowToResponse(
+  row: RawRow,
+  zitiHost: DeploymentNetworkAccessResponse['zitiHost'],
+): DeploymentNetworkAccessResponse {
   return {
     deploymentId: row.deploymentId,
     mode: row.mode as NetworkAccessMode,
@@ -237,5 +255,6 @@ function rowToResponse(row: RawRow): DeploymentNetworkAccessResponse {
     publicIngressSuppressed: row.publicIngressSuppressed,
     lastError: row.lastError,
     lastReconciledAt: row.lastReconciledAt?.toISOString() ?? null,
+    zitiHost,
   };
 }

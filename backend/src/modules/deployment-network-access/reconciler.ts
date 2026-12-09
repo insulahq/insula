@@ -6,14 +6,11 @@
  * that tenant in the matching mode. Reference-counted: provisioned on
  * first deployment, torn down when the last deployment leaves the mode.
  *
- * Userspace mode for Ziti — meant to use a `proxy` subcommand that
- * ziti-edge-tunnel does not have (1.20.0 and 1.22.1 both answer "proxy:
- * unknown command"), so this pod has never started its proxy; see
- * ROADMAP R51. The design: runs without NET_ADMIN/TUN. The proxy listens on a TCP port
- * per tunnelled service inside the pod; we expose it via a Service
- * + sibling K8s Service per (deployment) that points at the upstream
- * Service inside the customer's Ziti network. Cluster-internal calls
- * to the deployment go through this proxy.
+ * The Ziti tunneler hosts the tenant's apps into their Ziti network
+ * (`ziti-edge-tunnel run-host`, userspace): see ziti-tunneler.ts for what it
+ * runs and where its enrolled identity lives, and host-target.ts for the
+ * address each Ziti service forwards to. Nothing in the cluster dials the
+ * tunneler, so it has no Service.
  *
  * For mode='tunneler' we ALSO toggle domains.suppress_public_ingress
  * for every domain whose ingress_routes target the deployment, so the
@@ -33,14 +30,24 @@ import {
 import { decrypt } from '../oidc/crypto.js';
 import {
   listMeshDeploymentsForTenant,
-  setDomainSuppression,
+  listPublicModeDeployments,
   markReconciled,
 } from './service.js';
 import type { Database } from '../../db/index.js';
 import { loadTenantPodPlacementByNamespace, platformPodPlacement, type TenantPodPlacement } from '../tenant-placement/pod-placement.js';
 import { carryQuiesceHold } from '../../shared/scale-deployment.js';
+import {
+  ZITI_ENROLLMENT_SECRET,
+  ZITI_TUNNELER_NAME,
+  buildZitiEnrollmentSecret,
+  buildZitiTunnelerDeployment,
+  explainTunnelerLog,
+  isKubeletLogPlaceholder,
+  tunnelerStartState,
+  zitiIdentityBasename,
+} from './ziti-tunneler.js';
 
-export const ZITI_PROXY_NAME = 'ziti-tunneler';
+export const ZITI_PROXY_NAME = ZITI_TUNNELER_NAME;
 export const ZROK_FRONTDOOR_NAME = 'zrok-frontdoor';
 // Version-pinned, not `latest`. Both are third-party images we do not build, so
 // there is no CI of ours that could produce a digest — a version tag is the
@@ -79,9 +86,19 @@ function placementReader(deps: ReconcileDeps): { core: k8s.CoreV1Api; custom: k8
   return deps.k8s.custom ? { core: deps.k8s.core, custom: deps.k8s.custom } : undefined;
 }
 
+export interface ReconcileOptions {
+  /**
+   * Wait up to this long for the Ziti tunneler to come up, and fail the
+   * reconcile when it stops instead (a spent or refused enrollment token).
+   * 0 (the default) does not wait.
+   */
+  readonly waitMs?: number;
+}
+
 export async function reconcileTenant(
   deps: ReconcileDeps,
   tenantId: string,
+  opts: ReconcileOptions = {},
 ): Promise<ReconcileOutcome> {
   const namespace = await getTenantNamespace(deps.db, tenantId);
   if (!namespace) {
@@ -94,10 +111,14 @@ export async function reconcileTenant(
   let action: ReconcileOutcome['action'] = 'noop';
 
   try {
+    // Public Ingress suppression is not done here: the Ingress reconciler
+    // works it out on every rebuild (suppression.ts), and the routes call it
+    // after this, also when the tunneler below fails to start.
+
     // ─── Ziti tunneler ──────────────────────────────────────────
     if (tunnelerDeps.length > 0) {
       const provider = await loadZitiProvider(deps.db, deps.encryptionKey, tunnelerDeps[0]!.zitiProviderId!);
-      const wasNew = await ensureZitiTunneler(deps, namespace, provider);
+      const wasNew = await ensureZitiTunneler(deps, namespace, provider, opts.waitMs ?? 0);
       action = wasNew ? 'provisioned' : 'updated';
     } else {
       const torn = await tearDownZitiTunneler(deps, tenantId, namespace);
@@ -115,11 +136,10 @@ export async function reconcileTenant(
       if (torn && action === 'noop') action = 'torn_down';
     }
 
-    // ─── Per-deployment Ingress suppression (only tunneler mode) ─
+    for (const deploymentId of await listPublicModeDeployments(deps.db, tenantId)) {
+      await markReconciled(deps.db, deploymentId, true, null, false, false);
+    }
     for (const d of meshDeps) {
-      // eslint-disable-next-line no-await-in-loop
-      await setDomainSuppression(deps.db, d.deploymentId, d.mode === 'tunneler');
-      // eslint-disable-next-line no-await-in-loop
       await markReconciled(deps.db, d.deploymentId, true, null, true, d.mode === 'tunneler');
     }
 
@@ -127,7 +147,6 @@ export async function reconcileTenant(
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     for (const d of meshDeps) {
-      // eslint-disable-next-line no-await-in-loop
       await markReconciled(deps.db, d.deploymentId, false, msg, false, false);
     }
     return { tenantId, namespace, tunnelerDeployments: tunnelerDeps.length, zrokDeployments: zrokDeps.length, action: 'noop', error: msg };
@@ -170,22 +189,72 @@ async function ensureZitiTunneler(
   deps: ReconcileDeps,
   namespace: string,
   provider: { controllerUrl: string; enrollmentJwt: string | null },
+  waitMs: number,
 ): Promise<boolean> {
-  // Identity ConfigMap — holds the enrollment JWT and controller URL.
-  // The pod's init script consumes the JWT on first boot; the resulting
-  // long-lived identity is written to an emptyDir + persisted via
-  // future PVC migration (v1: ephemeral identity, re-enrolls on pod
-  // restart).
-  await upsertConfigMap(deps.k8s.core, namespace, ZITI_PROXY_NAME, {
-    'ziti-controller.url': provider.controllerUrl,
-    'ziti-enrollment.jwt': provider.enrollmentJwt ?? '',
-  });
-  await upsertService(deps.k8s.core, namespace, ZITI_PROXY_NAME, [
-    { name: 'http-proxy', port: 8080, targetPort: 8080 },
-  ]);
-  const wasNew = await upsertZitiDeployment(deps.k8s.apps, namespace, await loadTenantPodPlacementByNamespace(deps.db, namespace, placementReader(deps)));
+  // The controller URL is inside the token; the tunneler needs nothing else.
+  if (!provider.enrollmentJwt) {
+    throw new Error('the Ziti provider has no enrollment token — add one under Settings → OpenZiti providers');
+  }
+  const basename = zitiIdentityBasename(provider.enrollmentJwt);
+  await upsertSecret(deps.k8s.core, buildZitiEnrollmentSecret(namespace, basename, provider.enrollmentJwt));
+  await deleteLegacyZitiObjects(deps.k8s.core, namespace);
+  const placement = platformPodPlacement(
+    await loadTenantPodPlacementByNamespace(deps.db, namespace, placementReader(deps)),
+  );
+  const wasNew = await upsertDeployment(
+    deps.k8s.apps,
+    buildZitiTunnelerDeployment({ namespace, basename, image: ZITI_TUNNEL_IMAGE, placement }),
+  );
   await markMeshState(deps.db, await tenantIdForNamespace(deps.db, namespace), 'ziti-tunneler', true, null);
+  if (waitMs > 0) await waitForTunneler(deps.k8s.core, namespace, basename, waitMs);
   return wasNew;
+}
+
+const POLL_MS = 2_000;
+
+/**
+ * Throws when the tunneler stops before it has stayed up — what a spent or
+ * refused enrollment token looks like. Still starting at the deadline (a slow
+ * image pull) is not an error.
+ */
+async function waitForTunneler(core: k8s.CoreV1Api, namespace: string, basename: string, waitMs: number): Promise<void> {
+  const deadline = Date.now() + waitMs;
+  for (;;) {
+    const pods = await core.listNamespacedPod({ namespace, labelSelector: `app.kubernetes.io/name=${ZITI_TUNNELER_NAME}` } as never);
+    const now = Date.now();
+    const s = tunnelerStartState(pods.items, basename, now);
+    if (s.state === 'running') return;
+    if (s.state === 'failed') {
+      const log = await tunnelerLog(core, namespace, s.pod);
+      throw new Error(`the Ziti tunneler stopped (${s.reason}): ${explainTunnelerLog(log)}`);
+    }
+    if (now >= deadline) return;
+    await new Promise((r) => setTimeout(r, POLL_MS));
+  }
+}
+
+/**
+ * The end of the tunneler's log. The current container first: a stopped one
+ * still has its log there, while the kubelet often no longer has the run
+ * before it and answers with a placeholder instead.
+ */
+async function tunnelerLog(core: k8s.CoreV1Api, namespace: string, pod: string): Promise<string> {
+  for (const previous of [false, true]) {
+    try {
+      const log = String(await core.readNamespacedPodLog({ name: pod, namespace, container: 'tunneler', tailLines: 12, previous } as never));
+      if (log.trim() !== '' && !isKubeletLogPlaceholder(log)) return log;
+    } catch { /* no log from this run: try the other */ }
+  }
+  return '';
+}
+
+/**
+ * What the tunneler was given before it ran `run-host`: the token in a
+ * ConfigMap, and a Service for a proxy port it never opened.
+ */
+async function deleteLegacyZitiObjects(core: k8s.CoreV1Api, namespace: string): Promise<void> {
+  await deleteIfExists(() => core.deleteNamespacedConfigMap({ name: ZITI_TUNNELER_NAME, namespace } as never));
+  await deleteIfExists(() => core.deleteNamespacedService({ name: ZITI_TUNNELER_NAME, namespace } as never));
 }
 
 async function ensureZrokFrontdoor(
@@ -216,14 +285,14 @@ async function tearDownZitiTunneler(
     .where(eq(tenantMeshProxyState.tenantId, tenantId));
   if (!state || state.kind !== 'ziti-tunneler' || !state.provisioned) return false;
   await deleteIfExists(() =>
-    deps.k8s.apps.deleteNamespacedDeployment({ name: ZITI_PROXY_NAME, namespace } as never),
+    deps.k8s.apps.deleteNamespacedDeployment({ name: ZITI_TUNNELER_NAME, namespace } as never),
   );
   await deleteIfExists(() =>
-    deps.k8s.core.deleteNamespacedService({ name: ZITI_PROXY_NAME, namespace } as never),
+    deps.k8s.core.deleteNamespacedSecret({ name: ZITI_ENROLLMENT_SECRET, namespace } as never),
   );
-  await deleteIfExists(() =>
-    deps.k8s.core.deleteNamespacedConfigMap({ name: ZITI_PROXY_NAME, namespace } as never),
-  );
+  await deleteLegacyZitiObjects(deps.k8s.core, namespace);
+  // The enrolled identity stays on the tenant's volume: the token that made
+  // it is spent, and switching the mode back on must not need a new one.
   await markMeshState(deps.db, tenantId, 'ziti-tunneler', false, null);
   return true;
 }
@@ -299,57 +368,31 @@ async function upsertService(
   }
 }
 
-async function upsertZitiDeployment(apps: k8s.AppsV1Api, namespace: string, placement: TenantPodPlacement): Promise<boolean> {
-  // Userspace mode: ziti-edge-tunnel run-host -i /etc/ziti/identity.json
-  // would normally enroll on first call; for v1 we mount the JWT and
-  // run the enrollment + run flow as a single command.
-  const body: k8s.V1Deployment = {
-    apiVersion: 'apps/v1',
-    kind: 'Deployment',
-    metadata: { name: ZITI_PROXY_NAME, namespace, labels: { 'app.kubernetes.io/name': ZITI_PROXY_NAME } },
-    spec: {
-      replicas: 1,
-      selector: { matchLabels: { 'app.kubernetes.io/name': ZITI_PROXY_NAME } },
-      template: {
-        metadata: { labels: { 'app.kubernetes.io/name': ZITI_PROXY_NAME } },
-        spec: {
-          // The tenant's pin, and the overhead class (tenant-placement/pod-placement.ts).
-          ...platformPodPlacement(placement),
-          volumes: [
-            { name: 'identity', emptyDir: {} },
-            { name: 'config', configMap: { name: ZITI_PROXY_NAME } },
-          ],
-          // Enrollment + run as a single command. Userspace mode (no
-          // tun device, no NET_ADMIN). HTTP proxy on :8080.
-          containers: [{
-            name: 'tunneler',
-            image: ZITI_TUNNEL_IMAGE,
-            command: ['/bin/sh', '-c'],
-            args: [
-              'set -e; ' +
-              'if [ ! -f /etc/ziti/id.json ]; then ' +
-              '  ziti-edge-tunnel enroll --jwt /etc/ziti-config/ziti-enrollment.jwt --identity /etc/ziti/id.json; ' +
-              'fi; ' +
-              'exec ziti-edge-tunnel proxy --identity /etc/ziti/id.json --proxy-listen 0.0.0.0:8080',
-            ],
-            ports: [{ containerPort: 8080, name: 'http-proxy' }],
-            volumeMounts: [
-              { name: 'identity', mountPath: '/etc/ziti' },
-              { name: 'config', mountPath: '/etc/ziti-config', readOnly: true },
-            ],
-            resources: {
-              requests: { cpu: '20m', memory: '64Mi' },
-              limits: { cpu: '200m', memory: '256Mi' },
-            },
-          }],
-        },
-      },
-    },
-  };
+async function upsertSecret(core: k8s.CoreV1Api, body: k8s.V1Secret): Promise<void> {
+  const name = body.metadata!.name!;
+  const namespace = body.metadata!.namespace!;
   try {
-    const existing = await apps.readNamespacedDeployment({ name: ZITI_PROXY_NAME, namespace } as never);
-    body.metadata!.resourceVersion = existing.metadata?.resourceVersion;
-    await apps.replaceNamespacedDeployment({ name: ZITI_PROXY_NAME, namespace, body: carryQuiesceHold(existing, body) } as never);
+    await core.replaceNamespacedSecret({ name, namespace, body } as never);
+  } catch (err) {
+    if (!isNotFound(err)) throw err;
+    // backup-coverage: excluded:reconciler-rebuilds-from-config-tables
+    // (the enrollment token comes from tenant_ziti_providers; the identity it
+    // enrolled lives on the tenant volume, which the files component carries.)
+    await core.createNamespacedSecret({ namespace, body } as never);
+  }
+}
+
+/** Create or replace; a storage quiesce hold on the live object is kept. True when created. */
+async function upsertDeployment(apps: k8s.AppsV1Api, body: k8s.V1Deployment): Promise<boolean> {
+  const name = body.metadata!.name!;
+  const namespace = body.metadata!.namespace!;
+  try {
+    const existing = await apps.readNamespacedDeployment({ name, namespace } as never);
+    const replacement = carryQuiesceHold(existing, {
+      ...body,
+      metadata: { ...body.metadata, resourceVersion: existing.metadata?.resourceVersion },
+    });
+    await apps.replaceNamespacedDeployment({ name, namespace, body: replacement } as never);
     return false;
   } catch (err) {
     if (!isNotFound(err)) throw err;

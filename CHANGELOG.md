@@ -12,8 +12,6 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
-## [2026.12.6-rc.1] - 2026-12-09
-
 ### Added
 
 - **A cluster can take its releases from a mirror you host, or from a fork, instead of GitHub
@@ -72,6 +70,28 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - **A server installed from a mirror went back to GitHub at its first self-upgrade.** Bootstrap's
   `--platform-ops-release-base` was used for the first download only. With `--release-source`
   the choice is handed to the platform, and every later self-upgrade on every server uses it.
+- **The Ziti mode of deployment network access starts its tunneler.** The tunneler was started
+  as `ziti-edge-tunnel proxy`, a command it does not have, so no app in Ziti mode has ever been
+  reachable since the mode was added. It now runs `run-host`: the tenant's Ziti identity hosts the
+  app into their Ziti network, and each Ziti service the identity may Bind is forwarded to the
+  address in that service's `host.v1` config. The app's **Network Access** section now shows the
+  address and port to put there. The enrolled identity is kept on the tenant's storage volume
+  (`.platform/ziti-tunneler`), because the controller accepts an enrollment token only once and
+  the identity used to be lost at the first pod restart. The token moves from a ConfigMap to a
+  Secret. The "forward mesh identity headers" option is no longer offered in Ziti mode, because
+  the tunneler forwards TCP and cannot add headers. A save now waits for the tunneler and, when it
+  stops, says why (a spent or revoked token, an unreachable controller); a new token saved on the
+  provider reaches the running tunneler at once. Roadmap R51.
+- **An app in Ziti mode stays off the public internet, and an app that leaves it comes back.**
+  Which of a tenant's domains are kept off the public Ingress used to be written per app, and
+  only when its network-access settings were saved. An app switched back to public stayed
+  offline for good. An app in zrok mode on the same domain as a Ziti-mode app made that domain
+  public again. A route added to a Ziti-mode app, or re-pointed to it, was served publicly. An
+  app whose tunneler failed to start on the first save stayed public. Now each Ingress rebuild
+  works it out for the whole tenant: a domain is kept off exactly when an app in Ziti mode has
+  a route on it. A public app that shares such a domain is told why in its **Network Access**
+  section. A save whose Ingress could not be rebuilt now answers with an error, where it used to
+  report success.
 
 ### Changed
 
@@ -88,9 +108,7 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   remembered password instead of retrying. The image's HIGH findings drop from 7 to 0. The webmail
   talks to no new outside host, and rolling back to 1.22.1 is safe.
 - **The OpenZiti tunneler image is 1.22.1, up from 1.20.0.** Its security fixes are for Windows
-  only. HIGH findings drop from 38 to 30, with no CRITICAL in either. Known issue, unchanged by
-  this bump: the Ziti mode of deployment network access starts the tunneler with a command it
-  does not have, so that mode has never reached a running proxy (roadmap R51).
+  only. HIGH findings drop from 38 to 30, with no CRITICAL in either.
 - **age stays at 1.3.2 on purpose.** age 1.4 generates post-quantum keys by default, which the age
   that Debian and Ubuntu install from their packages (1.0 to 1.2) cannot use, so a disaster-recovery
   key made on one server could not be used on another. It moves together with post-quantum keys for

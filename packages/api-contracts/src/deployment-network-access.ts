@@ -116,5 +116,13 @@ export const deploymentNetworkAccessResponseSchema = z.object({
    * the UI can show "public hostname offline" badges.
    */
   publicIngressSuppressed: z.boolean(),
+  /**
+   * Where the deployment is reached inside the cluster — the address and
+   * port the tenant's Ziti service must forward to (its `host.v1` config),
+   * because the tunneler pod runs `ziti-edge-tunnel run-host`. The same
+   * Service and port the public Ingress would route to. Null when the
+   * deployment has nothing routable (a database, or no ingress port).
+   */
+  zitiHost: z.object({ address: z.string(), port: z.number().int() }).nullable(),
 });
 export type DeploymentNetworkAccessResponse = z.infer<typeof deploymentNetworkAccessResponseSchema>;
