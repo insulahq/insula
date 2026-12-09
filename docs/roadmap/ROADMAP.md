@@ -2503,7 +2503,21 @@ although the controller accepts an enrollment token only once, so the first
 pod restart would have left the tunneler unable to enroll again — it now lives
 under `.platform/ziti-tunneler` on the tenant volume — and the token sat in a
 ConfigMap, now a Secret. The `proxy` design's Service on :8080 and the
-identity-header option (the tunneler forwards TCP) are gone.
+identity-header option (the tunneler forwards TCP) are gone. The DEV run found
+one more: switching an app back to public never brought its public routes
+back, because the reconcile only walked deployments in a mesh mode; the
+suppression is now cleared from the domains themselves, never on a domain a
+Ziti-mode deployment shares.
+
+Measured on DEV against a throwaway OpenZiti v2.0.9 controller and router on
+lab-svc, with a Ziti client there: a marker file served by a tenant app came
+back through the tunneler (HTTP 200) while the app's public hostname answered
+404; two pod deletions (the second with the identity chowned to the site user,
+0600) came back without enrolling; switching Ziti mode off and on again reused
+the kept identity; a lost identity made the save answer 502 "the controller
+refused the enrollment token …", and a new token saved on the provider brought
+the tunneler back within the save; switching back to public restored the
+public hostname.
 
 Still open: a tenant runs one tunneler with one identity — the provider of
 its first Ziti-mode deployment. A second deployment pointing at a different
