@@ -32,8 +32,14 @@ Two **Capacity** checks sit in the same modal and raise an admin alert when they
   the check fails when the newest one is older than 30 minutes (by default). A failover
   restores the fresher of that copy and the newest backup snapshot, so an old copy
   means mail received since would be lost. Copies age while a standby re-copies the
-  whole store, after a large import or after the mail store rewrites its files; the
-  previous copy stays in place until the new one is complete. A node that has just
+  whole store, after a large import or after the mail store rewrites its files. While
+  the disk has room for two copies, the previous copy stays in place until the new one
+  is complete. When it does not, the standby gives up the previous copy first and
+  rebuilds it in place, keeping the files that did not change; until that finishes
+  there is no standby copy, and a failover restores the newest backup snapshot. Each
+  copy leaves at least 20 % of the node's disk free. When even one copy does not fit,
+  the standby keeps the copy it has and stops copying, so the copy ages and the check
+  fails until the disk is grown. A node that has just
   become a standby — you moved the standby to it — copies the whole store before its
   first report. Until then it is **preparing**, not failing, and raises no alert — as long
   as its copier runs. A first copy whose copier is not running ten minutes after the move
