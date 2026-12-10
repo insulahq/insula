@@ -87,6 +87,12 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   its cause. The kill alert also judged the same death again once the OOM witness had
   forgotten the pod (it keeps a dead pod 2 hours) and announced it without evidence. Neither
   happens now. A kill the kubelet reports as OOMKilled, or the kernel confirms, is still reported.
+- **Stalwart was restarted during its nightly data-store purge.** The purge can leave Stalwart
+  unresponsive for minutes; on production it took 5.5 minutes, and the liveness probe sent the
+  restart after about one minute. A longer purge would have been killed halfway and started
+  again the next night. The probe now allows 15 minutes. A real hang is still announced after
+  5 minutes by the "Mail server unreachable" alert. Applying this release restarts the mail
+  server once.
 - **Release notes on a fork came from upstream.** The release notes in the upgrade review were
   always read from `insulahq/insula`, even on a cluster whose poller followed a fork through
   `PLATFORM_RELEASES_REPO`. They now come from the cluster's release source.
