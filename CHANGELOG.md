@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.6] - 2026-12-10
+
 > **Measured on lab staging** (three servers, 2026.12.5 → 2026.12.6-rc.1 with the Kubernetes step,
 > applied from the Upgrades API). The run took 7 minutes 54 seconds and moved k3s from
 > v1.36.6+k3s1 to v1.36.7+k3s1 on every server.
