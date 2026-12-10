@@ -48,7 +48,7 @@ export default function CertDownloadCard({ tenantId, domainId, domainName }: Pro
   const revoke = useRevokeCertToken(tenantId, domainId);
   // The bundle holds the customer's private key: the server asks the operator
   // for a fresh step-up first.
-  const gate = useStepUpGate(`the certificate and private key of ${domainName}`);
+  const gate = useStepUpGate(`see the certificate and private key of ${domainName}`);
 
   async function handleDownload() {
     setDownloading(true);

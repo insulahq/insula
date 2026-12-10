@@ -12,7 +12,12 @@ import { apiFetch } from '@/lib/api-client';
 vi.mock('@/lib/api-client', () => ({
   API_BASE: 'http://localhost:3000',
   apiFetch: vi.fn(),
-  ApiError: class ApiError extends Error {},
+  ApiError: class ApiError extends Error {
+    constructor(public readonly status: number, public readonly code: string, message: string) {
+      super(message);
+      this.name = 'ApiError';
+    }
+  },
 }));
 
 const USER = { id: 'u1', email: 'owner@example.test', role: 'tenant_admin', panel: 'tenant', tenantId: 't1' };
@@ -75,7 +80,7 @@ describe('impersonation login', () => {
 
   it('says so, and signs nobody in, when the code was already used or expired', async () => {
     const { ApiError } = await import('@/lib/api-client');
-    apiAnswers(() => Promise.reject(new ApiError('This sign-in link is invalid or has expired. Sign in again.')));
+    apiAnswers(() => Promise.reject(new ApiError(401, 'SIGN_IN_LINK_INVALID', 'This sign-in link is invalid or has expired. Sign in again.')));
     renderAt('/login?login_code=spent');
     expect(await screen.findByText(/invalid or has expired/)).toBeInTheDocument();
     expect(localStorage.getItem('auth_token')).toBeNull();

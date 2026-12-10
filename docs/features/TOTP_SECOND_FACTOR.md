@@ -23,6 +23,10 @@ migration during a rolling upgrade) treats it the same. Nobody is required to en
 - `totp-routes.ts` — `GET /auth/totp`, `POST /auth/totp/{setup,enable,disable,backup-codes}`,
   `POST /auth/totp/login/verify`. Management refuses impersonation tokens (`IMPERSONATION_FORBIDDEN`):
   an admin acting as a tenant user must not switch the user's factor on or off.
+- `passkey-routes.ts` — registering, removing and re-moding a passkey refuse impersonation tokens the
+  same way (a passkey added under "Login as tenant" would be a way back in afterwards). Registering also
+  needs a fresh step-up (purpose `passkey_register`, 5 minutes) when the account has a password or
+  passkey to confirm with; an active OIDC-only account may add its first passkey on the session alone.
 - `pre-auth.ts` — the step-1 → step-2 token: a JWT with a `step` claim (every access-token verifier
   rejects tokens carrying one) plus a single-use row in `auth_consumed_tokens`.
 - `session.ts` — `issueSession`: password, passkey and password+TOTP sign-ins all finish here.

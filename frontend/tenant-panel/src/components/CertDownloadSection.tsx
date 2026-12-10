@@ -49,7 +49,7 @@ export default function CertDownloadSection({ tenantId, domainId, domainName }: 
   const revokeToken = useRevokeCertToken(tenantId, domainId);
   // Downloading and minting a token both hand out the private key; the server
   // asks for a fresh step-up before either.
-  const gate = useStepUpGate(`the certificate and private key of ${domainName}`);
+  const gate = useStepUpGate(`see the certificate and private key of ${domainName}`);
 
   const [showCreate, setShowCreate] = useState(false);
   const [name, setName] = useState('');
