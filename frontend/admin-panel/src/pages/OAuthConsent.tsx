@@ -16,7 +16,7 @@ import { useConsentDecision, useConsentRequest } from '@/hooks/use-api-tokens';
 import { useDarkMode } from '@/hooks/use-dark-mode';
 
 const SCOPE_TEXT: Record<McpScope, string> = {
-  read: 'See everything the admin role can see',
+  read: 'See everything the admin role can see, except passwords and private keys',
   write: 'Make changes (create, update, suspend, move tenant files to the trash)',
   delete: 'Take irreversible actions (delete, purge, restore over existing data)',
 };

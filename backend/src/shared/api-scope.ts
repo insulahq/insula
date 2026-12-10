@@ -16,7 +16,9 @@
  *   1. `config.apiScope` on the route — a scope, or a function of the request
  *      for routes whose BODY decides (a file delete that is permanent, a
  *      status change that archives);
- *   2. GET/HEAD/OPTIONS → read;
+ *   2. GET/HEAD/OPTIONS → read — except a route that hands out a credential
+ *      (`config.issuesCredential`: a password, a private key), which needs
+ *      `write`: a read-only token observes, it does not carry secrets away;
  *   3. a path that names an irreversible action (delete, purge, restore,
  *      import, rollback, reset, regenerate, rotate, …) → `delete`, so a new
  *      route of that kind is strict before anyone thinks to annotate it;
@@ -82,11 +84,12 @@ export function requiredScope(
   rule: ApiScopeRule | undefined,
   request?: FastifyRequest,
   bodyReady = true,
+  issuesCredential = false,
 ): McpScope | 'pending' {
   if (typeof rule === 'string') return rule;
   if (typeof rule === 'function') return request && bodyReady ? rule(request) : 'pending';
   const byMethod = methodScope(method);
-  if (byMethod === 'read') return 'read';
+  if (byMethod === 'read') return issuesCredential ? 'write' : 'read';
   if (DESTRUCTIVE_PATH.test(routePath)) return 'delete';
   return byMethod;
 }
@@ -156,7 +159,9 @@ export function enforceApiScope(request: FastifyRequest, stage: 'auth' | 'handle
   }
   if (config?.issuesCredential && claim.audience === 'tenant') throw tenantAgentCredentialRefused();
   const bodyReady = stage === 'handler' || bodySettled(request);
-  const needed = requiredScope(request.method, request.routeOptions?.url ?? request.url, config?.apiScope, request, bodyReady);
+  const needed = requiredScope(
+    request.method, request.routeOptions?.url ?? request.url, config?.apiScope, request, bodyReady, config?.issuesCredential === true,
+  );
   if (needed === 'pending') return;
   if (!claim.scopes.includes(needed)) throw insufficientScope(needed);
 }

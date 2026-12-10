@@ -57,7 +57,9 @@ front of it (`/deployments/:id` → "the id of an entry of /deployments").
 
 `read` / `write` / `delete`. First match wins: `config.apiScope` on the route (a scope, or a function
 of the request when the body decides — `files/delete` with `permanent`, `PATCH /tenants/:id` with
-`status: archived`); GET/HEAD/OPTIONS → read; a non-GET path naming an irreversible action
+`status: archived`); GET/HEAD/OPTIONS → read, except a GET that hands out a credential
+(`config.issuesCredential`: certificate private key, database password, the mail server's admin
+password) → write, so a read-only token observes and cannot carry secrets away; a non-GET path naming an irreversible action
 (`delete|purge|wipe|destroy|drop|empty|erase|truncate|reset|restore|import|rollback|regenerate|rotate|recover|decommission|prune|reclaim|force`),
 singular or plural (`/admin/restores/…`) → delete; DELETE → delete; else write. A false match only asks
 for more scope; routes harmless despite their words (`/admin/restores/carts`, `prune-policy`,

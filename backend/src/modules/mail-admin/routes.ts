@@ -253,7 +253,11 @@ export async function mailAdminRoutes(app: FastifyInstance): Promise<void> {
   // these are lower-privilege roles that should not see Stalwart's
   // cleartext admin password (which would let them bypass platform
   // audit trails by talking to Stalwart's JMAP/web-admin directly).
-  app.get('/admin/mail/stalwart-credentials', { preHandler: requireRole('super_admin') }, async (req) => {
+  app.get('/admin/mail/stalwart-credentials', {
+    preHandler: requireRole('super_admin'),
+    // Hands out the mail server's admin password: not to a read-only token.
+    config: { issuesCredential: true },
+  }, async (req) => {
     try {
       // Read the Secret itself, not platform-api's mount of it. Kubelet
       // refreshes a mounted Secret up to ~60s late, and the admin panel's
