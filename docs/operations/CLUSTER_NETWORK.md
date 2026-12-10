@@ -187,6 +187,26 @@ Cluster-internal control-plane ports — `6443` (kube-API), `8443`
 `2379-2380` (etcd peers), and CIDR-trusted `4789` (Calico VXLAN) — are
 **scoped** to `cluster_peers_v{4,6}` via the input chain.
 
+## Forwarded traffic (the forward chain)
+
+A hostPort (Traefik 80/443, the mail ports, the SFTP gateway, tenant ports), a
+NodePort, an externalIP or a LoadBalancer IP is DNAT'd before routing, so that
+traffic passes the **forward** chain, never the input chain; so does a packet
+routed straight at a pod address. The forward chain decides it by source:
+
+| From | Passes |
+| --- | --- |
+| pods (`--pod-cidr`, and `--pod-cidr-v6` on dual-stack), `cluster_peers`, `trusted_ranges` | everything — NetworkPolicy decides |
+| a source in the operator blacklist or the CrowdSec L4 blocklist | nothing |
+| anywhere else | only a DNAT to a public port: `80`, `443`, the mail ports, `23022`, and `tenant_ports_tcp`/`_udp` — matched on the port the client dialled |
+
+So from the internet a NodePort, a Service port behind an externalIP and a
+direct pod address are dropped (`counter drop`), and the bans reach hostPort
+traffic too. **A cloud load balancer that health-checks or forwards to
+NodePorts** needs its source range added as a trusted range (Settings →
+Cluster Networking). Existing clusters get the chain from host-migration
+`2026.12.7/0001-forward-chain-public-dnat-only`.
+
 ## IPv6 fragment guard (CVE-2026-139281)
 
 The firewall table carries one chain besides `input`, `forward` and `output`:

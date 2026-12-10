@@ -2938,8 +2938,10 @@ configure_firewall() {
   # Pod-CIDR control-plane exemption, IPv6 half. Empty on single-stack so the
   # v4-only ruleset stays BYTE-IDENTICAL (scripts/.firewall-shape.sha256 and
   # test-bootstrap-dual-stack.sh both assert that).
-  local pod_cidr_v6_rule="" pod_cidr_dns_v6_rule=""
+  local pod_cidr_v6_rule="" pod_cidr_dns_v6_rule="" pod_cidr_forward_v6_rule=""
   if [[ "$DUAL_STACK" == true ]]; then
+    pod_cidr_forward_v6_rule="
+    ip6 saddr ${POD_CIDR_V6} accept"
     pod_cidr_v6_rule="
     # Same exemption for the IPv6 pod CIDR on dual-stack clusters — the table
     # is family \`inet\`, so the \`ip saddr\` rule above matches IPv4 ONLY.
@@ -3170,9 +3172,32 @@ ${calico_wg_rule}
     counter drop
   }
 
+  # Traffic the kernel forwards to a pod. A hostPort (Traefik 80/443, mail,
+  # SFTP, tenant ports), a NodePort, an externalIP or a LoadBalancer IP is
+  # DNAT'd before routing, so it arrives HERE, never at the input chain above,
+  # and a packet routed at a pod IP needs no DNAT at all. From inside the
+  # cluster (pods, peers, trusted ranges) everything passes and NetworkPolicy
+  # decides. From anywhere else only the ports the input chain opens to the
+  # public pass, matched on the port the client dialled (ct original): a
+  # NodePort, a Service port behind an externalIP or a direct pod address is
+  # dropped, as are banned sources. A cloud load balancer that reaches
+  # NodePorts needs its source range in trusted_ranges.
   chain forward {
     type filter hook forward priority filter; policy accept;
     ct state established,related accept
+    ip  saddr ${POD_CIDR_V4} accept${pod_cidr_forward_v6_rule}
+    ip  saddr @cluster_peers_v4 accept
+    ip6 saddr @cluster_peers_v6 accept
+    ip  saddr @trusted_ranges_v4 accept
+    ip6 saddr @trusted_ranges_v6 accept
+    ip  saddr @blacklist_v4 drop
+    ip6 saddr @blacklist_v6 drop
+    ip  saddr @crowdsec_blocklist_v4 drop
+    ip6 saddr @crowdsec_blocklist_v6 drop
+    ct status dnat meta l4proto tcp ct original proto-dst { 80, 443, 25, 465, 587, 143, 993, 110, 995, 4190, 23022 } accept
+    ct status dnat meta l4proto tcp ct original proto-dst @tenant_ports_tcp accept
+    ct status dnat meta l4proto udp ct original proto-dst @tenant_ports_udp accept
+    counter drop
   }
 
   chain output {
