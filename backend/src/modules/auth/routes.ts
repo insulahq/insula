@@ -24,6 +24,7 @@ import {
   issueRefreshToken,
   listActiveSessionsForUser,
   validateRefreshToken,
+  revokeRefreshFamily,
   revokeRefreshTokenById,
   revokeAllUserRefreshTokens,
   touchLastUsed,
@@ -525,6 +526,10 @@ export async function authRoutes(app: FastifyInstance) {
       const validation = await validateRefreshToken(app.db, presented);
       if (validation.ok) {
         await revokeRefreshTokenById(app.db, validation.id, 'logout');
+      } else if (validation.reason === 'just_rotated') {
+        // Another tab rotated this token a moment ago; its successor carries
+        // the session on. Sign-out ends the session, not just this token.
+        await revokeRefreshFamily(app.db, validation.familyId, 'logout');
       }
       // not_found / expired / revoked / reuse_detected — no-op, the
       // tenant is already logged out from the server's POV.

@@ -64,7 +64,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - **Bulwark's admin sign-in and setup wizard sit behind the admin-UI gate** (`admin` or higher). The
   public webmail, and the branding and theme assets every user loads, are unchanged.
 - Smaller hardening:
-  - A refresh token rotates once, even when two requests present it at the same moment.
+  - A refresh token rotates once, even when two requests present it at the same moment. Tabs
+    refresh one at a time, and a token presented again within 10 seconds of its rotation is
+    refused without ending the session, so a lost race no longer signs the user out everywhere.
   - WebSocket upgrades from a page on another origin are refused.
   - Catalog `url` and `documentation` links are kept only when they are http(s).
   - MCP client registration is rate-limited per source.
