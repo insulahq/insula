@@ -22,6 +22,7 @@ import {
 import * as sessionStore from './session-store.js';
 import { eq } from 'drizzle-orm';
 import { users } from '../../db/schema.js';
+import { wsOriginGuard } from '../../shared/ws-origin.js';
 
 // RFC-1123 DNS subdomain label with dots — matches k8s' own node-name
 // validation. Shared with backend/src/modules/nodes/routes.ts.
@@ -420,6 +421,7 @@ export async function nodeTerminalRoutes(app: FastifyInstance): Promise<void> {
     '/admin/nodes/:nodeName/terminal/sessions/:sessionId/ws',
     {
       websocket: true,
+      preValidation: wsOriginGuard(app),
       config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
     },
     (socket, request) => {
