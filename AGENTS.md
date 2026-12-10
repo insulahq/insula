@@ -306,14 +306,16 @@ Domains bind to a provider **group**; a group holds servers with `role` (`primar
 `ns_hostnames`. Record CRUD syncs to the group's primary; zone creation goes to all members. Self-
 hosted (PowerDNS/BIND) and cloud (Cloudflare/Route53) both fit the abstraction (ADR-022).
 
-### Admin-UI auth gate (platform_session)
-Login/refresh also sets an HttpOnly **`platform_session`** cookie used solely to gate subdomain-
-hosted admin UIs via nginx `auth_request`. Its attributes depend on `SESSION_COOKIE_DOMAIN`
-(`auth/routes.ts:buildSessionCookie`): **production leaves it host-only** (`admin.<apex>` only) with
-`SameSite=Lax; Secure`. When `SESSION_COOKIE_DOMAIN=.<apex>` is set (the dev/dind overlays, to share
-the session across subdomains for the iframe-hosted admin tools) it becomes `Domain=.<apex>;
-SameSite=None; Secure` — `None` is required for the cross-subdomain request. Mutating endpoints are
-Bearer-only regardless, so `SameSite=None` on dev does not open a state-changing CSRF path.
+### Admin-UI auth gate (platform_ui_gate)
+Sign-in and refresh set three HttpOnly, Secure cookies (`auth/session.ts`): **`platform_session`**
+(the access JWT; host-only, `SameSite=Lax`), **`platform_refresh`** (host-only, `SameSite=Strict`,
+`Path=/api/v1/auth`) and, for admin-panel operators, **`platform_ui_gate`** — a gate-only token
+(`use: 'admin_ui_gate'`) that every API verifier refuses (`assertAccessToken`). Only the gate cookie
+may span subdomains: `SESSION_COOKIE_DOMAIN=.<apex>` (set in every overlay, because the Stalwart web
+admin lives on `stalwart.<apex>`) gives it `Domain=.<apex>; SameSite=Lax`. The Traefik forwardAuth
+gate (`GET /auth/verify-admin-session`) reads the gate cookie, else the session cookie, then the
+account's CURRENT role and status from the database, and admits per UI (`auth/admin-ui-gate.ts`):
+Longhorn `admin`+, Stalwart web admin `support`+, VMUI read-only for `billing`/`support`.
 - Mutating endpoints use `authenticate` (**Bearer-only, no cookie fallback** — CSRF-safe; don't add
   one). Only idempotent read gates use `authenticateSession`.
 - Every Ingress exposing an admin-only UI MUST be labelled `insula.host/admin-ui: "true"` **and**

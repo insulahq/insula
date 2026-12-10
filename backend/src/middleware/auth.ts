@@ -94,8 +94,14 @@ export function isPlatformStaff(user: Pick<JwtPayload, 'role' | 'panel'> | null 
  * bad signature so the caller learns nothing about token shape.
  */
 export function assertAccessToken(payload: unknown): void {
-  const step = (payload as { step?: unknown } | null | undefined)?.step;
+  const claims = payload as { step?: unknown; use?: unknown } | null | undefined;
+  const step = claims?.step;
   if (step !== undefined && step !== null && step !== '') {
+    throw invalidToken();
+  }
+  // A token minted for one narrow use (the admin-UI gate cookie, which may
+  // travel to every subdomain) is never an access token.
+  if (claims?.use !== undefined && claims.use !== null) {
     throw invalidToken();
   }
 }

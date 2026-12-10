@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ApiError, invalidToken } from '../../shared/errors.js';
+import { assertAccessToken } from '../../middleware/auth.js';
 import { auditLogs, users } from '../../db/schema.js';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -216,11 +217,8 @@ async function assertBearerAuth(request: FastifyRequest): Promise<void> {
     throw invalidToken();
   }
   await request.jwtVerify();
-  const payload = request.user as { step?: string };
-  // Pre-auth tokens carry a `step` claim — they're not access tokens.
-  if (payload.step) {
-    throw invalidToken();
-  }
+  // Pre-auth (`step`) and single-use (`use`) tokens are not access tokens.
+  assertAccessToken(request.user);
 }
 
 /**

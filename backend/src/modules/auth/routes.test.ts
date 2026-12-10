@@ -41,6 +41,8 @@ const mockDb = {
   }),
 };
 
+import { _resetGateUserCache } from './admin-ui-gate.js';
+
 vi.mock('./service.js', async (importOriginal) => {
   const original = await importOriginal<typeof import('./service.js')>();
   return {
@@ -319,11 +321,15 @@ describe('auth routes', () => {
       }
     });
 
-    it('POST /auth/login upgrades to SameSite=None when SESSION_COOKIE_DOMAIN is set (staging/prod)', async () => {
-      // Cross-subdomain iframes (admin.<apex> embedding longhorn.<apex>)
-      // require SameSite=None so the cookie is sent on subresource
-      // loads. Browsers also require Secure for SameSite=None, which
-      // the cookie builder already includes unconditionally.
+    /** The Set-Cookie lines of a response, by cookie name (several per name possible). */
+    const cookiesOf = (res: { headers: Record<string, unknown> }) => {
+      const raw = res.headers['set-cookie'];
+      const lines = (Array.isArray(raw) ? raw : [raw]).filter((l): l is string => typeof l === 'string');
+      return (name: string) => lines.filter((l) => l.startsWith(`${name}=`));
+    };
+    const live = (lines: string[]) => lines.filter((l) => !/Max-Age=0\b/.test(l));
+
+    it('with SESSION_COOKIE_DOMAIN set, only the gate cookie spans subdomains; session and refresh stay host-only', async () => {
       const prev = process.env.SESSION_COOKIE_DOMAIN;
       process.env.SESSION_COOKIE_DOMAIN = '.staging.example.test';
       try {
@@ -333,12 +339,23 @@ describe('auth routes', () => {
           payload: { email: 'admin@example.com', password: 'correct-password' },
         });
         expect(res.statusCode).toBe(200);
-        const setCookie = res.headers['set-cookie'];
-        const header = Array.isArray(setCookie) ? setCookie.join('\n') : setCookie;
-        expect(header).toMatch(/SameSite=None/i);
-        expect(header).not.toMatch(/SameSite=Lax/i);
-        expect(header).toMatch(/Secure/i);
-        expect(header).toMatch(/Domain=\.staging\.example\.test/);
+        const named = cookiesOf(res);
+        const [session] = live(named('platform_session'));
+        const [refresh] = live(named('platform_refresh'));
+        const [gate] = live(named('platform_ui_gate'));
+        expect(session).toMatch(/; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800$/);
+        expect(refresh).toMatch(/; Path=\/api\/v1\/auth; HttpOnly; Secure; SameSite=Strict; Max-Age=86400$/);
+        expect(gate).toMatch(/; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=1800; Domain=\.staging\.example\.test$/);
+        // Nothing is SameSite=None any more.
+        expect(named('platform_session').concat(named('platform_refresh'), named('platform_ui_gate')).join('\n')).not.toMatch(/SameSite=None/);
+        // The wide cookies earlier releases set are expired.
+        expect(named('platform_session')).toContain('platform_session=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Domain=.staging.example.test');
+        expect(named('platform_refresh')).toContain('platform_refresh=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0; Domain=.staging.example.test');
+        // The gate token opens the gate, and nothing else.
+        const gateToken = gate!.split(';')[0]!.slice('platform_ui_gate='.length);
+        expect(app.jwt.decode<Record<string, unknown>>(gateToken)).toMatchObject({ use: 'admin_ui_gate', panel: 'admin' });
+        const api = await app.inject({ method: 'GET', url: '/api/v1/auth/me', headers: { authorization: `Bearer ${gateToken}` } });
+        expect(api.statusCode).toBe(401);
       } finally {
         if (prev === undefined) delete process.env.SESSION_COOKIE_DOMAIN;
         else process.env.SESSION_COOKIE_DOMAIN = prev;
@@ -360,13 +377,29 @@ describe('auth routes', () => {
       const header = Array.isArray(setCookie) ? setCookie.join('\n') : setCookie;
       expect(header).toMatch(/platform_session=/);
       expect(header).toMatch(/Max-Age=0/);
+      expect(header).toMatch(/platform_ui_gate=; Path=\/; HttpOnly; Secure; SameSite=Lax; Max-Age=0/);
+      expect(header).toMatch(/platform_refresh=; Path=\/api\/v1\/auth; HttpOnly; Secure; SameSite=Strict; Max-Age=0/);
     });
   });
 
   // ─── GET /auth/verify-admin-session (Phase 7: auth_request gate) ───
 
   describe('GET /auth/verify-admin-session', () => {
+    // The gate reads the account's CURRENT role and status.
+    function gateUser(row: { role: string; status: string; panel: string } | null) {
+      _resetGateUserCache();
+      mockSelectWhere.mockReturnValue({ limit: vi.fn().mockResolvedValue(row ? [row] : []) });
+    }
+    const cookieFor = (role: string, sub = `gate-${role}`) => `platform_session=${app.jwt.sign({
+      sub, role, panel: 'admin',
+      exp: Math.floor(Date.now() / 1000) + 3600, iat: Math.floor(Date.now() / 1000),
+    })}`;
+    const forwarded = (host: string, uri: string, method = 'GET') => ({
+      'x-forwarded-host': host, 'x-forwarded-uri': uri, 'x-forwarded-method': method,
+    });
+
     it('returns 204 with a valid admin-panel cookie', async () => {
+      gateUser({ role: 'admin', status: 'active', panel: 'admin' });
       // Use jti to avoid colliding with tokens the logout test added to the
       // in-memory denylist — they share sub/role/panel and are signed in the
       // same second, so without a differentiator the payloads are identical.
@@ -428,7 +461,77 @@ describe('auth routes', () => {
       expect(res.statusCode).toBe(403);
     });
 
+    it('accepts the gate cookie, and only a gate-only token in it', async () => {
+      gateUser({ role: 'support', status: 'active', panel: 'admin' });
+      const now = Math.floor(Date.now() / 1000);
+      const gate = app.jwt.sign({ sub: 'gate-support', role: 'support', panel: 'admin', use: 'admin_ui_gate', iat: now, exp: now + 600 } as never);
+      const ok = await app.inject({
+        method: 'GET', url: '/api/v1/auth/verify-admin-session',
+        headers: { cookie: `platform_ui_gate=${gate}`, ...forwarded('stalwart.example.test', '/') },
+      });
+      expect(ok.statusCode).toBe(204);
+      // An access token planted in the gate cookie is not a gate token.
+      const access = app.jwt.sign({ sub: 'gate-support', role: 'support', panel: 'admin', iat: now, exp: now + 600 });
+      const planted = await app.inject({
+        method: 'GET', url: '/api/v1/auth/verify-admin-session',
+        headers: { cookie: `platform_ui_gate=${access}`, ...forwarded('stalwart.example.test', '/') },
+      });
+      expect(planted.statusCode).toBe(401);
+    });
+
+    it('falls back to the session cookie when the gate cookie is stale', async () => {
+      gateUser({ role: 'admin', status: 'active', panel: 'admin' });
+      const res = await app.inject({
+        method: 'GET', url: '/api/v1/auth/verify-admin-session',
+        headers: { cookie: `platform_ui_gate=expired.or.garbage; ${cookieFor('admin')}`, ...forwarded('admin.example.test', '/longhorn/') },
+      });
+      expect(res.statusCode).toBe(204);
+    });
+
+    it('returns 403 once the account is disabled, though the token is still valid', async () => {
+      gateUser({ role: 'admin', status: 'disabled', panel: 'admin' });
+      const res = await app.inject({
+        method: 'GET', url: '/api/v1/auth/verify-admin-session',
+        headers: { cookie: cookieFor('admin'), ...forwarded('admin.example.test', '/longhorn/') },
+      });
+      expect(res.statusCode).toBe(403);
+    });
+
+    it('goes by the CURRENT role: an admin demoted to support loses Longhorn at once', async () => {
+      gateUser({ role: 'support', status: 'active', panel: 'admin' });
+      const res = await app.inject({
+        method: 'GET', url: '/api/v1/auth/verify-admin-session',
+        headers: { cookie: cookieFor('admin'), ...forwarded('admin.example.test', '/longhorn/') },
+      });
+      expect(res.statusCode).toBe(403);
+    });
+
+    it.each([
+      // [role, host, uri, method, expected]
+      ['super_admin', 'admin.example.test', '/longhorn/', 'GET', 204],
+      ['admin', 'admin.example.test', '/v1/volumes/pvc-1', 'DELETE', 204],
+      ['support', 'admin.example.test', '/longhorn/', 'GET', 403],
+      ['billing', 'admin.example.test', '/v1/backupvolumes', 'GET', 403],
+      ['support', 'stalwart.example.test', '/manage/directory', 'GET', 204],
+      ['billing', 'stalwart.example.test', '/manage/directory', 'GET', 403],
+      ['support', 'admin.example.test', '/metrics/vmui/', 'GET', 204],
+      ['billing', 'admin.example.test', '/metrics/api/v1/query_range?query=up', 'GET', 204],
+      ['support', 'admin.example.test', '/metrics/api/v1/admin/tsdb/delete_series?match[]=up', 'GET', 403],
+      ['support', 'admin.example.test', '/metrics/api/v1/%61dmin/tsdb/delete_series', 'GET', 403],
+      ['admin', 'admin.example.test', '/metrics/api/v1/admin/tsdb/delete_series', 'POST', 204],
+      ['support', 'admin.example.test', '/somewhere-new/', 'GET', 403],
+      ['admin', 'admin.example.test', '/somewhere-new/', 'GET', 204],
+    ])('%s at %s%s (%s) → %i', async (role, host, uri, method, expected) => {
+      gateUser({ role, status: 'active', panel: 'admin' });
+      const res = await app.inject({
+        method: 'GET', url: '/api/v1/auth/verify-admin-session',
+        headers: { cookie: cookieFor(role), ...forwarded(host, uri, method) },
+      });
+      expect(res.statusCode).toBe(expected);
+    });
+
     it('returns 403 for an admin-panel read_only role (write gate for Stalwart UI)', async () => {
+      gateUser({ role: 'read_only', status: 'active', panel: 'admin' });
       const token = app.jwt.sign({
         sub: 'ro', role: 'read_only', panel: 'admin',
         exp: Math.floor(Date.now() / 1000) + 3600, iat: Math.floor(Date.now() / 1000),
@@ -454,12 +557,12 @@ describe('auth routes', () => {
   // other via Kustomize components.
 
   describe('GET /auth/verify-admin-email', () => {
-    const adminRow = { email: 'admin@example.com', roleName: 'admin', status: 'active' };
-    const billingRow = { email: 'billing@example.com', roleName: 'billing', status: 'active' };
-    const supportRow = { email: 'support@example.com', roleName: 'support', status: 'active' };
-    const superRow = { email: 'root@example.com', roleName: 'super_admin', status: 'active' };
-    const readOnlyRow = { email: 'ro@example.com', roleName: 'read_only', status: 'active' };
-    const inactiveRow = { email: 'old@example.com', roleName: 'admin', status: 'disabled' };
+    const adminRow = { email: 'admin@example.com', roleName: 'admin', status: 'active', panel: 'admin' };
+    const billingRow = { email: 'billing@example.com', roleName: 'billing', status: 'active', panel: 'admin' };
+    const supportRow = { email: 'support@example.com', roleName: 'support', status: 'active', panel: 'admin' };
+    const superRow = { email: 'root@example.com', roleName: 'super_admin', status: 'active', panel: 'admin' };
+    const readOnlyRow = { email: 'ro@example.com', roleName: 'read_only', status: 'active', panel: 'admin' };
+    const inactiveRow = { email: 'old@example.com', roleName: 'admin', status: 'disabled', panel: 'admin' };
 
     // mockReturnValueOnce accumulates across tests that don't consume the
     // mock (e.g. 401-header-missing never touches the DB). Use the sticky
@@ -541,18 +644,23 @@ describe('auth routes', () => {
     });
 
     it.each([
-      ['super_admin', superRow],
-      ['admin', adminRow],
-      ['billing', billingRow],
-      ['support', supportRow],
-    ])('returns 204 for an active %s user', async (_label, row) => {
+      ['super_admin', superRow, '/longhorn/', 204],
+      ['admin', adminRow, '/longhorn/', 204],
+      ['billing', billingRow, '/longhorn/', 403],
+      ['support', supportRow, '/longhorn/', 403],
+      ['billing', billingRow, '/metrics/vmui/', 204],
+      ['support', supportRow, '/metrics/vmui/', 204],
+    ])('an active %s user at %s → %i (same per-UI rules as the cookie gate)', async (_label, row, uri, expected) => {
       mockDbLookup([row]);
       const res = await app.inject({
         method: 'GET',
         url: '/api/v1/auth/verify-admin-email',
-        headers: { 'x-auth-request-email': row.email },
+        headers: {
+          'x-auth-request-email': row.email,
+          'x-forwarded-host': 'admin.example.test', 'x-forwarded-uri': uri, 'x-forwarded-method': 'GET',
+        },
       });
-      expect(res.statusCode).toBe(204);
+      expect(res.statusCode).toBe(expected);
     });
   });
 });
