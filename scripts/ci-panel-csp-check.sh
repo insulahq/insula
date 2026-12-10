@@ -9,7 +9,15 @@ ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 fail() { echo "[ci-panel-csp-check] FAIL: $*" >&2; exit 1; }
 
 CSP="$ROOT/frontend/spa-csp.conf"
-POLICY=$(grep -E '^add_header Content-Security-Policy' "$CSP") || fail "spa-csp.conf sets no Content-Security-Policy"
+SHARED="$ROOT/frontend/security-headers.conf"
+# One header, sent by the shared file; spa-csp.conf sets the value it sends
+# on the SPA document. A second add_header would be enforced alongside.
+POLICY=$(grep -E '^set \$insula_csp "' "$CSP") || fail "spa-csp.conf does not set \$insula_csp"
+grep -q '^add_header' "$CSP" && fail "spa-csp.conf must set \$insula_csp, not add a header of its own"
+[ "$(grep -c '^add_header Content-Security-Policy' "$SHARED")" = 1 ] \
+  && grep -qx 'add_header Content-Security-Policy $insula_csp always;' "$SHARED" \
+  || fail "security-headers.conf must send exactly one Content-Security-Policy: \$insula_csp"
+grep -qx "set \$insula_csp \"frame-ancestors 'self'\";" "$SHARED" || fail "security-headers.conf must default \$insula_csp to frame-ancestors 'self'"
 SCRIPT_SRC=$(echo "$POLICY" | grep -oE "script-src [^;\"]*") || fail "the policy has no script-src"
 [ "$SCRIPT_SRC" = "script-src 'self'" ] || fail "script-src must be exactly 'self' (got: $SCRIPT_SRC)"
 for d in "object-src 'none'" "base-uri 'self'" "frame-ancestors 'self'"; do
@@ -28,6 +36,14 @@ for panel in admin-panel tenant-panel; do
   spa=$(awk '/^    location \/ \{/,/^    \}/' "$dir/nginx.conf.template")
   echo "$spa" | grep -q 'include /etc/nginx/spa-csp.conf;' || fail "$panel: location / must include spa-csp.conf"
   echo "$spa" | grep -q 'include /etc/nginx/security-headers.conf;' || fail "$panel: location / must re-include security-headers.conf"
+  # spa-csp.conf's value must be the last one set, or the default wins.
+  order=$(echo "$spa" | grep -oE 'include /etc/nginx/(security-headers|spa-csp)\.conf;' | tr '\n' ' ')
+  [ "$order" = "include /etc/nginx/security-headers.conf; include /etc/nginx/spa-csp.conf; " ] \
+    || fail "$panel: location / must include spa-csp.conf AFTER security-headers.conf"
+  grep -q 'map $insula_request_proto $insula_csp_plain_http' "$dir/nginx.conf.template" \
+    || fail "$panel: nginx.conf.template must define \$insula_csp_plain_http (spa-csp.conf uses it)"
+  grep -q 'add_header Content-Security-Policy' "$dir/nginx.conf.template" \
+    && fail "$panel: nginx.conf.template adds its own Content-Security-Policy; set \$insula_csp instead"
   grep -q 'COPY frontend/spa-csp.conf /etc/nginx/spa-csp.conf' "$dir/Dockerfile" || fail "$panel: Dockerfile must copy spa-csp.conf"
   # Zod would otherwise probe eval on every page load (zod-jitless.ts).
   head -5 "$dir/src/main.tsx" | grep -q "^import './zod-jitless';" || fail "$panel: main.tsx must import './zod-jitless' first"
