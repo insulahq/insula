@@ -75,6 +75,29 @@ export const JMAP_STREAM_PREFIXES = ['/jmap/upload', '/jmap/download', '/jmap/ev
  */
 export const JMAP_UPLOAD_PRIORITY = 1000;
 
+/** The admin-UI gate (k8s/base/traefik/middlewares-admin-auth.yaml; rebound by the oauth2 component). */
+export const ADMIN_GATE_MIDDLEWARE: Readonly<Required<MiddlewareRef>> = { name: 'admin-auth-cookie', namespace: 'traefik' };
+/**
+ * Bulwark's ways in to its admin dashboard: the dashboard pages, its sign-in
+ * and password change, and the first-run setup wizard. The rest of
+ * /api/admin/* needs the session only these issue — and some of it (branding
+ * images, theme CSS, plugin bundles) is what every webmail user loads, so it
+ * stays on the public route.
+ */
+export const WEBMAIL_ADMIN_PREFIXES = ['/admin', '/api/admin/auth', '/api/admin/change-password', '/setup', '/api/setup'] as const;
+/** Above the webmail route, whatever the two rules' lengths (see JMAP_UPLOAD_PRIORITY). */
+export const WEBMAIL_ADMIN_PRIORITY = 1000;
+
+/** The gated admin route's rule for `host`. */
+export function webmailAdminMatch(host: string): string {
+  return `Host(\`${host}\`) && (${WEBMAIL_ADMIN_PREFIXES.map((p) => `PathPrefix(\`${p}\`)`).join(' || ')})`;
+}
+
+/** True for the gated admin route's rule. */
+export function isWebmailAdminMatch(match: string): boolean {
+  return match.includes('PathPrefix(`/api/admin/auth`)');
+}
+
 const is = (m: MiddlewareRef, want: Required<MiddlewareRef>): boolean =>
   m.name === want.name && (m.namespace ?? '') === want.namespace;
 const isGuard = (m: MiddlewareRef): boolean =>
@@ -102,6 +125,21 @@ export function withEdgeGuards(
     ...(opts.waf ? [{ ...WAF_BODY_LIMIT_MIDDLEWARE }, { ...WAF_MIDDLEWARE }] : []),
     ...rest.slice(at),
   ];
+  const key = (list: ReadonlyArray<MiddlewareRef>) => list.map((m) => `${m.namespace ?? ''}/${m.name ?? ''}`).join(',');
+  return { middlewares: next, changed: key(next) !== key(middlewares) };
+}
+
+/**
+ * withEdgeGuards for the gated admin route: CrowdSec, then the gate, then
+ * the rest — the gate refuses before the WAF spends anything, as on the
+ * Stalwart admin route.
+ */
+function withGateFirst(
+  middlewares: ReadonlyArray<MiddlewareRef>,
+  waf: boolean,
+): { readonly middlewares: MiddlewareRef[]; readonly changed: boolean } {
+  const base = withEdgeGuards(middlewares.filter((m) => !is(m, ADMIN_GATE_MIDDLEWARE)), { waf });
+  const next = [base.middlewares[0], { ...ADMIN_GATE_MIDDLEWARE }, ...base.middlewares.slice(1)];
   const key = (list: ReadonlyArray<MiddlewareRef>) => list.map((m) => `${m.namespace ?? ''}/${m.name ?? ''}`).join(',');
   return { middlewares: next, changed: key(next) !== key(middlewares) };
 }
@@ -155,9 +193,33 @@ export function withMailEdgeGuards(
   name: string,
   routes: ReadonlyArray<Route>,
   live: LiveExclusions,
+  opts: { readonly adminGate?: boolean } = {},
 ): { readonly routes: Route[]; readonly changed: boolean } {
   let list: Route[] = [...routes];
   let changed = false;
+
+  // Webmail: Bulwark's admin sign-in and setup sit behind the admin-UI gate, on
+  // a route derived from the webmail route — same Host, backend and guards.
+  // Only once the gate Middleware is known to exist (`adminGate`): Traefik
+  // drops a router whose Middleware is missing, and these paths would then
+  // fall through to the public route.
+  if (name === WEBMAIL_ROUTE && opts.adminGate) {
+    const main = list.find((r) => !isWebmailAdminMatch(r.match ?? ''));
+    const host = main ? extractHostFromMatch(main.match ?? '') : null;
+    if (main && host) {
+      const at = list.findIndex((r) => isWebmailAdminMatch(r.match ?? ''));
+      const want = { match: webmailAdminMatch(host), priority: WEBMAIL_ADMIN_PRIORITY, services: main.services };
+      if (at < 0) {
+        // The gate Middleware itself is put in place by the guard pass below.
+        list = [...list, { ...main, ...want }];
+        changed = true;
+      } else if (list[at].match !== want.match || list[at].priority !== want.priority
+        || JSON.stringify(list[at].services) !== JSON.stringify(want.services)) {
+        list = list.map((r, i) => (i === at ? { ...r, ...want } : r));
+        changed = true;
+      }
+    }
+  }
 
   // The carve-out first: the JMAP route may take the WAF only beside it. An
   // existing one is brought up to the current path set (it once covered
@@ -197,7 +259,9 @@ export function withMailEdgeGuards(
   };
 
   const guarded = list.map((r) => {
-    const g = withEdgeGuards(r.middlewares ?? [], { waf: wafFor(r) });
+    const g = isWebmailAdminMatch(r.match ?? '') && name === WEBMAIL_ROUTE
+      ? withGateFirst(r.middlewares ?? [], wafFor(r))
+      : withEdgeGuards(r.middlewares ?? [], { waf: wafFor(r) });
     if (!g.changed) return r;
     changed = true;
     return { ...r, middlewares: g.middlewares };
@@ -320,6 +384,24 @@ export async function reconcileMailEdgeGuards(
       return { patched };
     }
   }
+  // The admin gate is read separately: without it the webmail route still
+  // gets its guards; only the gated admin route waits for it.
+  let adminGate = false;
+  try {
+    await custom.getNamespacedCustomObject({
+      group: 'traefik.io',
+      version: 'v1alpha1',
+      namespace: ADMIN_GATE_MIDDLEWARE.namespace,
+      plural: 'middlewares',
+      name: ADMIN_GATE_MIDDLEWARE.name,
+    } as unknown as Parameters<typeof custom.getNamespacedCustomObject>[0]);
+    adminGate = true;
+  } catch (err) {
+    log.warn(
+      { err, middleware: `${ADMIN_GATE_MIDDLEWARE.namespace}/${ADMIN_GATE_MIDDLEWARE.name}` },
+      'traefik: admin-UI gate Middleware could not be read — webmail admin route not converged this tick',
+    );
+  }
   const live = await liveMailExclusions(clients.core, clients.apps);
   for (const ref of MAIL_WAF_ROUTES) {
     const id = `${ref.namespace}/${ref.name}`;
@@ -331,7 +413,7 @@ export async function reconcileMailEdgeGuards(
         plural: 'ingressroutes',
         name: ref.name,
       } as unknown as Parameters<typeof custom.getNamespacedCustomObject>[0])) as IngressRouteObject;
-      const next = withMailEdgeGuards(ref.name, current.spec?.routes ?? [], live);
+      const next = withMailEdgeGuards(ref.name, current.spec?.routes ?? [], live, { adminGate });
       if (!next.changed) continue;
       await custom.patchNamespacedCustomObject(
         {

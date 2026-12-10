@@ -28,6 +28,7 @@ import {
   getDefaultWebmailUrl,
   type WebmailEngine,
 } from '../webmail-settings/service.js';
+import { extractHostFromMatch } from '../../shared/traefik-host-reconcile.js';
 
 export const WEBMAIL_IR_NAME = 'platform-webmail-ingress';
 export const WEBMAIL_IR_NAMESPACE = 'mail';
@@ -201,17 +202,24 @@ export async function reconcileWebmailIngress(
     return null;
   }
 
-  const firstRoute = current.spec?.routes?.[0];
+  const routes = current.spec?.routes ?? [];
+  const firstRoute = routes[0];
   const previousService = firstRoute?.services?.[0]?.name ?? null;
   const previousMatch = firstRoute?.match ?? null;
   const currentAnnotations = current.metadata?.annotations ?? {};
   const annotationMissing =
     currentAnnotations['kustomize.toolkit.fluxcd.io/reconcile'] !== 'disabled';
 
-  const serviceDrift = previousService !== expectedService;
+  // Every route on the webmail host serves the active engine: the webmail
+  // route itself, and the gated admin route the mail edge guards derive
+  // from it (shared/traefik-mail-waf.ts).
+  const serviceDrift = routes.length === 0
+    || routes.some((r) => r.services?.length !== 1 || r.services[0]?.name !== expectedService);
   // Only treat the host as drifted when we resolved a safe value; a null
   // `expectedMatch` (unparseable/invalid URL) leaves the live match alone.
-  const matchDrift = expectedMatch !== null && expectedMatch !== previousMatch;
+  const matchDrift = expectedMatch !== null
+    && (expectedMatch !== previousMatch
+      || routes.some((r) => (r.match ?? '').includes('Host(`') && extractHostFromMatch(r.match ?? '') !== resolved?.host));
 
   if (!serviceDrift && !matchDrift && !annotationMissing) {
     return { engine, expectedService, previousService, expectedMatch, previousMatch, patched: false };
@@ -223,18 +231,23 @@ export async function reconcileWebmailIngress(
   // when a safe host resolved (else the spread keeps the live match). Also
   // re-stamp the Flux `reconcile: disabled` annotation so a future YAML
   // change can't accidentally hand ownership back to Flux.
-  const port = firstRoute?.services?.[0]?.port ?? 80;
+  // MERGE_PATCH replaces the routes array, so every route is written back:
+  // the first is the webmail route (its match is the bare Host), any other
+  // keeps its path rule with the Host moved to the resolved one.
+  const retarget = (match: string | undefined): string | undefined => {
+    if (!expectedMatch || !resolved || match === undefined) return match;
+    if (match === previousMatch) return expectedMatch;
+    const host = extractHostFromMatch(match);
+    return host ? match.split(`Host(\`${host}\`)`).join(`Host(\`${resolved.host}\`)`) : match;
+  };
+  const nextRoutes = (routes.length > 0 ? routes : [{}]).map((r, i) => {
+    const port = r.services?.[0]?.port ?? firstRoute?.services?.[0]?.port ?? 80;
+    const match = i === 0 && expectedMatch ? expectedMatch : retarget(r.match);
+    return { ...r, ...(match !== undefined ? { match } : {}), services: [{ name: expectedService, port }] };
+  });
   const body = {
     metadata: { annotations: FLUX_RECONCILE_DISABLED },
-    spec: {
-      routes: [
-        {
-          ...firstRoute,
-          ...(expectedMatch ? { match: expectedMatch } : {}),
-          services: [{ name: expectedService, port }],
-        },
-      ],
-    },
+    spec: { routes: nextRoutes },
   };
 
   await custom.patchNamespacedCustomObject(
