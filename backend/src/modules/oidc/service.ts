@@ -1,3 +1,4 @@
+import { reserveLoginAttempt, returnLoginAttempt, spendPasswordCheck } from '../auth/login-throttle.js';
 import { eq, and, asc, sql } from 'drizzle-orm';
 import type { CreateOidcProviderInput } from '@insula/api-contracts';
 import crypto from 'crypto';
@@ -940,13 +941,17 @@ export async function breakGlassLogin(db: Database, email: string, password: str
   const [user] = await db.select().from(users).where(eq(users.email, email)).limit(1);
   // A disabled account stays out, emergency or not.
   if (!user || !user.passwordHash || user.panel !== 'admin' || user.status !== 'active') {
+    await spendPasswordCheck(password);
     throw new ApiError('INVALID_TOKEN', 'Invalid credentials', 401);
   }
 
+  // The same per-account allowance as a normal password sign-in.
+  await reserveLoginAttempt(db, user.id);
   const passwordValid = await bcrypt.compare(password, user.passwordHash);
   if (!passwordValid) {
     throw new ApiError('INVALID_TOKEN', 'Invalid credentials', 401);
   }
+  await returnLoginAttempt(db, user.id);
 
   const now = new Date();
   await db.update(users).set({

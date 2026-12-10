@@ -201,6 +201,9 @@ export const users = pgTable('users', {
   // attempt is reserved before the password is checked, per credential holder.
   stepUpFailedAttempts: integer('step_up_failed_attempts').notNull().default(0),
   stepUpFailedWindowStartedAt: timestamp('step_up_failed_window_started_at', { withTimezone: true }),
+  // Password sign-in throttle, per account (auth/login-throttle.ts, migration 0203).
+  loginFailedAttempts: integer('login_failed_attempts').notNull().default(0),
+  loginFailedWindowStartedAt: timestamp('login_failed_window_started_at', { withTimezone: true }),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   oidcSubject: varchar('oidc_subject', { length: 255 }),
   oidcIssuer: varchar('oidc_issuer', { length: 500 }),

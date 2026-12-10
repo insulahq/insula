@@ -71,6 +71,15 @@ the global OIDC settings is `super_admin` only; other operators can view them.
 **Break-glass** (`POST /api/v1/auth/break-glass`, when local sign-in is turned
 off) issues the same full, revocable session.
 
+**Password sign-in throttling.** Per client (an IPv6 client by its /64) the
+route's rate limit applies; per account, at most 10 wrong passwords per
+15 minutes (`auth/login-throttle.ts`), counted atomically before the password
+is checked, whichever address they come from. Then password sign-in for that
+account answers `429 LOGIN_LOCKED` until the window ends; passkey and SSO
+sign-in are unaffected. An address with no account is counted the same way and
+costs the same bcrypt time, so neither the answer nor its timing tells which
+addresses have accounts.
+
 **"Login as tenant"** uses the same hand-off: `POST /admin/impersonate/:tenantId`
 returns a single-use `loginCode`, the admin panel opens
 `<tenant panel>/login?login_code=…`, and the tenant panel trades it at

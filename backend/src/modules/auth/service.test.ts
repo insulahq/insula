@@ -46,10 +46,28 @@ describe('hashNewPassword', () => {
   });
 });
 
+/** db.update() for authenticateUser: awaited directly, or with .returning() (an attempt reserved). */
+function updatableDb() {
+  return vi.fn().mockReturnValue({
+    set: vi.fn().mockReturnValue({
+      where: vi.fn(() => ({
+        returning: async () => [{ id: 'reserved' }],
+        then: (res: (v: unknown) => unknown) => Promise.resolve(undefined).then(res),
+      })),
+    }),
+  });
+}
+
 describe('authenticateUser', () => {
   async function createMockDb(usersList: Array<Record<string, unknown>>) {
+    // An update is awaited directly (last-login stamp, giving an attempt
+    // back) or with .returning() (reserving a sign-in attempt: one row = an
+    // attempt was left).
     const updateSet = vi.fn().mockReturnValue({
-      where: vi.fn().mockResolvedValue(undefined),
+      where: vi.fn(() => ({
+        returning: async () => [{ id: 'reserved' }],
+        then: (res: (v: unknown) => unknown) => Promise.resolve(undefined).then(res),
+      })),
     });
     const updateFn = vi.fn().mockReturnValue({ set: updateSet });
 
@@ -143,7 +161,7 @@ describe('authenticateUser', () => {
           where: vi.fn().mockReturnValue({ orderBy: vi.fn().mockReturnValue({ limit }), limit }),
         }),
       }),
-      update: vi.fn().mockReturnValue({ set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }) }),
+      update: updatableDb(),
     } as unknown as Parameters<typeof authenticateUser>[0];
 
     await expect(authenticateUser(db, 'tenant-admin@example.com', password))
@@ -171,7 +189,7 @@ describe('authenticateUser', () => {
           where: vi.fn().mockReturnValue({ orderBy: vi.fn().mockReturnValue({ limit }), limit }),
         }),
       }),
-      update: vi.fn().mockReturnValue({ set: vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue(undefined) }) }),
+      update: updatableDb(),
     } as unknown as Parameters<typeof authenticateUser>[0];
 
     const result = await authenticateUser(db, 'tenant-admin@example.com', password);
@@ -181,9 +199,7 @@ describe('authenticateUser', () => {
 
   it('should return user data and update last login on success', async () => {
     const password = 'my-password';
-    const updateWhere = vi.fn().mockResolvedValue(undefined);
-    const updateSet = vi.fn().mockReturnValue({ where: updateWhere });
-    const updateFn = vi.fn().mockReturnValue({ set: updateSet });
+    const updateFn = updatableDb();
 
     const successRows = [{
         id: 'u1',
