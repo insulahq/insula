@@ -74,6 +74,14 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   first and rebuilt in place: unchanged files are kept, not downloaded again, and there is no
   standby copy until the pass succeeds, so a restore uses the backup meanwhile. When even one
   copy does not fit, nothing is touched and the log says to grow the disk.
+- **Traefik and cert-manager were evicted before tenant pods.** Helm installs them outside the
+  platform's priority classes, so they ran at tenant priority. When a production server ran
+  short of disk, the kubelet evicted its Traefik first and then refused its replacement 8 times
+  until the pressure cleared. Traefik now runs at `system-node-critical`, like the platform's
+  other per-node agents, and cert-manager at `system-cluster-critical`. The kubelet never
+  evicts either for node pressure and admits both while a node is under pressure. Existing
+  clusters get this from host-migration `2026.12.6/0002`, which rolls Traefik one server at
+  a time.
 - **Release notes on a fork came from upstream.** The release notes in the upgrade review were
   always read from `insulahq/insula`, even on a cluster whose poller followed a fork through
   `PLATFORM_RELEASES_REPO`. They now come from the cluster's release source.
