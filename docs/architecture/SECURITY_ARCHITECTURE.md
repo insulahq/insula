@@ -331,6 +331,22 @@ iptables -A INPUT -p tcp --dport 6443 -j DROP
 | **CORS** | Restricted to known origins; wildcard origins blocked |
 | **API keys** | Scoped API keys for service-to-service auth (if needed) |
 
+### Panel Content-Security-Policy
+
+The panels keep the access and refresh tokens in localStorage, so a script
+injected into a panel page could take over the account. The SPA document is
+served with `script-src 'self'` (`frontend/spa-csp.conf`): only the bundled
+code and `/config.js` run — no inline script, no eval, no third-party origin.
+`object-src 'none'`, `base-uri 'self'` and `frame-ancestors 'self'` go with it.
+Styles, images, frames and connections stay wide (an injected stylesheet or
+image does not run code), so Stalwart's web admin, catalog icons and a
+cross-origin `API_URL` keep working. `/api/` responses are not the SPA and keep
+only `frame-ancestors`; the app preview carries its own `sandbox` policy.
+
+Zod would probe eval on every page load, so each panel sets it `jitless` first
+thing (`src/zod-jitless.ts`). CI guard `ci-panel-csp-check.sh` keeps index.html
+free of inline script and the policy in place.
+
 ## Data Protection
 
 | Layer | Strategy |

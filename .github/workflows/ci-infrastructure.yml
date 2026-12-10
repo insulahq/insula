@@ -1272,6 +1272,8 @@ jobs:
         run: ./scripts/ci-rocksdb-stalwart-pin-check.sh
       - name: runtime-resolved images stay digest-pinned (or declared pending)
         run: ./scripts/ci-config-image-pin-check.sh
+      - name: panels keep a strict script policy (no inline script, no eval)
+        run: ./scripts/ci-panel-csp-check.sh
 
   # kubectl is preinstalled on ubuntu-latest runners; these render overlays
   # with `kubectl kustomize` (same as the kustomize-build + admin-auth jobs).

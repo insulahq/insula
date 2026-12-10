@@ -166,6 +166,11 @@ server {
     # SPA: all other routes fall back to index.html
     location / {
         try_files $uri $uri/ /index.html;
+        # The SPA document: its own script policy (frontend/spa-csp.conf).
+        # Re-include: this location adds a header, which makes nginx DISCARD
+        # the server-level set.
+        include /etc/nginx/security-headers.conf;
+        include /etc/nginx/spa-csp.conf;
     }
 
     location ~* \.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2)$ {
