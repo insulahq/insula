@@ -6494,12 +6494,21 @@ TRAEFIKVALUES
   #     more is bounded by the per-response cost the compress allowlist keeps
   #     small, not by this.
   # Existing clusters get both from host-migration 2026.10.11/0001.
+  #
+  # priorityClassName system-node-critical, like the other host-agent
+  # DaemonSets (k8s/base/priority-classes.yaml). Without it Traefik ran at
+  # tenant-default (0): on a production node that ran short of disk the
+  # kubelet evicted Traefik first, as if it were a tenant pod, and then refused
+  # its replacement 8 times until the pressure cleared. The kubelet never evicts a
+  # critical pod and admits one under pressure. Existing clusters get it from
+  # host-migration 2026.12.6/0002.
   helm_cmd upgrade --install traefik traefik/traefik \
     -f "${traefik_values}" \
     --namespace traefik \
     --create-namespace \
     --version "${TRAEFIK_CHART_VERSION}" \
     --set deployment.kind=DaemonSet \
+    --set priorityClassName=system-node-critical \
     --set updateStrategy.type=RollingUpdate \
     --set updateStrategy.rollingUpdate.maxUnavailable=1 \
     --set updateStrategy.rollingUpdate.maxSurge=0 \
@@ -6917,11 +6926,17 @@ install_cert_manager() {
   helm_cmd repo add --force-update jetstack https://charts.jetstack.io 2>/dev/null || true
   helm_cmd repo update
 
+  # global.priorityClassName system-cluster-critical (cert-manager's own
+  # production advice): at tenant-default (0) the kubelet evicted its
+  # cainjector before tenant pods when a production node ran short of disk.
+  # A built-in class, so it exists before Flux applies the platform's own.
+  # Existing clusters get it from host-migration 2026.12.6/0002.
   helm_cmd upgrade --install cert-manager jetstack/cert-manager \
     --namespace cert-manager \
     --create-namespace \
     --version "${CERT_MANAGER_CHART_VERSION}" \
     --set crds.enabled=true \
+    --set global.priorityClassName=system-cluster-critical \
     --set prometheus.enabled=true \
     --wait \
     --timeout 300s

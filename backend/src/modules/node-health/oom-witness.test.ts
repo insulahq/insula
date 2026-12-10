@@ -1,5 +1,8 @@
 import { describe, it, expect, vi } from 'vitest';
-import { judgeKill, judgeKills, parseOomWitness, readOomWitnesses, type OomWitness, type OomWitnessPod } from './oom-witness.js';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+import { judgeKill, judgeKills, parseOomWitness, readOomWitnesses, WITNESS_FORGETS_REMOVED_POD_MS,
+  type OomWitness, type OomWitnessPod } from './oom-witness.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 
 // The kubelet serializes finishedAt to whole seconds.
@@ -31,6 +34,47 @@ describe('judgeKill — no usable evidence falls back to the kubelet', () => {
   ])('%s', (_label, w) => {
     expect(judgeKill('explicit', new Date(T), UID, w)).toBe('oom');
     expect(judgeKill('inferred', new Date(T), UID, w)).toBe('unconfirmed');
+  });
+});
+
+// The witness keeps a dead pod with quiet counters for 2 h; its pod object can
+// stay far longer (an Evicted or Failed pod). On production the same death was
+// judged not-oom while the witness held the pod, then "unconfirmed" — and
+// announced — once it had forgotten it.
+describe('judgeKill — a pod the witness has forgotten', () => {
+  const later = (ms: number, over: Partial<OomWitness> = {}): OomWitness =>
+    witness(undefined, { rescannedAtMs: T + ms, snapshotAtMs: T + ms, ...over });
+
+  it('an exit 137 it watched and has since forgotten keeps its first verdict', () => {
+    expect(judgeKill('inferred', new Date(T), UID, later(WITNESS_FORGETS_REMOVED_POD_MS))).toBe('forgotten');
+    expect(judgeKill('inferred', new Date(T), UID, later(WITNESS_FORGETS_REMOVED_POD_MS + 3_600_000))).toBe('forgotten');
+  });
+
+  it('inside its memory an absent pod is still "no evidence"', () => {
+    expect(judgeKill('inferred', new Date(T), UID, later(WITNESS_FORGETS_REMOVED_POD_MS - 60_000))).toBe('unconfirmed');
+  });
+
+  it('a witness that started after the death never watched it', () => {
+    expect(judgeKill('inferred', new Date(T), UID,
+      later(WITNESS_FORGETS_REMOVED_POD_MS + 60_000, { startedAtMs: T + 1_000 }))).toBe('unconfirmed');
+  });
+
+  it("the kubelet's own OOMKilled keeps its fallback", () => {
+    expect(judgeKill('explicit', new Date(T), UID, later(WITNESS_FORGETS_REMOVED_POD_MS + 60_000))).toBe('oom');
+  });
+
+  it('a pod still held is judged on its evidence, however old the death', () => {
+    const held = witness(pod({ lastReadMs: T + 60_000, removedMs: T + 30_000 }),
+      { rescannedAtMs: T + 20 * 3_600_000, snapshotAtMs: T + 20 * 3_600_000 });
+    expect(judgeKill('inferred', new Date(T), UID, held)).toBe('not-oom');
+  });
+
+  it('matches the probe: memcgRemovedRetention in images/security-probe/memcg.go', () => {
+    const go = readFileSync(fileURLToPath(new URL('../../../../images/security-probe/memcg.go', import.meta.url)), 'utf8');
+    const m = /memcgRemovedRetention\s*=\s*(\d+)\s*\*\s*time\.(Hour|Minute)\b/.exec(go);
+    expect(m, 'memcgRemovedRetention = N * time.Hour|Minute').not.toBeNull();
+    const unit = m![2] === 'Hour' ? 3_600_000 : 60_000;
+    expect(Number(m![1]) * unit).toBe(WITNESS_FORGETS_REMOVED_POD_MS);
   });
 });
 

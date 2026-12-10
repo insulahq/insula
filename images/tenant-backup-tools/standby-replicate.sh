@@ -30,6 +30,29 @@
 # therefore never leaves the standby without a complete copy; the copy only
 # ages. The previous generation is deleted once no reader holds .lock.
 #
+# ── Disk space: a second copy only when the disk has room for it ─────────
+#
+# A pass that rewrites most of the store needs room for a second full copy
+# while the first still exists. Stalwart's nightly purge does exactly that.
+# On a production node the standby held 60 GiB of mail on a 150 GiB disk,
+# and a 45 GiB new generation took it under the kubelet's eviction line
+# (imagefs.available<15%, scripts/bootstrap.sh). The kubelet then evicted
+# that node's ingress and a tenant's app.
+#
+# So before each pass a dry run measures what the pull would write, and
+# STANDBY_MIN_FREE_PERCENT (default 20) of the disk must stay free:
+#   - it fits beside the current copy → the normal pass above;
+#   - it does not → the current copy is given up FIRST (current, the marker
+#     and gen/next go; the copy itself becomes gen/next) and is rebuilt in
+#     place: deletions first (--delete-before), so the disk never holds more
+#     than one copy, and unchanged files are kept, not downloaded again.
+#     Until that pass succeeds there is NO standby copy: a restore uses the
+#     backup instead. .rebuilding marks it, so a failed rebuild is resumed
+#     as one, not taken for a first copy;
+#   - even one copy would not fit → nothing is touched, the pass fails and
+#     says so. The disk must grow; the stale copy is still better than none.
+# Giving up the copy waits for any restore reading it (the read lock).
+#
 # Why rsync (not restic): delta sync, no tar staging, in-cluster.
 #
 # Consistency story (same as the restic snapshot): rsync reads a live
@@ -55,6 +78,8 @@
 #                             pass to finish (default 600)
 #   PROGRESS_REPORT_SECONDS   a first copy's progress is posted at most this
 #                             often (default 15)
+#   STANDBY_MIN_FREE_PERCENT  share of the disk a pass must leave free
+#                             (default 20; the kubelet evicts at 15)
 #
 # ── A first copy reports its progress ────────────────────────────────────
 #
@@ -77,6 +102,12 @@ WRITER_LOCK_WAIT_SECONDS="${WRITER_LOCK_WAIT_SECONDS:-600}"
 PROGRESS_REPORT_SECONDS="${PROGRESS_REPORT_SECONDS:-15}"
 # A number, or the default: the filter's arithmetic must never fail.
 case "$PROGRESS_REPORT_SECONDS" in ''|*[!0-9]*) PROGRESS_REPORT_SECONDS=15 ;; esac
+STANDBY_MIN_FREE_PERCENT="${STANDBY_MIN_FREE_PERCENT:-20}"
+# A whole number below 100, or the default: the space check must never fail
+# open on a typo.
+case "$STANDBY_MIN_FREE_PERCENT" in
+  ''|*[!0-9]*|???*) STANDBY_MIN_FREE_PERCENT=20 ;;
+esac
 # DaemonSet mode (LOOP_INTERVAL_SECONDS > 0) runs forever sleeping
 # between iterations so EVERY standby refreshes on its own cadence.
 # LOOP_INTERVAL_SECONDS=0 runs once and exits (for one-shot Jobs).
@@ -87,6 +118,7 @@ NEXT_DIR="$GEN_DIR/next"
 MARKER="$STANDBY_DIR/.standby-complete"
 READ_LOCK="$STANDBY_DIR/.lock"
 WRITER_LOCK="$STANDBY_DIR/.writer.lock"
+REBUILDING="$STANDBY_DIR/.rebuilding"
 
 # Absolute path of the current complete generation, or nothing. Only a
 # directory inside gen/ counts — `current` is never followed elsewhere.
@@ -189,6 +221,118 @@ bwlimit_arg() {
   fi
 }
 
+# fs_bytes <dir> — "<size> <available>" of the filesystem holding <dir>, in
+# bytes (available = what an unprivileged writer gets, as the kubelet reads it).
+fs_bytes() {
+  df -P -B1 "$1" 2>/dev/null | awk 'NR == 2 && $2 ~ /^[0-9]+$/ && $4 ~ /^[0-9]+$/ { print $2, $4 }'
+}
+
+# pull_stats [link-dest] — "<store bytes> <bytes the pull would write>" from a
+# dry run of the pull into gen/next. Files rsync would hard-link from
+# [link-dest], or that gen/next already holds, are not written. Prints
+# nothing when the dry run gives no totals. Its exit code is ignored on
+# purpose: a file vanishing mid-list (exit 24) still yields the totals.
+pull_stats() {
+  rsync -a --delete --dry-run --stats --timeout=60 \
+    --exclude='lost+found/' \
+    ${1:+"--link-dest=$1"} \
+    "$PUBLISHER_RSYNC_URL" "$NEXT_DIR/" 2>/dev/null \
+  | awk -F': ' '
+      /^Total file size:/             { v = $2; gsub(/[^0-9]/, "", v); total = v }
+      /^Total transferred file size:/ { v = $2; gsub(/[^0-9]/, "", v); write = v }
+      END { if (total != "" && write != "") print total, write }' || true
+}
+
+# gib <bytes> — for log lines.
+gib() { awk -v b="$1" 'BEGIN { printf "%.1f GiB", b / 1073741824 }'; }
+
+# plan_space <current-gen or empty> — may this pass write, and how?
+# Sets PASS_MODE to `linked` (build beside the current copy) or `in-place`
+# (rebuild over one copy). Returns 1 when even one copy would leave less than
+# STANDBY_MIN_FREE_PERCENT of the disk free: the caller then touches nothing.
+plan_space() {
+  _cur="$1"
+  PASS_MODE=linked
+  # shellcheck disable=SC2046 # two numbers, split on purpose
+  set -- $(fs_bytes "$STANDBY_DIR")
+  if [ $# -ne 2 ] || [ "$1" -le 0 ]; then
+    # Fail closed: a pass that cannot measure is the pass that filled the
+    # disk. The copy then ages, and mail health reports the standby stale.
+    echo "standby-replicate: could not read this disk's free space (df) — not starting a pass this turn"
+    return 1
+  fi
+  _size=$1; _avail=$2
+  _floor=$((_size * STANDBY_MIN_FREE_PERCENT / 100))
+  # shellcheck disable=SC2046
+  set -- $(pull_stats "$_cur")
+  if [ $# -ne 2 ]; then
+    echo "standby-replicate: the dry run of the pull gave no totals — not starting a pass this turn"
+    return 1
+  fi
+  _total=$1; _write=$2
+  if [ -n "$_cur" ]; then
+    if [ $((_avail - _write)) -ge "$_floor" ]; then
+      return 0
+    fi
+    # Rebuild over the current copy: gen/next goes (its own files are freed;
+    # those it shares with the current copy stay), and the copy grows or
+    # shrinks to the store's size.
+    # shellcheck disable=SC2046
+    set -- $(du -sb "$_cur" "$NEXT_DIR" 2>/dev/null | awk '{ print $1 }')
+    _base=${1:-0}; _freed=${2:-0}
+  else
+    # No complete copy: gen/next is the base (a first copy, or a rebuild in
+    # place being resumed) and only its growth needs room.
+    _base=$(du -sb "$NEXT_DIR" 2>/dev/null | awk '{ print $1 }')
+    _base=${_base:-0}; _freed=0
+  fi
+  _growth=$((_total - _base))
+  [ "$_growth" -gt 0 ] || _growth=0
+  if [ $((_avail + _freed - _growth)) -ge "$_floor" ]; then
+    if [ -n "$_cur" ]; then
+      echo "standby-replicate: this pass would write $(gib "$_write") and leave $(gib $((_avail - _write))) free, under the $(gib "$_floor") ($STANDBY_MIN_FREE_PERCENT%) that must stay free — giving up the current copy and rebuilding it in place"
+    fi
+    PASS_MODE=in-place
+    return 0
+  fi
+  echo "standby-replicate: NOT ENOUGH DISK — the mail store is $(gib "$_total"), this disk has $(gib "$_avail") free and $(gib "$_floor") ($STANDBY_MIN_FREE_PERCENT%) must stay free so the kubelet does not evict pods. Keeping the current copy as it is; grow this node's disk."
+  return 1
+}
+
+# give_up_current <current-gen> — the in-place step: the copy stops being a
+# copy (current, the marker go first, so no restore starts on it) and becomes
+# gen/next, the base this pass rebuilds. Waits for no one: a restore reading
+# the copy holds the read lock, and then this pass is skipped.
+give_up_current() {
+  exec 7>"$READ_LOCK"
+  if ! flock -n -x 7; then
+    echo "standby-replicate: a restore is reading the standby copy — not rebuilding it in place this turn"
+    exec 7>&-
+    return 1
+  fi
+  # Every step checked: the caller tests this function with `||`, which
+  # suspends errexit for its whole body.
+  _gu_ok=""
+  if : > "$REBUILDING" \
+     && rm -f "$STANDBY_DIR/current" "$MARKER" "$STANDBY_DIR/.standby-complete-readable" \
+     && rm -rf "${NEXT_DIR:?}" \
+     && mv -T "$1" "$NEXT_DIR"; then
+    _gu_ok=1
+    # Any older generation is unreachable now and no reader holds the lock.
+    for _g in "$GEN_DIR"/*; do
+      [ -d "$_g" ] || continue
+      [ "$_g" = "$NEXT_DIR" ] && continue
+      rm -rf "${_g:?}"
+    done
+  fi
+  exec 7>&-
+  if [ -z "$_gu_ok" ]; then
+    echo "standby-replicate: could not give up generation $(basename "$1") for the rebuild"
+    return 1
+  fi
+  echo "standby-replicate: gave up generation $(basename "$1") — there is NO standby copy until this rebuild succeeds"
+}
+
 # post_progress <bytes> <percent> — best effort: a post that fails never
 # touches the pass.
 post_progress() {
@@ -269,16 +413,34 @@ ensure_links
 # The previous pass's leftovers (a generation kept for a reader).
 prune_generations
 
+# Room on this disk for the pass (see "Disk space" in the header).
+cur=$(current_gen)
+# A copy promoted after a rebuild began (the rebuild's own promotion clears
+# it) means the flag is stale.
+[ -z "$cur" ] || rm -f "$REBUILDING"
+plan_space "$cur" || return 1
+if [ "$PASS_MODE" = in-place ] && [ -n "$cur" ]; then
+  give_up_current "$cur" || return 1
+  cur=""
+fi
+# With no copy to link from, deletions come first, so gen/next never holds
+# the files the store dropped beside the ones replacing them.
+delete_flag=--delete
+[ -n "$cur" ] || delete_flag=--delete-before
+
 # Data in the new copy dates from when this pull starts — what a restore
 # compares against the newest backup snapshot to pick the fresher source.
 start_ts=$(date +%s)
-cur=$(current_gen)
 bw=$(bwlimit_arg)
+if [ -e "$REBUILDING" ]; then
+  echo "standby-replicate: rebuilding the standby copy in place — no standby copy until this pass succeeds"
+fi
 echo "standby-replicate: rsync $PUBLISHER_RSYNC_URL → $NEXT_DIR/${cur:+ (unchanged files linked from $(basename "$cur"))}${bw:+ $bw}"
 
 # Flags:
 #   -a            archive mode (recursive, preserve perms/times/ownership)
-#   --delete      remove files the source no longer has (SST/blob compaction)
+#   --delete      remove files the source no longer has (SST/blob compaction);
+#                 --delete-before with no copy to link from (see above)
 #   --partial     keep partially-transferred files for the next pass to resume
 #   --link-dest   unchanged files become hard links to the current copy
 #   --timeout 60  fail any single transfer that hangs >60s
@@ -294,10 +456,10 @@ echo "standby-replicate: rsync $PUBLISHER_RSYNC_URL → $NEXT_DIR/${cur:+ (uncha
 # rsync's own exit code is carried out of the pipe in a file (sh has no
 # PIPESTATUS); its && / || list keeps errexit from cutting it short, and the
 # filter's status (the pipe's) never decides the pass.
-if [ -z "$cur" ] && [ "$LOOP_INTERVAL_SECONDS" -gt 0 ] && [ -n "${PLATFORM_API_TOKEN:-}" ]; then
+if [ -z "$cur" ] && [ ! -e "$REBUILDING" ] && [ "$LOOP_INTERVAL_SECONDS" -gt 0 ] && [ -n "${PLATFORM_API_TOKEN:-}" ]; then
   echo "standby-replicate: first copy on this node — reporting its progress"
   rc_file="$STANDBY_DIR/.rsync-rc.$$"
-  { rsync -a --delete --partial --timeout=60 \
+  { rsync -a "$delete_flag" --partial --timeout=60 \
       --info=progress2 --no-inc-recursive \
       --exclude='lost+found/' \
       ${bw:+"$bw"} \
@@ -307,14 +469,18 @@ if [ -z "$cur" ] && [ "$LOOP_INTERVAL_SECONDS" -gt 0 ] && [ -n "${PLATFORM_API_T
   rm -f "$rc_file"
 else
   rsync_rc=0
-  rsync -a --delete --partial --timeout=60 \
+  rsync -a "$delete_flag" --partial --timeout=60 \
      --exclude='lost+found/' \
      ${cur:+"--link-dest=$cur"} \
      ${bw:+"$bw"} \
      "$PUBLISHER_RSYNC_URL" "$NEXT_DIR/" 2>&1 || rsync_rc=$?
 fi
 if [ "$rsync_rc" -ne 0 ]; then
-  echo "standby-replicate: rsync FAILED (exit $rsync_rc) — the current copy stays as it was; the next pass resumes this one"
+  if [ -e "$REBUILDING" ]; then
+    echo "standby-replicate: rsync FAILED (exit $rsync_rc) — still no standby copy; the next pass resumes the rebuild"
+  else
+    echo "standby-replicate: rsync FAILED (exit $rsync_rc) — the current copy stays as it was; the next pass resumes this one"
+  fi
   return 1
 fi
 end_ts=$(date +%s)
@@ -333,6 +499,7 @@ if ! { ln -sfn "gen/$(basename "$new_gen")" "$STANDBY_DIR/.current.tmp" \
   return 1
 fi
 write_atomic "$MARKER" "$start_ts" || { echo "standby-replicate: could not write the marker"; return 1; }
+rm -f "$REBUILDING"
 # Human-readable copy for operators inspecting standby state.
 write_atomic "$STANDBY_DIR/.standby-complete-readable" "$(date -Iseconds -d "@$start_ts" 2>/dev/null || date -Iseconds)" || true
 prune_generations

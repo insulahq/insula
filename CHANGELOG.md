@@ -12,8 +12,6 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
-## [2026.12.6-rc.2] - 2026-12-09
-
 ### Added
 
 - **A cluster can take its releases from a mirror you host, or from a fork, instead of GitHub
@@ -66,6 +64,35 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **The mail standby could fill its server's disk and get that server's ingress evicted.**
+  When the mail store rewrites most of its files (Stalwart's nightly purge does), the standby
+  copy used to build the new copy beside the old one. For a while that needed room for both.
+  On a production server with 60 GiB of mail on a 150 GiB disk this crossed the kubelet's
+  eviction line, and the kubelet evicted that server's Traefik and a tenant's app. Each pass
+  now measures what it will write first, and leaves at least 20 % of the disk free
+  (`STANDBY_MIN_FREE_PERCENT`). When a second copy does not fit, the old copy is given up
+  first and rebuilt in place: unchanged files are kept, not downloaded again, and there is no
+  standby copy until the pass succeeds, so a restore uses the backup meanwhile. When even one
+  copy does not fit, nothing is touched and the log says to grow the disk.
+- **Traefik and cert-manager were evicted before tenant pods.** Helm installs them outside the
+  platform's priority classes, so they ran at tenant priority. When a production server ran
+  short of disk, the kubelet evicted its Traefik first and then refused its replacement 8 times
+  until the pressure cleared. Traefik now runs at `system-node-critical`, like the platform's
+  other per-node agents, and cert-manager at `system-cluster-critical`. The kubelet never
+  evicts either for node pressure and admits both while a node is under pressure. Existing
+  clusters get this from host-migration `2026.12.6/0002`, which rolls Traefik one server at
+  a time.
+- **An evicted pod was announced again 2 hours later as "SIGKILLed (cause unconfirmed)".** The
+  kubelet kills an evicted pod's containers itself, and the eviction is already reported with
+  its cause. The kill alert also judged the same death again once the OOM witness had
+  forgotten the pod (it keeps a dead pod 2 hours) and announced it without evidence. Neither
+  happens now. A kill the kubelet reports as OOMKilled, or the kernel confirms, is still reported.
+- **Stalwart was restarted during its nightly data-store purge.** The purge can leave Stalwart
+  unresponsive for minutes; on production it took 5.5 minutes, and the liveness probe sent the
+  restart after about one minute. A longer purge would have been killed halfway and started
+  again the next night. The probe now allows 15 minutes. A real hang is still announced after
+  5 minutes by the "Mail server unreachable" alert. Applying this release restarts the mail
+  server once.
 - **Release notes on a fork came from upstream.** The release notes in the upgrade review were
   always read from `insulahq/insula`, even on a cluster whose poller followed a fork through
   `PLATFORM_RELEASES_REPO`. They now come from the cluster's release source.
