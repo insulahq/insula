@@ -7,9 +7,14 @@
  * to `/auth/oidc/authorize/<id>?redirect_uri=https://anywhere/` sent a signed-in
  * victim's session there. It is now accepted only when it is the `/login` page
  * of a panel origin the platform knows: the origin the authorize request itself
- * arrived on (each panel calls the API same-origin), the configured admin and
- * tenant panel URLs, or a configured CORS origin (a panel served from another
- * origin than the API it calls).
+ * arrived on, the configured admin and tenant panel URLs, or a configured CORS
+ * origin. In every overlay the CORS origins are the panels' own origins; they
+ * are listed for a request whose Host a proxy rewrote (the Vite dev proxy).
+ *
+ * The flow needs each panel on the same origin as the API it calls (nginx, or
+ * the Vite proxy, forwards `/api`): the binding cookie is a `__Host-` cookie on
+ * that origin, and the panel's exchange call sends it same-origin. A panel on
+ * another origin than its API could not finish a sign-in.
  */
 import type { Database } from '../../db/index.js';
 import { systemSettings } from '../../db/schema.js';

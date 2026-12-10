@@ -13,9 +13,9 @@
  * Role and status come from the database, not the token: a demoted or
  * disabled operator loses the UIs at once, not when the access token expires.
  */
-import { eq } from 'drizzle-orm';
+import { and, eq, isNotNull, isNull, ne, or } from 'drizzle-orm';
 import { LRUCache } from 'lru-cache';
-import { users } from '../../db/schema.js';
+import { refreshTokens, users } from '../../db/schema.js';
 import type { Database } from '../../db/index.js';
 
 export type AdminUi = 'longhorn' | 'vmui' | 'stalwart' | 'unknown';
@@ -112,7 +112,36 @@ export async function loadGateUser(db: Database, userId: string): Promise<GateUs
   return value === 'missing' ? null : value;
 }
 
+// A session (refresh family) ended by sign-out, revocation, a password
+// change, reuse detection or tenant archival: one of its tokens carries a
+// revocation reason other than `rotated`. Rotation alone never ends it.
+const sessionEndedCache = new LRUCache<string, boolean>({ max: 1_000, ttl: GATE_USER_TTL_MS });
+
+/**
+ * Whether the session a gate or access token names (`sid`, the refresh
+ * family) has ended. The gate cookie outlives a sign-out in any copy of it,
+ * like the access token; this ends its reach into the admin UIs with the
+ * session instead of up to 30 minutes later.
+ */
+export async function isSessionEnded(db: Database, sessionId: string): Promise<boolean> {
+  const cached = sessionEndedCache.get(sessionId);
+  if (cached !== undefined) return cached;
+  const [row] = await db
+    .select({ id: refreshTokens.id })
+    .from(refreshTokens)
+    .where(and(
+      eq(refreshTokens.familyId, sessionId),
+      isNotNull(refreshTokens.revokedAt),
+      or(isNull(refreshTokens.revokedReason), ne(refreshTokens.revokedReason, 'rotated')),
+    ))
+    .limit(1);
+  const ended = row !== undefined;
+  sessionEndedCache.set(sessionId, ended);
+  return ended;
+}
+
 /** Tests only. */
 export function _resetGateUserCache(): void {
   gateUserCache.clear();
+  sessionEndedCache.clear();
 }

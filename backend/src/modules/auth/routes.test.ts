@@ -479,6 +479,38 @@ describe('auth routes', () => {
       expect(planted.statusCode).toBe(401);
     });
 
+    it('refuses a gate cookie whose session has ended, though the token is still valid', async () => {
+      // Sign-out ends the session; a copy of the gate cookie must stop
+      // working with it, not when the token expires.
+      _resetGateUserCache();
+      const now = Math.floor(Date.now() / 1000);
+      const gate = app.jwt.sign({ sub: 'gate-ended', role: 'admin', panel: 'admin', use: 'admin_ui_gate', sid: 'family-ended', iat: now, exp: now + 600 } as never);
+      mockSelectWhere
+        .mockReturnValueOnce({ limit: vi.fn().mockResolvedValue([{ id: 'revoked-row' }]) })
+        .mockReturnValue({ limit: vi.fn().mockResolvedValue([{ role: 'admin', status: 'active', panel: 'admin' }]) });
+      const res = await app.inject({
+        method: 'GET', url: '/api/v1/auth/verify-admin-session',
+        headers: { cookie: `platform_ui_gate=${gate}; ${cookieFor('super_admin')}`, ...forwarded('admin.example.test', '/longhorn/') },
+      });
+      // The gate cookie verified, so it speaks for the browser: no fallback
+      // to the session cookie beside it.
+      expect(res.statusCode).toBe(401);
+    });
+
+    it('admits a gate cookie whose session is live (rotations do not end it)', async () => {
+      _resetGateUserCache();
+      const now = Math.floor(Date.now() / 1000);
+      const gate = app.jwt.sign({ sub: 'gate-live', role: 'admin', panel: 'admin', use: 'admin_ui_gate', sid: 'family-live', iat: now, exp: now + 600 } as never);
+      mockSelectWhere
+        .mockReturnValueOnce({ limit: vi.fn().mockResolvedValue([]) })
+        .mockReturnValue({ limit: vi.fn().mockResolvedValue([{ role: 'admin', status: 'active', panel: 'admin' }]) });
+      const res = await app.inject({
+        method: 'GET', url: '/api/v1/auth/verify-admin-session',
+        headers: { cookie: `platform_ui_gate=${gate}`, ...forwarded('admin.example.test', '/longhorn/') },
+      });
+      expect(res.statusCode).toBe(204);
+    });
+
     it('falls back to the session cookie when the gate cookie is stale', async () => {
       gateUser({ role: 'admin', status: 'active', panel: 'admin' });
       const res = await app.inject({

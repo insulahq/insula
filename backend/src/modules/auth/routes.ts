@@ -10,7 +10,7 @@ import { success } from '../../shared/response.js';
 import { users } from '../../db/schema.js';
 import type { StorageOperationType, TenantStorageNotice } from '@insula/api-contracts';
 import { loadStorageNotice } from './storage-notice-load.js';
-import { adminUiAllows, classifyAdminUi, loadGateUser } from './admin-ui-gate.js';
+import { adminUiAllows, classifyAdminUi, isSessionEnded, loadGateUser } from './admin-ui-gate.js';
 import { readCookieFromHeader } from './login-handoff.js';
 import {
   extractPlatformSessionCookie,
@@ -559,6 +559,10 @@ export async function authRoutes(app: FastifyInstance) {
     }
     if (user.panel !== 'admin') {
       return reply.code(403).send();
+    }
+    // A copy of the cookie outlives sign-out; the session it names must not.
+    if (user.sid && await isSessionEnded(app.db, user.sid)) {
+      return reply.code(401).send();
     }
     // The account as it is NOW — a disabled or demoted operator loses the
     // UIs at once, not when this access token expires. Which roles a UI
