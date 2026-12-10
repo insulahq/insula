@@ -131,6 +131,25 @@ describe.skipIf(skipIntegration)('refresh-token-service (integration)', () => {
     });
   });
 
+  describe('revokeRefreshTokenById as the rotation claim', () => {
+    it('lets exactly one of two simultaneous claims win', async () => {
+      const issued = await issueRefreshToken(db, { userId, panel: 'admin' });
+      const results = await Promise.all([
+        revokeRefreshTokenById(db, issued.id, 'rotated'),
+        revokeRefreshTokenById(db, issued.id, 'rotated'),
+      ]);
+      expect(results.filter(Boolean)).toHaveLength(1);
+    });
+
+    it('reports false for a token that is already revoked', async () => {
+      const issued = await issueRefreshToken(db, { userId, panel: 'admin' });
+      expect(await revokeRefreshTokenById(db, issued.id, 'logout')).toBe(true);
+      expect(await revokeRefreshTokenById(db, issued.id, 'rotated')).toBe(false);
+      const [row] = await db.select().from(refreshTokens).where(eq(refreshTokens.id, issued.id));
+      expect(row.revokedReason).toBe('logout');
+    });
+  });
+
   describe('revokeAllUserRefreshTokens', () => {
     it('revokes all active tokens, leaves already-revoked ones alone', async () => {
       const a = await issueRefreshToken(db, { userId, panel: 'admin' });

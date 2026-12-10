@@ -106,10 +106,17 @@ async function attemptRefresh(): Promise<RefreshOutcome> {
         body: JSON.stringify({ refreshToken }),
       });
       if (!res.ok) {
-        // 401/403 = this token will never work again. Anything else —
-        // notably 429, since /auth/refresh shares the global rate-limit
-        // bucket — is transient and must not cost the user their session.
-        return (res.status === 401 || res.status === 403) ? 'rejected' : 'unavailable';
+        if (res.status === 401 || res.status === 403) {
+          // Another tab may have rotated this same token a moment earlier:
+          // the server lets only one of two simultaneous rotations through.
+          // Its successor is already stored here — use it.
+          const stored = localStorage.getItem('auth_refresh_token');
+          return stored && stored !== refreshToken ? 'refreshed' : 'rejected';
+        }
+        // Anything else — notably 429, since /auth/refresh shares the global
+        // rate-limit bucket — is transient and must not cost the user their
+        // session.
+        return 'unavailable';
       }
       const body = await res.json();
       const data = body?.data;

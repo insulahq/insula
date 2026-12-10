@@ -693,8 +693,14 @@ export async function authRoutes(app: FastifyInstance) {
       }
     }
 
-    // Rotate: revoke the presented token (rotated), issue a new one.
-    await revokeRefreshTokenById(app.db, validation.id, 'rotated');
+    // Rotate: revoke the presented token (rotated), issue a new one. The revoke
+    // is the claim: when two requests present the same token at once, both
+    // pass validation but only one revokes it, and only that one gets a
+    // successor. The other is refused (the panel then picks up the token the
+    // winner stored); the family stays valid.
+    if (!(await revokeRefreshTokenById(app.db, validation.id, 'rotated'))) {
+      throw new ApiError('REFRESH_TOKEN_INVALID', 'Refresh token revoked', 401);
+    }
     const issued = await issueRefreshToken(app.db, {
       userId: user.id,
       panel: validation.panel,

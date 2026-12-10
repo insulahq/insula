@@ -172,6 +172,30 @@ describe('attemptRefresh(): which refresh failures end the session', () => {
     expect(document.getElementById('token-expired-overlay')).not.toBeNull();
   });
 
+  it('uses the token another tab stored when it lost a simultaneous rotation', async () => {
+    // Two tabs presented the same refresh token at once; the server let the
+    // other tab's rotation through and refused this one. The other tab has
+    // already stored the successor pair — this tab must use it, not sign out.
+    const { apiFetch } = await freshClient();
+    seedSession();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(errorResponse(401, 'INVALID_TOKEN'))
+      .mockImplementationOnce(() => {
+        localStorage.setItem('auth_token', 'other-tab-token');
+        localStorage.setItem('auth_refresh_token', 'other-tab-refresh');
+        return Promise.resolve(errorResponse(401, 'REFRESH_TOKEN_INVALID'));
+      })
+      .mockResolvedValueOnce(okResponse({ data: 'retried' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiFetch('/api/v1/tenants')).resolves.toEqual({ data: 'retried' });
+    expect(document.getElementById('token-expired-overlay')).toBeNull();
+    expect(localStorage.getItem('auth_refresh_token')).toBe('other-tab-refresh');
+    const retryHeaders = fetchMock.mock.calls[2][1]?.headers as Record<string, string> | Headers | undefined;
+    const auth = retryHeaders instanceof Headers ? retryHeaders.get('Authorization') : retryHeaders?.Authorization;
+    expect(auth).toBe('Bearer other-tab-token');
+  });
+
   it('retries the original request after a successful refresh', async () => {
     const { apiFetch } = await freshClient();
     seedSession();

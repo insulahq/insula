@@ -145,18 +145,25 @@ export async function validateRefreshToken(
   };
 }
 
+/**
+ * Revoke one refresh token. Returns whether THIS call revoked it — false when
+ * it was already revoked, including by a concurrent call. Rotation relies on
+ * that: of two requests presenting the same token at once, only the one whose
+ * update wins may issue the successor.
+ */
 export async function revokeRefreshTokenById(
   db: Database,
   id: string,
   reason: RevokedReason,
-): Promise<void> {
-  await db.update(refreshTokens).set({
+): Promise<boolean> {
+  const revoked = await db.update(refreshTokens).set({
     revokedAt: new Date(),
     revokedReason: reason,
   }).where(and(
     eq(refreshTokens.id, id),
     isNull(refreshTokens.revokedAt),
-  ));
+  )).returning({ id: refreshTokens.id });
+  return revoked.length > 0;
 }
 
 /**
