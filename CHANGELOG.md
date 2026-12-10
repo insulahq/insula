@@ -12,6 +12,59 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Security
+
+- **Sign-in hand-off without credentials in URLs.** OIDC sign-in returns only to a panel's own
+  `/login` page, is bound to the browser that started it, and hands the panel a 60-second
+  single-use code that it exchanges for a session. Break-glass and "Login as tenant" use the same
+  kind of code. OIDC accounts are linked by e-mail only when the IdP marks the address verified
+  (a per-provider opt-out exists). New providers no longer auto-provision accounts. Provisioning
+  never grants `super_admin`: migration 0202 resets any provider whose `default_role` was
+  `super_admin`. Provider and OIDC settings are `super_admin`-only.
+- **Passkeys belong to their owner.** A "Login as tenant" session cannot register a passkey, and
+  registering one needs a recent step-up.
+- **Session cookies are host-only.** `platform_session` and `platform_refresh` are never shared
+  with other subdomains any more. Admin UIs on their own subdomains (Longhorn, VMUI, the
+  Stalwart web admin) use a separate gate-only `platform_ui_gate` cookie. The gate reads the
+  account's current role and status, so a disabled or demoted operator loses those UIs at once.
+  Longhorn needs `admin` or higher.
+- **Password sign-in is throttled per account.** After 10 wrong passwords in 15 minutes, the
+  account's password sign-in answers `429 LOGIN_LOCKED` until the window ends. Unknown e-mail
+  addresses take as long to refuse as wrong passwords. IP rate limits count an IPv6 /64 as one
+  client.
+- **A `read`-scoped API token cannot fetch credentials**, such as the Stalwart admin password;
+  doing so needs `write`.
+- **Credentials stay out of access logs.** The panels' nginx and the backend redact sign-in codes,
+  tokens and download-link tokens in URLs. A tenant-bundle download link works once.
+- **The panels send a script Content-Security-Policy** (`script-src 'self'`, no inline script,
+  no `eval`). CI guard `ci-panel-csp-check.sh`.
+- **Mail's PROXY-protocol listeners are cluster-internal.** They moved from `stalwart-mail` to a
+  ClusterIP-only Service, `stalwart-mail-proxy`, which only the HAProxy DaemonSet uses. HAProxy
+  rolls once on upgrade.
+- **The firewall's forward chain admits outside traffic only on public ports.** Traffic from pods,
+  cluster peers and trusted ranges passes as before. Banned sources are dropped, now also on
+  hostPort traffic such as Traefik's. Anything else passes only when it is DNAT'd to 80/443, the
+  mail ports, SFTP or a tenant port. NodePorts, externalIP Service ports and pod addresses can no
+  longer be reached from outside. **A cloud load balancer that forwards to or health-checks
+  NodePorts needs its source range added as a trusted range.** Existing nodes get this from
+  host-migration `2026.12.7/0001-forward-chain-public-dnat-only`.
+- **The k3s admin kubeconfig is readable by root only** (0600, was 0644). Existing servers get this
+  from host-migration `2026.12.7/0002-kubeconfig-root-only`, which does not restart k3s.
+- **Bootstrap verifies what it downloads.** yq is pinned to v4.54.3 and checked against its
+  SHA-256. Every Helm chart bootstrap installs is checked against a pinned SHA-256 before it is
+  installed. CI guard `ci-chart-digest-check.sh` holds future chart bumps and chart-installing
+  host-migrations to the same rule.
+- **Releases are signed only from the protected `release` environment**, for `v*` tags on `main`,
+  after a reviewer approves. `v*` tags are admin-only. Operators who maintain a fork should move
+  `COSIGN_PRIVATE_KEY` to an environment secret (RELEASING.md).
+- **Bulwark's admin sign-in and setup wizard sit behind the admin-UI gate** (`admin` or higher). The
+  public webmail, and the branding and theme assets every user loads, are unchanged.
+- Smaller hardening:
+  - A refresh token rotates once, even when two requests present it at the same moment.
+  - WebSocket upgrades from a page on another origin are refused.
+  - Catalog `url` and `documentation` links are kept only when they are http(s).
+  - MCP client registration is rate-limited per source.
+
 ## [2026.12.6] - 2026-12-10
 
 > **Measured on lab staging** (three servers, 2026.12.5 → 2026.12.6-rc.1 with the Kubernetes step,

@@ -479,6 +479,20 @@ After every break-glass access event:
 - [ ] **NetBird setup keys** generated and stored offline (break-glass)
 - [ ] **Backup server** reachable via NetBird mesh — rsync works over tunnel
 
+## Accepted Risks
+
+Exposures the platform accepts on purpose, with what keeps each one small. Re-check a row
+when the thing it depends on changes.
+
+| Exposure | Why it is accepted | What it depends on |
+|----------|--------------------|--------------------|
+| Stalwart's `/jmap` is public, and an account allowed to manage the server can manage it there. | Mail clients and webmail need `/jmap`. Stalwart authenticates every request and bans sources that fail authentication. The admin credential is 256 bits of random data, generated at install. | The admin secret stays generated (`openssl rand -hex 32`); Stalwart's authentication ban stays on. |
+| The CrowdSec bouncer fails open: it lets traffic through while its LAPI is unreachable. | If it failed closed, a LAPI restart would take every hosted site down. Known bans stay enforced from the local cache; only new ones wait. | The `crowdsec-lapi-down` SLO rule stays in place. |
+| The bouncer trusts `X-Forwarded-For` from private ranges. | Traefik's entrypoint trusts forwarded headers only from 127.0.0.1, so it strips a client's `X-Forwarded-*` before any middleware runs. Nobody outside can set the header the bouncer reads. | `forwardedHeaders.trustedIPs` on the Traefik entrypoints stays `127.0.0.1/32`. |
+| The OIDC callback URL is built from the request's `Host`. | The IdP redirects only to the exact URIs registered with it, so a forged Host gives a callback that the IdP refuses. | Providers keep exact redirect-URI registration. |
+| Anyone may register an MCP OAuth client (RFC 7591). | MCP clients register themselves. Registration is capped and rate-limited per source. Connecting a client still needs a signed-in user's consent on the real panel; the consent page shows the redirect host and warns about a client the user has not approved before. | The consent page keeps the redirect host and the first-time warning. |
+| Platform images are pinned by tag, not digest, in a release. | The manifests are a signed OCI artifact pinned by digest, but the image tags inside it resolve at the registry. Pinning image digests in the signed release manifest is roadmap item R49 P2 ("Images"). | Only the release pipeline can push release image tags. |
+
 ## Related Documentation
 
 - **INFRASTRUCTURE_SIZING.md**: Network configuration and isolation
