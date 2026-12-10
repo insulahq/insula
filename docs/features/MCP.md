@@ -84,7 +84,7 @@ tenant-panel user still in the tenant it was approved for, and tenant agents swi
 only) authenticate on the whole REST API (`authenticate`) and on the admin MCP endpoint; OAuth tokens
 only on MCP, and only for the resource they were issued for (RFC 8707). Token and connection management
 routes and the consent API are `apiTokenForbidden` (a token cannot mint, list or revoke credentials), and
-so is `POST /admin/impersonate/:tenantId` — it hands out a one-hour tenant credential that would outlive
+so is `POST /admin/impersonate/:tenantId` — its sign-in code redeems for a one-hour tenant credential that would outlive
 the token's revocation. An admin agent's `asTenant` instead mints a 2-minute tenant JWT in-process
 (`tenants/impersonation.ts`, shared with the route) carrying the token's `apiToken` claim; it never
 leaves the server. A leased reaper (15 min) deletes expired access tokens, connections a day after they

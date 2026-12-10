@@ -306,6 +306,7 @@ export async function listProviders(db: Database) {
     backchannelLogoutEnabled: Boolean(p.backchannelLogoutEnabled),
     autoProvision: Boolean(p.autoProvision),
     defaultRole: p.defaultRole,
+    trustUnverifiedEmail: Boolean(p.trustUnverifiedEmail),
     additionalClaims: p.additionalClaims ?? [],
     displayOrder: p.displayOrder,
     discoveryMetadata: p.discoveryMetadata,
@@ -343,8 +344,11 @@ export async function createProvider(db: Database, input: SaveProviderInput, enc
     panelScope: input.panel_scope,
     enabled: input.enabled ? 1 : 0,
     backchannelLogoutEnabled: input.backchannel_logout_enabled ? 1 : 0,
-    autoProvision: input.auto_provision === false ? 0 : 1,
+    // Off unless asked for: an auto-provisioning provider turns every identity
+    // its IdP can authenticate into a platform account.
+    autoProvision: input.auto_provision === true ? 1 : 0,
     defaultRole: input.default_role ?? null,
+    trustUnverifiedEmail: input.trust_unverified_email === true ? 1 : 0,
     additionalClaims: input.additional_claims ?? null,
     discoveryMetadata: discovery as unknown as Record<string, unknown>,
     displayOrder: input.display_order ?? 0,
@@ -372,6 +376,7 @@ export async function updateProvider(db: Database, id: string, input: Partial<Sa
   if (input.backchannel_logout_enabled !== undefined) updateValues.backchannelLogoutEnabled = input.backchannel_logout_enabled ? 1 : 0;
   if (input.auto_provision !== undefined) updateValues.autoProvision = input.auto_provision ? 1 : 0;
   if (input.default_role !== undefined) updateValues.defaultRole = input.default_role;
+  if (input.trust_unverified_email !== undefined) updateValues.trustUnverifiedEmail = input.trust_unverified_email ? 1 : 0;
   if (input.additional_claims !== undefined) updateValues.additionalClaims = input.additional_claims;
   if (input.display_order !== undefined) updateValues.displayOrder = input.display_order;
 
@@ -526,8 +531,88 @@ export async function exchangeCodeForTokens(
   const idTokenParts = tokens.id_token.split('.');
   if (idTokenParts.length !== 3) throw new ApiError('OIDC_INVALID_TOKEN', 'Invalid ID token format', 502);
 
-  const claims = JSON.parse(Buffer.from(idTokenParts[1], 'base64url').toString()) as IdTokenClaims;
+  let claims: IdTokenClaims;
+  try {
+    claims = JSON.parse(Buffer.from(idTokenParts[1], 'base64url').toString()) as IdTokenClaims;
+  } catch {
+    throw new ApiError('OIDC_INVALID_TOKEN', 'Invalid ID token payload', 502);
+  }
+  assertIdTokenClaims(claims, {
+    issuer: discovery.issuer || provider.issuerUrl,
+    clientId: provider.clientId,
+    nowSeconds: Math.floor(Date.now() / 1000),
+  });
   return { idToken: claims, rawIdToken: tokens.id_token, provider };
+}
+
+const ID_TOKEN_CLOCK_SKEW_SECONDS = 120;
+
+function sameIssuer(a: string, b: string): boolean {
+  return a.replace(/\/+$/, '') === b.replace(/\/+$/, '');
+}
+
+/**
+ * The ID token comes straight from the provider's token endpoint over TLS, so
+ * its signature may be taken on trust (OIDC Core 3.1.3.7, step 6) — but its
+ * issuer and audience still have to be THIS provider's. Users are looked up by
+ * (iss, sub): a provider whose token named another issuer could otherwise sign
+ * a person in as an account linked through a different IdP.
+ */
+export function assertIdTokenClaims(
+  claims: IdTokenClaims,
+  expected: { readonly issuer: string; readonly clientId: string; readonly nowSeconds: number },
+): void {
+  const invalid = (why: string): ApiError =>
+    new ApiError('OIDC_INVALID_TOKEN', `The identity provider returned an unusable ID token: ${why}`, 502);
+  if (typeof claims?.sub !== 'string' || claims.sub.length === 0) throw invalid('no subject');
+  if (typeof claims.iss !== 'string' || !sameIssuer(claims.iss, expected.issuer)) {
+    throw invalid('issuer does not match the provider');
+  }
+  const audience = Array.isArray(claims.aud) ? claims.aud : [claims.aud];
+  if (!audience.includes(expected.clientId)) throw invalid('not issued for this client');
+  if (typeof claims.exp === 'number' && claims.exp + ID_TOKEN_CLOCK_SKEW_SECONDS < expected.nowSeconds) {
+    throw invalid('expired');
+  }
+}
+
+/** The IdP vouches for the address (some send the claim as the string "true"). */
+export function isEmailVerifiedClaim(value: unknown): boolean {
+  return value === true || value === 'true';
+}
+
+/** Roles an IdP-provisioned operator account may receive; never super_admin. */
+export const OIDC_PROVISIONABLE_ROLES: ReadonlySet<string> = new Set(['admin', 'billing', 'support', 'read_only']);
+
+export function provisionedRole(defaultRole: string | null | undefined): string {
+  return defaultRole && OIDC_PROVISIONABLE_ROLES.has(defaultRole) ? defaultRole : 'read_only';
+}
+
+/** An active user, for a session minted after an out-of-band sign-in leg. */
+export async function getActiveUserForSession(db: Database, userId: string): Promise<typeof users.$inferSelect> {
+  const [user] = await db.select().from(users).where(eq(users.id, userId)).limit(1);
+  if (!user || user.status !== 'active') {
+    throw new ApiError('SIGN_IN_LINK_INVALID', 'This sign-in link is invalid or has expired. Sign in again.', 401);
+  }
+  return user;
+}
+
+/** True when `issuer` is the issuer of a provider that is still enabled. */
+async function isEnabledProviderIssuer(db: Database, issuer: string): Promise<boolean> {
+  const enabled = await db.select({ issuerUrl: oidcProviders.issuerUrl, discovery: oidcProviders.discoveryMetadata })
+    .from(oidcProviders).where(eq(oidcProviders.enabled, 1));
+  return enabled.some((p) => {
+    const discovered = (p.discovery as { issuer?: unknown } | null)?.issuer;
+    return sameIssuer(typeof discovered === 'string' && discovered ? discovered : p.issuerUrl, issuer);
+  });
+}
+
+function emailNotVerified(): ApiError {
+  return new ApiError(
+    'OIDC_EMAIL_NOT_VERIFIED',
+    'Your identity provider has not verified your e-mail address, so it cannot be matched to an account here. '
+      + 'Verify the address with your identity provider, or ask an administrator.',
+    403,
+  );
 }
 
 // ─── User Auto-Creation / Matching ───────────────────────────────────────────
@@ -579,17 +664,36 @@ export async function findOrCreateOidcUser(
   // unique index was case-sensitive until migration 0103) the one the IdP
   // actually named still wins, deterministically.
   const email = normalizeEmail(claims.email);
+  const emailTrusted = isEmailVerifiedClaim(claims.email_verified) || Boolean(provider.trustUnverifiedEmail);
   if (email) {
     const [existingByEmail] = await db.select().from(users)
       .where(and(sql`lower(${users.email}) = ${email}`, eq(users.panel, panelScope)))
       .orderBy(sql`(${users.email} = ${email}) DESC`)
       .limit(1);
     if (existingByEmail) {
+      // An e-mail match is an account takeover unless the IdP vouches for the
+      // address: anyone who can register "ops@…" unverified at the IdP would
+      // otherwise sign in as that operator.
+      if (!emailTrusted) throw emailNotVerified();
+      // An account already linked to an identity at ANOTHER provider that is
+      // still enabled is not re-linked by an e-mail match: a second IdP must
+      // not be able to take over the first IdP's accounts. Re-linking stays
+      // possible when the same IdP re-created the person (new subject), and
+      // after a migration away from a provider that is no longer enabled.
+      if (existingByEmail.oidcIssuer && existingByEmail.oidcSubject
+        && !sameIssuer(existingByEmail.oidcIssuer, claims.iss)
+        && await isEnabledProviderIssuer(db, existingByEmail.oidcIssuer)) {
+        throw new ApiError(
+          'OIDC_ACCOUNT_LINKED',
+          'This account is already linked to a different sign-in provider. Use that provider, or ask an administrator.',
+          403,
+        );
+      }
       const now = new Date();
       await db.update(users).set({
         oidcIssuer: claims.iss,
         oidcSubject: claims.sub,
-        emailVerifiedAt: claims.email_verified ? now : existingByEmail.emailVerifiedAt,
+        emailVerifiedAt: isEmailVerifiedClaim(claims.email_verified) ? now : existingByEmail.emailVerifiedAt,
         lastLoginAt: now,
         lastCredentialCheckAt: now,
       }).where(eq(users.id, existingByEmail.id));
@@ -602,6 +706,10 @@ export async function findOrCreateOidcUser(
   const autoProvision = Boolean(provider.autoProvision);
 
   // For tenant-scoped providers: match email to tenant account first
+  // Joining a tenant (or creating one) by e-mail address needs the same
+  // assurance as linking an account by it.
+  if (email && !emailTrusted && (panelScope === 'tenant' || autoProvision)) throw emailNotVerified();
+
   if (panelScope === 'tenant' && email) {
     // Case-insensitive for the same reason as the user lookup above: an IdP
     // that varies the casing must not cause a second tenant to be created for
@@ -625,7 +733,7 @@ export async function findOrCreateOidcUser(
         status: 'active',
         oidcIssuer: claims.iss,
         oidcSubject: claims.sub,
-        emailVerifiedAt: claims.email_verified ? now : null,
+        emailVerifiedAt: isEmailVerifiedClaim(claims.email_verified) ? now : null,
         lastLoginAt: now,
         lastCredentialCheckAt: now,
       });
@@ -669,7 +777,7 @@ export async function findOrCreateOidcUser(
       status: 'active',
       oidcIssuer: claims.iss,
       oidcSubject: claims.sub,
-      emailVerifiedAt: claims.email_verified ? now : null,
+      emailVerifiedAt: isEmailVerifiedClaim(claims.email_verified) ? now : null,
       lastLoginAt: now,
       lastCredentialCheckAt: now,
     });
@@ -693,12 +801,12 @@ export async function findOrCreateOidcUser(
     email: email ?? `${claims.sub}@oidc`,
     fullName: claims.name ?? claims.preferred_username ?? 'OIDC User',
     passwordHash: null,
-    roleName: provider.defaultRole ?? 'read_only',
+    roleName: provisionedRole(provider.defaultRole),
     panel: 'admin',
     status: 'active',
     oidcIssuer: claims.iss,
     oidcSubject: claims.sub,
-    emailVerifiedAt: claims.email_verified ? now : null,
+    emailVerifiedAt: isEmailVerifiedClaim(claims.email_verified) ? now : null,
     lastLoginAt: now,
     lastCredentialCheckAt: now,
   });

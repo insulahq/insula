@@ -30,11 +30,53 @@ Client and admin authentication for the management panel and related services us
 
 ### OIDC Flow
 
-1. Client visits management panel
-2. Redirected to OIDC provider (Google/Apple sign-in)
-3. On success, JWT issued with claims: `role`, `tenant_id`, `namespace`
-4. Management API validates JWT on every request
-5. API enforces namespace-scoped access based on claims
+Authorization-code flow with PKCE (`backend/src/modules/oidc/`). No credential
+ever travels in a URL:
+
+1. The panel calls `GET /api/v1/auth/oidc/authorize/:providerId?redirect_uri=<panel>/login`.
+   `redirect_uri` must be exactly the `/login` page of a panel — the origin the
+   request came through, a configured panel URL (System Settings), or a
+   `CORS_ORIGINS` entry — with no query, fragment or credentials; anything else
+   is `400 INVALID_REDIRECT_URI`. The flow state (PKCE verifier, return URL,
+   provider) is stored server-side, and the browser receives a binding cookie
+   `__Host-insula-oidc-<state>` (`HttpOnly; Secure; SameSite=Lax`, 10 minutes)
+   whose SHA-256 is stored with the state.
+2. The IdP signs the person in and returns to `/api/v1/auth/oidc/callback`.
+   The callback refuses a state whose binding cookie is missing or different
+   (`error=oidc_browser_mismatch` — a flow started in another browser, i.e.
+   login CSRF), exchanges the code, and checks the ID token's `iss`, `aud`
+   and `exp` against the provider.
+3. The identity resolves to an account (see *Account linking* below), and the
+   callback redirects to `<panel>/login?oidc_code=<code>` — a 256-bit,
+   single-use code valid for 60 seconds, stored only as a hash
+   (`login_handoff_codes`) and bound to the same browser cookie.
+4. The panel trades it at `POST /api/v1/auth/oidc/exchange`. A code is
+   redeemed at most once, only with the binding cookie, and yields a full
+   session (access token + refresh-token family + session cookies), like a
+   password sign-in.
+
+**Account linking.** An `(issuer, subject)` pair already linked to an account
+signs that account in. Otherwise an e-mail address may link an existing
+account, or make the person the admin of the tenant whose primary e-mail it
+is, **only when the IdP marks it verified** (`email_verified`). A provider that
+never sends the claim (some Entra ID set-ups) can be set to *Trust unverified
+e-mail addresses*; only do that for an IdP whose addresses you control. An
+account linked to another provider that is still enabled is not re-linked
+(`OIDC_ACCOUNT_LINKED`). Auto-provisioned operator accounts get the provider's
+default role, which is never `super_admin`.
+
+**Who can change it.** Creating, editing, testing and deleting providers and
+the global OIDC settings is `super_admin` only; other operators can view them.
+
+**Break-glass** (`POST /api/v1/auth/break-glass`, when local sign-in is turned
+off) issues the same full, revocable session.
+
+**"Login as tenant"** uses the same hand-off: `POST /admin/impersonate/:tenantId`
+returns a single-use `loginCode`, the admin panel opens
+`<tenant panel>/login?login_code=…`, and the tenant panel trades it at
+`POST /api/v1/auth/impersonation/exchange`. The staff member's account, role and
+status, the tenant's state, and its admin are checked again at redemption. The
+result is the one-hour impersonation token, with no refresh token.
 
 ### JWT Token Validation Requirements
 

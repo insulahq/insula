@@ -1,10 +1,10 @@
+import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
-import { eq, lt } from 'drizzle-orm';
 import { authenticate, requireRole } from '../../middleware/auth.js';
 import * as service from './service.js';
 import type { SaveGlobalSettingsInput } from './service.js';
 import { createOidcProviderSchema, updateOidcProviderSchema,
-  saveOidcGlobalSettingsSchema,
+  saveOidcGlobalSettingsSchema, loginHandoffExchangeSchema,
 } from '@insula/api-contracts';
 import { success } from '../../shared/response.js';
 import { parseBody } from '../../shared/validate-body.js';
@@ -12,49 +12,17 @@ import { ApiError } from '../../shared/errors.js';
 import { syncProxyIngressAnnotations } from './ingress-proxy-manager.js';
 import { syncPanelProxies, panelProxySyncConfig } from './panel-proxy-sync.js';
 import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
-import { oidcPkceState } from '../../db/schema.js';
-import type { Database } from '../../db/index.js';
 import { isTotpEnabled, verifyTotpFactor } from '../auth/totp-service.js';
+import { issueSession } from '../auth/session.js';
+import {
+  consumeHandoffCode, createHandoffCode, pruneHandoffCodes, readCookieFromHeader, sha256Hex, hashesEqual,
+} from '../auth/login-handoff.js';
+import {
+  buildAllowedOrigins, loadConfiguredPanelUrls, validateFrontendRedirect,
+  oidcFlowCookieName, oidcFlowCookie, OIDC_FLOW_COOKIE_TTL_SECONDS,
+} from './redirect-policy.js';
 
-interface PkceEntry {
-  codeVerifier: string;
-  frontendRedirect: string;
-  providerId: string;
-  expiresAt: number;
-}
-
-// Postgres-backed PKCE state store. Previously this was an in-memory
-// per-replica Map, which broke the OIDC flow whenever /authorize and
-// /callback landed on different platform-api pods (the second pod had
-// no record of the state). See migration 0086_oidc_pkce_state.sql.
-const pkceStore = {
-  async set(db: Database, state: string, entry: PkceEntry): Promise<void> {
-    await db.insert(oidcPkceState).values({
-      state,
-      codeVerifier: entry.codeVerifier,
-      frontendRedirect: entry.frontendRedirect,
-      providerId: entry.providerId,
-      expiresAt: new Date(entry.expiresAt),
-    });
-  },
-  async get(db: Database, state: string): Promise<PkceEntry | undefined> {
-    const [row] = await db.select().from(oidcPkceState).where(eq(oidcPkceState.state, state)).limit(1);
-    if (!row) return undefined;
-    if (row.expiresAt.getTime() < Date.now()) return undefined;
-    return {
-      codeVerifier: row.codeVerifier,
-      frontendRedirect: row.frontendRedirect,
-      providerId: row.providerId,
-      expiresAt: row.expiresAt.getTime(),
-    };
-  },
-  async delete(db: Database, state: string): Promise<void> {
-    await db.delete(oidcPkceState).where(eq(oidcPkceState.state, state));
-  },
-  async pruneExpired(db: Database): Promise<void> {
-    await db.delete(oidcPkceState).where(lt(oidcPkceState.expiresAt, new Date()));
-  },
-};
+import { pkceStore } from './pkce-store.js';
 
 export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   // Periodically prune expired PKCE rows (DB-side TTL). Single-row
@@ -64,6 +32,9 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   const pkceCleanupTimer = setInterval(() => {
     void pkceStore.pruneExpired(app.db).catch((err) => {
       app.log.warn({ err }, 'oidc-pkce: prune failed');
+    });
+    void pruneHandoffCodes(app.db).catch((err) => {
+      app.log.warn({ err }, 'login-handoff: prune failed');
     });
   }, 300_000);
   app.addHook('onClose', () => clearInterval(pkceCleanupTimer));
@@ -121,21 +92,54 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
     return resolved;
   };
 
+  /** Expire every OIDC binding cookie the browser sent, keeping the session cookies just set. */
+  const clearFlowCookies = (
+    request: { headers: { cookie?: string } },
+    reply: { getHeader: (n: string) => unknown; header: (n: string, v: unknown) => unknown },
+  ): void => {
+    const names = (request.headers.cookie ?? '').split(';')
+      .map((pair) => pair.split('=')[0]?.trim() ?? '')
+      .filter((name) => name.startsWith('__Host-insula-oidc-'));
+    if (names.length === 0) return;
+    const existing = reply.getHeader('set-cookie');
+    const current = Array.isArray(existing) ? existing.map(String) : existing ? [String(existing)] : [];
+    reply.header('Set-Cookie', [...current, ...names.map((name) => oidcFlowCookie(name, '', 0))]);
+  };
+
   app.get('/auth/oidc/authorize/:providerId', async (request, reply) => {
     const { providerId } = request.params as { providerId: string };
     const query = request.query as { redirect_uri?: string };
-    const frontendCallback = query.redirect_uri;
-    if (!frontendCallback) throw new ApiError('MISSING_REDIRECT_URI', 'redirect_uri is required', 400);
+    if (!query.redirect_uri) throw new ApiError('MISSING_REDIRECT_URI', 'redirect_uri is required', 400);
+
+    const host = request.headers.host ?? request.hostname;
+    const requestOrigin = `${resolveScheme(request)}://${host}`;
+    // The callback sends the browser here with a sign-in code: only a panel's
+    // own /login page may receive it (redirect-policy.ts).
+    const allowedOrigins = buildAllowedOrigins(
+      requestOrigin,
+      await loadConfiguredPanelUrls(app.db),
+      app.config?.CORS_ORIGINS,
+    );
+    const frontendRedirect = validateFrontendRedirect(query.redirect_uri, allowedOrigins);
 
     const state = crypto.randomUUID();
     const { codeVerifier, codeChallenge } = service.generatePkce();
+    // Bind the flow to this browser: the callback and the code exchange both
+    // require this cookie back (no login CSRF, no code redeemed elsewhere).
+    const flowSecret = crypto.randomBytes(32).toString('base64url');
 
-    await pkceStore.set(app.db, state, { codeVerifier, frontendRedirect: frontendCallback, providerId, expiresAt: Date.now() + 600_000 });
+    await pkceStore.set(app.db, state, {
+      codeVerifier,
+      frontendRedirect,
+      providerId,
+      browserBindingHash: sha256Hex(flowSecret),
+      expiresAt: Date.now() + OIDC_FLOW_COOKIE_TTL_SECONDS * 1000,
+    });
 
-    const host = request.headers.host ?? request.hostname;
-    const backendCallback = `${resolveScheme(request)}://${host}/api/v1/auth/oidc/callback`;
+    const backendCallback = `${requestOrigin}/api/v1/auth/oidc/callback`;
 
     const authUrl = await service.buildAuthorizationUrl(app.db, providerId, backendCallback, state, codeChallenge);
+    reply.header('Set-Cookie', oidcFlowCookie(oidcFlowCookieName(state), flowSecret, OIDC_FLOW_COOKIE_TTL_SECONDS));
     return reply.redirect(authUrl);
   });
 
@@ -156,6 +160,20 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
     const pkce = await pkceStore.get(app.db, query.state);
     if (!pkce) throw new ApiError('OIDC_STATE_INVALID', 'Invalid or expired state', 400);
     await pkceStore.delete(app.db, query.state);
+
+    // The flow must finish in the browser that started it.
+    const flowCookieName = oidcFlowCookieName(query.state);
+    if (pkce.browserBindingHash) {
+      const presented = readCookieFromHeader(request.headers.cookie, flowCookieName);
+      if (!presented || !hashesEqual(sha256Hex(presented), pkce.browserBindingHash)) {
+        const sep = pkce.frontendRedirect.includes('?') ? '&' : '?';
+        return reply.redirect(
+          `${pkce.frontendRedirect}${sep}error=oidc_browser_mismatch&message=${encodeURIComponent(
+            'This sign-in was started in a different browser or tab, or took too long. Sign in again.',
+          )}`,
+        );
+      }
+    }
 
     const host = request.headers.host ?? request.hostname;
     const callbackUrl = `${resolveScheme(request)}://${host}/api/v1/auth/oidc/callback`;
@@ -188,23 +206,49 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
       );
     }
 
-    const jwtPayload: Record<string, unknown> = {
-      sub: user.id, role: user.roleName, panel: user.panel ?? 'admin',
-      exp: Math.floor(Date.now() / 1000) + 86400, iat: Math.floor(Date.now() / 1000),
-      jti: crypto.randomUUID(),
-    };
-    if (user.tenantId) jwtPayload.tenantId = user.tenantId;
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const token = app.jwt.sign(jwtPayload as any);
-
+    // No credential in the URL: a single-use code, redeemable only with this
+    // browser's binding cookie, which the panel trades for the session at
+    // POST /auth/oidc/exchange.
+    const code = await createHandoffCode(app.db, {
+      purpose: 'oidc',
+      userId: user.id,
+      binding: pkce.browserBindingHash
+        ? { cookieName: flowCookieName, valueHash: pkce.browserBindingHash }
+        : undefined,
+    });
     const frontendRedirect = pkce.frontendRedirect;
     const separator = frontendRedirect.includes('?') ? '&' : '?';
-    const userJson = encodeURIComponent(JSON.stringify({
-      id: user.id, email: user.email, fullName: user.fullName,
-      role: user.roleName, panel: user.panel ?? 'admin', tenantId: user.tenantId ?? null,
-    }));
+    return reply.redirect(`${frontendRedirect}${separator}oidc_code=${code}`);
+  });
 
-    return reply.redirect(`${frontendRedirect}${separator}token=${token}&user=${userJson}`);
+  // ─── Public: trade the callback's sign-in code for the session ─────────────
+
+  app.post('/auth/oidc/exchange', {
+    config: { rateLimit: { max: 30, timeWindow: '1 minute' } },
+  }, async (request, reply) => {
+    const parsed = loginHandoffExchangeSchema.safeParse(request.body ?? {});
+    const handoff = await consumeHandoffCode(
+      app.db, parsed.success ? parsed.data.code : undefined, 'oidc',
+      (name) => readCookieFromHeader(request.headers.cookie, name),
+    );
+    const user = await service.getActiveUserForSession(app.db, handoff.userId);
+    // The tenant may have been archived between the callback and now.
+    const { tenantArchivedError, tenantClosedForSignIn } = await import('../tenant-archive/sessions.js');
+    if (user.tenantId && await tenantClosedForSignIn(app.db, user.tenantId, { fresh: true })) {
+      throw tenantArchivedError();
+    }
+    // A full session like a password sign-in: a 30-minute access token in a
+    // refresh-token family, revocable by logout, disable and password change.
+    const session = await issueSession(app, request, reply, {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      role: user.roleName,
+      panel: user.panel ?? 'admin',
+      tenantId: user.tenantId ?? null,
+    });
+    clearFlowCookies(request, reply);
+    return reply.send({ data: session });
   });
 
   // ─── Public: Backchannel logout ────────────────────────────────────────────
@@ -251,15 +295,17 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
       await verifyTotpFactor(app.db, encryptionKey, user.id, code ? { code } : { backupCode: backupCode as string });
     }
 
-    const jwtPayload: Record<string, unknown> = {
-      sub: user.id, role: user.role, panel: 'admin',
-      exp: Math.floor(Date.now() / 1000) + 86400,
-      iat: Math.floor(Date.now() / 1000), jti: crypto.randomUUID(),
-    };
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    const token = app.jwt.sign(jwtPayload as any);
-
-    return reply.send(success({ token, user, breakGlass: true }));
+    // A full, revocable session (30-minute access token + refresh family), not
+    // a free-standing 24-hour token that outlived a disable or a logout.
+    const session = await issueSession(app, request, reply, {
+      id: user.id,
+      email: user.email,
+      fullName: user.fullName,
+      role: user.role,
+      panel: 'admin',
+      tenantId: null,
+    });
+    return reply.send(success({ ...session, breakGlass: true }));
   });
 
   // ─── Admin: Provider CRUD ──────────────────────────────────────────────────
@@ -269,7 +315,9 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   }, async () => success(await service.listProviders(app.db)));
 
   app.post('/admin/oidc/providers', {
-    onRequest: [authenticate, requireRole('super_admin', 'admin')],
+    // Sign-in providers decide who becomes an operator, and with what role:
+    // super_admin only (an admin could otherwise mint a super_admin).
+    onRequest: [authenticate, requireRole('super_admin')],
   }, async (request, reply) => {
     // Validate against the SHARED schema, not a hand-rolled truthiness check.
     // The old check could only say "a required field is missing"; it could not
@@ -287,7 +335,9 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.patch('/admin/oidc/providers/:id', {
-    onRequest: [authenticate, requireRole('super_admin', 'admin')],
+    // Sign-in providers decide who becomes an operator, and with what role:
+    // super_admin only (an admin could otherwise mint a super_admin).
+    onRequest: [authenticate, requireRole('super_admin')],
   }, async (request) => {
     const { id } = request.params as { id: string };
     // `.strict()` is load-bearing on PATCH: an unrecognised key here is not a
@@ -328,7 +378,9 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.delete('/admin/oidc/providers/:id', {
-    onRequest: [authenticate, requireRole('super_admin', 'admin')],
+    // Sign-in providers decide who becomes an operator, and with what role:
+    // super_admin only (an admin could otherwise mint a super_admin).
+    onRequest: [authenticate, requireRole('super_admin')],
   }, async (request, reply) => {
     const { id } = request.params as { id: string };
     await service.deleteProvider(app.db, id);
@@ -336,7 +388,9 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.post('/admin/oidc/providers/:id/test', {
-    onRequest: [authenticate, requireRole('super_admin', 'admin')],
+    // Sign-in providers decide who becomes an operator, and with what role:
+    // super_admin only (an admin could otherwise mint a super_admin).
+    onRequest: [authenticate, requireRole('super_admin')],
   }, async (request) => {
     const { id } = request.params as { id: string };
     const result = await service.testProviderConnection(app.db, id);
@@ -350,7 +404,9 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   }, async () => success(await service.getGlobalSettings(app.db)));
 
   app.put('/admin/oidc/settings', {
-    onRequest: [authenticate, requireRole('super_admin', 'admin')],
+    // Sign-in providers decide who becomes an operator, and with what role:
+    // super_admin only (an admin could otherwise mint a super_admin).
+    onRequest: [authenticate, requireRole('super_admin')],
   }, async (request) => {
     const input = parseBody(saveOidcGlobalSettingsSchema, request.body);
     const before = await service.getGlobalSettings(app.db);

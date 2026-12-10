@@ -30,7 +30,9 @@ import { getPlacement, listPlacements, listStorageFailovers, type StoredPlacemen
 import { presentFailover, presentPlacement, presentPlacementSummary } from '../tenant-placement/present.js';
 import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
 import { bodyField } from '../../shared/api-scope.js';
-import { findImpersonationTarget, signImpersonationToken } from './impersonation.js';
+import { findImpersonationTarget } from './impersonation.js';
+import { createHandoffCode } from '../auth/login-handoff.js';
+import { IMPERSONATION_TTL_SECONDS } from '../auth/handoff-routes.js';
 
 export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   // Lazy-init K8s tenants (undefined if no kubeconfig available)
@@ -523,12 +525,19 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
     const { assertTenantOpenForSignIn } = await import('../tenant-archive/sessions.js');
     await assertTenantOpenForSignIn(app.db, tenantId);
     const tenantUser = await findImpersonationTarget(app.db, tenantId);
-    const token = signImpersonationToken(app, {
-      target: tenantUser, tenantId, impersonatorId: request.user.sub, ttlSeconds: 3600,
+    // A single-use sign-in code, not the token: the admin panel opens the
+    // tenant panel at /login?login_code=… and the tenant panel trades it at
+    // POST /auth/impersonation/exchange. A token in that URL lived on in the
+    // browser history and the panel's access log for its whole hour.
+    const loginCode = await createHandoffCode(app.db, {
+      purpose: 'impersonation',
+      userId: tenantUser.id,
+      impersonatorId: request.user.sub,
+      tenantId,
     });
 
     return success({
-      token,
+      loginCode,
       user: {
         id: tenantUser.id,
         email: tenantUser.email,
@@ -538,7 +547,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
         tenantId,
       },
       impersonatedBy: request.user.sub,
-      expiresIn: 3600,
+      expiresIn: IMPERSONATION_TTL_SECONDS,
     });
   });
 

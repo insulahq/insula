@@ -15,11 +15,45 @@ import { oidcCallbackUrl } from '@/lib/oidc-callback-url';
 import ErrorPanel from '@/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import ProxyProtectionControl from './ProxyProtectionControl';
+import { useAuth } from '@/hooks/use-auth';
+import { oidcProvisionableRoles, type OidcProvisionableRole } from '@insula/api-contracts';
+
+/** A stored role the form can show; anything else (an old value) reads as Read Only. */
+function formRole(value: string | null | undefined): OidcProvisionableRole {
+  return (oidcProvisionableRoles as readonly string[]).includes(value ?? '')
+    ? value as OidcProvisionableRole
+    : 'read_only';
+}
+
+/** Matching an IdP sign-in to an account by e-mail needs `email_verified`, unless this is on. */
+function TrustUnverifiedEmailToggle({ checked, onChange, testId }: {
+  readonly checked: boolean;
+  readonly onChange: (value: boolean) => void;
+  readonly testId: string;
+}) {
+  return (
+    <label className="flex items-start gap-3">
+      <input type="checkbox" checked={checked} onChange={(e) => onChange(e.target.checked)} className="mt-1 h-4 w-4 rounded border-gray-300 dark:border-gray-600 text-brand-500" data-testid={testId} />
+      <div>
+        <span className="text-sm font-medium text-gray-700 dark:text-gray-300">Trust unverified e-mail addresses</span>
+        <p className="text-xs text-gray-500 dark:text-gray-400">
+          A sign-in is matched to an existing account, or a tenant, by e-mail address only when the
+          provider marks the address verified (<code>email_verified</code>). Turn this on only for a
+          provider that never sends that claim and whose addresses you control — otherwise anyone who
+          can register an address at the provider can sign in as its owner here.
+        </p>
+      </div>
+    </label>
+  );
+}
 
 const INPUT_CLASS =
   'mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-400 dark:placeholder:text-gray-500 dark:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 export default function OidcSettings() {
+  // Sign-in providers decide who becomes an operator: the API takes changes
+  // from a super admin only, so the page is read-only for everyone else.
+  const isSuperAdmin = useAuth((s) => s.user?.role === 'super_admin');
   const { data: providersRes, isLoading: pLoading } = useOidcProviders();
   const { data: settingsRes, isLoading: sLoading } = useOidcGlobalSettings();
   const providers = providersRes?.data ?? [];
@@ -42,8 +76,15 @@ export default function OidcSettings() {
         </div>
       </div>
 
-      <ProvidersSection providers={providers} />
+      {!isSuperAdmin && (
+        <div className="flex items-start gap-2 rounded-lg border border-amber-200 dark:border-amber-800 bg-amber-50 dark:bg-amber-900/20 px-4 py-3 text-sm text-amber-800 dark:text-amber-300" data-testid="oidc-read-only-notice">
+          <AlertTriangle size={16} className="mt-0.5 shrink-0" />
+          <span>Only a super admin can change sign-in providers and authentication settings. You can view them here.</span>
+        </div>
+      )}
+      <ProvidersSection providers={providers} readOnly={!isSuperAdmin} />
       <AuthenticationSection
+        readOnly={!isSuperAdmin}
         settings={globalSettings}
         providers={providers}
         hasAdminProvider={hasAdminProvider}
@@ -55,7 +96,8 @@ export default function OidcSettings() {
 
 // ─── Combined Authentication & Ingress Protection ────────────────────────────
 
-function AuthenticationSection({ settings, providers, hasAdminProvider, hasTenantProvider }: {
+function AuthenticationSection({ readOnly, settings, providers, hasAdminProvider, hasTenantProvider }: {
+  readonly readOnly: boolean;
   readonly settings: OidcGlobalSettings | undefined;
   readonly providers: readonly OidcProvider[];
   readonly hasAdminProvider: boolean;
@@ -107,6 +149,7 @@ function AuthenticationSection({ settings, providers, hasAdminProvider, hasTenan
 
   return (
     <form onSubmit={handleSave} className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 shadow-sm space-y-4" data-testid="auth-ingress-section">
+      <fieldset disabled={readOnly} className="contents">
       <div className="flex items-center gap-2">
         <ShieldCheck size={18} className="text-brand-500" />
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Authentication &amp; Ingress Protection</h2>
@@ -231,6 +274,7 @@ function AuthenticationSection({ settings, providers, hasAdminProvider, hasTenan
           </div>
         </div>
       )}
+      </fieldset>
     </form>
   );
 }
@@ -239,21 +283,23 @@ function AuthenticationSection({ settings, providers, hasAdminProvider, hasTenan
 
 // ─── Providers Section ───────────────────────────────────────────────────────
 
-function ProvidersSection({ providers }: { readonly providers: readonly OidcProvider[] }) {
+function ProvidersSection({ providers, readOnly }: { readonly providers: readonly OidcProvider[]; readonly readOnly: boolean }) {
   const [showAdd, setShowAdd] = useState(false);
   return (
     <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-sm" data-testid="providers-section">
       <div className="flex flex-wrap items-center justify-between border-b border-gray-100 dark:border-gray-700 px-5 py-4 gap-2">
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">OIDC Providers</h2>
-        <button type="button" onClick={() => setShowAdd((p) => !p)} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600" data-testid="add-provider-button">
-          {showAdd ? <X size={14} /> : <Plus size={14} />} {showAdd ? 'Cancel' : 'Add Provider'}
-        </button>
+        {!readOnly && (
+          <button type="button" onClick={() => setShowAdd((p) => !p)} className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-3 py-2 text-sm font-medium text-white hover:bg-brand-600" data-testid="add-provider-button">
+            {showAdd ? <X size={14} /> : <Plus size={14} />} {showAdd ? 'Cancel' : 'Add Provider'}
+          </button>
+        )}
       </div>
-      {showAdd && <AddProviderForm onClose={() => setShowAdd(false)} />}
+      {showAdd && !readOnly && <AddProviderForm onClose={() => setShowAdd(false)} />}
       {providers.length === 0 ? (
         <div className="px-5 py-8 text-center text-sm text-gray-500 dark:text-gray-400">No OIDC providers configured.</div>
       ) : (
-        <div className="divide-y divide-gray-100 dark:divide-gray-700">{providers.map((p) => <ProviderRow key={p.id} provider={p} />)}</div>
+        <div className="divide-y divide-gray-100 dark:divide-gray-700">{providers.map((p) => <ProviderRow key={p.id} provider={p} readOnly={readOnly} />)}</div>
       )}
     </div>
   );
@@ -325,7 +371,8 @@ function AddProviderForm({ onClose }: { readonly onClose: () => void }) {
   const [form, setForm] = useState({
     display_name: '', issuer_url: '', client_id: '', client_secret: '',
     panel_scope: 'admin' as 'admin' | 'tenant',
-    auto_provision: false, default_role: 'read_only', additional_claims: '',
+    auto_provision: false, default_role: 'read_only' as OidcProvisionableRole, additional_claims: '',
+    trust_unverified_email: false,
   });
 
   const handleSubmit = async (e: FormEvent) => {
@@ -343,6 +390,7 @@ function AddProviderForm({ onClose }: { readonly onClose: () => void }) {
         enabled: true,
         auto_provision: form.auto_provision,
         default_role: form.panel_scope === 'admin' ? form.default_role : undefined,
+        trust_unverified_email: form.trust_unverified_email,
         additional_claims: additionalClaims.length > 0 ? additionalClaims : undefined,
       });
       onClose();
@@ -382,7 +430,7 @@ function AddProviderForm({ onClose }: { readonly onClose: () => void }) {
         {form.panel_scope === 'admin' && (
           <div>
             <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Default Role for Auto-Provisioned Users</label>
-            <select className={INPUT_CLASS} value={form.default_role} onChange={(e) => setForm({ ...form, default_role: e.target.value })} data-testid="provider-default-role-select">
+            <select className={INPUT_CLASS} value={form.default_role} onChange={(e) => setForm({ ...form, default_role: formRole(e.target.value) })} data-testid="provider-default-role-select">
               <option value="read_only">Read Only</option>
               <option value="support">Support</option>
               <option value="billing">Billing</option>
@@ -390,6 +438,8 @@ function AddProviderForm({ onClose }: { readonly onClose: () => void }) {
             </select>
           </div>
         )}
+
+        <TrustUnverifiedEmailToggle checked={form.trust_unverified_email} onChange={(value) => setForm({ ...form, trust_unverified_email: value })} testId="provider-trust-unverified-email-toggle" />
 
         <div>
           <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Additional OIDC Claims</label>
@@ -407,7 +457,7 @@ function AddProviderForm({ onClose }: { readonly onClose: () => void }) {
 }
 
 // Issue #1: ProviderRow with inline edit
-function ProviderRow({ provider }: { readonly provider: OidcProvider }) {
+function ProviderRow({ provider, readOnly }: { readonly provider: OidcProvider; readonly readOnly: boolean }) {
   const update = useUpdateOidcProvider();
   const del = useDeleteOidcProvider();
   const test = useTestOidcProvider();
@@ -420,7 +470,8 @@ function ProviderRow({ provider }: { readonly provider: OidcProvider }) {
     client_secret: '',
     panel_scope: provider.panelScope as 'admin' | 'tenant',
     auto_provision: provider.autoProvision ?? false,
-    default_role: provider.defaultRole ?? 'read_only',
+    default_role: formRole(provider.defaultRole),
+    trust_unverified_email: provider.trustUnverifiedEmail ?? false,
     additional_claims: (provider.additionalClaims ?? []).join(', '),
   });
 
@@ -439,13 +490,14 @@ function ProviderRow({ provider }: { readonly provider: OidcProvider }) {
         panel_scope: editForm.panel_scope,
         auto_provision: editForm.auto_provision,
         default_role: editForm.panel_scope === 'admin' ? editForm.default_role : undefined,
+        trust_unverified_email: editForm.trust_unverified_email,
         additional_claims: additionalClaims.length > 0 ? additionalClaims : undefined,
       });
       setEditing(false);
     } catch { /* error shown */ }
   };
 
-  if (editing) {
+  if (editing && !readOnly) {
     return (
       <form onSubmit={handleSaveEdit} className="bg-gray-50 dark:bg-gray-900 px-5 py-4 space-y-3" data-testid={`edit-provider-form-${provider.id}`}>
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
@@ -477,7 +529,7 @@ function ProviderRow({ provider }: { readonly provider: OidcProvider }) {
           {editForm.panel_scope === 'admin' && (
             <div>
               <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Default Role for Auto-Provisioned Users</label>
-              <select className={INPUT_CLASS} value={editForm.default_role} onChange={(e) => setEditForm({ ...editForm, default_role: e.target.value })} data-testid="edit-default-role-select">
+              <select className={INPUT_CLASS} value={editForm.default_role} onChange={(e) => setEditForm({ ...editForm, default_role: formRole(e.target.value) })} data-testid="edit-default-role-select">
                 <option value="read_only">Read Only</option>
                 <option value="support">Support</option>
                 <option value="billing">Billing</option>
@@ -485,6 +537,8 @@ function ProviderRow({ provider }: { readonly provider: OidcProvider }) {
               </select>
             </div>
           )}
+
+          <TrustUnverifiedEmailToggle checked={editForm.trust_unverified_email} onChange={(value) => setEditForm({ ...editForm, trust_unverified_email: value })} testId="edit-trust-unverified-email-toggle" />
 
           <div>
             <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Additional OIDC Claims</label>
@@ -514,7 +568,7 @@ function ProviderRow({ provider }: { readonly provider: OidcProvider }) {
           {provider.autoProvision && <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-green-100 dark:bg-green-900/20 text-green-700 dark:text-green-400">auto-provision</span>}
           {provider.autoProvision && provider.defaultRole && provider.panelScope === 'admin' && <span className="rounded-full px-2 py-0.5 text-xs font-medium bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">{provider.defaultRole.replace('_', ' ')}</span>}
         </div>
-        <div className="flex items-center gap-2">
+        {!readOnly && <div className="flex items-center gap-2">
           <button type="button" onClick={() => setEditing(true)} className="rounded-md border border-gray-200 dark:border-gray-700 px-2.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50" data-testid={`edit-provider-${provider.id}`}><Edit size={12} /></button>
           <button type="button" onClick={() => update.mutate({ id: provider.id, enabled: !provider.enabled })} className="rounded-md border border-gray-200 dark:border-gray-700 px-2.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50" data-testid={`toggle-provider-${provider.id}`}>{provider.enabled ? 'Disable' : 'Enable'}</button>
           <button type="button" onClick={() => test.mutate(provider.id)} disabled={test.isPending} className="rounded-md border border-gray-200 dark:border-gray-700 px-2.5 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 disabled:opacity-50" data-testid={`test-provider-${provider.id}`}>{test.isPending ? <Loader2 size={12} className="animate-spin" /> : <Plug size={12} />}</button>
@@ -523,7 +577,7 @@ function ProviderRow({ provider }: { readonly provider: OidcProvider }) {
           ) : (
             <button type="button" onClick={() => setConfirmDel(true)} className="rounded-md border border-red-200 dark:border-red-800 px-2.5 py-1.5 text-xs text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/20" data-testid={`delete-provider-${provider.id}`}><Trash2 size={12} /></button>
           )}
-        </div>
+        </div>}
       </div>
       <p className="mt-1 text-xs font-mono text-gray-500 dark:text-gray-400">{provider.issuerUrl}</p>
       {test.isSuccess && <div className="mt-2 flex items-center gap-1 text-xs text-green-600 dark:text-green-400"><CheckCircle size={12} /> Connected ({(test.data as { data?: { keys_count?: number } })?.data?.keys_count} keys)</div>}

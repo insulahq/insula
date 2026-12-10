@@ -248,6 +248,8 @@ export const oidcProviders = pgTable('oidc_providers', {
   displayOrder: integer('display_order').notNull().default(0),
   autoProvision: integer('auto_provision').notNull().default(0),
   defaultRole: varchar('default_role', { length: 50 }).default('read_only'),
+  // Link by e-mail even without `email_verified: true` (IdPs that never send it).
+  trustUnverifiedEmail: integer('trust_unverified_email').notNull().default(0),
   additionalClaims: jsonb('additional_claims').$type<string[]>(),
   createdAt: timestamp('created_at').notNull().defaultNow(),
   updatedAt: timestamp('updated_at').notNull().defaultNow().$onUpdate(() => new Date()),
@@ -278,7 +280,23 @@ export const oidcPkceState = pgTable('oidc_pkce_state', {
   codeVerifier: text('code_verifier').notNull(),
   frontendRedirect: text('frontend_redirect').notNull(),
   providerId: text('provider_id').notNull(),
+  // sha256 of the cookie /authorize set in the browser that started the flow.
+  browserBindingHash: text('browser_binding_hash'),
   expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+});
+
+// Single-use codes a browser trades for a session (auth/login-handoff.ts).
+export const loginHandoffCodes = pgTable('login_handoff_codes', {
+  codeHash: text('code_hash').primaryKey(),
+  purpose: text('purpose').$type<'oidc' | 'impersonation'>().notNull(),
+  userId: varchar('user_id', { length: 36 }).notNull(),
+  impersonatorId: varchar('impersonator_id', { length: 36 }),
+  tenantId: varchar('tenant_id', { length: 36 }),
+  bindingHash: text('binding_hash'),
+  bindingCookie: text('binding_cookie'),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  consumedAt: timestamp('consumed_at', { withTimezone: true }),
   createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
 });
 

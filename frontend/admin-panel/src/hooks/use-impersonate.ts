@@ -4,7 +4,12 @@ import { useSystemInfo } from '@/hooks/use-system-info';
 import { config } from '@/lib/runtime-config';
 
 interface ImpersonateResponse {
-  readonly token: string;
+  /**
+   * Single-use, one-minute sign-in code. The tenant panel trades it for the
+   * impersonation token at POST /auth/impersonation/exchange; the URL that
+   * opens the tab never carries the token itself.
+   */
+  readonly loginCode: string;
   readonly user: {
     readonly id: string;
     readonly email: string;
@@ -27,8 +32,8 @@ export function useImpersonate() {
 }
 
 /**
- * "Login as Tenant" — mint an impersonation token and open the tenant panel
- * with it in a new tab.
+ * "Login as Tenant" — ask for a sign-in code and open the tenant panel with it
+ * in a new tab (the tenant panel trades the code for the impersonation token).
  *
  * Lives here rather than in a page because two places offer the action (the
  * tenant detail header and the tenants list) and the URL resolution is easy to
@@ -58,10 +63,8 @@ export function useLoginAsTenant() {
     const tenantPanelUrl = resolvePanelUrl();
     if (!tenantPanelUrl) return false;
     const res = await impersonate.mutateAsync(tenantId);
-    const { token, user } = res.data;
-    const userJson = encodeURIComponent(JSON.stringify(user));
     const nextParam = next ? `&next=${encodeURIComponent(next)}` : '';
-    window.open(`${tenantPanelUrl}/login?token=${token}&user=${userJson}${nextParam}`, '_blank');
+    window.open(`${tenantPanelUrl}/login?login_code=${encodeURIComponent(res.data.loginCode)}${nextParam}`, '_blank');
     return true;
   };
 

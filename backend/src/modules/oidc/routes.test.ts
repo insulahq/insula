@@ -32,6 +32,15 @@ const totp = vi.hoisted(() => ({
 }));
 vi.mock('../auth/totp-service.js', () => totp);
 
+// Break-glass issues a real session (refresh family + cookies); the store
+// behind it is not what these route tests are about.
+vi.mock('../auth/session.js', () => ({
+  issueSession: vi.fn().mockResolvedValue({
+    token: 'access-jwt', refreshToken: 'refresh-token', expiresIn: 1800, refreshExpiresIn: 2592000,
+    user: { id: 'u1', email: 'admin@example.com', fullName: 'Admin', role: 'admin', panel: 'admin', tenantId: null },
+  }),
+}));
+
 const { oidcRoutes } = await import('./routes.js');
 
 describe('oidc routes', () => {
@@ -105,6 +114,7 @@ describe('oidc routes', () => {
     expect(res.statusCode).toBe(200);
     const body = res.json();
     expect(body.data.token).toBeDefined();
+    expect(body.data.refreshToken).toBeDefined();
     expect(body.data.breakGlass).toBe(true);
     expect(body.data.user).toBeDefined();
   });
