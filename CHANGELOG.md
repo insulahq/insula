@@ -64,6 +64,16 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **The mail standby could fill its server's disk and get that server's ingress evicted.**
+  When the mail store rewrites most of its files (Stalwart's nightly purge does), the standby
+  copy used to build the new copy beside the old one. For a while that needed room for both.
+  On a production server with 60 GiB of mail on a 150 GiB disk this crossed the kubelet's
+  eviction line, and the kubelet evicted that server's Traefik and a tenant's app. Each pass
+  now measures what it will write first, and leaves at least 20 % of the disk free
+  (`STANDBY_MIN_FREE_PERCENT`). When a second copy does not fit, the old copy is given up
+  first and rebuilt in place: unchanged files are kept, not downloaded again, and there is no
+  standby copy until the pass succeeds, so a restore uses the backup meanwhile. When even one
+  copy does not fit, nothing is touched and the log says to grow the disk.
 - **Release notes on a fork came from upstream.** The release notes in the upgrade review were
   always read from `insulahq/insula`, even on a cluster whose poller followed a fork through
   `PLATFORM_RELEASES_REPO`. They now come from the cluster's release source.
