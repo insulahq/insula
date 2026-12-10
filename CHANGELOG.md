@@ -12,7 +12,38 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
-## [2026.12.6-rc.3] - 2026-12-10
+> **Measured on lab staging** (three servers, 2026.12.5 → 2026.12.6-rc.1 with the Kubernetes step,
+> applied from the Upgrades API). The run took 7 minutes 54 seconds and moved k3s from
+> v1.36.6+k3s1 to v1.36.7+k3s1 on every server.
+> - Host migration `2026.12.6/0001` moved Flux to the signed manifests: the `platform` Kustomization
+>   now reads the OCIRepository `oci://ghcr.io/insulahq/insula/platform-manifests`, tag
+>   `v2026.12.6-rc.1` pinned by digest, cosign-verified against the platform release key
+>   (`SourceVerified=True`). The GitRepository stays in place for a rollback.
+> - The API, the panels and the tenant's site on all three servers answered every probe during the
+>   run (891 samples, none off baseline).
+> - After: post-flight clean, API smoke 46/0, cluster-network smoke 41/0, WAF false-positive probe
+>   47 ok.
+>
+> **Then 2026.12.6-rc.1 → rc.2**, the first upgrade pulled through the signed manifests. It took
+> 3 minutes 26 seconds. Flux re-pinned the OCIRepository to rc.2's digest and verified its
+> signature. The API, the panels and the tenant's site answered every probe (756 samples, none
+> off baseline). After: post-flight clean, API smoke 46/0, cluster-network smoke 41/0, WAF probe
+> 47 ok. Ziti mode on a tenant app: a save whose tunneler cannot enroll answers 502 with the
+> tunneler's own error, and the app's site returns 404. A route added to it on a second domain
+> returns 404 too. Back to public, both return to their baseline answer.
+>
+> **Then rc.2 → rc.3**, which adds host migration `2026.12.6/0002`. It took 4 minutes 27 seconds.
+> - Every server applied `0002`. Traefik now runs at `system-node-critical` and cert-manager's three
+>   Deployments at `system-cluster-critical`. Traefik's trusted-proxy arguments were kept, and every
+>   certificate and ClusterIssuer stayed Ready.
+> - Traefik was replaced one server at a time, all three within 30 seconds. Its pod holds the
+>   server's ports 80 and 443, so the new one starts only after the old one has stopped. Each
+>   server's ingress missed one or two probes (2 seconds apart) while its pod was swapped: the
+>   tenant's site 5 of 492 samples, the API and the admin panel 1 of 164 each.
+> - The mail server restarted once, for its new liveness probe. SMTP did not answer for under
+>   10 seconds. The standby copy's first pass on the new image linked the unchanged files as
+>   before, and the mail health standby check is ok.
+> - After: API smoke 46/0, cluster-network smoke 41/0, WAF false-positive probe 47 ok.
 
 ### Added
 
