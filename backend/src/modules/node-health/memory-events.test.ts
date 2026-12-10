@@ -7,7 +7,7 @@ import {
   type RawMemoryEvent,
   type RawPod,
 } from './memory-events.js';
-import type { OomWitness } from './oom-witness.js';
+import { WITNESS_FORGETS_REMOVED_POD_MS, type OomWitness } from './oom-witness.js';
 
 const NOW = new Date('2026-07-25T12:00:00Z');
 
@@ -272,6 +272,27 @@ describe('collectOomKilledContainers — node shutdown', () => {
   });
 });
 
+// Production: a disk-pressure eviction of a tenant app was reported as an
+// eviction, then 2 h later again as "apache-php SIGKILLed (cause
+// unconfirmed)" — the kubelet's own kill of the evicted pod's container.
+describe('collectOomKilledContainers — kubelet eviction', () => {
+  it('drops an inferred kill on an evicted pod', () => {
+    expect(collectOomKilledContainers(
+      [oomPod({ podReason: 'Evicted', reason: 'Error', exitCode: 137, terminal: true, restarts: 0 })],
+      NOW,
+    )).toEqual([]);
+  });
+
+  it('KEEPS an explicit OOMKilled on an evicted pod', () => {
+    const events = collectOomKilledContainers(
+      [oomPod({ podReason: 'Evicted', reason: 'OOMKilled', exitCode: 137, terminal: true, restarts: 0 })],
+      NOW,
+    );
+    expect(events).toHaveLength(1);
+    expect(events[0].cause).toBe('oom');
+  });
+});
+
 // ── probe-restart exclusion(found by a real DEV reboot) ──
 //
 // A failed liveness/startup probe SIGKILLs the container: exit 137, pod stays
@@ -445,6 +466,39 @@ describe('collectOomKilledContainers — kernel witness', () => {
     // A witness that never catches up must not swallow the kill for ever.
     const [late] = collectOomKilledContainers(pod, new Date(T + 11 * 60_000), new Map(), staleWitness);
     expect(late?.cause).toBe('unconfirmed');
+  });
+
+  it('KEEPS a kernel-confirmed OOM on an evicted pod', () => {
+    const [e] = collectOomKilledContainers(
+      [oomPod({ podReason: 'Evicted', reason: 'Error', exitCode: 137, terminal: true, restarts: 0, finishedAt: FINISHED })],
+      NOW, new Map(), witness({ 'pod-uid-1': killedAt(1) }));
+    expect(e?.cause).toBe('memory-limit');
+  });
+
+  // The witness keeps a dead pod 2 h; the pod object can stay much longer.
+  // Within the 2 h the kill is judged not-oom and skipped; afterwards it must
+  // stay skipped, not be judged again without evidence and announced.
+  describe('a dead pod the witness has forgotten', () => {
+    const corpse = [oomPod({ reason: 'Error', exitCode: 137, terminal: true, restarts: 0, finishedAt: FINISHED })];
+    const at = (ms: number, pods: OomWitness['pods'], over: Partial<OomWitness> = {}): Map<string, OomWitness> =>
+      new Map([['worker', { ...witness(pods).get('worker')!, rescannedAtMs: ms, snapshotAtMs: ms, ...over }]]);
+    const quiet = { firstSeenMs: T - 3_600_000, lastReadMs: T + 60_000, removedMs: T + 30_000, watched: true };
+    const AFTER = T + WITNESS_FORGETS_REMOVED_POD_MS + 5 * 60_000;
+
+    it('is skipped while the witness holds it, and still skipped once it has forgotten it', () => {
+      expect(collectOomKilledContainers(corpse, new Date(T + 20 * 60_000), new Map(), at(T + 20 * 60_000, { 'pod-uid-1': quiet }))).toEqual([]);
+      expect(collectOomKilledContainers(corpse, new Date(AFTER), new Map(), at(AFTER, {}))).toEqual([]);
+    });
+
+    it('a witness that started after the death never watched it: unconfirmed, as before', () => {
+      const [e] = collectOomKilledContainers(corpse, new Date(AFTER), new Map(), at(AFTER, {}, { startedAtMs: T + 60_000 }));
+      expect(e?.cause).toBe('unconfirmed');
+    });
+
+    it('an explicit OOMKilled keeps the kubelet\'s word', () => {
+      const killed = [oomPod({ reason: 'OOMKilled', exitCode: 137, terminal: true, restarts: 0, finishedAt: FINISHED })];
+      expect(collectOomKilledContainers(killed, new Date(AFTER), new Map(), at(AFTER, {}))[0]?.cause).toBe('oom');
+    });
   });
 
   it("uses the witness of the pod's own node only", () => {

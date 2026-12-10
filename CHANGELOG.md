@@ -82,6 +82,11 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   evicts either for node pressure and admits both while a node is under pressure. Existing
   clusters get this from host-migration `2026.12.6/0002`, which rolls Traefik one server at
   a time.
+- **An evicted pod was announced again 2 hours later as "SIGKILLed (cause unconfirmed)".** The
+  kubelet kills an evicted pod's containers itself, and the eviction is already reported with
+  its cause. The kill alert also judged the same death again once the OOM witness had
+  forgotten the pod (it keeps a dead pod 2 hours) and announced it without evidence. Neither
+  happens now. A kill the kubelet reports as OOMKilled, or the kernel confirms, is still reported.
 - **Release notes on a fork came from upstream.** The release notes in the upgrade review were
   always read from `insulahq/insula`, even on a cluster whose poller followed a fork through
   `PLATFORM_RELEASES_REPO`. They now come from the cluster's release source.

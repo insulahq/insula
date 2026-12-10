@@ -4,7 +4,7 @@ import {
   isOomTermination,
   describeTermination,
   messageIndicatesOom,
-  isExpectedSigkill,
+  isExpectedSigkill, EVICTED_POD_REASON,
   NODE_SHUTDOWN_POD_REASONS, isReplacedPodRecord } from './container-termination.js';
 
 describe('container-termination', () => {
@@ -98,11 +98,19 @@ describe('container-termination', () => {
       expect(isExpectedSigkill(null)).toBe(false);
     });
 
-    // The guard must not swallow a real OOM. `Evicted` is a pod-level reason
-    // too, and an evicted pod's kills are genuinely memory-related.
-    it('does NOT treat an eviction as an expected SIGKILL', () => {
-      expect(isExpectedSigkill({ reason: 'Evicted' })).toBe(false);
+    // The kubelet kills an evicted pod's containers itself, and the eviction is
+    // reported as its own event with its cause. On production a disk-pressure
+    // eviction came back 2 h later as "SIGKILLed (cause unconfirmed)". A real
+    // OOM on an evicted pod is not swallowed: an explicit OOMKilled and a
+    // kernel-confirmed kill both still count (memory-events.test.ts).
+    it('treats a kubelet eviction as an expected SIGKILL', () => {
+      expect(isExpectedSigkill({ reason: 'Evicted' })).toBe(true);
+      expect(EVICTED_POD_REASON).toBe('Evicted');
+    });
+
+    it('does NOT fire on any other pod-level reason', () => {
       expect(isExpectedSigkill({ reason: 'Completed' })).toBe(false);
+      expect(isExpectedSigkill({ reason: 'UnexpectedAdmissionError' })).toBe(false);
     });
 
     it('exports the reason list it matches on', () => {
