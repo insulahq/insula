@@ -17,6 +17,12 @@ map $http_x_forwarded_proto $insula_hsts {
 server {
     listen 80;
     server_name _;
+
+    # Credentials in URLs are taken out of the log (frontend/access-log.conf).
+    access_log /var/log/nginx/access.log insula_redacted;
+    # The error log's format is fixed and repeats the raw request line and
+    # Referer; keep missing-file lines (the commonest) out of it.
+    log_not_found off;
     root /usr/share/nginx/html;
     index index.html;
 

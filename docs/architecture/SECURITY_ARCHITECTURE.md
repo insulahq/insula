@@ -80,6 +80,14 @@ sign-in are unaffected. An address with no account is counted the same way and
 costs the same bcrypt time, so neither the answer nor its timing tells which
 addresses have accounts.
 
+**Credentials in URLs stay out of logs.** A browser navigation cannot send an
+Authorization header, so a few links carry their credential in the URL: bundle
+downloads, app-preview sessions, the system-backup download, sign-in hand-off
+codes, WebSocket tokens. The panel nginx logs them with the credential replaced,
+in the request and in the Referer (`frontend/access-log.conf`), and so does
+platform-api (`shared/redact-url.ts`). A bundle download link also works only
+once (`shared/spent-link-tokens.ts`); the panel mints a new one per click.
+
 **"Login as tenant"** uses the same hand-off: `POST /admin/impersonate/:tenantId`
 returns a single-use `loginCode`, the admin panel opens
 `<tenant panel>/login?login_code=…`, and the tenant panel trades it at

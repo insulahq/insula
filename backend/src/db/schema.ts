@@ -290,6 +290,12 @@ export const oidcPkceState = pgTable('oidc_pkce_state', {
 });
 
 // Single-use codes a browser trades for a session (auth/login-handoff.ts).
+// A single-use download link at its first use (migration 0204).
+export const spentLinkTokens = pgTable('spent_link_tokens', {
+  tokenHash: text('token_hash').primaryKey(),
+  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+});
+
 export const loginHandoffCodes = pgTable('login_handoff_codes', {
   codeHash: text('code_hash').primaryKey(),
   purpose: text('purpose').$type<'oidc' | 'impersonation'>().notNull(),
