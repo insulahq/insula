@@ -49,6 +49,8 @@ import {
 const REQUEST_TTL_MS = 10 * 60_000;
 /** Registered clients ever kept; registration refuses beyond this. */
 const MAX_CLIENTS = 2000;
+/** Per client address (an IPv6 /64), per hour. A person connecting agents needs a handful. */
+const REGISTRATIONS_PER_HOUR = 20;
 const GRANT_TYPES = ['authorization_code', 'refresh_token'] as const;
 
 const oauthError = (reply: FastifyReply, status: number, error: string, description: string) =>
@@ -196,7 +198,13 @@ export async function mcpOauthRoutes(app: FastifyInstance): Promise<void> {
   });
 
   // ── dynamic client registration (public clients) ─────────────────────────
-  app.post(`${OAUTH_PREFIX}/register`, { config: { skipAuth: true } }, async (request, reply) => {
+  // Anyone may register (RFC 7591 — MCP clients register themselves), so the
+  // count is capped (MAX_CLIENTS, evicting clients never approved) and each
+  // source may register only a few per hour: a flood cannot push out the
+  // clients other users are about to approve.
+  app.post(`${OAUTH_PREFIX}/register`, {
+    config: { skipAuth: true, rateLimit: { max: REGISTRATIONS_PER_HOUR, timeWindow: '1 hour' } },
+  }, async (request, reply) => {
     const parsed = registerSchema.safeParse(request.body);
     if (!parsed.success) return oauthError(reply, 400, 'invalid_client_metadata', parsed.error.issues[0].message);
     const meta = parsed.data;
