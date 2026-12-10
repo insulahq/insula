@@ -5093,7 +5093,7 @@ install_k3s_server() {
         --disable-network-policy \
         --disable=traefik \
         --disable=servicelb \
-        --write-kubeconfig-mode=644 \
+        --write-kubeconfig-mode=600 \
         --cluster-cidr=${cluster_cidr_arg} \
         --service-cidr=${service_cidr_arg} \
         --kubelet-arg=image-gc-high-threshold=70 \
@@ -5130,7 +5130,7 @@ install_k3s_server() {
         --disable-network-policy \
         --disable=traefik \
         --disable=servicelb \
-        --write-kubeconfig-mode=644 \
+        --write-kubeconfig-mode=600 \
         --cluster-cidr=${cluster_cidr_arg} \
         --service-cidr=${service_cidr_arg} \
         --kubelet-arg=image-gc-high-threshold=70 \
