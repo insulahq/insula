@@ -1,5 +1,6 @@
 import { useEffect, useCallback } from 'react';
 import { config } from '@/lib/runtime-config';
+import { attemptRefresh } from '@/lib/api-client';
 
 // Phase 3 split-token auth:
 //   access JWT  — 30 min, in localStorage('auth_token')
@@ -92,26 +93,10 @@ export function useTokenRefresh() {
     if (!claimRefreshSlot()) return;
 
     try {
-      const base = config.API_URL || '';
-      const res = await fetch(`${base}/api/v1/auth/refresh`, {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        credentials: 'same-origin',
-        body: JSON.stringify({ refreshToken }),
-      });
-      if (res.ok) {
-        const body = await res.json();
-        const data = body?.data;
-        if (data?.token && data?.refreshToken) {
-          localStorage.setItem('auth_token', data.token);
-          localStorage.setItem('auth_refresh_token', data.refreshToken);
-        }
-      }
-      // A non-OK response is left alone on purpose: the refresh token may have
-      // been revoked or expired, and api-client's 401 path owns sending the
-      // user to /login. Retrying here would just race it.
-    } catch {
-      // Network blip — the next tick, or the next 401, will pick it up.
+      // The same refresh as api-client's 401 path, under the same cross-tab
+      // lock. A refusal is left alone on purpose: api-client's 401 path owns
+      // sending the user to /login.
+      await attemptRefresh();
     } finally {
       releaseRefreshSlot();
     }

@@ -89,14 +89,37 @@ let refreshInFlight: Promise<RefreshOutcome> | null = null;
  * Returning false for `unavailable` is what logged users out during a
  * rate-limit burst on DEV while their refresh token was fine.
  */
-type RefreshOutcome = 'refreshed' | 'rejected' | 'unavailable';
+export type RefreshOutcome = 'refreshed' | 'rejected' | 'unavailable';
 
-async function attemptRefresh(): Promise<RefreshOutcome> {
+/** The Web Lock every tab of this origin takes around a refresh. */
+const REFRESH_LOCK = 'insula-auth-refresh';
+
+/**
+ * Run `fn` holding the refresh lock shared by every tab of this origin, so no
+ * two tabs ever present the same refresh token: the server rotates a token
+ * once and treats a second use as theft, ending the session. Where Web Locks
+ * are unavailable the refresh runs unlocked, as before.
+ */
+function withRefreshLock<T>(fn: () => Promise<T>): Promise<T> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  return locks ? locks.request(REFRESH_LOCK, fn) : fn();
+}
+
+/**
+ * Rotate the session's refresh token. The single way in for both the 401
+ * path below and the proactive refresh (use-token-refresh). Concurrent calls
+ * in one tab share one request; calls in different tabs queue on the lock,
+ * and a tab that finds the token rotated while it waited uses the stored
+ * successor instead of presenting the old one.
+ */
+export async function attemptRefresh(): Promise<RefreshOutcome> {
   if (refreshInFlight) return refreshInFlight;
+  const seen = localStorage.getItem('auth_refresh_token');
 
-  refreshInFlight = (async (): Promise<RefreshOutcome> => {
+  refreshInFlight = withRefreshLock(async (): Promise<RefreshOutcome> => {
     const refreshToken = localStorage.getItem('auth_refresh_token');
     if (!refreshToken) return 'rejected';
+    if (seen && refreshToken !== seen) return 'refreshed';
 
     try {
       const res = await fetch(`${API_BASE}/api/v1/auth/refresh`, {
@@ -129,7 +152,7 @@ async function attemptRefresh(): Promise<RefreshOutcome> {
       // Never reached the server at all.
       return 'unavailable';
     }
-  })();
+  });
 
   try {
     return await refreshInFlight;
