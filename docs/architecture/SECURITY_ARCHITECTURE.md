@@ -72,13 +72,23 @@ the global OIDC settings is `super_admin` only; other operators can view them.
 off) issues the same full, revocable session.
 
 **Password sign-in throttling.** Per client (an IPv6 client by its /64) the
-route's rate limit applies; per account, at most 10 wrong passwords per
-15 minutes (`auth/login-throttle.ts`), counted atomically before the password
-is checked, whichever address they come from. Then password sign-in for that
-account answers `429 LOGIN_LOCKED` until the window ends; passkey and SSO
-sign-in are unaffected. An address with no account is counted the same way and
-costs the same bcrypt time, so neither the answer nor its timing tells which
-addresses have accounts.
+route's rate limit applies. Wrong passwords are then counted in two tiers
+(`auth/login-throttle.ts`), each per 15 minutes and reserved before the
+password is checked:
+
+- **Per account and source: 10.** Then that source gets `429 LOGIN_LOCKED`
+  for that account until the window ends. A guesser cannot lock the owner
+  out, because the owner's own address has its own allowance.
+- **Per account, from any source: 100.** This bounds guesses spread over many
+  addresses, and only such an attack reaches it. Then password sign-in for
+  the account answers `429 LOGIN_LOCKED` for everyone until the window ends.
+
+Passkey and SSO sign-in are never throttled this way. Break-glass is not
+counted either: its secret is checked first, and its route allows 3 tries per
+15 minutes. Otherwise a guesser could lock the emergency way in during the
+outage it exists for. An address with no account is counted the same way
+and costs the same bcrypt time, so neither the answer nor its timing tells
+which addresses have accounts.
 
 **Credentials in URLs stay out of logs.** A browser navigation cannot send an
 Authorization header, so a few links carry their credential in the URL: bundle

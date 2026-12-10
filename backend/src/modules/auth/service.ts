@@ -24,10 +24,16 @@ export async function hashNewPassword(password: string): Promise<string> {
   return bcrypt.hash(password, SALT_ROUNDS);
 }
 
+/**
+ * Check an e-mail and password. `source` is the client's rate-limit key
+ * (`rateLimitClientKey`): wrong passwords are counted per account and source
+ * as well as per account (login-throttle.ts).
+ */
 export async function authenticateUser(
   db: Database,
   email: string,
   password: string,
+  source: string,
 ) {
   // Case-insensitive, exact match preferred. Addresses are stored lowercased
   // (migration 0103) but a cluster upgraded mid-flight can still hold mixed
@@ -44,16 +50,16 @@ export async function authenticateUser(
   // bcrypt time as a wrong password, so neither the lock-out nor the timing
   // tells a guesser which addresses have accounts.
   if (!user || !user.passwordHash) {
-    reserveUnknownLoginAttempt(lookupEmail);
+    reserveUnknownLoginAttempt(lookupEmail, source);
     await spendPasswordCheck(password);
     throw invalidToken();
   }
 
-  await reserveLoginAttempt(db, user.id);
+  await reserveLoginAttempt(db, user.id, source);
   if (!await verifyPassword(password, user.passwordHash)) {
     throw invalidToken();
   }
-  await returnLoginAttempt(db, user.id);
+  await returnLoginAttempt(db, user.id, source);
 
   if (user.status !== 'active') {
     throw invalidToken();

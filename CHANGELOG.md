@@ -28,10 +28,12 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   Stalwart web admin) use a separate gate-only `platform_ui_gate` cookie. The gate reads the
   account's current role and status, so a disabled or demoted operator loses those UIs at once.
   Longhorn needs `admin` or higher.
-- **Password sign-in is throttled per account.** After 10 wrong passwords in 15 minutes, the
-  account's password sign-in answers `429 LOGIN_LOCKED` until the window ends. Unknown e-mail
-  addresses take as long to refuse as wrong passwords. IP rate limits count an IPv6 /64 as one
-  client.
+- **Password sign-in is throttled per account.** Wrong passwords are limited per 15 minutes:
+  10 for each account from one source, and 100 for each account from all sources together. Past
+  a limit, password sign-in answers `429 LOGIN_LOCKED` until the window ends. A guesser locks
+  out only their own source, never the owner signing in from elsewhere. Passkey, SSO and
+  break-glass sign-in are not counted. Unknown e-mail addresses take as long to refuse as wrong
+  passwords. IP rate limits count an IPv6 /64 as one client.
 - **A `read`-scoped API token cannot fetch credentials**, such as the Stalwart admin password;
   doing so needs `write`.
 - **Credentials stay out of access logs.** The panels' nginx and the backend redact sign-in codes,

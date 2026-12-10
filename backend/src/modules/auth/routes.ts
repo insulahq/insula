@@ -5,6 +5,7 @@ import { authenticateUser, verifyPassword, hashNewPassword } from './service.js'
 import { deleteAdminSeedSecret } from './seed-cleanup.js';
 import { isLocalAuthDisabled } from '../oidc/service.js';
 import { ApiError, invalidToken } from '../../shared/errors.js';
+import { rateLimitClientKey } from '../../shared/client-ip-key.js';
 import { success } from '../../shared/response.js';
 import { users } from '../../db/schema.js';
 import type { StorageOperationType, TenantStorageNotice } from '@insula/api-contracts';
@@ -185,7 +186,7 @@ export async function authRoutes(app: FastifyInstance) {
     }
 
     const { email, password } = parsed.data;
-    const user = await authenticateUser(app.db, email, password);
+    const user = await authenticateUser(app.db, email, password, rateLimitClientKey(request.ip));
 
     // Two-step sign-in: a user with an authenticator app (TOTP) on gets no
     // session from the password alone — a single-use pre-auth token instead,

@@ -1,4 +1,4 @@
-import { reserveLoginAttempt, returnLoginAttempt, spendPasswordCheck } from '../auth/login-throttle.js';
+import { spendPasswordCheck } from '../auth/login-throttle.js';
 import { eq, and, asc, sql } from 'drizzle-orm';
 import type { CreateOidcProviderInput } from '@insula/api-contracts';
 import crypto from 'crypto';
@@ -945,13 +945,14 @@ export async function breakGlassLogin(db: Database, email: string, password: str
     throw new ApiError('INVALID_TOKEN', 'Invalid credentials', 401);
   }
 
-  // The same per-account allowance as a normal password sign-in.
-  await reserveLoginAttempt(db, user.id);
+  // Not counted against the account's password allowance: the secret already
+  // gated this, and the route allows 3 tries per 15 minutes. Sharing the
+  // allowance would let anyone who knows the address lock the emergency way
+  // in by guessing at /auth/login — during the outage it exists for.
   const passwordValid = await bcrypt.compare(password, user.passwordHash);
   if (!passwordValid) {
     throw new ApiError('INVALID_TOKEN', 'Invalid credentials', 401);
   }
-  await returnLoginAttempt(db, user.id);
 
   const now = new Date();
   await db.update(users).set({

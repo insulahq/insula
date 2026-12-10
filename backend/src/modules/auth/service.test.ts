@@ -89,9 +89,9 @@ describe('authenticateUser', () => {
   it('should throw INVALID_TOKEN when user not found', async () => {
     const db = await createMockDb([]);
 
-    await expect(authenticateUser(db, 'unknown@example.com', 'pass'))
+    await expect(authenticateUser(db, 'unknown@example.com', 'pass', 'test-source'))
       .rejects.toThrow(ApiError);
-    await expect(authenticateUser(db, 'unknown@example.com', 'pass'))
+    await expect(authenticateUser(db, 'unknown@example.com', 'pass', 'test-source'))
       .rejects.toMatchObject({ code: 'INVALID_TOKEN', status: 401 });
   });
 
@@ -105,7 +105,7 @@ describe('authenticateUser', () => {
       status: 'active',
     }]);
 
-    await expect(authenticateUser(db, 'user@example.com', 'pass'))
+    await expect(authenticateUser(db, 'user@example.com', 'pass', 'test-source'))
       .rejects.toMatchObject({ code: 'INVALID_TOKEN' });
   });
 
@@ -119,7 +119,7 @@ describe('authenticateUser', () => {
       status: 'active',
     }]);
 
-    await expect(authenticateUser(db, 'user@example.com', 'wrong-password'))
+    await expect(authenticateUser(db, 'user@example.com', 'wrong-password', 'test-source'))
       .rejects.toMatchObject({ code: 'INVALID_TOKEN' });
   });
 
@@ -134,7 +134,7 @@ describe('authenticateUser', () => {
       status: 'disabled',
     }]);
 
-    await expect(authenticateUser(db, 'user@example.com', password))
+    await expect(authenticateUser(db, 'user@example.com', password, 'test-source'))
       .rejects.toMatchObject({ code: 'INVALID_TOKEN' });
   });
 
@@ -164,7 +164,7 @@ describe('authenticateUser', () => {
       update: updatableDb(),
     } as unknown as Parameters<typeof authenticateUser>[0];
 
-    await expect(authenticateUser(db, 'tenant-admin@example.com', password))
+    await expect(authenticateUser(db, 'tenant-admin@example.com', password, 'test-source'))
       .rejects.toMatchObject({ code: 'TENANT_ARCHIVED', status: 403 });
   });
 
@@ -192,7 +192,7 @@ describe('authenticateUser', () => {
       update: updatableDb(),
     } as unknown as Parameters<typeof authenticateUser>[0];
 
-    const result = await authenticateUser(db, 'tenant-admin@example.com', password);
+    const result = await authenticateUser(db, 'tenant-admin@example.com', password, 'test-source');
     expect(result.id).toBe('u2');
     expect(result.tenantId).toBe('c2');
   });
@@ -225,7 +225,7 @@ describe('authenticateUser', () => {
       update: updateFn,
     } as unknown as Parameters<typeof authenticateUser>[0];
 
-    const result = await authenticateUser(db, 'user@example.com', password);
+    const result = await authenticateUser(db, 'user@example.com', password, 'test-source');
 
     expect(result).toEqual({
       id: 'u1',
