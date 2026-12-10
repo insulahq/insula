@@ -516,6 +516,11 @@ out-of-memory counters for every pod, so a killed container is labelled:
 
 A container that was killed for a reason the kernel shows was **not** memory
 (it exited 137 on its own, a liveness probe, a rollout) does not appear at all.
+Nor does the kill that ends an evicted pod: the kubelet stops an evicted pod's
+containers itself, so the row is the eviction, with its cause. The kernel's
+evidence for a pod that ended is kept for 2 hours (24 after an out-of-memory
+kill), and kills are judged every 5 minutes; a kill not judged within those 2
+hours is left out rather than shown as unconfirmed.
 Evictions are labelled with what the kubelet ran short of — **memory**,
 **disk** or **PID** pressure — or **storage limit** when a pod exceeded its own
 ephemeral-storage limit (an eviction on a healthy node).
@@ -524,7 +529,10 @@ The platform is engineered so that under memory pressure **tenant workloads
 are always sacrificed before system workloads** (priority tiers + kubelet
 eviction headroom on every node), so the card doubles as a verdict: amber
 tenant rows are the designed backpressure at work; a red **SYSTEM** row means a
-platform component lost a fight it should never lose — investigate.
+platform component lost a fight it should never lose — investigate. Traefik,
+the ingress on every node, and cert-manager run at the highest priority: the
+kubelet never evicts them for node pressure, and starts them again on a node
+that is still under pressure.
 
 Admins get one notification per event, in the category that matches it:
 **Tenant pods evicted** and **Node out of memory / SYSTEM pod evicted** for

@@ -21,7 +21,11 @@
 #   - the old in-place layout is adopted without copying;
 #   - one writer at a time; the bandwidth limit is validated before use;
 #   - a first copy (DaemonSet mode, no current copy) posts its progress, and
-#     still fails when its pull fails; later passes run exactly as before.
+#     still fails when its pull fails; later passes run exactly as before;
+#   - a pass never takes the disk under STANDBY_MIN_FREE_PERCENT: when a
+#     second copy does not fit, the current one is given up first and rebuilt
+#     in place (deletions first, unchanged files kept); when even one copy
+#     does not fit, nothing is touched. (df is faked; rsync is real.)
 set -uo pipefail
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 SCRIPT="$REPO_ROOT/images/tenant-backup-tools/standby-replicate.sh"
@@ -38,12 +42,13 @@ trap cleanup EXIT
 
 REAL_RSYNC=$(command -v rsync)
 # rsync wrapper: logs every invocation's args; `FAKE_PULL_RC` makes the pull
-# (not the --list-only probe) leave a partial file and fail like a cut link.
+# (not the --list-only probe, not the --dry-run space check) leave a partial
+# file and fail like a cut link.
 mkdir -p "$WORK/bin"
 cat > "$WORK/bin/rsync" <<STUB
 #!/bin/sh
 echo "\$*" >> "\${RSYNC_ARGS_LOG:-/dev/null}"
-for a in "\$@"; do [ "\$a" = "--list-only" ] && exec "$REAL_RSYNC" "\$@"; done
+for a in "\$@"; do case "\$a" in --list-only|--dry-run) exec "$REAL_RSYNC" "\$@" ;; esac; done
 if [ -n "\${FAKE_TRAILING_BLANK:-}" ]; then "$REAL_RSYNC" "\$@"; rc=\$?; echo; echo; exit \$rc; fi
 if [ "\${FAKE_PULL_RC:-0}" != 0 ]; then
   eval dest=\\\${\$#}
@@ -53,6 +58,17 @@ fi
 exec "$REAL_RSYNC" "\$@"
 STUB
 chmod +x "$WORK/bin/rsync"
+# df wrapper: the disk the script sees. FAKE_DF_SIZE / FAKE_DF_AVAIL in bytes;
+# FAKE_DF_SIZE=unreadable prints no usable line. Every test gets a large
+# disk unless it says otherwise, so the host's own disk never decides a test.
+cat > "$WORK/bin/df" <<'STUB'
+#!/bin/sh
+[ "${FAKE_DF_SIZE:-}" = unreadable ] && { echo "df: cannot read"; exit 1; }
+echo "Filesystem 1-blocks Used Available Capacity Mounted"
+echo "fake ${FAKE_DF_SIZE} $((FAKE_DF_SIZE - FAKE_DF_AVAIL)) ${FAKE_DF_AVAIL} 50% /"
+STUB
+chmod +x "$WORK/bin/df"
+export FAKE_DF_SIZE=1000000000000 FAKE_DF_AVAIL=900000000000
 
 # A mail volume: stalwart/ (RocksDB-like files) + bulwark/.
 make_source() {
@@ -197,7 +213,7 @@ echo "── bandwidth limit ──"
 B="$WORK/bw"; mkdir -p "$B" "$WORK/settings"
 echo 30m > "$WORK/settings/bwlimit"
 check "a pass with bwlimit=30m succeeds" "0" "$(pass_once "$B" "$S" STANDBY_SETTINGS_DIR="$WORK/settings" RSYNC_ARGS_LOG="$WORK/args1")"
-truthy "…and passes --bwlimit=30m to the pull" 'grep -v -- --list-only "$WORK/args1" | grep -q -- "--bwlimit=30m"'
+truthy "…and passes --bwlimit=30m to the pull" 'grep -v -e --list-only -e --dry-run "$WORK/args1" | grep -q -- "--bwlimit=30m"'
 echo '30m; rm -rf /' > "$WORK/settings/bwlimit"
 check "an invalid bwlimit does not stop the pass" "0" "$(pass_once "$B" "$S" STANDBY_SETTINGS_DIR="$WORK/settings" RSYNC_ARGS_LOG="$WORK/args2")"
 truthy "…is not passed to rsync" '! grep -q -- "--bwlimit" "$WORK/args2"'
@@ -230,7 +246,7 @@ loop_pass() {
 head -c 300000 /dev/urandom > "$S/stalwart/000006.blob"
 G="$WORK/first"; mkdir -p "$G"; loop_pass "$G"
 truthy "the first copy is promoted" '[ -f "$(cur "$G")/stalwart/000006.blob" ]'
-truthy "…its pull asked rsync for overall progress over the whole file list" 'grep -v -- --list-only "$G.args" | grep -q -- "--info=progress2 --no-inc-recursive"'
+truthy "…its pull asked rsync for overall progress over the whole file list" 'grep -v -e --list-only -e --dry-run "$G.args" | grep -q -- "--info=progress2 --no-inc-recursive"'
 truthy "…it posted its progress to platform-api" 'grep -q "^http://api.test/api/v1/internal/mail/standby-replicate-progress {\"node\":\"n1\",\"bytes\":[0-9]*,\"percent\":[0-9]*}" "$G.curl"'
 check "…100% exactly once" "1" "$(grep -c '"percent":100}' "$G.curl")"
 truthy "…then its report, as before" 'grep -q "standby-replicate-report" "$G.curl"'
@@ -238,7 +254,7 @@ truthy "…and no progress line reached the log" '! grep -q "to-chk=" "$G.loop.l
 : > "$G.curl"; : > "$G.args"
 head -c 1000 /dev/urandom > "$S/stalwart/000007.blob"
 loop_pass "$G"
-truthy "a later pass links from the copy and reports no progress" 'grep -v -- --list-only "$G.args" | grep -q -- "--link-dest" && ! grep -q -- "--info=progress2" "$G.args" && ! grep -q "standby-replicate-progress" "$G.curl"'
+truthy "a later pass links from the copy and reports no progress" 'grep -v -e --list-only -e --dry-run "$G.args" | grep -q -- "--link-dest" && ! grep -q -- "--info=progress2" "$G.args" && ! grep -q "standby-replicate-progress" "$G.curl"'
 F3="$WORK/first-fails"; mkdir -p "$F3"; loop_pass "$F3" FAKE_PULL_RC=23
 truthy "a first copy whose pull fails promotes nothing" '[ ! -e "$F3/current" ] && [ ! -e "$F3/.standby-complete" ]'
 truthy "…and says so with rsync's exit code" 'grep -q "rsync FAILED (exit 23)" "$F3.loop.log" && grep -q "iteration failed" "$F3.loop.log"'
@@ -254,6 +270,63 @@ truthy "rsync output ending in blank lines (and a malformed report interval) sti
 O="$WORK/one-shot"; mkdir -p "$O"
 check "a one-shot pass (the planned-move final sync) still succeeds" "0" "$(pass_once "$O" "$S" PLATFORM_API_TOKEN=t PLATFORM_API_URL=http://api.test CURL_LOG="$O.curl" RSYNC_ARGS_LOG="$O.args")"
 truthy "…and reports no progress" '! grep -q -- "--info=progress2" "$O.args" && ! grep -q "standby-replicate-progress" "$O.curl"'
+
+echo "── disk space: a second copy only when the disk has room ──"
+# A 1 MB disk where 20% (200 KB) must stay free. The store's two big files
+# are rewritten below, as Stalwart's nightly purge rewrites its store.
+pulls() { grep -v -e --list-only -e --dry-run "$1"; }
+SP="$WORK/space-src"; make_source "$SP"
+head -c 100000 /dev/urandom > "$SP/stalwart/000010.blob"
+head -c 100000 /dev/urandom > "$SP/stalwart/000011.blob"
+SD="$WORK/space"; mkdir -p "$SD"
+check "a pass with room for a second copy succeeds" "0" "$(pass_once "$SD" "$SP" FAKE_DF_SIZE=1000000 FAKE_DF_AVAIL=700000)"
+keep_ino=$(inode "$(cur "$SD")/stalwart/000001.blob"); old_gen=$(cur "$SD")
+sleep 1
+head -c 100000 /dev/urandom > "$SP/stalwart/000010.blob"; head -c 100000 /dev/urandom > "$SP/stalwart/000011.blob"
+before_marker=$(marker "$SD")
+check "the same rewrite with too little room for a second copy still succeeds" "0" \
+  "$(pass_once "$SD" "$SP" FAKE_DF_SIZE=1000000 FAKE_DF_AVAIL=350000 RSYNC_ARGS_LOG="$WORK/sp-args1")"
+truthy "…by giving up the current copy first, and saying so" 'grep -q "giving up the current copy and rebuilding it in place" "$SD.log" && grep -q "gave up generation $(basename "$old_gen")" "$SD.log"'
+truthy "…the pull deletes first and links from nothing" 'pulls "$WORK/sp-args1" | grep -q -- --delete-before && ! pulls "$WORK/sp-args1" | grep -q -- --link-dest'
+truthy "…the rebuilt copy has the rewritten files" 'cmp -s "$SP/stalwart/000010.blob" "$(cur "$SD")/stalwart/000010.blob" && cmp -s "$SP/stalwart/000011.blob" "$(cur "$SD")/stalwart/000011.blob"'
+check "…an unchanged file was kept, not downloaded again (same inode)" "$keep_ino" "$(inode "$(cur "$SD")/stalwart/000001.blob")"
+truthy "…one generation, a new marker, no rebuild flag" '[ "$(gens "$SD")" = 1 ] && [ ! -d "$old_gen" ] && [ "$(marker "$SD")" != "$before_marker" ] && [ "$(marker "$SD")" = "$(basename "$(cur "$SD")")" ] && [ ! -e "$SD/.rebuilding" ]'
+
+sleep 1
+head -c 100000 /dev/urandom > "$SP/stalwart/000010.blob"; head -c 100000 /dev/urandom > "$SP/stalwart/000011.blob"
+check "a rebuild in place whose pull fails exits 1" "1" "$(pass_once "$SD" "$SP" FAKE_DF_SIZE=1000000 FAKE_DF_AVAIL=350000 FAKE_PULL_RC=23)"
+truthy "…leaves no current copy and no marker" '[ ! -e "$SD/current" ] && [ ! -e "$SD/.standby-complete" ]'
+truthy "…keeps the old files in gen/next as the base, and the rebuild flag" '[ -f "$SD/gen/next/stalwart/000001.blob" ] && [ -e "$SD/.rebuilding" ]'
+truthy "…and says there is no standby copy" 'grep -q "still no standby copy" "$SD.log"'
+check "…so a restore does not use the half-built copy" "none" "$(STANDBY_DIR="$SD" sh "$REPO_ROOT/images/tenant-backup-tools/standby-restore-pick.sh" stalwart CURRENT 2>/dev/null)"
+: > "$SD.curl"
+loop_pass "$SD" PUBLISHER_RSYNC_URL="$SP/" FAKE_DF_SIZE=1000000 FAKE_DF_AVAIL=350000 CURL_LOG="$SD.curl"
+truthy "the next pass resumes the rebuild and promotes it" '[ -f "$(cur "$SD")/stalwart/CURRENT" ] && cmp -s "$SP/stalwart/000010.blob" "$(cur "$SD")/stalwart/000010.blob" && [ ! -e "$SD/.rebuilding" ] && [ -n "$(marker "$SD")" ]'
+truthy "…as a rebuild, not as a first copy (no progress posts)" 'grep -q "rebuilding the standby copy in place" "$SD.loop.log" && ! grep -q "first copy on this node" "$SD.loop.log" && ! grep -q "standby-replicate-progress" "$SD.curl"'
+check "…and the restore uses it again" "standby" "$(STANDBY_DIR="$SD" sh "$REPO_ROOT/images/tenant-backup-tools/standby-restore-pick.sh" stalwart CURRENT 2>/dev/null | cut -d' ' -f1)"
+
+sleep 1
+head -c 100000 /dev/urandom > "$SP/stalwart/000010.blob"
+before_cur=$(cur "$SD"); before_marker=$(marker "$SD")
+check "with not even room for one copy, the pass exits 1" "1" "$(pass_once "$SD" "$SP" FAKE_DF_SIZE=1000000 FAKE_DF_AVAIL=150000 RSYNC_ARGS_LOG="$WORK/sp-args2")"
+truthy "…says so" 'grep -q "NOT ENOUGH DISK" "$SD.log"'
+truthy "…and touches nothing: same copy, same marker, no pull" '[ "$(cur "$SD")" = "$before_cur" ] && [ "$(marker "$SD")" = "$before_marker" ] && [ -z "$(pulls "$WORK/sp-args2")" ]'
+
+head -c 100000 /dev/urandom > "$SP/stalwart/000011.blob"   # both big files rewritten again
+flock -s "$SD/.lock" sleep 4 & reader=$!
+sleep 0.5
+check "a restore reading the copy blocks a rebuild in place (exit 1)" "1" "$(pass_once "$SD" "$SP" FAKE_DF_SIZE=1000000 FAKE_DF_AVAIL=350000)"
+truthy "…the copy it reads stays" '[ "$(cur "$SD")" = "$before_cur" ] && [ "$(marker "$SD")" = "$before_marker" ] && grep -q "a restore is reading the standby copy — not rebuilding" "$SD.log"'
+wait "$reader"
+
+N="$WORK/space-first"; mkdir -p "$N"
+check "a first copy that cannot fit is not started (exit 1)" "1" "$(pass_once "$N" "$SP" FAKE_DF_SIZE=1000000 FAKE_DF_AVAIL=150000 RSYNC_ARGS_LOG="$WORK/sp-args3")"
+truthy "…no pull, no copy" '[ -z "$(pulls "$WORK/sp-args3")" ] && [ ! -e "$N/current" ]'
+U="$WORK/space-unreadable"; mkdir -p "$U"
+check "an unreadable free-space figure stops the pass (exit 1)" "1" "$(pass_once "$U" "$SP" FAKE_DF_SIZE=unreadable RSYNC_ARGS_LOG="$WORK/sp-args4")"
+truthy "…says why, pulls nothing" 'grep -q "could not read this disk.s free space" "$U.log" && [ -z "$(pulls "$WORK/sp-args4")" ]'
+V="$WORK/space-bad-percent"; mkdir -p "$V"
+check "an invalid STANDBY_MIN_FREE_PERCENT (150) falls back to 20" "0" "$(pass_once "$V" "$SP" FAKE_DF_SIZE=1000000 FAKE_DF_AVAIL=700000 STANDBY_MIN_FREE_PERCENT=150)"
 
 echo "── report + defaults ──"
 truthy "the OK line reports the current generation's size and name" 'grep -E "OK \([0-9]+s, [0-9]+ bytes, [0-9]+ files, generation [0-9]+" "$D.log" >/dev/null'

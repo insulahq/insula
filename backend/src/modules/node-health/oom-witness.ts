@@ -27,6 +27,9 @@
  *   not-oom       the witness saw across the exit and no counter moved: this
  *                 SIGKILL was not memory. Not reported as a memory event.
  *   unconfirmed   exit 137 and no usable evidence either way.
+ *   forgotten     (a verdict, not a cause) the witness watched this death and
+ *                 has since dropped the pod: it already decided, see
+ *                 WITNESS_FORGETS_REMOVED_POD_MS.
  *
  * "No evidence" never becomes "not an OOM": every rule below that returns
  * not-oom first establishes that the witness could have seen the kill. And
@@ -91,7 +94,29 @@ export type KillCause = 'memory-limit' | 'node-oom' | 'oom' | 'unconfirmed' | 'n
  * kubelet-only verdicts; and a watched pod killed after the snapshot would
  * have read "watched, no rise" — not-oom — dropping a real OOM alert.
  */
-export type KillVerdict = KillCause | 'pending';
+export type KillVerdict = KillCause | 'pending' | 'forgotten';
+
+/**
+ * How long the witness keeps a pod whose cgroup is gone and whose counters
+ * never moved: `memcgRemovedRetention` in images/security-probe/memcg.go (a
+ * test holds the two equal). A pod that WAS OOM-killed is kept 24 h, longer
+ * than this, so this is the shortest time the witness remembers a dead pod.
+ *
+ * Why it matters: a terminal pod outlives that memory. An Evicted or Failed
+ * pod stays in the API until something deletes it. Within the window the
+ * witness judged its SIGKILL as not-oom, so nothing was recorded. Once the
+ * witness forgot the pod, the next tick judged the same death again with no
+ * evidence, fell back to "unconfirmed" and announced it. On production that
+ * produced a "SIGKILLed (cause unconfirmed)" alert 2 h after a disk-pressure
+ * eviction that had already been reported as one.
+ *
+ * The rule trusts that a judgement was made inside the window: the collector
+ * runs every few minutes and records are never removed once written. If no
+ * platform-api replica judged kills for longer than this, an exit 137 the
+ * witness never saw at all is dropped rather than reported "unconfirmed". A
+ * kill the witness did see as an OOM is kept 24 h, so it is still reported.
+ */
+export const WITNESS_FORGETS_REMOVED_POD_MS = 2 * 60 * 60 * 1000;
 
 /**
  * A container's `finishedAt` is serialized to whole seconds, so the real exit
@@ -204,7 +229,7 @@ export function judgeKills(
   }
   const pod = witness.pods[podUid];
   if (!pod) {
-    for (const k of judged) out.set(k.key, fallback(k));
+    for (const k of judged) out.set(k.key, forgotten(k, witness, snapshotAt) ? 'forgotten' : fallback(k));
     return out;
   }
   kills = judged;
@@ -286,6 +311,21 @@ export function judgeKills(
     out.set(k.key, k.kubelet === 'explicit' ? 'oom' : 'not-oom');
   }
   return out;
+}
+
+/**
+ * True when an unexplained SIGKILL was already judged by this witness, which
+ * has since forgotten the pod: the witness was running when the container
+ * died, and its snapshot is past the time it keeps a dead pod. Its verdict
+ * then stands: an OOM was recorded at the time (the dedupe key makes a repeat
+ * a no-op), and a not-oom was rightly skipped. Only an INFERRED kill (exit
+ * 137 alone): the kubelet's own OOMKilled keeps its fallback, 'oom'.
+ */
+function forgotten(k: KillToJudge, witness: OomWitness, snapshotAt: number): boolean {
+  const died = k.finishedAt.getTime();
+  return k.kubelet === 'inferred'
+    && witness.startedAtMs <= died
+    && snapshotAt - died >= WITNESS_FORGETS_REMOVED_POD_MS;
 }
 
 /** One death on its own — judgeKills() for a single container. */

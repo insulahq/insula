@@ -150,15 +150,29 @@ export interface PodShutdownState {
 export const NODE_SHUTDOWN_POD_REASONS: readonly string[] = ['NodeShutdown', 'Terminated'];
 
 /**
+ * `status.reason` of a pod the kubelet evicted (node memory, disk or PID
+ * pressure, or the pod's own ephemeral-storage limit). The kubelet kills an
+ * evicted pod's containers itself, so they too exit 137.
+ */
+export const EVICTED_POD_REASON = 'Evicted';
+
+/**
  * True when this pod's containers were SIGKILLed by design — a deletion
- * (rollout, scale-down, drain) or a node shutdown. An *inferred* OOM on such a
- * pod is meaningless and must be dropped; an EXPLICIT `OOMKilled` from the
- * kubelet still counts, because a container can genuinely hit its limit while
- * the pod happens to be shutting down.
+ * (rollout, scale-down, drain), a node shutdown, or a kubelet eviction. An
+ * *inferred* OOM on such a pod is meaningless and must be dropped; an EXPLICIT
+ * `OOMKilled` from the kubelet still counts, and so does a kill the kernel's
+ * own counters confirm (node-health/memory-events.ts), because a container
+ * can genuinely hit its limit while the pod happens to be going away.
+ *
+ * An eviction is reported as its own event, with its cause (memory, disk,
+ * …). Its SIGKILL used to be reported a second time as "SIGKILLed (cause
+ * unconfirmed)", on production for a disk-pressure eviction that had nothing
+ * to do with memory.
  */
 export function isExpectedSigkill(pod: PodShutdownState | undefined | null): boolean {
   if (!pod) return false;
   if (pod.deletionTimestamp) return true;
+  if (pod.reason === EVICTED_POD_REASON) return true;
   return pod.reason !== undefined && NODE_SHUTDOWN_POD_REASONS.includes(pod.reason);
 }
 

@@ -110,7 +110,8 @@ export interface RawPod {
   readonly status?: {
     /**
      * Pod-level reason. `Terminated` / `NodeShutdown` mean the kubelet killed
-     * or refused this pod for a node shutdown — its exit 137s are by design.
+     * or refused this pod for a node shutdown, `Evicted` that it evicted the
+     * pod — its exit 137s are by design.
      * Distinct from the CONTAINER's `terminated.reason` read below.
      */
     readonly reason?: string;
@@ -242,12 +243,14 @@ export function collectOomKilledContainers(
     // the grace period expires, which is exit 137 — indistinguishable from a
     // cgroup OOM by exit code alone.
     //
-    // Two ways that happens, and this used to test only the first:
+    // Three ways that happens:
     //   deletionTimestamp  — a rollout/scale-down/drain deletes the pod.
     //   status.reason      — a NODE SHUTDOWN never deletes the pod, it marks it
-    //                        Failed in place, so deletionTimestamp is ABSENT.
-    // Missing the second reported five reboot corpses as OOMs on production.
-    // See isExpectedSigkill.
+    //                        Failed in place, so deletionTimestamp is ABSENT;
+    //                        neither does a kubelet EVICTION (reason Evicted).
+    // Missing the shutdown reported five reboot corpses as OOMs on production,
+    // and missing the eviction re-reported a disk-pressure eviction as a
+    // SIGKILL. See isExpectedSigkill.
     const expectedKill = isExpectedSigkill({
       deletionTimestamp: pod.metadata?.deletionTimestamp,
       reason: pod.status?.reason,
@@ -308,6 +311,9 @@ export function collectOomKilledContainers(
         if (now.getTime() - c.finished.getTime() < EVIDENCE_WAIT_MS) continue;
         verdict = fallback;
       }
+      // Judged while the witness still held this pod (see oom-witness.ts
+      // WITNESS_FORGETS_REMOVED_POD_MS): recorded then, or rightly skipped.
+      if (verdict === 'forgotten') continue;
       const cause = verdict;
       // The kernel showed this SIGKILL was not memory. Not a memory event.
       if (cause === 'not-oom') continue;

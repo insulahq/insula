@@ -826,12 +826,23 @@ spec:
             periodSeconds: 5
             timeoutSeconds: 5
           livenessProbe:
+            # Restarts Stalwart only after 15 min without an answer (30 × 30 s).
+            # Its daily data-store purge (02:00 UTC) can leave it answering
+            # nothing at all until the purge ends. On production a purge that
+            # rewrote the store (64.6 → 48.2 GB) took 329 s. The old window (3 × 20 s)
+            # sent SIGTERM mid-purge; Stalwart acted on it only when the purge
+            # let go, and with 300 s of grace a purge longer than ~7 min
+            # would be SIGKILLed half-done, then rerun and killed every night.
+            # A restart cannot bring mail back sooner while the purge holds
+            # it. A real hang is still announced after 5 min (SLO alert
+            # mail-server-down) and restarted here after 15. Upstream's own
+            # chart probes the same endpoint with no allowance for this.
             exec:
               command: ["sh", "-c", "curl -sf http://127.0.0.1:8080/healthz/live"]
             initialDelaySeconds: 30
-            periodSeconds: 20
-            timeoutSeconds: 5
-            failureThreshold: 3
+            periodSeconds: 30
+            timeoutSeconds: 10
+            failureThreshold: 30
           readinessProbe:
             exec:
               command: ["sh", "-c", "curl -sf http://127.0.0.1:8080/healthz/live"]
