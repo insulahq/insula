@@ -716,6 +716,18 @@ CERT_MANAGER_CHART_VERSION="v1.21.3"     # Go 1.26.10 (x509 eMudhra distrust) + 
 SEALED_SECRETS_CHART_VERSION="2.22.0"    # controller v0.41.2: restores hand-edited owned Secrets (#2073), hot-reloads sealing keys (#2034); existing clusters: host-migration 2026.11.3/0001
 CNPG_CHART_VERSION="0.29.2"              # CloudNative-PG operator v1.30.2 (latest stable; PG 15-18); existing clusters: host-migration 2026.11.15/0002. Bumped from 0.28.3/v1.29.1: 1.30.0 fixes the barman-cloud WAL-archiver plugin-roll deadlock on the HA switchover path (cnpg#11032/#11059) but does NOT fix the single-instance (instances:1) system-db wedge — that CNPG limitation is reported upstream + tracked separately (node-pin / HA). So this is version hygiene + a partial mitigation, not the wedge fix.
 SKIP_CNPG=false                          # --skip-cnpg flag sets this
+# SHA-256 of each pinned chart archive, keyed <chart>-<version without v> — the
+# `digest` the chart repository's index publishes, cross-checked against a
+# `helm pull`. A repository can serve other bytes under a version it already
+# published; fetch_pinned_chart refuses them. Bump a chart pin and its digest
+# together (CI: ci-chart-digest-check.sh).
+declare -A CHART_SHA256=(
+  [traefik-42.4.3]="894ea5b9c52315d1515b12787c2535d035f12cffdf702899f2d95bd1efd4b9ae"
+  [cert-manager-1.21.3]="9ec67938b2981d8b333af61b3fcf53e26b4f6f5deb7ccda3de4ea116bb373a17"
+  [sealed-secrets-2.22.0]="1ed23bb224652aa6c8477979d4bddccd207205b27b12b120f62f360890c80606"
+  [longhorn-1.13.0]="e57f010d2a8bcf0da5b8b03ffecf49c5bc35ddc2663588ce8f22b7567b6133ed"
+  [cloudnative-pg-0.29.2]="9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960"
+)
 ACME_EMAIL=""
 # --acme-server: point cert-manager at a custom ACME directory (test CA like Pebble, or
 # an alternate real ACME endpoint) instead of Let's Encrypt. When set, bootstrap creates
@@ -2571,13 +2583,31 @@ install_yq() {
     aarch64|arm64) yq_arch=arm64 ;;
     *) warn "yq: unsupported arch '${arch}' — secrets bundle will fall back to raw kubectl YAML."; return 0 ;;
   esac
-  local url="https://github.com/mikefarah/yq/releases/latest/download/yq_linux_${yq_arch}"
-  if curl --retry 3 --retry-delay 2 --retry-connrefused -fsSL "$url" -o /usr/local/bin/yq 2>/dev/null && chmod +x /usr/local/bin/yq; then
-    log "yq (mikefarah, ${yq_arch}) installed to /usr/local/bin/yq."
-  else
-    rm -f /usr/local/bin/yq 2>/dev/null || true
+  # Pinned, and checked against the SHA-256 the release's `checksums` file
+  # publishes: yq runs as root over the cluster's Secrets, so a swapped
+  # download is refused like age's and rclone's. Bump the version and both
+  # checksums together.
+  local yq_ver="v4.54.3" yq_sha
+  case "$yq_arch" in
+    amd64) yq_sha="129534601871538efe0ba4c5e62a34fb1d5f469bcb975c4fddeb467d82974973" ;;
+    arm64) yq_sha="89f69310b61b68d1245065a1241d1fc843f7a36cd6103ffd77ad987613bd1b67" ;;
+  esac
+  local url="https://github.com/mikefarah/yq/releases/download/${yq_ver}/yq_linux_${yq_arch}"
+  local tmp
+  tmp="$(mktemp)"
+  if ! curl --retry 3 --retry-delay 2 --retry-connrefused -fsSL "$url" -o "$tmp" 2>/dev/null; then
+    rm -f "$tmp"
     warn "yq download failed (${url}) — secrets bundle will fall back to raw kubectl YAML."
+    return 0
   fi
+  if ! echo "${yq_sha}  ${tmp}" | sha256sum -c - >/dev/null 2>&1; then
+    rm -f "$tmp"
+    warn "yq ${yq_ver} download does not match its pinned SHA-256 — not installing it; secrets bundle will fall back to raw kubectl YAML."
+    return 0
+  fi
+  install -m 0755 "$tmp" /usr/local/bin/yq
+  rm -f "$tmp"
+  log "yq ${yq_ver} (mikefarah, ${yq_arch}) installed to /usr/local/bin/yq."
 }
 
 # Package rationale (shared across families):
@@ -6030,6 +6060,45 @@ helm_cmd() {
   done
 }
 
+# fetch_pinned_chart <repo>/<chart> <version>
+# Pulls the chart archive, checks it against CHART_SHA256 and prints the path
+# of the verified archive, which the caller installs instead of the repo ref.
+# Kept under CHART_CACHE_DIR, so a re-run reuses an archive that still matches
+# instead of fetching it again. Fails — never installs — on a missing pin or a
+# digest that does not match.
+CHART_CACHE_DIR="/var/lib/hosting-platform/charts"
+fetch_pinned_chart() {
+  local ref="$1" ver="$2" name want archive pull_dir pulled
+  name="${ref#*/}"
+  want="${CHART_SHA256[${name}-${ver#v}]:-}"
+  if [[ -z "$want" ]]; then
+    echo "no pinned SHA-256 for chart ${ref} ${ver} — add it to CHART_SHA256 in bootstrap.sh" >&2
+    return 1
+  fi
+  archive="${CHART_CACHE_DIR}/${name}-${ver#v}.tgz"
+  if [[ -f "$archive" ]] && echo "${want}  ${archive}" | sha256sum -c - >/dev/null 2>&1; then
+    printf '%s\n' "$archive"
+    return 0
+  fi
+  mkdir -p "$CHART_CACHE_DIR"
+  pull_dir="$(mktemp -d "${CHART_CACHE_DIR}/.pull.XXXXXX")"
+  if ! helm_cmd pull "$ref" --version "$ver" -d "$pull_dir" >/dev/null; then
+    rm -rf "$pull_dir"
+    echo "helm pull ${ref} ${ver} failed" >&2
+    return 1
+  fi
+  pulled=( "$pull_dir"/*.tgz )
+  if [[ ${#pulled[@]} -ne 1 || ! -f "${pulled[0]}" ]] \
+     || ! echo "${want}  ${pulled[0]}" | sha256sum -c - >/dev/null 2>&1; then
+    rm -rf "$pull_dir"
+    echo "chart ${ref} ${ver} does not match its pinned SHA-256 — refusing to install it" >&2
+    return 1
+  fi
+  mv -f "${pulled[0]}" "$archive"
+  rm -rf "$pull_dir"
+  printf '%s\n' "$archive"
+}
+
 # kubectl wrapper. Quiet on the operator's screen, complete in the transcript.
 #
 # The subtlety that dictates the shape: over a hundred call sites read kubectl's
@@ -6527,7 +6596,9 @@ TRAEFIKVALUES
   # its replacement 8 times until the pressure cleared. The kubelet never evicts a
   # critical pod and admits one under pressure. Existing clusters get it from
   # host-migration 2026.12.6/0002.
-  helm_cmd upgrade --install traefik traefik/traefik \
+  local traefik_chart
+  traefik_chart="$(fetch_pinned_chart traefik/traefik "${TRAEFIK_CHART_VERSION}")" || error "Could not fetch a verified traefik/traefik chart ${TRAEFIK_CHART_VERSION} — see above."
+  helm_cmd upgrade --install traefik "${traefik_chart}" \
     -f "${traefik_values}" \
     --namespace traefik \
     --create-namespace \
@@ -6956,7 +7027,9 @@ install_cert_manager() {
   # cainjector before tenant pods when a production node ran short of disk.
   # A built-in class, so it exists before Flux applies the platform's own.
   # Existing clusters get it from host-migration 2026.12.6/0002.
-  helm_cmd upgrade --install cert-manager jetstack/cert-manager \
+  local cert_manager_chart
+  cert_manager_chart="$(fetch_pinned_chart jetstack/cert-manager "${CERT_MANAGER_CHART_VERSION}")" || error "Could not fetch a verified jetstack/cert-manager chart ${CERT_MANAGER_CHART_VERSION} — see above."
+  helm_cmd upgrade --install cert-manager "${cert_manager_chart}" \
     --namespace cert-manager \
     --create-namespace \
     --version "${CERT_MANAGER_CHART_VERSION}" \
@@ -7205,7 +7278,9 @@ install_sealed_secrets() {
   helm_cmd repo add --force-update sealed-secrets https://bitnami.github.io/sealed-secrets 2>/dev/null || true
   helm_cmd repo update
 
-  helm_cmd upgrade --install sealed-secrets sealed-secrets/sealed-secrets \
+  local sealed_secrets_chart
+  sealed_secrets_chart="$(fetch_pinned_chart sealed-secrets/sealed-secrets "${SEALED_SECRETS_CHART_VERSION}")" || error "Could not fetch a verified sealed-secrets/sealed-secrets chart ${SEALED_SECRETS_CHART_VERSION} — see above."
+  helm_cmd upgrade --install sealed-secrets "${sealed_secrets_chart}" \
     --namespace kube-system \
     --version "${SEALED_SECRETS_CHART_VERSION}" \
     --set fullnameOverride=sealed-secrets-controller \
@@ -7395,7 +7470,9 @@ install_longhorn() {
   #     all start on this server and never move when the others join.
   #     platform-api scales it with the other leader-elect operators (two in
   #     HA) and keeps one per server (system-pod-placement).
-  helm_cmd upgrade --install longhorn longhorn/longhorn \
+  local longhorn_chart
+  longhorn_chart="$(fetch_pinned_chart longhorn/longhorn "${LONGHORN_VERSION}")" || error "Could not fetch a verified longhorn/longhorn chart ${LONGHORN_VERSION} — see above."
+  helm_cmd upgrade --install longhorn "${longhorn_chart}" \
     --namespace longhorn-system \
     --create-namespace \
     --version "${LONGHORN_VERSION}" \
@@ -7599,7 +7676,9 @@ install_cnpg() {
   # string: --set renders an unquoted bool, and the API server refuses
   # to create the ConfigMap.
   # See cnpg/cloudnative-pg chart values.yaml for full list.
-  helm_cmd upgrade --install cnpg cnpg/cloudnative-pg \
+  local cnpg_chart
+  cnpg_chart="$(fetch_pinned_chart cnpg/cloudnative-pg "${CNPG_CHART_VERSION}")" || error "Could not fetch a verified cnpg/cloudnative-pg chart ${CNPG_CHART_VERSION} — see above."
+  helm_cmd upgrade --install cnpg "${cnpg_chart}" \
     --namespace cnpg-system \
     --create-namespace \
     --version "${CNPG_CHART_VERSION}" \

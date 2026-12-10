@@ -93,6 +93,28 @@ else
 fi
 ```
 
+## Installing a Helm chart
+
+A migration that runs `helm upgrade`/`install` installs a **verified archive**,
+never a `<repo>/<chart>` reference: a chart repository can serve other bytes
+under a version it already published. Pull the pinned version into the
+migration's private helm home, check it against the SHA-256 that bootstrap.sh's
+`CHART_SHA256` pins for the same version (bump both together), and install the
+file. `scripts/ci-chart-digest-check.sh` fails a migration from a release after
+2026.12.6 that does otherwise.
+
+```bash
+TARGET_CHART="43.2.0"
+CHART_SHA256="<sha256 of traefik-43.2.0.tgz>"   # == CHART_SHA256[traefik-43.2.0] in bootstrap.sh
+timeout 120 "$HELM" pull traefik/traefik --version "$TARGET_CHART" -d "$HELM_HOME_DIR" >/dev/null
+CHART="$HELM_HOME_DIR/traefik-${TARGET_CHART}.tgz"
+if ! echo "${CHART_SHA256}  ${CHART}" | sha256sum -c - >/dev/null 2>&1; then
+  echo "${MIG}: traefik chart ${TARGET_CHART} does not match its pinned SHA-256 — not upgrading." >&2
+  exit 1
+fi
+timeout 600 "$HELM" upgrade traefik "$CHART" --namespace traefik -f "$VALUES_FILE" --atomic --wait
+```
+
 ## Forcing function — when a migration is REQUIRED
 
 `scripts/ci-migration-coverage.sh` (CI) fingerprints everything `bootstrap.sh`

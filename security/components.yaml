@@ -521,6 +521,19 @@ components:
     owner: platform
     notes: Host-side rclone static binary (install_rclone_if_missing → /usr/local/bin/rclone) for host-side restore. SAME version as the rclone image (kept in lockstep — bump both together); pinned to the GitHub release tag (v-prefixed) vs the Docker tag (no v).
 
+  - id: yq-binary
+    name: yq (mikefarah; host binary installed by bootstrap.sh)
+    tier: "2"
+    kind: binary
+    pinned: "v4.54.3"
+    pin_source: scripts/bootstrap.sh
+    pin_check: true
+    repos: [mikefarah/yq]
+    watch: { type: github_releases, repo: mikefarah/yq, advisories: mikefarah/yq }
+    scan: none
+    owner: platform
+    notes: Host-side yq static binary (install_yq → /usr/local/bin/yq), run as root over the cluster's Secrets when bootstrap writes the Tier-1 bundle. Pinned with a per-arch SHA-256 from the release's `checksums` file — bump the version and both checksums together. A fresh-install-only tool; existing nodes keep the yq they have.
+
   - id: tenant-backup-tools
     name: tenant-backup-tools (restic + JMAP backup)
     tier: "1"

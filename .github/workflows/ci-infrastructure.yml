@@ -303,6 +303,7 @@ jobs:
       - run: ./scripts/test-new-host-migration.sh
       - run: ./scripts/test-cut-release-audit.sh
       - run: ./scripts/test-bootstrap-helm-retry.sh
+      - run: ./scripts/test-bootstrap-chart-pins.sh
       - run: ./scripts/test-ui.sh
       - run: ./scripts/test-bootstrap-quiet-wrappers.sh
       - run: ./scripts/test-traefik-plugin-guard.sh
@@ -1281,6 +1282,8 @@ jobs:
         run: ./scripts/ci-config-image-pin-check.sh
       - name: panels keep a strict script policy (no inline script, no eval)
         run: ./scripts/ci-panel-csp-check.sh
+      - name: Helm charts installed on hosts are checked against a pinned SHA-256
+        run: ./scripts/ci-chart-digest-check.sh
 
   # kubectl is preinstalled on ubuntu-latest runners; these render overlays
   # with `kubectl kustomize` (same as the kustomize-build + admin-auth jobs).
