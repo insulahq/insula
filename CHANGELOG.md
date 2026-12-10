@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.6-rc.3] - 2026-12-10
+
 ### Added
 
 - **A cluster can take its releases from a mirror you host, or from a fork, instead of GitHub
