@@ -202,10 +202,19 @@ routed straight at a pod address. The forward chain decides it by source:
 
 So from the internet a NodePort, a Service port behind an externalIP and a
 direct pod address are dropped (`counter drop`), and the bans reach hostPort
-traffic too. **A cloud load balancer that health-checks or forwards to
-NodePorts** needs its source range added as a trusted range (Settings →
-Cluster Networking). Existing clusters get the chain from host-migration
-`2026.12.7/0001-forward-chain-public-dnat-only`.
+traffic too. Two kinds of source need their range added as a trusted range
+(Settings → Cluster Networking) to keep what they had:
+
+- **a cloud load balancer** that health-checks or forwards to NodePorts;
+- **VPN or mesh clients** (an operator's laptop on the mesh, a routing peer
+  that does not masquerade) that reach NodePorts or pod addresses directly.
+  A cluster network range given with `--cluster-network-cidr`, or detected
+  from a mesh interface at install, is already a trusted range, so its
+  addresses pass; a client outside it does not.
+
+`nft list chain inet filter forward` shows the drop counter. A count that
+climbs from a source you expected to pass is the sign. Existing clusters get
+the chain from host-migration `2026.12.7/0001-forward-chain-public-dnat-only`.
 
 ## IPv6 fragment guard (CVE-2026-139281)
 

@@ -337,11 +337,20 @@ jobs:
             sh -c 'apt-get update -qq && apt-get install -y -qq nftables python3 iproute2 >/dev/null && bash scripts/test-host-migration-ipv6-frag-guard.sh'
       # Privileged for network namespaces: the test sends real connections
       # through a DNAT — public hostPort open, NodePort and direct pod address
-      # closed, banned source closed (the forward-chain host-migration).
+      # closed, banned source closed (the forward-chain host-migration). Under
+      # each nft print form the supported OSes ship: 1.1.x (Debian 13), 1.0.6
+      # (Debian 12) and 1.0.4 (Amazon Linux 2023) print the public-port set
+      # differently from 1.0.2 (Ubuntu 22.04), and the migration reads it back.
       - name: host-migration forward chain (nftables, containerised)
         run: |
-          docker run --rm --privileged -v "$PWD":/src -w /src debian:trixie-slim \
-            sh -c 'apt-get update -qq && apt-get install -y -qq nftables iproute2 socat >/dev/null && bash scripts/test-host-migration-forward-chain.sh'
+          apt='apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nftables iproute2 socat >/dev/null'
+          dnf='dnf install -y -q nftables iproute socat procps-ng >/dev/null'
+          for spec in "debian:trixie-slim|$apt" "debian:12-slim|$apt" "ubuntu:22.04|$apt" "amazonlinux:2023|$dnf"; do
+            echo "::group::${spec%%|*}"
+            docker run --rm --privileged -v "$PWD":/src -w /src "${spec%%|*}" \
+              sh -c "${spec#*|} && nft --version && bash scripts/test-host-migration-forward-chain.sh"
+            echo "::endgroup::"
+          done
 
   # platform-ops SEA build (Holistic plan W17): prove the binary build pipeline
   # stays green on every PR — bundles the backend graph, the binary runs, and a

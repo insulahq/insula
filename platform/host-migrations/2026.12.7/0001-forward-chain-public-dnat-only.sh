@@ -28,6 +28,8 @@ set -euo pipefail
 
 CONF=/etc/nftables.conf
 CP_PORTS='{ 6443, 8443, 10250, 5473, 2379-2380 }'
+# The public TCP ports a DNAT may reach: web, mail, SFTP (as the input chain).
+PUBLIC_TCP_PORTS=(80 443 25 465 587 143 993 110 995 4190 23022)
 
 if [[ ! -f "$CONF" ]]; then
   echo "host-migration: $CONF absent — node not on the standard nft firewall; skipping."
@@ -62,7 +64,7 @@ RULES+=(
   "ip6 saddr @blacklist_v6 drop"
   "ip  saddr @crowdsec_blocklist_v4 drop"
   "ip6 saddr @crowdsec_blocklist_v6 drop"
-  "ct status dnat meta l4proto tcp ct original proto-dst { 80, 443, 25, 465, 587, 143, 993, 110, 995, 4190, 23022 } accept"
+  "ct status dnat meta l4proto tcp ct original proto-dst { $(IFS=,; printf '%s' "${PUBLIC_TCP_PORTS[*]}" | sed 's/,/, /g') } accept"
   "ct status dnat meta l4proto tcp ct original proto-dst @tenant_ports_tcp accept"
   "ct status dnat meta l4proto udp ct original proto-dst @tenant_ports_udp accept"
   "counter drop"
@@ -84,25 +86,46 @@ for r in "${RULES[@]}"; do BLOCK+=$'\n'"    ${r}"; done
 BLOCK+=$'\n''  }'
 
 # ── State checks ─────────────────────────────────────────────────────────────
-# The file: the chain block must match exactly. Live: the chain must end in the
-# three DNAT-port rules and the counted drop (nft prints the port set sorted and
-# the drop with its counter values).
+# The file: the chain block must match exactly. Live: what nft prints back. The
+# print form differs between nft releases, so the live check reads structure,
+# not text: the rule count, the pod rule, each public port by value, the two
+# tenant-port rules and the counted drop last. nft 1.0.6 (Debian 12) prints the
+# public-port set untyped, as `0x19 [invalid type], 0x50 [invalid type], …`;
+# 1.0.2 and 1.0.9+ print `25, 80, …`. Either reads as the same ports here.
 conf_block() { awk '/^  chain forward \{/{f=1} f{print} f&&/^  \}$/{exit}' "$CONF"; }
 conf_complete() {
   local want
   want="$(printf '%s\n' "$BLOCK" | awk '/^  chain forward \{/{f=1} f{print}')"
   [[ "$(conf_block)" == "$want" ]]
 }
+# The public-port set of a chain listing, as sorted decimal ports.
+listed_public_ports() {
+  local set e n
+  set="$(sed -nE 's/.*ct status dnat meta l4proto tcp ct original proto-dst \{ ([^}]*) \} accept.*/\1/p' <<<"$1" | head -1)"
+  [[ -n "$set" ]] || return 1
+  local -a els
+  IFS=',' read -ra els <<<"$set"
+  for e in "${els[@]}"; do
+    e="${e%%\[*}"; e="${e//[[:space:]]/}"
+    [[ "$e" =~ ^(0x[0-9a-fA-F]+|[0-9]+)$ ]] || return 1
+    n=$((e))
+    printf '%s\n' "$n"
+  done | sort -n
+}
 # Capture, then match: `nft list | grep -q` under pipefail can report nft's
 # SIGPIPE as a failure on a large ruleset.
 live_complete() {
-  local c
+  local c rules last
   c="$(nft list chain inet filter forward 2>/dev/null)" || return 1
-  grep -qE 'ct status dnat meta l4proto tcp ct original proto-dst \{ 25, 80, 110, 143, 443, 465, 587, 993, 995, 4190, 23022 \} accept' <<<"$c" \
-    && grep -qF 'ct status dnat meta l4proto tcp ct original proto-dst @tenant_ports_tcp accept' <<<"$c" \
+  # Rule lines: everything inside the chain but its type line and the braces.
+  rules="$(awk '/^[[:space:]]*chain forward \{/{f=1; next} f&&/^[[:space:]]*\}/{exit} f&&!/^[[:space:]]*type filter hook/{print}' <<<"$c")"
+  [[ "$(grep -c . <<<"$rules")" -eq "${#RULES[@]}" ]] || return 1
+  last="$(tail -n 1 <<<"$rules")"
+  [[ "$last" =~ counter\ packets\ [0-9]+\ bytes\ [0-9]+\ drop ]] || return 1
+  [[ "$(listed_public_ports "$c")" == "$(printf '%s\n' "${PUBLIC_TCP_PORTS[@]}" | sort -n)" ]] || return 1
+  grep -qF 'ct status dnat meta l4proto tcp ct original proto-dst @tenant_ports_tcp accept' <<<"$c" \
     && grep -qF 'ct status dnat meta l4proto udp ct original proto-dst @tenant_ports_udp accept' <<<"$c" \
-    && grep -qE "ip saddr ${pod_v4//./\\.} accept" <<<"$c" \
-    && grep -qE 'counter packets [0-9]+ bytes [0-9]+ drop' <<<"$c"
+    && grep -qE "ip saddr ${pod_v4//./\\.} accept" <<<"$c"
 }
 
 if conf_complete && live_complete; then
@@ -127,13 +150,13 @@ if ! live_complete; then
     echo "host-migration: FAILED to load the restricted forward chain; the live chain is unchanged." >&2
     exit 1
   fi
-  if ! live_complete; then
-    echo "host-migration: the forward chain did not read back as expected after loading:" >&2
-    nft list chain inet filter forward >&2 || true
-    exit 1
-  fi
   echo "host-migration: restricted forward chain loaded into the live ruleset (pods ${pod_v4}${pod_v6:+, ${pod_v6}})"
 fi
+# nft accepted the batch, so the kernel holds the chain: save it whatever the
+# read-back below says, or a print form this script does not know would leave
+# a node that is restricted now and open again after its next boot.
+readback_ok=1
+live_complete || readback_ok=0
 
 # ── 2. Persist into /etc/nftables.conf ───────────────────────────────────────
 if ! conf_complete; then
@@ -172,4 +195,10 @@ if ! conf_complete; then
   echo "host-migration: wrote the restricted forward chain to $CONF"
 fi
 
+if (( ! readback_ok )); then
+  echo "host-migration: the live forward chain did not read back as expected (saved to $CONF all" >&2
+  echo "  the same); check it by hand:" >&2
+  nft list chain inet filter forward >&2 || true
+  exit 1
+fi
 echo "host-migration 0001-forward-chain-public-dnat-only: done."

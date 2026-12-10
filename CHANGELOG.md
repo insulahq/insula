@@ -48,8 +48,10 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   hostPort traffic such as Traefik's. Anything else passes only when it is DNAT'd to 80/443, the
   mail ports, SFTP or a tenant port. NodePorts, externalIP Service ports and pod addresses can no
   longer be reached from outside. **A cloud load balancer that forwards to or health-checks
-  NodePorts needs its source range added as a trusted range.** Existing nodes get this from
-  host-migration `2026.12.7/0001-forward-chain-public-dnat-only`.
+  NodePorts, and a VPN client that reaches NodePorts or pod addresses, needs its source range
+  added as a trusted range** (Settings → Cluster Networking); a cluster network range given at
+  install (`--cluster-network-cidr`, or a detected mesh interface) already is one. Existing nodes get this from host-migration
+  `2026.12.7/0001-forward-chain-public-dnat-only`, on every supported OS's nft.
 - **The k3s admin kubeconfig is readable by root only** (0600, was 0644). Existing servers get this
   from host-migration `2026.12.7/0002-kubeconfig-root-only`, which does not restart k3s.
 - **Bootstrap verifies what it downloads.** yq is pinned to v4.54.3 and checked against its

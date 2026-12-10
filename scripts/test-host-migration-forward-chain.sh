@@ -119,13 +119,28 @@ boot_block() { # $1 = v4 pod CIDR, $2 = v6 pod CIDR or empty
     gsub(/\$\{pod_cidr_forward_v6_rule\}/, v6)
     print }'
 }
-DNAT_RE='ct status dnat meta l4proto tcp ct original proto-dst \{ 25, 80, 110, 143, 443, 465, 587, 993, 995, 4190, 23022 \} accept'
+# The live chain's public-port rule, read by value: nft 1.0.4 and 1.0.6
+# (Amazon Linux 2023, Debian 12) print this set untyped, as
+# `0x19 [invalid type], …`, other releases as `25, 80, …`.
+public_ports_live() { # $1 = chain listing → 0 when the set holds exactly the public ports
+  local set e
+  set="$(sed -nE 's/.*ct status dnat meta l4proto tcp ct original proto-dst \{ ([^}]*) \} accept.*/\1/p' <<<"$1" | head -1)"
+  [[ -n "$set" ]] || return 1
+  local -a els got=()
+  IFS=',' read -ra els <<<"$set"
+  for e in "${els[@]}"; do
+    e="${e%%\[*}"; e="${e//[[:space:]]/}"
+    [[ "$e" =~ ^(0x[0-9a-fA-F]+|[0-9]+)$ ]] || return 1
+    got+=("$((e))")
+  done
+  [[ "$(printf '%s\n' "${got[@]}" | sort -n | tr '\n' ' ')" == "25 80 110 143 443 465 587 993 995 4190 23022 " ]]
+}
 
 echo "== Test 1: restricted chain loaded live + persisted =="
 T="$WORK/nftables.conf"; old_conf "" > "$T"; load_live "$T"
 out="$(run_migration "$T")"; echo "$out" | sed 's/^/    /'
 c="$(live_fwd)"
-grep -qE "$DNAT_RE" <<<"$c" && ok "live: public DNAT ports accepted" || no "live DNAT rule missing: $c"
+public_ports_live "$c" && ok "live: public DNAT ports accepted" || no "live DNAT rule missing: $c"
 grep -qF 'ip saddr 10.42.0.0/16 accept' <<<"$c" && ok "live: pod CIDR read from the conf" || no "live pod rule missing"
 grep -qE 'counter packets [0-9]+ bytes [0-9]+ drop' <<<"$c" && ok "live: ends in a counted drop" || no "no live drop"
 nft list table inet marker_canary >/dev/null 2>&1 && ok "canary table survived (no flush ruleset)" || no "CANARY WIPED — the migration reloaded the whole ruleset"
@@ -143,7 +158,7 @@ grep -q "nothing to do" <<<"$out" && ok "re-run says nothing to do" || no "re-ru
 echo "== Test 3: conf restricted, the kernel lost it =="
 nft flush chain inet filter forward; nft add rule inet filter forward ct state established,related accept
 run_migration "$T" >/dev/null
-grep -qE "$DNAT_RE" <<<"$(live_fwd)" && ok "live chain restored" || no "live chain not restored"
+public_ports_live "$(live_fwd)" && ok "live chain restored" || no "live chain not restored"
 [[ "$B" == "$(sha256sum "$T" | awk '{print $1}')" ]] && ok "conf not edited again" || no "conf edited twice"
 
 echo "== Test 4: dual-stack node =="
