@@ -120,16 +120,26 @@ the stack is currently running on** — operators never label nodes manually.
 Each pass builds `gen/next` with `rsync --link-dest` on the current copy, so
 unchanged files are hard links and a pass costs only what changed. `current` and the
 marker move only when the pass succeeds. **A complete copy therefore exists at all
-times**, also while a long pass runs (a large import, or the mail store rewriting its
+times** when the disk has room for a second one (see *Disk* below), also while a long pass runs (a large import, or the mail store rewriting its
 files to reclaim deleted mail — once a quarter of it is dead, on Stalwart v0.16.26+, see
 [MAIL_STORE_SPACE_RECLAIM.md](MAIL_STORE_SPACE_RECLAIM.md#the-cost-of-blob-gc-periodic-full-rewrites)).
 The copy ages during such a pass; it never disappears. A failed pass leaves `current`
 alone and the next pass resumes `gen/next`. The old in-place layout is adopted on the
 first pass after an upgrade (renames only, no copy).
 
-**Disk:** after a full rewrite the new generation shares nothing with the old one, so
-a standby briefly holds about twice the store — the same headroom the active node
-needs. The **Disk headroom** health check covers standby nodes.
+**Disk:** after a full rewrite the new generation shares nothing with the old one, so a
+linked pass would briefly hold about twice the store. On a disk without room for that,
+the kubelet starts evicting the node's pods. So each pass first dry-runs the pull (`rsync --dry-run
+--stats`, which counts only what it would write) and keeps `STANDBY_MIN_FREE_PERCENT`
+(default 20 %, 5 points above the kubelet's 15 % eviction line) of the disk free:
+
+| The pass… | What happens |
+|---|---|
+| fits beside the current copy | the linked pass above |
+| does not fit, one copy does | the current copy is **given up first** and rebuilt in place (`--delete-before`, unchanged files kept, not downloaded again). `current` and the marker go first, so **there is no standby copy until the pass succeeds**: a restore meanwhile uses the backup, and a failed pass resumes the rebuild. `.rebuilding` marks this state. A restore holding the read lock defers the give-up to a later pass |
+| even one copy does not fit, or `df` cannot be read | nothing is touched and the pass fails: `NOT ENOUGH DISK … grow this node's disk`. The copy ages, and the **Standby copies** health check alerts |
+
+The **Disk headroom** health check covers standby nodes too.
 
 **Which source a restore uses** — `standby-restore-pick.sh`, shared by the Stalwart and
 Bulwark restore-state init containers so both halves agree: the **fresher** of the
@@ -147,7 +157,7 @@ kubectl -n mail delete configmap mail-standby-settings                          
 ```
 
 With generations a slower sync only lets the copy age; it never leaves the node
-without one. The planned-move final sync ignores the limit (mail is down while it
+without one (an in-place rebuild on a full disk aside, see *Disk*). The planned-move final sync ignores the limit (mail is down while it
 runs).
 
 ## Initial setup (new cluster)
