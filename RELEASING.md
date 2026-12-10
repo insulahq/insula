@@ -40,7 +40,7 @@ scripts/cut-release.sh --dry-run       # preview, no changes
 It does **not** push. Review, then:
 
 ```bash
-git push && git push origin v<version>
+git push && git push origin v<version>   # then approve the `release` deployment in the run
 ```
 
 ## What the tag fires
@@ -77,14 +77,24 @@ is exactly **one** secret to manage:
 ```bash
 COSIGN_PASSWORD="" cosign generate-key-pair    # password-less (cosign.key + cosign.pub)
 cp cosign.pub platform/cosign.pub              # commit the new trust anchor
-gh secret set COSIGN_PRIVATE_KEY < cosign.key  # the ONLY secret needed
+gh secret set COSIGN_PRIVATE_KEY --env release < cosign.key  # the ONLY secret needed
 ```
+
+**The key is an environment secret, never a repository secret.** A repository
+secret is readable by any workflow run on any ref, so anyone who can push a
+branch with an edited workflow could sign a "release" that clusters accept. The
+`release` environment (repo → Settings → Environments) admits only runs for
+`v*` tags and waits for a required reviewer, and `release.yml`'s signing job is
+its only user. `v*` tags are admin-only by repository ruleset, and the job
+refuses a tag whose commit is not on `main`. After moving the key, delete the
+repository secret (`gh secret delete COSIGN_PRIVATE_KEY`, and the unused
+`COSIGN_PASSWORD`).
 
 No `COSIGN_PASSWORD` secret is required: `release.yml` passes an empty password,
 which matches the password-less key (`cosign sign-blob --key env://COSIGN_PRIVATE_KEY`).
-Setting it via the web UI instead: **repo → Settings → Secrets and variables →
-Actions → New repository secret**, name `COSIGN_PRIVATE_KEY`, value = the full
-contents of `cosign.key` (including the `-----BEGIN/END-----` lines).
+Setting it via the web UI instead: **repo → Settings → Environments → release →
+Add environment secret**, name `COSIGN_PRIVATE_KEY`, value = the full contents
+of `cosign.key` (including the `-----BEGIN/END-----` lines).
 
 > **Key handling:** keep `cosign.key` out of the repo (it is not gitignored by
 > name — never `git add` it). The committed `platform/cosign.pub` that ships
