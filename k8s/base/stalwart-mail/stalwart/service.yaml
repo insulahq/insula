@@ -1,6 +1,6 @@
 # Services for Stalwart 0.16.
 #
-# THREE Services(split — see history note below):
+# FOUR Services (split — see history note below):
 #   stalwart-mail       — mail ports (25/465/587/143/993/4190), LoadBalancer,
 #                         externalTrafficPolicy: Local. The staging/production
 #                         overlays patch this to ClusterIP+externalIPs to bind
@@ -18,6 +18,9 @@
 #                         the same hijack on port 80.
 #   stalwart-mgmt       — management HTTP (8080), ClusterIP. Exposed via
 #                         ingress-mgmt.yaml on the `websecure` entrypoint.
+#   stalwart-mail-proxy — the PROXY-protocol listeners haproxy forwards to
+#                         (12025…14190), ClusterIP. NEVER on stalwart-mail:
+#                         its NodePorts / externalIPs would publish them.
 #
 # Port 443 (HTTPS API) is handled by the IngressRoute (ingress-mgmt.yaml)
 # which terminates TLS at Traefik. Stalwart itself listens on 8080 for
@@ -94,12 +97,34 @@ spec:
       port: 4190
       targetPort: sieve
       protocol: TCP
-    # Internal PROXY-protocol ports — how the haproxy DaemonSet reaches
-    # Stalwart's dedicated `-proxy` NetworkListeners via the ClusterIP.
-    # haproxy backends target these with send-proxy-v2; the listeners trust
-    # the pod CIDR so Stalwart recovers the real client IP (see
-    # haproxy/configmap.yaml + networkpolicy.yaml). Internal only — NOT
-    # exposed externally (no externalIPs, no hostPort). targetPort == port.
+---
+# Stalwart's PROXY-protocol listeners (12025/12465/12587/12143/12993/12995/
+# 14190) — how the haproxy DaemonSet reaches Stalwart with send-proxy-v2 (see
+# haproxy/configmap.yaml). These listeners TRUST their peer to state the real
+# client address, so nothing but haproxy may reach them. ClusterIP ONLY:
+#   - never on `stalwart-mail`: that Service is type LoadBalancer, which
+#     allocates a NodePort for every port on every node, and port-exposure
+#     sets externalIPs on it — either would publish these ports on public
+#     node addresses, and kube-proxy's masquerade makes that traffic arrive
+#     from a pod-CIDR address the listeners trust. Anyone could then claim
+#     any client address (SPF, IP bans, allow-lists).
+#   - never externalIPs, NodePort or hostPort here.
+# NetworkPolicy (networkpolicy.yaml) admits these ports from the pod CIDR only;
+# tenant pods may reach Stalwart's client ports alone.
+apiVersion: v1
+kind: Service
+metadata:
+  name: stalwart-mail-proxy
+  namespace: mail
+  labels:
+    app: stalwart-mail
+    app.kubernetes.io/part-of: hosting-platform
+    app.kubernetes.io/component: mail-server
+spec:
+  type: ClusterIP
+  selector:
+    app: stalwart-mail
+  ports:
     - name: smtp-proxy
       port: 12025
       targetPort: 12025

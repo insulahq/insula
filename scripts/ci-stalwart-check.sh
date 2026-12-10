@@ -77,6 +77,50 @@ PYEOF
     failures=$((failures + 1))
   fi
 
+  # ── Check 3: the PROXY-protocol ports stay off public Services ──────────
+  # Stalwart's -proxy listeners (12025…14190) trust their peer to state the
+  # client address. On a LoadBalancer/NodePort Service, or one carrying
+  # externalIPs (port-exposure sets them on stalwart-mail), they would be
+  # published on node addresses, and kube-proxy's masquerade would make that
+  # traffic arrive from a pod-CIDR address the listeners trust: anyone could
+  # claim any client IP. They belong on the ClusterIP Service
+  # stalwart-mail-proxy alone, which the haproxy config targets.
+  if ! python3 - "$built_file" "$REPO_ROOT/k8s/base/stalwart-mail/haproxy/configmap.yaml" <<'PYEOF'
+import sys, yaml
+PROXY_PORTS = {12025, 12465, 12587, 12143, 12993, 12995, 14190}
+with open(sys.argv[1]) as f:
+    docs = [d for d in yaml.safe_load_all(f) if d]
+bad = []
+found = False
+for d in docs:
+    if d.get('kind') != 'Service' or (d.get('metadata') or {}).get('namespace') != 'mail':
+        continue
+    name = d['metadata']['name']
+    spec = d.get('spec') or {}
+    ports = {p.get('port') for p in spec.get('ports') or []}
+    on = ports & PROXY_PORTS
+    if not on:
+        continue
+    found = True
+    if name != 'stalwart-mail-proxy':
+        bad.append(f'{name} carries PROXY ports {sorted(on)} — they belong on stalwart-mail-proxy only')
+    if spec.get('type', 'ClusterIP') != 'ClusterIP':
+        bad.append(f'{name} is type {spec.get("type")} — PROXY ports need ClusterIP (no NodePorts)')
+    if spec.get('externalIPs'):
+        bad.append(f'{name} has externalIPs — PROXY ports must never be published')
+if found:
+    cfg = open(sys.argv[2]).read()
+    if 'stalwart-mail-proxy.mail.svc.cluster.local:' not in cfg or 'server stalwart stalwart-mail.mail.svc' in cfg:
+        bad.append('haproxy config must forward to stalwart-mail-proxy.mail.svc, not stalwart-mail')
+for b in bad:
+    print(b, file=sys.stderr)
+sys.exit(1 if bad else 0)
+PYEOF
+  then
+    echo "ERROR [$overlay]: Stalwart's PROXY-protocol ports are on a Service that publishes them." >&2
+    failures=$((failures + 1))
+  fi
+
   echo "ok: $overlay"
 done
 
