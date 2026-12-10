@@ -792,13 +792,6 @@ export async function backupsV2Routes(app: FastifyInstance): Promise<void> {
         throw new ApiError(code, 'export token rejected', 401);
       }
       const { bundleId, format, password } = v.value;
-      // One download per link: a link that turns up in a log, a history or
-      // a shared screen is spent once it has been used. The panel mints a
-      // fresh one for every click.
-      const { claimLinkToken } = await import('../../shared/spent-link-tokens.js');
-      if (!(await claimLinkToken(app.db, token, v.value.expiresAtMs))) {
-        throw new ApiError('TOKEN_USED', 'This download link has already been used. Start the download again.', 401);
-      }
 
       const [job] = await app.db.select().from(backupJobs).where(eq(backupJobs.id, bundleId)).limit(1);
       if (!job) throw new ApiError('NOT_FOUND', 'Bundle not found', 404);
@@ -811,6 +804,15 @@ export async function backupsV2Routes(app: FastifyInstance): Promise<void> {
       const allArtifacts = bindExportSources(exportCtx(app), bundleId, await resolveExportSources(
         exportCtx(app), bundleId, (component) => store.listArtifacts(handle, component),
       ));
+
+      // One download per link: a link that turns up in a log, a history or
+      // a shared screen is spent once it has been used. Spent only here,
+      // once the bundle is found and readable, so a lookup that fails does
+      // not cost the link. The panel mints a fresh one for every click.
+      const { claimLinkToken } = await import('../../shared/spent-link-tokens.js');
+      if (!(await claimLinkToken(app.db, token, v.value.expiresAtMs))) {
+        throw new ApiError('TOKEN_USED', 'This download link has already been used. Start the download again from the panel.', 401);
+      }
 
       let stream: import('node:stream').Readable;
       if (format === 'zip') {
