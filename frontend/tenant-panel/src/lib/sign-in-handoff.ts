@@ -1,3 +1,4 @@
+import type { ImpersonationExchangeResponseData, SessionResponseData } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 import type { AuthUser } from '@/hooks/use-auth';
 
@@ -16,15 +17,15 @@ export interface HandedOverSession {
 }
 
 export async function exchangeOidcCode(code: string): Promise<HandedOverSession> {
-  const res = await apiFetch<{ data: { token: string; refreshToken: string; user: AuthUser } }>(
+  const res = await apiFetch<{ data: SessionResponseData }>(
     '/api/v1/auth/oidc/exchange',
     { method: 'POST', body: JSON.stringify({ code }) },
   );
-  return res.data;
+  return { token: res.data.token, refreshToken: res.data.refreshToken, user: res.data.user };
 }
 
 export async function exchangeImpersonationCode(code: string): Promise<HandedOverSession> {
-  const res = await apiFetch<{ data: { token: string; user: AuthUser } }>(
+  const res = await apiFetch<{ data: ImpersonationExchangeResponseData }>(
     '/api/v1/auth/impersonation/exchange',
     { method: 'POST', body: JSON.stringify({ code }) },
   );

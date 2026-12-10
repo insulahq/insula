@@ -1,31 +1,13 @@
 import { useMutation } from '@tanstack/react-query';
+import type { ImpersonationStartResponseData } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 import { useSystemInfo } from '@/hooks/use-system-info';
 import { config } from '@/lib/runtime-config';
 
-interface ImpersonateResponse {
-  /**
-   * Single-use, one-minute sign-in code. The tenant panel trades it for the
-   * impersonation token at POST /auth/impersonation/exchange; the URL that
-   * opens the tab never carries the token itself.
-   */
-  readonly loginCode: string;
-  readonly user: {
-    readonly id: string;
-    readonly email: string;
-    readonly fullName: string;
-    readonly role: string;
-    readonly panel: string;
-    readonly tenantId: string;
-  };
-  readonly impersonatedBy: string;
-  readonly expiresIn: number;
-}
-
 export function useImpersonate() {
   return useMutation({
     mutationFn: (tenantId: string) =>
-      apiFetch<{ data: ImpersonateResponse }>(`/api/v1/admin/impersonate/${tenantId}`, {
+      apiFetch<{ data: ImpersonationStartResponseData }>(`/api/v1/admin/impersonate/${tenantId}`, {
         method: 'POST',
       }),
   });

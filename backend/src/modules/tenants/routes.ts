@@ -25,7 +25,9 @@ import { success, paginated } from '../../shared/response.js';
 import { parseBody } from '../../shared/validate-body.js';
 import { parsePaginationParams } from '../../shared/pagination.js';
 import { ApiError } from '../../shared/errors.js';
-import { deleteTenantQuerySchema, tenantListFiltersSchema, type TenantPlacementDetail } from '@insula/api-contracts';
+import {
+  deleteTenantQuerySchema, tenantListFiltersSchema, type ImpersonationStartResponseData, type TenantPlacementDetail,
+} from '@insula/api-contracts';
 import { getPlacement, listPlacements, listStorageFailovers, type StoredPlacement } from '../tenant-placement/store.js';
 import { presentFailover, presentPlacement, presentPlacementSummary } from '../tenant-placement/present.js';
 import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
@@ -536,7 +538,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
       tenantId,
     });
 
-    return success({
+    const started: ImpersonationStartResponseData = {
       loginCode,
       user: {
         id: tenantUser.id,
@@ -548,7 +550,8 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
       },
       impersonatedBy: request.user.sub,
       expiresIn: IMPERSONATION_TTL_SECONDS,
-    });
+    };
+    return success(started);
   });
 
   // ─── Client Sub-Users ───────────────────────────────────────────────────────

@@ -1,3 +1,4 @@
+import type { SessionResponseData } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 import type { AuthUser } from '@/hooks/use-auth';
 
@@ -13,9 +14,9 @@ export interface HandedOverSession {
 }
 
 export async function exchangeOidcCode(code: string): Promise<HandedOverSession> {
-  const res = await apiFetch<{ data: HandedOverSession }>('/api/v1/auth/oidc/exchange', {
+  const res = await apiFetch<{ data: SessionResponseData }>('/api/v1/auth/oidc/exchange', {
     method: 'POST',
     body: JSON.stringify({ code }),
   });
-  return res.data;
+  return { token: res.data.token, refreshToken: res.data.refreshToken, user: res.data.user };
 }

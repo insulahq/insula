@@ -12,6 +12,7 @@ import {
   ACCESS_TOKEN_TTL_SECONDS,
   REFRESH_TOKEN_TTL_SECONDS,
 } from './refresh-token-service.js';
+import type { SessionResponseData } from '@insula/api-contracts';
 
 export const REFRESH_COOKIE = 'platform_refresh';
 /**
@@ -155,20 +156,7 @@ export interface SessionUser {
   readonly tenantId: string | null;
 }
 
-export interface SessionResponseData {
-  readonly token: string;
-  readonly refreshToken: string;
-  readonly expiresIn: number;
-  readonly refreshExpiresIn: number;
-  readonly user: {
-    readonly id: string;
-    readonly email: string;
-    readonly fullName: string;
-    readonly role: string;
-    readonly panel: string | null;
-    readonly tenantId: string | null;
-  };
-}
+export type { SessionResponseData };
 
 /** Issue the session for a user whose sign-in has fully succeeded. */
 export async function issueSession(
@@ -206,7 +194,7 @@ export async function issueSession(
       email: user.email,
       fullName: user.fullName,
       role: user.role,
-      panel: user.panel,
+      panel,
       tenantId: user.tenantId,
     },
   };

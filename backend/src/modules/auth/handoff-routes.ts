@@ -14,7 +14,7 @@
  */
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
-import { loginHandoffExchangeSchema } from '@insula/api-contracts';
+import { loginHandoffExchangeSchema, type ImpersonationExchangeResponseData } from '@insula/api-contracts';
 import { users } from '../../db/schema.js';
 import { success } from '../../shared/response.js';
 import { ApiError } from '../../shared/errors.js';
@@ -60,7 +60,7 @@ export async function handoffRoutes(app: FastifyInstance): Promise<void> {
     const token = signImpersonationToken(app, {
       target, tenantId, impersonatorId: handoff.impersonatorId, ttlSeconds: IMPERSONATION_TTL_SECONDS,
     });
-    return success({
+    const exchanged: ImpersonationExchangeResponseData = {
       token,
       user: {
         id: target.id,
@@ -72,6 +72,7 @@ export async function handoffRoutes(app: FastifyInstance): Promise<void> {
       },
       impersonatedBy: handoff.impersonatorId,
       expiresIn: IMPERSONATION_TTL_SECONDS,
-    });
+    };
+    return success(exchanged);
   });
 }
