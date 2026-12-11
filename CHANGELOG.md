@@ -76,6 +76,12 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   - Catalog `url` and `documentation` links are kept only when they are http(s).
   - MCP client registration is rate-limited per source.
 
+### Fixed
+
+- **Creating an application returns it again.** `POST /api/v1/tenants/:id/deployments` answered
+  `201` with an empty body, so API clients (agents, scripts) got no deployment id although the
+  application was created; the panels were not affected. Since 2026.11.16.
+
 ### Changed
 
 - **Alpine 3.24 → 3.25.0** as the base of the backup-rclone, node-terminal, private-worker-agent

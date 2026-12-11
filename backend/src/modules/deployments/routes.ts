@@ -140,7 +140,7 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const deployment = await service.createDeployment(app.db, tenantId, parsed.data, request.user.sub, getK8s());
-    reply.status(201).send(success(deployment));
+    return reply.status(201).send(success(deployment));
   });
 
   // GET /api/v1/tenants/:tenantId/deployments
@@ -431,7 +431,7 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
   // Deprecated: credential regeneration is no longer supported. Credentials are
   // generated once at deployment time and treated as read-only by the platform.
   app.post('/tenants/:tenantId/deployments/:id/regenerate-credentials', async (_request, reply) => {
-    reply.status(410).send({
+    return reply.status(410).send({
       error: 'FEATURE_REMOVED',
       message: 'Credential regeneration is not supported. Credentials are set at deployment time.',
     });
@@ -779,7 +779,7 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
 
     const ctx = await buildDbCtx(tenantId, id);
     await dbManager.createDatabase(ctx, body.name);
-    reply.status(201).send(success({ name: body.name }));
+    return reply.status(201).send(success({ name: body.name }));
   });
 
   // DELETE /api/v1/tenants/:tenantId/deployments/:id/databases/:dbName
@@ -787,7 +787,7 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
     const { tenantId, id, dbName } = request.params as { tenantId: string; id: string; dbName: string };
     const ctx = await buildDbCtx(tenantId, id);
     await dbManager.dropDatabase(ctx, dbName);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // GET /api/v1/tenants/:tenantId/deployments/:id/db-users
@@ -826,7 +826,7 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
     const password = generateSecurePassword(24);
     const ctx = await buildDbCtx(tenantId, id);
     await dbManager.createUser(ctx, body.username, password, body.database);
-    reply.status(201).send(success({
+    return reply.status(201).send(success({
       username: body.username,
       password,
       database: body.database ?? null,
@@ -838,7 +838,7 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
     const { tenantId, id, username } = request.params as { tenantId: string; id: string; username: string };
     const ctx = await buildDbCtx(tenantId, id);
     await dbManager.dropUser(ctx, username);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST /api/v1/tenants/:tenantId/deployments/:id/db-users/:username/password
@@ -1093,11 +1093,11 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
       // files stay recoverable.
       const permanentData = query.permanentData === 'true' || query.permanentData === '1';
       await service.hardDeleteDeployment(app.db, tenantId, id, getK8s(), deleteData, permanentData, request.user?.sub);
-      reply.status(204).send();
+      return reply.status(204).send();
     } else {
       const preview = await service.getDeletePreview(app.db, tenantId, id);
       await service.deleteDeployment(app.db, tenantId, id, getK8s());
-      reply.status(200).send(success(preview));
+      return reply.status(200).send(success(preview));
     }
   });
 
