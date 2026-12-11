@@ -524,11 +524,10 @@ export async function authRoutes(app: FastifyInstance) {
     const presented = pickRefreshToken(request);
     if (presented) {
       const validation = await validateRefreshToken(app.db, presented);
-      if (validation.ok) {
-        await revokeRefreshTokenById(app.db, validation.id, 'logout');
-      } else if (validation.reason === 'just_rotated') {
-        // Another tab rotated this token a moment ago; its successor carries
-        // the session on. Sign-out ends the session, not just this token.
+      // Sign-out ends the session, not just the token presented: another tab
+      // may rotate it at this very moment (or just has, `just_rotated`), and
+      // the successor would carry the session on.
+      if (validation.ok || validation.reason === 'just_rotated') {
         await revokeRefreshFamily(app.db, validation.familyId, 'logout');
       }
       // not_found / expired / revoked / reuse_detected — no-op, the
@@ -671,6 +670,10 @@ export async function authRoutes(app: FastifyInstance) {
       // reuse_detected is special — log it for incident review.
       if (validation.reason === 'reuse_detected') {
         request.log.warn({ event: 'refresh_token_reuse' }, 'Refresh token reuse detected — family revoked');
+      } else if (validation.reason === 'just_rotated') {
+        // Usually two tabs or a retry. It is also what a thief who refreshed
+        // first would cause; the trail is here for an incident review.
+        request.log.info({ event: 'refresh_token_just_rotated', sessionId: validation.familyId }, 'Refresh token presented again just after its rotation');
       }
       throw new ApiError('REFRESH_TOKEN_INVALID', `Refresh token ${validation.reason}`, 401);
     }

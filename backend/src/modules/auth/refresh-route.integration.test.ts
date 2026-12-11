@@ -76,6 +76,13 @@ describe.skipIf(skipIntegration)('POST /auth/refresh (integration)', () => {
     expect((await refresh(successor)).statusCode).toBe(401);
   });
 
+  it('sign-out with the live token ends the session', async () => {
+    const token = await signIn();
+    const out = await app.inject({ method: 'POST', url: '/api/v1/auth/logout', payload: { refreshToken: token } });
+    expect(out.statusCode).toBe(200);
+    expect((await refresh(token)).statusCode).toBe(401);
+  });
+
   it('sign-out with a token another tab just rotated ends the session', async () => {
     const token = await signIn();
     const first = await refresh(token);

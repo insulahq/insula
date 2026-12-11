@@ -181,10 +181,6 @@ export async function revokeRefreshTokenById(
   return revoked.length > 0;
 }
 
-/**
- * Revoke every active refresh token for a user. Called on password
- * change and admin-disable.
- */
 /** Revoke every live token of one session (refresh family). */
 export async function revokeRefreshFamily(
   db: Database,
@@ -197,6 +193,10 @@ export async function revokeRefreshFamily(
   }).where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
 }
 
+/**
+ * Revoke every active refresh token for a user. Called on password
+ * change and admin-disable.
+ */
 export async function revokeAllUserRefreshTokens(
   db: Database,
   userId: string,
