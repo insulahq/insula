@@ -19,7 +19,9 @@ Authorization: Bearer <access-token>
 ```
 
 Access tokens are short-lived (30 minutes) and paired with database-backed
-refresh tokens; refresh-token rotation includes reuse detection. Tokens carry
+refresh tokens; refresh-token rotation includes reuse detection (a rotated
+token presented again more than 10 seconds after its rotation ends the
+session; within those 10 seconds it is only refused). Tokens carry
 `sub`, `role`, `exp`, `iat`.
 
 ## Response envelope

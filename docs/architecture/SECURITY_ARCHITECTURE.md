@@ -130,7 +130,11 @@ Every API request must include a valid JWT in the `Authorization: Bearer <token>
 **Token Lifecycle:**
 - Access token lifetime: 1 hour (configurable via OIDC provider)
 - Refresh token lifetime: 7 days (configurable via OIDC provider)
-- Refresh endpoint: `POST /api/v1/auth/refresh` (exchanges refresh token for new access token)
+- Refresh endpoint: `POST /api/v1/auth/refresh` (exchanges refresh token for new access token).
+  Each refresh token rotates once; presenting a rotated one again more than 10 s after its
+  rotation ends the whole session (reuse detection). Within those 10 s it is only refused and
+  logged (`refresh_token_just_rotated`): two tabs or a retry race for one token, and ending the
+  session for that would sign the user out everywhere. Sign-out ends the whole session.
 - Token revocation: **Server-side token denylist** backed by Redis (see below)
 
 **Token Denylist (Required for Phase 1):**
