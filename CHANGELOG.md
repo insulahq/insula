@@ -76,6 +76,14 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   - Catalog `url` and `documentation` links are kept only when they are http(s).
   - MCP client registration is rate-limited per source.
 
+### Changed
+
+- **Alpine 3.24 → 3.25.0** as the base of the backup-rclone, node-terminal, private-worker-agent
+  and sftp-gateway images and of the Coraza plugin's download stage, and for the bare utility
+  containers: the storage fsck Job, Stalwart's bootstrap Job and the install-time provisioning
+  pods. Of the packages these use, BusyBox moves 1.37 → 1.38 and the OpenSSH client 10.3 → 10.6;
+  OpenSSL 3.5.10, curl 8.23.0 and GNU tar 1.35 stay.
+
 ## [2026.12.6] - 2026-12-10
 
 > **Measured on lab staging** (three servers, 2026.12.5 → 2026.12.6-rc.1 with the Kubernetes step,

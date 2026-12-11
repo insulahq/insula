@@ -920,7 +920,7 @@ components:
     name: alpine (utility/init base in manifests)
     tier: "3"
     kind: image
-    pinned: "3.24"
+    pinned: "3.25"
     pin_source: k8s/base
     pin_check: false
     repos: [alpine]
@@ -956,7 +956,7 @@ components:
       FROM bases for first-party images, digest-pinned and kept fresh by Dependabot's
       docker updater; each image's build fails on an untracked fixable CRITICAL, and
       Alpine/Debian final stages upgrade their packages at build time: node:22-alpine,
-      node:22-slim, nginx:1.31-alpine, golang:1.26-alpine, alpine:3.24,
+      node:22-slim, nginx:1.31-alpine, golang:1.26-alpine, alpine:3.25,
       rust:1.95-bookworm, debian:trixie-slim, gcr.io/distroless/static,
       gcr.io/distroless/cc-debian12, busybox:1.37.
 

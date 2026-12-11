@@ -9479,7 +9479,7 @@ spec:
   restartPolicy: Never
   containers:
   - name: provision
-    image: alpine:3.24
+    image: alpine:3.25
     envFrom:
       - secretRef:
           name: stalwart-admin-creds
@@ -9727,7 +9727,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: configure
-      image: alpine:3.24
+      image: alpine:3.25
       envFrom:
         - secretRef:
             name: stalwart-admin-creds
@@ -10352,7 +10352,7 @@ spec:
   restartPolicy: Never
   containers:
     - name: acme
-      image: alpine:3.24
+      image: alpine:3.25
       envFrom:
         - secretRef:
             name: stalwart-admin-creds
