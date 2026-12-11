@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.7-rc.1] - 2026-12-11
+
 ### Security
 
 - **Sign-in hand-off without credentials in URLs.** OIDC sign-in returns only to a panel's own
