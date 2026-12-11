@@ -12,6 +12,25 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+> **Measured on lab staging** (three servers, 2026.12.6 → 2026.12.7-rc.1, applied from the
+> Upgrades API). The run took 3 minutes 31 seconds.
+> - Every server applied host migrations `2026.12.7/0001` and `0002`: the forward chain accepts
+>   only DNAT'd public ports from outside and counts what it drops, and the admin kubeconfig is
+>   0600. Flux verified the signed manifests for `v2026.12.7-rc.1` (`SourceVerified=True`).
+> - The tenant's site, the admin API and SMTP on the mail node answered every probe during the
+>   run (525, 525 and 340 samples, none lost).
+> - After: API smoke 46/0, cluster-network smoke 41/0. From outside the cluster every NodePort,
+>   6443 and 10250 is closed, a spoofed PROXY header gets no answer, and the public mail ports
+>   answer only on the node that runs Stalwart.
+>
+> **Fresh install of 2026.12.7-rc.1** from its signed release assets (three Debian 13 servers and
+> a worker). The installer confirmed the cluster runs 2026.12.7-rc.1. Of 50 integration suites,
+> 37 passed. None of the 13 failures came from this release: seven traced to the empty create
+> response fixed below, the others to the lab (memory, test-CA trust), to outdated tests, or to
+> problems older than this release.
+> Not new, measured there: after a point-in-time restore of the platform database the API
+> answered `500` for 16 minutes, until its connections to the replaced database timed out.
+
 ### Security
 
 - **Sign-in hand-off without credentials in URLs.** OIDC sign-in returns only to a panel's own
