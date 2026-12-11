@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.7] - 2026-12-11
+
 > **Measured on lab staging** (three servers, 2026.12.6 → 2026.12.7-rc.1, applied from the
 > Upgrades API). The run took 3 minutes 31 seconds.
 > - Every server applied host migrations `2026.12.7/0001` and `0002`: the forward chain accepts
