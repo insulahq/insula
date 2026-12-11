@@ -1,7 +1,7 @@
 import { create } from 'zustand';
 import { apiFetch, ApiError } from '@/lib/api-client';
 
-interface AuthUser {
+export interface AuthUser {
   readonly id: string;
   readonly email: string;
   readonly fullName: string;
@@ -40,6 +40,13 @@ interface AuthState {
   logout: () => Promise<void>;
   initialize: () => void;
   setTokenAndUser: (token: string, user: AuthUser) => void;
+  /**
+   * Store a session handed over by another sign-in leg (OIDC, "Login as
+   * tenant"). `refreshToken: null` is a session that cannot be renewed
+   * (impersonation): any refresh token of an earlier session in this
+   * browser is dropped, so a renewal cannot swap the identity back.
+   */
+  setSession: (token: string, refreshToken: string | null, user: AuthUser) => void;
   clearTotpChallenge: () => void;
   verifyTotp: (proof: TotpProof) => Promise<void>;
 }
@@ -161,6 +168,14 @@ export const useAuth = create<AuthState>((set, get) => ({
 
   setTokenAndUser: (token: string, user: AuthUser) => {
     localStorage.setItem('auth_token', token);
+    localStorage.setItem('auth_user', JSON.stringify(user));
+    set({ token, user, isAuthenticated: true, isLoading: false, error: null, totpChallenge: null });
+  },
+
+  setSession: (token: string, refreshToken: string | null, user: AuthUser) => {
+    localStorage.setItem('auth_token', token);
+    if (refreshToken) localStorage.setItem('auth_refresh_token', refreshToken);
+    else localStorage.removeItem('auth_refresh_token');
     localStorage.setItem('auth_user', JSON.stringify(user));
     set({ token, user, isAuthenticated: true, isLoading: false, error: null, totpChallenge: null });
   },

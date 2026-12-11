@@ -203,8 +203,15 @@ echo "════ 5. a tenant bundle completes, not 'partial'"
 # ★ A tenant-panel endpoint, and an admin token is refused there
 # (PANEL_ACCESS_DENIED). Impersonation is how the platform itself crosses
 # that line, so the harness uses the same door rather than a special case.
-TT=$(curl "${A[@]}" -X POST "$API/api/v1/admin/impersonate/$TID" -d '{}' \
-  | python3 -c 'import sys,json;print(json.load(sys.stdin).get("data",{}).get("token",""))' 2>/dev/null)
+# The route answers with a single-use sign-in code, traded for the token.
+IMPC=$(curl "${A[@]}" -X POST "$API/api/v1/admin/impersonate/$TID" -d '{}' \
+  | python3 -c 'import sys,json;print(json.load(sys.stdin).get("data",{}).get("loginCode",""))' 2>/dev/null)
+TT=""
+if [ -n "$IMPC" ]; then
+  TT=$(curl -sk -H 'Content-Type: application/json' -X POST "$API/api/v1/auth/impersonation/exchange" \
+    -d "{\"code\":\"$IMPC\"}" \
+    | python3 -c 'import sys,json;print(json.load(sys.stdin).get("data",{}).get("token",""))' 2>/dev/null)
+fi
 TA=(-sk -H "Authorization: Bearer ${TT:-$T}" -H 'Content-Type: application/json')
 RN=$(curl "${TA[@]}" -X POST "$API/api/v1/tenants/$TID/bundles/run-now" -d '{}')
 BID=$(printf '%s' "$RN" | python3 -c 'import sys,json;d=json.load(sys.stdin).get("data",{}) or {};print(d.get("bundleId") or d.get("bundle_id") or d.get("id") or "")' 2>/dev/null)

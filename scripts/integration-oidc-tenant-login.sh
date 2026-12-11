@@ -3,7 +3,8 @@
 #
 #   ./scripts/integration-oidc-tenant-login.sh <panel-host> <provider-id> <idp-user> <idp-password>
 #
-# Prints the account the backend resolved the identity to, or the error the
+# Prints the account the backend resolved the identity to (after trading the
+# callback's one-time sign-in code, as the panel does), or the error the
 # callback redirected with:
 #
 #   RESULT ok    {"id":"…","email":"…","role":"tenant_user","tenantId":"…"}
@@ -32,7 +33,7 @@
 set -uo pipefail
 
 HOST="$1"; PID="$2"; USERNAME="$3"; PASSWORD="$4"
-JAR="$(mktemp)"; trap 'rm -f "$JAR"' EXIT
+JAR="$(mktemp)"; trap 'rm -f "$JAR" "/tmp/h.$$"' EXIT
 CURL=(curl -sk --cookie-jar "$JAR" --cookie "$JAR")
 
 # 1. Ask the platform to start the flow; it 302s to Dex with PKCE state.
@@ -65,16 +66,25 @@ final=$("${CURL[@]}" -L -o /dev/null -w '%{url_effective}' \
   --data-urlencode "login=${USERNAME}" --data-urlencode "password=${PASSWORD}" \
   "$action")
 
-# 4. The callback redirects to the panel with either a token or an error.
+# 4. The callback redirects to the panel with a single-use sign-in code or an
+#    error. Trade the code the way the panel does — with this cookie jar, which
+#    holds the binding cookie set at step 1 — and print the account it names.
 case "$final" in
-  *token=*)
-    user=$(printf '%s' "$final" | sed 's/.*[?&]user=//;s/&.*//')
-    printf 'RESULT ok %s\n' "$(printf '%s' "$user" | python3 -c 'import sys,urllib.parse;print(urllib.parse.unquote(sys.stdin.read()))')"
+  *oidc_code=*)
+    code=$(printf '%s' "$final" | sed 's/.*[?&]oidc_code=//;s/&.*//')
+    session=$("${CURL[@]}" -X POST -H 'Content-Type: application/json' \
+      -d "{\"code\":\"${code}\"}" "https://${HOST}/api/v1/auth/oidc/exchange")
+    user=$(printf '%s' "$session" | jq -c '.data.user // empty' 2>/dev/null)
+    if [ -n "$user" ]; then
+      printf 'RESULT ok %s\n' "$user"
+    else
+      printf 'RESULT error exchange_failed %s\n' "$(printf '%s' "$session" | jq -c '.error // .' 2>/dev/null)"
+    fi
     ;;
   *error=*)
     printf 'RESULT error %s\n' "$(printf '%s' "$final" | sed 's/.*[?&]error=//')"
     ;;
   *)
-    printf 'RESULT unknown %s\n' "$final"
+    printf 'RESULT unknown %s\n' "${final%%\?*}"
     ;;
 esac

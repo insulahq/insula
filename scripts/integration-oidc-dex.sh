@@ -312,6 +312,17 @@ check_authorize_redirect() {
 ADMIN_AUTHORIZE_LOC=$(check_authorize_redirect "$ADMIN_PROVIDER_ID" "$ADMIN_CLIENT_ID" admin "$ADMIN_HOST/login" | tail -1)
 TENANT_AUTHORIZE_LOC=$(AUTHORIZE_ORIGIN="$TENANT_HOST" check_authorize_redirect "$TENANT_PROVIDER_ID" "$TENANT_CLIENT_ID" client "$TENANT_HOST/login" | tail -1)
 
+log "Scenario 5b: /auth/oidc/authorize returns only to a panel's /login"
+for bad_redirect in "https://attacker.example.net/login" "$ADMIN_HOST/dashboard" "$ADMIN_HOST/login?next=/x"; do
+  CODE=$(curl -sk --max-time 10 -o /dev/null -w '%{http_code}' \
+    "$ADMIN_HOST/api/v1/auth/oidc/authorize/$ADMIN_PROVIDER_ID?redirect_uri=$(printf %s "$bad_redirect" | jq -sRr @uri)")
+  if [[ "$CODE" == "400" ]]; then
+    ok "authorize refuses redirect_uri ${bad_redirect/$ADMIN_HOST/<admin>} (400)"
+  else
+    fail "authorize accepted redirect_uri ${bad_redirect/$ADMIN_HOST/<admin>} (HTTP $CODE)"
+  fi
+done
+
 # ─── Scenarios 6 & 7: drive Dex login → assert platform JWT ──────────────────
 
 drive_dex_login() {
@@ -396,22 +407,59 @@ drive_dex_login() {
     hops=$((hops+1))
   done
 
-  # The final redirect should carry the platform JWT in ?token=...
-  local final_loc
+  # The final redirect carries a single-use sign-in code (?oidc_code=…), never
+  # the JWT: the panel trades it at POST /auth/oidc/exchange, and only the
+  # browser that started the flow can (it holds the __Host-insula-oidc-* cookie).
+  local final_loc oidc_code=""
   final_loc=$(echo "$resp" | grep -i '^location:' | head -1 | awk '{print $2}' | tr -d '\r')
-  # Either resp itself was the frontend (302 with token) or the previous loc was.
+  # Either resp itself was the frontend (302 with the code) or the previous loc was.
   for cand in "$final_loc" "$loc" "$full"; do
     case "$cand" in
       "$frontend_redirect"*token=*)
-        platform_token=$(echo "$cand" | grep -oE 'token=[A-Za-z0-9._-]+' | head -1 | cut -d= -f2)
+        fail "$LBL: the callback put a token in the panel URL: ${cand%%\?*}?…"
+        rm -f "$jar"; return 1
+        ;;
+      "$frontend_redirect"*oidc_code=*)
+        oidc_code=$(echo "$cand" | grep -oE 'oidc_code=[A-Za-z0-9_-]+' | head -1 | cut -d= -f2)
         break
         ;;
     esac
   done
 
-  if [[ -z "${platform_token:-}" ]]; then
-    fail "$LBL: did not receive platform JWT in final redirect (last url: $full → $final_loc)"
+  if [[ -z "$oidc_code" ]]; then
+    fail "$LBL: did not receive a sign-in code in the final redirect (last url: ${full%%\?*} → ${final_loc%%\?*})"
     rm -f "$jar"; return 1
+  fi
+  ok "$LBL: callback returned a one-time sign-in code, no token in the URL"
+
+  local exchange_url="${frontend_redirect%/login}/api/v1/auth/oidc/exchange" code_status platform_token
+  # Another browser (no binding cookie) must not be able to redeem it…
+  code_status=$(curl -sk --max-time 10 -o /dev/null -w '%{http_code}' -X POST \
+    -H 'Content-Type: application/json' -d "{\"code\":\"$oidc_code\"}" "$exchange_url")
+  if [[ "$code_status" == "401" ]]; then
+    ok "$LBL: the code is refused without the browser's binding cookie (401)"
+  else
+    fail "$LBL: the code was not refused without the binding cookie (HTTP $code_status)"
+  fi
+  # …the browser that started the flow can, once.
+  resp=$(curl -sk --max-time 10 -c "$jar" -b "$jar" -X POST \
+    -H 'Content-Type: application/json' -d "{\"code\":\"$oidc_code\"}" "$exchange_url")
+  platform_token=$(echo "$resp" | jq -r '.data.token // empty' 2>/dev/null)
+  if [[ -z "$platform_token" ]]; then
+    fail "$LBL: exchanging the sign-in code gave no session: $(echo "$resp" | jq -c '.error // .' 2>/dev/null | head -c 300)"
+    rm -f "$jar"; return 1
+  fi
+  if [[ -n "$(echo "$resp" | jq -r '.data.refreshToken // empty')" ]]; then
+    ok "$LBL: exchange issued a full session (access + refresh token)"
+  else
+    fail "$LBL: exchange issued no refresh token — the SSO session cannot renew or be revoked"
+  fi
+  code_status=$(curl -sk --max-time 10 -o /dev/null -w '%{http_code}' -c "$jar" -b "$jar" -X POST \
+    -H 'Content-Type: application/json' -d "{\"code\":\"$oidc_code\"}" "$exchange_url")
+  if [[ "$code_status" == "401" ]]; then
+    ok "$LBL: the code is single use (replay → 401)"
+  else
+    fail "$LBL: the code was accepted twice (HTTP $code_status)"
   fi
 
   # Decode JWT payload — assert sub, panel, role.

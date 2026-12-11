@@ -36,11 +36,14 @@ export type StepUpMethod = z.infer<typeof stepUpMethodSchema>;
 //                     token that can fetch them unattended
 //   release_source    changing where the cluster and its hosts fetch releases
 //                     (and with them the host binary) from
+//   passkey_register  adding a passkey: a new way to sign in as this account,
+//                     so a stolen session cannot plant one
 export const stepUpPurposeSchema = z.union([
   z.literal('node_terminal'),
   z.literal('dkim_private_key'),
   z.literal('cert_download'),
   z.literal('release_source'),
+  z.literal('passkey_register'),
 ]);
 export type StepUpPurpose = z.infer<typeof stepUpPurposeSchema>;
 

@@ -139,18 +139,25 @@ async function getTenantAuth(): Promise<{ token: string; user: string }> {
     impersonateData = await apiPost(`${API_BASE}/api/v1/admin/impersonate/${tenantId}`, {}, {
       'Authorization': headers['Authorization'],
     }) as Record<string, unknown>;
-    if (impersonateData.data && (impersonateData.data as Record<string, unknown>).token) break;
+    if (impersonateData.data && (impersonateData.data as Record<string, unknown>).loginCode) break;
     // Only retry the specific "no tenant_admin yet" error — surface others
     const err = impersonateData.error as { code?: string } | undefined;
     if (err?.code !== 'NO_TENANT_USER') break;
     await new Promise(r => setTimeout(r, 500));
   }
 
-  if (!impersonateData.data || !(impersonateData.data as Record<string, unknown>).token) {
+  if (!impersonateData.data || !(impersonateData.data as Record<string, unknown>).loginCode) {
     throw new Error(`Failed to impersonate tenant ${tenantId}: ${JSON.stringify(impersonateData)}`);
   }
 
-  const impData = impersonateData.data as { token: string; user: Record<string, unknown> };
+  // The route answers with a single-use sign-in code; trade it for the token
+  // the way the tenant panel does.
+  const loginCode = (impersonateData.data as { loginCode: string }).loginCode;
+  const exchanged = await apiPost(`${API_BASE}/api/v1/auth/impersonation/exchange`, { code: loginCode }, {}) as Record<string, unknown>;
+  if (!exchanged.data || !(exchanged.data as Record<string, unknown>).token) {
+    throw new Error(`Failed to exchange the impersonation code for tenant ${tenantId}: ${JSON.stringify(exchanged)}`);
+  }
+  const impData = exchanged.data as { token: string; user: Record<string, unknown> };
   const result = {
     token: impData.token,
     user: JSON.stringify(impData.user),

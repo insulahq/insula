@@ -282,6 +282,7 @@ jobs:
       - run: ./scripts/test-standby-replicate.sh
       - run: ./scripts/test-standby-restore-pick.sh
       - run: ./scripts/test-host-migration-k3s-token.sh
+      - run: ./scripts/test-host-migration-kubeconfig-mode.sh
       - run: ./scripts/test-host-migration-leader-elect-spread.sh
       - run: ./scripts/test-host-migration-tenant-drain-taint.sh
       - run: ./scripts/test-host-migration-node-name-pin.sh
@@ -303,6 +304,7 @@ jobs:
       - run: ./scripts/test-new-host-migration.sh
       - run: ./scripts/test-cut-release-audit.sh
       - run: ./scripts/test-bootstrap-helm-retry.sh
+      - run: ./scripts/test-bootstrap-chart-pins.sh
       - run: ./scripts/test-ui.sh
       - run: ./scripts/test-bootstrap-quiet-wrappers.sh
       - run: ./scripts/test-traefik-plugin-guard.sh
@@ -333,6 +335,22 @@ jobs:
         run: |
           docker run --rm --cap-add=NET_ADMIN -v "$PWD":/src -w /src debian:trixie-slim \
             sh -c 'apt-get update -qq && apt-get install -y -qq nftables python3 iproute2 >/dev/null && bash scripts/test-host-migration-ipv6-frag-guard.sh'
+      # Privileged for network namespaces: the test sends real connections
+      # through a DNAT — public hostPort open, NodePort and direct pod address
+      # closed, banned source closed (the forward-chain host-migration). Under
+      # each nft print form the supported OSes ship: 1.1.x (Debian 13), 1.0.6
+      # (Debian 12) and 1.0.4 (Amazon Linux 2023) print the public-port set
+      # differently from 1.0.2 (Ubuntu 22.04), and the migration reads it back.
+      - name: host-migration forward chain (nftables, containerised)
+        run: |
+          apt='apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq nftables iproute2 socat >/dev/null'
+          dnf='dnf install -y -q nftables iproute socat procps-ng >/dev/null'
+          for spec in "debian:trixie-slim|$apt" "debian:12-slim|$apt" "ubuntu:22.04|$apt" "amazonlinux:2023|$dnf"; do
+            echo "::group::${spec%%|*}"
+            docker run --rm --privileged -v "$PWD":/src -w /src "${spec%%|*}" \
+              sh -c "${spec#*|} && nft --version && bash scripts/test-host-migration-forward-chain.sh"
+            echo "::endgroup::"
+          done
 
   # platform-ops SEA build (Holistic plan W17): prove the binary build pipeline
   # stays green on every PR — bundles the backend graph, the binary runs, and a
@@ -1272,6 +1290,10 @@ jobs:
         run: ./scripts/ci-rocksdb-stalwart-pin-check.sh
       - name: runtime-resolved images stay digest-pinned (or declared pending)
         run: ./scripts/ci-config-image-pin-check.sh
+      - name: panels keep a strict script policy (no inline script, no eval)
+        run: ./scripts/ci-panel-csp-check.sh
+      - name: Helm charts installed on hosts are checked against a pinned SHA-256
+        run: ./scripts/ci-chart-digest-check.sh
 
   # kubectl is preinstalled on ubuntu-latest runners; these render overlays
   # with `kubectl kustomize` (same as the kustomize-build + admin-auth jobs).

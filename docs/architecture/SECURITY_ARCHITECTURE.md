@@ -30,11 +30,80 @@ Client and admin authentication for the management panel and related services us
 
 ### OIDC Flow
 
-1. Client visits management panel
-2. Redirected to OIDC provider (Google/Apple sign-in)
-3. On success, JWT issued with claims: `role`, `tenant_id`, `namespace`
-4. Management API validates JWT on every request
-5. API enforces namespace-scoped access based on claims
+Authorization-code flow with PKCE (`backend/src/modules/oidc/`). No credential
+ever travels in a URL:
+
+1. The panel calls `GET /api/v1/auth/oidc/authorize/:providerId?redirect_uri=<panel>/login`.
+   `redirect_uri` must be exactly the `/login` page of a panel — the origin the
+   request came through, a configured panel URL (System Settings), or a
+   `CORS_ORIGINS` entry — with no query, fragment or credentials; anything else
+   is `400 INVALID_REDIRECT_URI`. The flow state (PKCE verifier, return URL,
+   provider) is stored server-side, and the browser receives a binding cookie
+   `__Host-insula-oidc-<state>` (`HttpOnly; Secure; SameSite=Lax`, 10 minutes)
+   whose SHA-256 is stored with the state.
+2. The IdP signs the person in and returns to `/api/v1/auth/oidc/callback`.
+   The callback refuses a state whose binding cookie is missing or different
+   (`error=oidc_browser_mismatch` — a flow started in another browser, i.e.
+   login CSRF), exchanges the code, and checks the ID token's `iss`, `aud`
+   and `exp` against the provider.
+3. The identity resolves to an account (see *Account linking* below), and the
+   callback redirects to `<panel>/login?oidc_code=<code>` — a 256-bit,
+   single-use code valid for 60 seconds, stored only as a hash
+   (`login_handoff_codes`) and bound to the same browser cookie.
+4. The panel trades it at `POST /api/v1/auth/oidc/exchange`. A code is
+   redeemed at most once, only with the binding cookie, and yields a full
+   session (access token + refresh-token family + session cookies), like a
+   password sign-in.
+
+**Account linking.** An `(issuer, subject)` pair already linked to an account
+signs that account in. Otherwise an e-mail address may link an existing
+account, or make the person the admin of the tenant whose primary e-mail it
+is, **only when the IdP marks it verified** (`email_verified`). A provider that
+never sends the claim (some Entra ID set-ups) can be set to *Trust unverified
+e-mail addresses*; only do that for an IdP whose addresses you control. An
+account linked to another provider that is still enabled is not re-linked
+(`OIDC_ACCOUNT_LINKED`). Auto-provisioned operator accounts get the provider's
+default role, which is never `super_admin`.
+
+**Who can change it.** Creating, editing, testing and deleting providers and
+the global OIDC settings is `super_admin` only; other operators can view them.
+
+**Break-glass** (`POST /api/v1/auth/break-glass`, when local sign-in is turned
+off) issues the same full, revocable session.
+
+**Password sign-in throttling.** Per client (an IPv6 client by its /64) the
+route's rate limit applies. Wrong passwords are then counted in two tiers
+(`auth/login-throttle.ts`), each per 15 minutes and reserved before the
+password is checked:
+
+- **Per account and source: 10.** Then that source gets `429 LOGIN_LOCKED`
+  for that account until the window ends. A guesser cannot lock the owner
+  out, because the owner's own address has its own allowance.
+- **Per account, from any source: 100.** This bounds guesses spread over many
+  addresses, and only such an attack reaches it. Then password sign-in for
+  the account answers `429 LOGIN_LOCKED` for everyone until the window ends.
+
+Passkey and SSO sign-in are never throttled this way. Break-glass is not
+counted either: its secret is checked first, and its route allows 3 tries per
+15 minutes. Otherwise a guesser could lock the emergency way in during the
+outage it exists for. An address with no account is counted the same way
+and costs the same bcrypt time, so neither the answer nor its timing tells
+which addresses have accounts.
+
+**Credentials in URLs stay out of logs.** A browser navigation cannot send an
+Authorization header, so a few links carry their credential in the URL: bundle
+downloads, app-preview sessions, the system-backup download, sign-in hand-off
+codes, WebSocket tokens. The panel nginx logs them with the credential replaced,
+in the request and in the Referer (`frontend/access-log.conf`), and so does
+platform-api (`shared/redact-url.ts`). A bundle download link also works only
+once (`shared/spent-link-tokens.ts`); the panel mints a new one per click.
+
+**"Login as tenant"** uses the same hand-off: `POST /admin/impersonate/:tenantId`
+returns a single-use `loginCode`, the admin panel opens
+`<tenant panel>/login?login_code=…`, and the tenant panel trades it at
+`POST /api/v1/auth/impersonation/exchange`. The staff member's account, role and
+status, the tenant's state, and its admin are checked again at redemption. The
+result is the one-hour impersonation token, with no refresh token.
 
 ### JWT Token Validation Requirements
 
@@ -61,7 +130,11 @@ Every API request must include a valid JWT in the `Authorization: Bearer <token>
 **Token Lifecycle:**
 - Access token lifetime: 1 hour (configurable via OIDC provider)
 - Refresh token lifetime: 7 days (configurable via OIDC provider)
-- Refresh endpoint: `POST /api/v1/auth/refresh` (exchanges refresh token for new access token)
+- Refresh endpoint: `POST /api/v1/auth/refresh` (exchanges refresh token for new access token).
+  Each refresh token rotates once; presenting a rotated one again more than 10 s after its
+  rotation ends the whole session (reuse detection). Within those 10 s it is only refused and
+  logged (`refresh_token_just_rotated`): two tabs or a retry race for one token, and ending the
+  session for that would sign the user out everywhere. Sign-out ends the whole session.
 - Token revocation: **Server-side token denylist** backed by Redis (see below)
 
 **Token Denylist (Required for Phase 1):**
@@ -272,6 +345,22 @@ iptables -A INPUT -p tcp --dport 6443 -j DROP
 | **CORS** | Restricted to known origins; wildcard origins blocked |
 | **API keys** | Scoped API keys for service-to-service auth (if needed) |
 
+### Panel Content-Security-Policy
+
+The panels keep the access and refresh tokens in localStorage, so a script
+injected into a panel page could take over the account. The SPA document is
+served with `script-src 'self'` (`frontend/spa-csp.conf`): only the bundled
+code and `/config.js` run — no inline script, no eval, no third-party origin.
+`object-src 'none'`, `base-uri 'self'` and `frame-ancestors 'self'` go with it.
+Styles, images, frames and connections stay wide (an injected stylesheet or
+image does not run code), so Stalwart's web admin, catalog icons and a
+cross-origin `API_URL` keep working. `/api/` responses are not the SPA and keep
+only `frame-ancestors`; the app preview carries its own `sandbox` policy.
+
+Zod would probe eval on every page load, so each panel sets it `jitless` first
+thing (`src/zod-jitless.ts`). CI guard `ci-panel-csp-check.sh` keeps index.html
+free of inline script and the policy in place.
+
 ## Data Protection
 
 | Layer | Strategy |
@@ -403,6 +492,20 @@ After every break-glass access event:
 - [ ] **NetBird OIDC integration** with external OIDC provider tested (login flow works)
 - [ ] **NetBird setup keys** generated and stored offline (break-glass)
 - [ ] **Backup server** reachable via NetBird mesh — rsync works over tunnel
+
+## Accepted Risks
+
+Exposures the platform accepts on purpose, with what keeps each one small. Re-check a row
+when the thing it depends on changes.
+
+| Exposure | Why it is accepted | What it depends on |
+|----------|--------------------|--------------------|
+| Stalwart's `/jmap` is public, and an account allowed to manage the server can manage it there. | Mail clients and webmail need `/jmap`. Stalwart authenticates every request and bans sources that fail authentication. The admin credential is 256 bits of random data, generated at install. | The admin secret stays generated (`openssl rand -hex 32`); Stalwart's authentication ban stays on. |
+| The CrowdSec bouncer fails open: it lets traffic through while its LAPI is unreachable. | If it failed closed, a LAPI restart would take every hosted site down. Known bans stay enforced from the local cache; only new ones wait. | The `crowdsec-lapi-down` SLO rule stays in place. |
+| The bouncer trusts `X-Forwarded-For` from private ranges. | Traefik's entrypoint trusts forwarded headers only from 127.0.0.1, so it strips a client's `X-Forwarded-*` before any middleware runs. Nobody outside can set the header the bouncer reads. | `forwardedHeaders.trustedIPs` on the Traefik entrypoints stays `127.0.0.1/32`. |
+| The OIDC callback URL is built from the request's `Host`. | The IdP redirects only to the exact URIs registered with it, so a forged Host gives a callback that the IdP refuses. | Providers keep exact redirect-URI registration. |
+| Anyone may register an MCP OAuth client (RFC 7591). | MCP clients register themselves. Registration is capped and rate-limited per source. Connecting a client still needs a signed-in user's consent on the real panel; the consent page shows the redirect host and warns about a client the user has not approved before. | The consent page keeps the redirect host and the first-time warning. |
+| Platform images are pinned by tag, not digest, in a release. | The manifests are a signed OCI artifact pinned by digest, but the image tags inside it resolve at the registry. Pinning image digests in the signed release manifest is roadmap item R49 P2 ("Images"). | Repository write access: a workflow with `packages: write` on any branch can push an image tag, so a stolen write token could replace a release image until R49 P2 lands. |
 
 ## Related Documentation
 

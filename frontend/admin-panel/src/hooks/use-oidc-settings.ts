@@ -16,6 +16,8 @@ export interface OidcProvider {
   readonly discoveryMetadata: Record<string, unknown> | null;
   readonly autoProvision: boolean;
   readonly defaultRole: string | null;
+  /** Match sign-ins by e-mail without `email_verified` (IdPs that never send it). */
+  readonly trustUnverifiedEmail?: boolean;
   readonly additionalClaims: string[] | null;
   readonly createdAt: string;
   readonly updatedAt: string;

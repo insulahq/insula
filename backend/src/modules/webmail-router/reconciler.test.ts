@@ -209,6 +209,62 @@ describe('reconcileWebmailIngress', () => {
     expect(body.body.spec.routes[0].services[0].name).toBe('bulwark');
   });
 
+  it('keeps every route, serving the active engine and following a renamed host', async () => {
+    vi.mocked(getDefaultWebmailEngine).mockResolvedValue('roundcube');
+    vi.mocked(getDefaultWebmailUrl).mockResolvedValue('https://abc.example.com/');
+    const gateMatch = 'Host(`webmail.example.com`) && (PathPrefix(`/admin`) || PathPrefix(`/api/admin/auth`))';
+    const custom = {
+      getNamespacedCustomObject: vi.fn().mockResolvedValue({
+        metadata: { annotations: { 'kustomize.toolkit.fluxcd.io/reconcile': 'disabled' } },
+        spec: {
+          routes: [
+            { match: DEFAULT_MATCH, services: [{ name: 'bulwark', port: 80 }] },
+            { match: gateMatch, priority: 1000, middlewares: [{ name: 'admin-auth-cookie', namespace: 'traefik' }], services: [{ name: 'bulwark', port: 80 }] },
+          ],
+        },
+      }),
+      patchNamespacedCustomObject: vi.fn().mockResolvedValue({}),
+    };
+
+    await reconcileWebmailIngress(db, custom as never, makeLog());
+
+    const body = custom.patchNamespacedCustomObject.mock.calls[0][0] as {
+      body: { spec: { routes: Array<{ match: string; priority?: number; middlewares?: unknown[]; services: Array<{ name: string }> }> } };
+    };
+    const routes = body.body.spec.routes;
+    expect(routes).toHaveLength(2);
+    expect(routes[0].match).toBe('Host(`abc.example.com`)');
+    expect(routes[1].match).toBe('Host(`abc.example.com`) && (PathPrefix(`/admin`) || PathPrefix(`/api/admin/auth`))');
+    expect(routes[1].priority).toBe(1000);
+    expect(routes[1].middlewares).toEqual([{ name: 'admin-auth-cookie', namespace: 'traefik' }]);
+    expect(routes.map((r) => r.services[0].name)).toEqual(['roundcube', 'roundcube']);
+  });
+
+  it('re-patches when only the second route serves the old engine', async () => {
+    vi.mocked(getDefaultWebmailEngine).mockResolvedValue('bulwark');
+    vi.mocked(getDefaultWebmailUrl).mockResolvedValue('https://webmail.example.com/');
+    const custom = {
+      getNamespacedCustomObject: vi.fn().mockResolvedValue({
+        metadata: { annotations: { 'kustomize.toolkit.fluxcd.io/reconcile': 'disabled' } },
+        spec: {
+          routes: [
+            { match: DEFAULT_MATCH, services: [{ name: 'bulwark', port: 80 }] },
+            { match: 'Host(`webmail.example.com`) && (PathPrefix(`/api/admin/auth`))', services: [{ name: 'roundcube', port: 80 }] },
+          ],
+        },
+      }),
+      patchNamespacedCustomObject: vi.fn().mockResolvedValue({}),
+    };
+
+    const result = await reconcileWebmailIngress(db, custom as never, makeLog());
+
+    expect(result?.patched).toBe(true);
+    const body = custom.patchNamespacedCustomObject.mock.calls[0][0] as {
+      body: { spec: { routes: Array<{ services: Array<{ name: string }> }> } };
+    };
+    expect(body.body.spec.routes.map((r) => r.services[0].name)).toEqual(['bulwark', 'bulwark']);
+  });
+
   it('leaves the live match untouched when default_webmail_url is an injection payload', async () => {
     vi.mocked(getDefaultWebmailEngine).mockResolvedValue('bulwark');
     // Not a parseable URL host → resolveWebmailHostOrigin returns null.

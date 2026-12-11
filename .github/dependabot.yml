@@ -159,7 +159,7 @@ updates:
   #
   # Every external FROM is pinned by DIGEST (2026-08-07). A digest is immutable,
   # which is the point — but it also means the base stops receiving upstream
-  # security rebuilds, since `alpine:3.24` moves and `alpine:3.24@sha256:be2656…`
+  # security rebuilds, since `alpine:3.25` moves and `alpine:3.25@sha256:694479…`
   # does not. Digest pinning without an updater is how you end up frozen on a
   # base with known CVEs.
   #

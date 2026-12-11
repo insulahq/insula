@@ -1,3 +1,4 @@
+import { redactUrl } from './shared/redact-url.js';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyJwt from '@fastify/jwt';
 import fastifyCors from '@fastify/cors';
@@ -40,6 +41,7 @@ import { trafficRoutes } from './modules/traffic/routes.js';
 import { metricsRoutes } from './modules/metrics/routes.js';
 import { cronJobRoutes } from './modules/cron-jobs/routes.js';
 import { authRoutes } from './modules/auth/routes.js';
+import { handoffRoutes } from './modules/auth/handoff-routes.js';
 import { passkeyRoutes } from './modules/auth/passkey-routes.js';
 import { stepUpRoutes } from './modules/auth/step-up-routes.js';
 import { totpRoutes } from './modules/auth/totp-routes.js';
@@ -306,37 +308,12 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   const app = Fastify({
     logger: deps.config.NODE_ENV !== 'test' && {
       level: deps.config.LOG_LEVEL,
-      // Redact sensitive segments from request URLs in access logs.
-      // The system-backup secrets-bundle download URL contains the
-      // one-shot HMAC token as a path parameter; without redaction it
-      // would land in pino's default `{ req: { url } }` line and any
-      // operator with log-read access could harvest tokens before
-      // their single-use mark fires. The redact path uses pino's
-      // bracket notation; censor with a literal placeholder.
+      // Credentials in request URLs (a download or preview token in the
+      // path, a WebSocket token or sign-in code in the query) never reach
+      // the log: shared/redact-url.ts.
       redact: {
         paths: ['req.url'],
-        censor: (value: unknown): unknown => {
-          if (typeof value !== 'string') return value;
-          let out = value;
-          // System Backup signed download URL with HMAC token in path.
-          out = out.replace(
-            /\/api\/v1\/system-backup\/secrets\/download\/[^/?#]+/,
-            '/api/v1/system-backup/secrets/download/[REDACTED]',
-          );
-          // Node-terminal WebSocket upgrade URL — the `token` query
-          // param is the single-use, sessionId-bound ws-token, and `jwt`
-          // is the 30-min access JWT (browsers can't set Authorization on
-          // a WebSocket, so it rides the query string). Logging either
-          // would let anyone with log-read access harvest a live
-          // credential. Strip token, jwt, AND replica (the replica anchor
-          // names a platform-api pod hostname — not sensitive but no value
-          // in logs).
-          out = out.replace(
-            /([?&])(token|jwt|replica)=([^&#]+)/g,
-            '$1$2=[REDACTED]',
-          );
-          return out;
-        },
+        censor: (value: unknown): unknown => (typeof value === 'string' ? redactUrl(value) : value),
       },
     },
     genReqId: () => crypto.randomUUID(),
@@ -655,6 +632,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
   // Routes
   await app.register(authRoutes, { prefix: '/api/v1' });
+  await app.register(handoffRoutes, { prefix: '/api/v1' });
   await app.register(passkeyRoutes, { prefix: '/api/v1' });
   await app.register(stepUpRoutes, { prefix: '/api/v1' });
   await app.register(totpRoutes, { prefix: '/api/v1' });

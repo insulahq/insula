@@ -56,22 +56,30 @@ case "$ANON" in
 esac
 il_phase_end
 
-il_phase_begin "login issues a subdomain-spanning session cookie"
+il_phase_begin "login issues a host-only session and a subdomain-spanning gate cookie"
 curl -sk -c "$COOKIE_JAR" -D "$HDRS" -o /dev/null --max-time 20 \
   -X POST "$API_URL/api/v1/auth/login" -H 'Content-Type: application/json' \
   -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}"
-grep -q "platform_session" "$COOKIE_JAR" \
+APEX_RE="$(printf '%s' "$APEX" | sed 's/\./\\./g')"
+# The live session cookie stays on the API host. Only the expiry of the cookie
+# earlier releases shared (Max-Age=0) may carry Domain=.<apex>.
+SESSION_SC="$(grep -i '^set-cookie: platform_session=' "$HDRS" | grep -vi 'Max-Age=0' || true)"
+[[ -n "$SESSION_SC" ]] \
   && il_ok "login set platform_session" \
   || il_fail "login did not set platform_session"
-# The invariant that fixes the bug: the cookie must span the apex (Domain=.<apex>)
-# and be SameSite=None so a browser sends it on the cross-subdomain iframe load.
-SC="$(grep -i '^set-cookie: platform_session' "$HDRS" || true)"
-echo "$SC" | grep -qiE "Domain=\.$(printf '%s' "$APEX" | sed 's/\./\\./g')" \
-  && il_ok "platform_session carries Domain=.<apex> (spans subdomains)" \
-  || il_fail "platform_session is host-only — missing Domain=.<apex> (SESSION_COOKIE_DOMAIN unset?)"
-echo "$SC" | grep -qi "SameSite=None" \
-  && il_ok "platform_session is SameSite=None (sent on cross-subdomain loads)" \
-  || il_fail "platform_session is not SameSite=None — browser won't send it to stalwart.<apex>"
+echo "$SESSION_SC" | grep -qi "Domain=" \
+  && il_fail "platform_session carries a Domain= — it must stay host-only" \
+  || il_ok "platform_session is host-only"
+# The admin-UI gate reads platform_ui_gate, which spans the apex so the browser
+# sends it to stalwart.<apex>. Lax is enough: every <apex> subdomain is the
+# same site, so the cookie goes on the panel's iframe load.
+GATE_SC="$(grep -i '^set-cookie: platform_ui_gate=' "$HDRS" | grep -vi 'Max-Age=0' || true)"
+echo "$GATE_SC" | grep -qiE "Domain=\.?${APEX_RE}" \
+  && il_ok "platform_ui_gate carries Domain=.<apex> (spans subdomains)" \
+  || il_fail "platform_ui_gate missing or host-only — SESSION_COOKIE_DOMAIN unset?"
+echo "$GATE_SC" | grep -qi "HttpOnly" \
+  && il_ok "platform_ui_gate is HttpOnly" \
+  || il_fail "platform_ui_gate is not HttpOnly"
 il_phase_end
 
 il_phase_begin "web-admin reachable through the gate with the cookie"

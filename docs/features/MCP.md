@@ -57,7 +57,9 @@ front of it (`/deployments/:id` → "the id of an entry of /deployments").
 
 `read` / `write` / `delete`. First match wins: `config.apiScope` on the route (a scope, or a function
 of the request when the body decides — `files/delete` with `permanent`, `PATCH /tenants/:id` with
-`status: archived`); GET/HEAD/OPTIONS → read; a non-GET path naming an irreversible action
+`status: archived`); GET/HEAD/OPTIONS → read, except a GET that hands out a credential
+(`config.issuesCredential`: certificate private key, database password, the mail server's admin
+password) → write, so a read-only token observes and cannot carry secrets away; a non-GET path naming an irreversible action
 (`delete|purge|wipe|destroy|drop|empty|erase|truncate|reset|restore|import|rollback|regenerate|rotate|recover|decommission|prune|reclaim|force`),
 singular or plural (`/admin/restores/…`) → delete; DELETE → delete; else write. A false match only asks
 for more scope; routes harmless despite their words (`/admin/restores/carts`, `prune-policy`,
@@ -84,7 +86,7 @@ tenant-panel user still in the tenant it was approved for, and tenant agents swi
 only) authenticate on the whole REST API (`authenticate`) and on the admin MCP endpoint; OAuth tokens
 only on MCP, and only for the resource they were issued for (RFC 8707). Token and connection management
 routes and the consent API are `apiTokenForbidden` (a token cannot mint, list or revoke credentials), and
-so is `POST /admin/impersonate/:tenantId` — it hands out a one-hour tenant credential that would outlive
+so is `POST /admin/impersonate/:tenantId` — its sign-in code redeems for a one-hour tenant credential that would outlive
 the token's revocation. An admin agent's `asTenant` instead mints a 2-minute tenant JWT in-process
 (`tenants/impersonation.ts`, shared with the route) carrying the token's `apiToken` claim; it never
 leaves the server. A leased reaper (15 min) deletes expired access tokens, connections a day after they

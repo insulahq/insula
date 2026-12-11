@@ -14,9 +14,28 @@ map $http_x_forwarded_proto $insula_hsts {
     https   "max-age=${NGINX_HSTS_MAX_AGE}";
 }
 
+# The scheme the browser used: the proxy's X-Forwarded-Proto, else this hop's.
+map $http_x_forwarded_proto $insula_request_proto {
+    default $http_x_forwarded_proto;
+    ""      $scheme;
+}
+# Added to the SPA policy's connect-src and frame-src (frontend/spa-csp.conf)
+# when the panel is served over plain HTTP, where its API, WebSocket and
+# embedded admin UIs are plain HTTP too. Empty over https.
+map $insula_request_proto $insula_csp_plain_http {
+    default "";
+    http    " http: ws:";
+}
+
 server {
     listen 80;
     server_name _;
+
+    # Credentials in URLs are taken out of the log (frontend/access-log.conf).
+    access_log /var/log/nginx/access.log insula_redacted;
+    # The error log's format is fixed and repeats the raw request line and
+    # Referer; keep missing-file lines (the commonest) out of it.
+    log_not_found off;
     root /usr/share/nginx/html;
     index index.html;
 
@@ -125,6 +144,11 @@ server {
     # SPA: all other routes fall back to index.html
     location / {
         try_files $uri $uri/ /index.html;
+        # The SPA document: its own script policy (frontend/spa-csp.conf).
+        # Re-include: this location adds a header, which makes nginx DISCARD
+        # the server-level set.
+        include /etc/nginx/security-headers.conf;
+        include /etc/nginx/spa-csp.conf;
     }
 
     location ~* \.(js|css|png|jpg|jpeg|gif|svg|ico|woff|woff2)$ {

@@ -20,6 +20,7 @@ import {
   listDeploymentComponents,
   createKubeConfig,
 } from './service.js';
+import { wsOriginGuard } from '../../shared/ws-origin.js';
 
 interface ConsoleParams {
   tenantId: string;
@@ -135,6 +136,7 @@ export async function containerConsoleRoutes(app: FastifyInstance): Promise<void
   // WebSocket: /api/v1/tenants/:tenantId/deployments/:deploymentId/logs/stream
   app.get('/tenants/:tenantId/deployments/:deploymentId/logs/stream', {
     websocket: true,
+    preValidation: wsOriginGuard(app),
     config: { rateLimit: { max: 20, timeWindow: '1 minute' } },
   }, (socket, request) => {
     let user: JwtPayload;
@@ -334,6 +336,7 @@ export async function containerConsoleRoutes(app: FastifyInstance): Promise<void
   // WebSocket: /api/v1/tenants/:tenantId/deployments/:deploymentId/terminal
   app.get('/tenants/:tenantId/deployments/:deploymentId/terminal', {
     websocket: true,
+    preValidation: wsOriginGuard(app),
     config: { rateLimit: { max: 10, timeWindow: '1 minute' } },
   }, (socket, request) => {
     let user: JwtPayload;

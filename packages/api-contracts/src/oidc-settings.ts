@@ -122,6 +122,14 @@ export type OidcAuthStatus = z.infer<typeof oidcAuthStatusSchema>;
 export const oidcProviderPanelScope = ['admin', 'tenant'] as const;
 export type OidcProviderPanelScope = typeof oidcProviderPanelScope[number];
 
+/**
+ * The roles an IdP-provisioned operator account may receive. Never
+ * `super_admin`: a provider that signs people in with that role turns the
+ * IdP's account management into the platform's highest privilege.
+ */
+export const oidcProvisionableRoles = ['admin', 'billing', 'support', 'read_only'] as const;
+export type OidcProvisionableRole = typeof oidcProvisionableRoles[number];
+
 export const createOidcProviderSchema = z.object({
   display_name: z.string().min(1, 'display_name is required'),
   issuer_url: z.string().url('issuer_url must be a valid URL'),
@@ -132,9 +140,71 @@ export const createOidcProviderSchema = z.object({
   backchannel_logout_enabled: z.boolean().optional(),
   display_order: z.number().int().optional(),
   auto_provision: z.boolean().optional(),
-  default_role: z.string().optional(),
+  default_role: z.enum(oidcProvisionableRoles).optional(),
+  /**
+   * Match a sign-in to an existing account (or a tenant) by e-mail address even
+   * when the IdP does not send `email_verified: true`. Only for IdPs that never
+   * send the claim and whose addresses the operator trusts. Default false.
+   */
+  trust_unverified_email: z.boolean().optional(),
   additional_claims: z.array(z.string()).optional(),
 }).strict();
+
+/** POST /auth/oidc/exchange and /auth/impersonation/exchange: trade a sign-in code. */
+export const loginHandoffExchangeSchema = z.object({
+  code: z.string().min(1).max(128),
+}).strict();
+export type LoginHandoffExchangeInput = z.infer<typeof loginHandoffExchangeSchema>;
+
+/** The account a session answer names. `panel` is the panel the session is for. */
+export const sessionUserSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  fullName: z.string(),
+  role: z.string(),
+  panel: z.enum(['admin', 'tenant']),
+  tenantId: z.string().nullable(),
+});
+export type SessionUser = z.infer<typeof sessionUserSchema>;
+
+/**
+ * `data` of every answer that starts a full session: POST /auth/oidc/exchange,
+ * a passkey or TOTP sign-in, break-glass.
+ */
+export const sessionResponseDataSchema = z.object({
+  token: z.string(),
+  refreshToken: z.string(),
+  expiresIn: z.number().int(),
+  refreshExpiresIn: z.number().int(),
+  user: sessionUserSchema,
+});
+export type SessionResponseData = z.infer<typeof sessionResponseDataSchema>;
+
+const impersonationFields = {
+  user: sessionUserSchema.extend({ panel: z.literal('tenant'), tenantId: z.string() }),
+  /** The operator acting as the tenant. */
+  impersonatedBy: z.string(),
+  /** Seconds the impersonation token lives; it has no refresh token. */
+  expiresIn: z.number().int(),
+};
+
+/**
+ * `data` of POST /admin/impersonate/:tenantId. The admin panel opens the
+ * tenant panel at /login?login_code=…; the code is single-use and lives a
+ * minute.
+ */
+export const impersonationStartResponseDataSchema = z.object({
+  loginCode: z.string(),
+  ...impersonationFields,
+});
+export type ImpersonationStartResponseData = z.infer<typeof impersonationStartResponseDataSchema>;
+
+/** `data` of POST /auth/impersonation/exchange: the impersonation token. */
+export const impersonationExchangeResponseDataSchema = z.object({
+  token: z.string(),
+  ...impersonationFields,
+});
+export type ImpersonationExchangeResponseData = z.infer<typeof impersonationExchangeResponseDataSchema>;
 export type CreateOidcProviderInput = z.infer<typeof createOidcProviderSchema>;
 
 /**

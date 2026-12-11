@@ -12,7 +12,7 @@
 #   https://github.com/fatedier/frp/releases/download/v0.72.0/frp_sha256_checksums.txt
 # Bump FRP_VERSION + matching SHA-256s together when upgrading.
 
-FROM alpine:3.24@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a AS frpc-fetch
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS frpc-fetch
 
 ARG TARGETARCH
 ARG FRP_VERSION=0.72.0
@@ -42,7 +42,7 @@ RUN set -eu; \
 # ---------------------------------------------------------------------------
 # Runtime image
 # ---------------------------------------------------------------------------
-FROM alpine:3.24@sha256:be2656061b536c1883c4034790e21d0a09c5aaaf51968b89368a3c0371ea2c9a
+FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc
 
 # bash         - entrypoint shell (uses set -euo pipefail, arrays)
 # coreutils    - GNU base64 (Alpine's busybox base64 lacks reliable padding handling)

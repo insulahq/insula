@@ -88,6 +88,8 @@ export interface StepUpStatus {
   readonly impersonation: boolean;
   /** The credential holder's email, under impersonation (the dialog names it). */
   readonly credentialEmail: string | null;
+  /** The credential holder exists and is active (a disabled one has no methods either). */
+  readonly holderActive: boolean;
 }
 
 /**
@@ -125,7 +127,7 @@ export async function getStepUpStatus(
 
   const credentialEmail = impersonation ? user?.email ?? null : null;
   if (!user || user.status !== 'active') {
-    return { required: true, methods: [], lastCredentialCheckAt: null, maxAgeMs, impersonation, credentialEmail };
+    return { required: true, methods: [], lastCredentialCheckAt: null, maxAgeMs, impersonation, credentialEmail, holderActive: false };
   }
 
   const methods: StepUpMethod[] = [];
@@ -144,7 +146,7 @@ export async function getStepUpStatus(
     : [];
   const last = row?.at ?? null;
   const required = !last || Date.now() - last.getTime() > maxAgeMs;
-  return { required, methods, lastCredentialCheckAt: last, maxAgeMs, impersonation, credentialEmail };
+  return { required, methods, lastCredentialCheckAt: last, maxAgeMs, impersonation, credentialEmail, holderActive: true };
 }
 
 /**
@@ -204,6 +206,7 @@ export async function assertFreshStepUp(
   db: Database,
   caller: StepUpCaller,
   purpose: StepUpPurpose,
+  options: { readonly passWithoutMethod?: boolean } = {},
 ): Promise<void> {
   // First, and for API tokens too: an agent acting as a tenant carries
   // impersonatedBy as well.
@@ -227,6 +230,11 @@ export async function assertFreshStepUp(
   const status = await getStepUpStatus(db, caller, stepUpMaxAgeMs(purpose));
   if (!status.required) return;
   if (status.methods.length === 0) {
+    // An active account with nothing to confirm with (OIDC-only) adding its
+    // FIRST passkey: the session is all the proof there is, and refusing
+    // would leave it no way to get a method at all. A disabled or missing
+    // account has no methods either, and never passes.
+    if (options.passWithoutMethod && status.holderActive) return;
     throw new ApiError(
       'STEP_UP_UNAVAILABLE',
       status.impersonation

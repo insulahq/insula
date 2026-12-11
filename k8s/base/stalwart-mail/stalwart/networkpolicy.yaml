@@ -52,8 +52,10 @@ spec:
     # These are how the haproxy DaemonSet (hostNetwork) reaches Stalwart's
     # dedicated `-proxy` listeners; the cross-node forward is masqueraded to
     # a pod-CIDR tunnel IP (10.42.0.0/16), so the source appears in the pod
-    # CIDR. INTERNAL ONLY — these ports are NOT in the Service externalIPs
-    # and have no hostPort, so they are unreachable from outside the cluster.
+    # CIDR. INTERNAL ONLY — they live on the ClusterIP Service
+    # `stalwart-mail-proxy`, never on `stalwart-mail` (whose NodePorts and
+    # externalIPs would publish them, and whose masqueraded traffic would
+    # pass this very rule), and have no hostPort.
     - from:
         - ipBlock:
             cidr: 10.42.0.0/16

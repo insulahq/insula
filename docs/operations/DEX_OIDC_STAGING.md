@@ -68,7 +68,9 @@ provisions them on first login through `findOrCreateOidcUser()` and
 assigns the OIDC provider's `default_role` (typically `read_only` for
 admin and `tenant_admin` for client). Behaviour is intentional security
 default; do not rebind them to `admin` without an explicit operator
-action.
+action. Provisioning never grants `super_admin`, and an e-mail match only
+links or provisions when the IdP marks the address verified — Dex's local
+password users are always `email_verified: true`.
 
 ## When Dex breaks
 

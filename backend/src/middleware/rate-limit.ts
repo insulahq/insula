@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import fastifyRateLimit from '@fastify/rate-limit';
 import { ApiError } from '../shared/errors.js';
+import { rateLimitClientKey } from '../shared/client-ip-key.js';
 
 interface RateLimitOptions {
   max?: number;
@@ -20,9 +21,10 @@ export async function registerRateLimit(
     max: options?.max ?? 100,
     timeWindow: options?.timeWindow ?? '1 minute',
     keyGenerator: (request) => {
-      // Use authenticated user ID if available, otherwise IP
+      // Use authenticated user ID if available, otherwise the client (an
+      // IPv6 client by its /64: it can use a new address for every request).
       const user = (request as unknown as { user?: { sub: string } }).user;
-      return user?.sub ?? request.ip;
+      return user?.sub ?? rateLimitClientKey(request.ip);
     },
     /**
      * Return an `ApiError`, not a plain object.

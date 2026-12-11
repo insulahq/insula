@@ -12,7 +12,7 @@ interface Pending {
  * Run an action the server may refuse with STEP_UP_REQUIRED: on that refusal,
  * ask the person to confirm it is them, then run the action again.
  *
- *   const gate = useStepUpGate('the private key');
+ *   const gate = useStepUpGate('see the private key');
  *   const key = await gate.run(() => fetchKey());   // undefined if cancelled
  *   …
  *   return <>{…}{gate.dialog}</>;

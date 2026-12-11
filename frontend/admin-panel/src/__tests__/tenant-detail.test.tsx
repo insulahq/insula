@@ -253,7 +253,7 @@ describe('TenantDetail — into the tenant panel', () => {
 
   function impersonating(): void {
     setupMockApi(MOCK_CLIENT.data, (path, init) => (init?.method === 'POST' && path.includes('/impersonate/')
-      ? Promise.resolve({ data: { token: 'imp-token-xyz', user: { id: 'user-999', email: 'admin@acme.com', role: 'tenant_admin' }, impersonatedBy: 'super-admin' } })
+      ? Promise.resolve({ data: { loginCode: 'one-time-code-xyz', user: { id: 'user-999', email: 'admin@acme.com', role: 'tenant_admin' }, impersonatedBy: 'super-admin', expiresIn: 3600 } })
       : undefined));
   }
 
@@ -264,7 +264,9 @@ describe('TenantDetail — into the tenant panel', () => {
     fireEvent.click(await screen.findByTestId('impersonate-button'));
     await waitFor(() => expect(openSpy).toHaveBeenCalledTimes(1));
     const url = openSpy.mock.calls[0]![0] as string;
-    expect(url).toMatch(/^https:\/\/my\.acme\.com\/login\?token=imp-token-xyz&user=/);
+    expect(url).toMatch(/^https:\/\/my\.acme\.com\/login\?login_code=one-time-code-xyz$/);
+    // A link that lands in history, logs or Referer must not carry a token.
+    expect(url).not.toMatch(/token=|user=/);
     expect(url).not.toContain('//login');
     expect(url).not.toContain('next=');
     openSpy.mockRestore();

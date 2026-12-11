@@ -13,9 +13,52 @@ env:
   IMAGE_PREFIX: ghcr.io/${{ github.repository }}
 
 jobs:
+  # Checks that need no secret run first, outside the release environment, so
+  # a tag that is not a release fails before anyone is asked to approve it.
+  tag-is-a-release:
+    name: Tag is a release
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          fetch-depth: 0
+
+      # Releases are cut from main (cut-release.sh refuses anything else). A
+      # tag on a commit main does not contain is not a release, whoever pushed
+      # it: refuse before anything is built or signed.
+      - name: The tag names a commit on main
+        run: |
+          git fetch --no-tags origin main
+          if ! git merge-base --is-ancestor "${GITHUB_SHA}" origin/main; then
+            echo "::error::${GITHUB_REF_NAME} names ${GITHUB_SHA}, which is not on main — not releasing it."
+            exit 1
+          fi
+
+      # The tag MUST match platform/VERSION at the tagged commit (ADR-045
+      # Decision 5 — cut-release.sh keeps them in lockstep). Refuse a mismatch
+      # so a hand-pushed tag can never ship a version the code doesn't claim.
+      - name: Validate tag matches platform/VERSION
+        run: |
+          TAG_VERSION="${GITHUB_REF_NAME#v}"
+          FILE_VERSION=$(tr -d '[:space:]' < platform/VERSION)
+          if [ "$TAG_VERSION" != "$FILE_VERSION" ]; then
+            echo "::error::tag ${GITHUB_REF_NAME} != platform/VERSION ($FILE_VERSION) — use scripts/cut-release.sh"
+            exit 1
+          fi
+          echo "tag matches platform/VERSION: $FILE_VERSION"
+
   build-and-release:
     name: Build & Release
+    needs: tag-is-a-release
     runs-on: ubuntu-latest
+    # The release signing key lives in this environment, not in the
+    # repository's secrets: only a run for a `v*` tag may deploy to it, and it
+    # waits for a required reviewer. A workflow on any other ref — a pushed
+    # branch, an edited workflow — cannot read the key. `v*` tags themselves
+    # are admin-only (repository ruleset). RELEASING.md.
+    environment: release
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with:
@@ -35,19 +78,6 @@ jobs:
 
       - id: version
         run: echo "version=${GITHUB_REF_NAME#v}" >> "$GITHUB_OUTPUT"
-
-      # The tag MUST match platform/VERSION at the tagged commit (ADR-045
-      # Decision 5 — cut-release.sh keeps them in lockstep). Refuse a mismatch
-      # so a hand-pushed tag can never ship a version the code doesn't claim.
-      - name: Validate tag matches platform/VERSION
-        run: |
-          TAG_VERSION="${GITHUB_REF_NAME#v}"
-          FILE_VERSION=$(tr -d '[:space:]' < platform/VERSION)
-          if [ "$TAG_VERSION" != "$FILE_VERSION" ]; then
-            echo "::error::tag ${GITHUB_REF_NAME} != platform/VERSION ($FILE_VERSION) — use scripts/cut-release.sh"
-            exit 1
-          fi
-          echo "tag matches platform/VERSION: $FILE_VERSION"
 
       # Build all 3 images with semver tag only (no :latest — that's build-deploy.yml's job)
       - uses: docker/build-push-action@53b7df96c91f9c12dcc8a07bcb9ccacbed38856a # v7

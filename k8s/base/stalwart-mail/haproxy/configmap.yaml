@@ -11,10 +11,11 @@
 # because haproxy is hostNetwork it does not depend on the pod network having
 # IPv6, which is why this half of IPv6 support works without --dual-stack. Each backend forwards to Stalwart's
 # DEDICATED PROXY-protocol listener (internal ports 12025/12465/12587/12143/12993/
-# 14190 — see service.yaml) with 'send-proxy-v2'.
+# 14190 — Service `stalwart-mail-proxy`, ClusterIP only, see service.yaml) with
+# 'send-proxy-v2'.
 #
 # WHY DEDICATED PROXY listeners (not the public mail ports):
-#   The forward to stalwart-mail.mail.svc is cross-node, so Calico/WireGuard
+#   The forward to stalwart-mail-proxy.mail.svc is cross-node, so Calico/WireGuard
 #   masquerades the source to the origin node's pod-CIDR tunnel IP (10.42.x).
 #   The `-proxy` listeners TRUST the pod CIDR (overrideProxyTrustedNetworks),
 #   so Stalwart parses the PROXY-v2 header and recovers the REAL client IP
@@ -87,21 +88,21 @@ data:
       default_backend stalwart_smtp
 
     backend stalwart_smtp
-      server stalwart stalwart-mail.mail.svc.cluster.local:12025 send-proxy-v2 check inter 10s
+      server stalwart stalwart-mail-proxy.mail.svc.cluster.local:12025 send-proxy-v2 check inter 10s
 
     frontend submission_in
       bind :::587 v4v6
       default_backend stalwart_submission
 
     backend stalwart_submission
-      server stalwart stalwart-mail.mail.svc.cluster.local:12587 send-proxy-v2 check inter 10s
+      server stalwart stalwart-mail-proxy.mail.svc.cluster.local:12587 send-proxy-v2 check inter 10s
 
     frontend smtps_in
       bind :::465 v4v6
       default_backend stalwart_smtps
 
     backend stalwart_smtps
-      server stalwart stalwart-mail.mail.svc.cluster.local:12465 send-proxy-v2 check inter 10s
+      server stalwart stalwart-mail-proxy.mail.svc.cluster.local:12465 send-proxy-v2 check inter 10s
 
     frontend imap_in
       bind :::143 v4v6
@@ -110,7 +111,7 @@ data:
 
     backend stalwart_imap
       timeout server 31m
-      server stalwart stalwart-mail.mail.svc.cluster.local:12143 send-proxy-v2 check inter 10s
+      server stalwart stalwart-mail-proxy.mail.svc.cluster.local:12143 send-proxy-v2 check inter 10s
 
     frontend imaps_in
       bind :::993 v4v6
@@ -119,18 +120,18 @@ data:
 
     backend stalwart_imaps
       timeout server 31m
-      server stalwart stalwart-mail.mail.svc.cluster.local:12993 send-proxy-v2 check inter 10s
+      server stalwart stalwart-mail-proxy.mail.svc.cluster.local:12993 send-proxy-v2 check inter 10s
 
     frontend pop3s_in
       bind :::995 v4v6
       default_backend stalwart_pop3s
 
     backend stalwart_pop3s
-      server stalwart stalwart-mail.mail.svc.cluster.local:12995 send-proxy-v2 check inter 10s
+      server stalwart stalwart-mail-proxy.mail.svc.cluster.local:12995 send-proxy-v2 check inter 10s
 
     frontend sieve_in
       bind :::4190 v4v6
       default_backend stalwart_sieve
 
     backend stalwart_sieve
-      server stalwart stalwart-mail.mail.svc.cluster.local:14190 send-proxy-v2 check inter 10s
+      server stalwart stalwart-mail-proxy.mail.svc.cluster.local:14190 send-proxy-v2 check inter 10s

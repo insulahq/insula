@@ -7,6 +7,7 @@
 
 import { eq, and, ilike, sql, desc, asc, lt, gt, or, isNull, notInArray } from 'drizzle-orm';
 import { likePattern } from '../../shared/like-pattern.js';
+import { webLinkOrNull } from '../../shared/web-link.js';
 import { catalogRepositories, catalogEntries, catalogEntryVersions, platformSettings } from '../../db/schema.js';
 import { ApiError } from '../../shared/errors.js';
 import type { InternalAccessPolicy } from '../../shared/ssrf-guard.js';
@@ -160,6 +161,9 @@ function parseJsonField(value: unknown): unknown {
 function normalizeEntryRow(row: typeof catalogEntries.$inferSelect) {
   return {
     ...row,
+    // Links a repository supplied; rows stored before sync checked them too.
+    url: webLinkOrNull(row.url),
+    documentation: webLinkOrNull(row.documentation),
     tags: parseJsonField(row.tags),
     components: parseJsonField(row.components),
     networking: parseJsonField(row.networking),
@@ -841,8 +845,9 @@ export async function syncCatalogRepo(db: Database, repoId: string): Promise<Syn
         latestVersion,
         defaultVersion,
         description: manifest.description ?? null,
-        url: manifest.url ?? null,
-        documentation: manifest.documentation ?? null,
+        // Rendered as links in both panels: only absolute http(s) URLs are kept.
+        url: webLinkOrNull(manifest.url),
+        documentation: webLinkOrNull(manifest.documentation),
         category: manifest.category ?? null,
         minPlan: manifest.min_plan ?? null,
         tenancy: (manifest.tenancy ?? null) as typeof catalogEntries.$inferInsert['tenancy'],
@@ -1219,7 +1224,7 @@ export async function updateBadges(db: Database, id: string, badges: { featured?
   }
 
   const [updated] = await db.select().from(catalogEntries).where(eq(catalogEntries.id, id));
-  return updated;
+  return updated ? normalizeEntryRow(updated) : updated;
 }
 
 export async function listVersionsForEntry(db: Database, catalogEntryId: string) {

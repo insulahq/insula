@@ -19,6 +19,15 @@ import { refreshTokens } from '../../db/schema.js';
  */
 
 export const REFRESH_TOKEN_TTL_SECONDS = 24 * 60 * 60; // 24h
+
+/**
+ * How long after its rotation a token, presented again, is taken for a lost
+ * race rather than a theft. Two tabs, a retried request or a reload during a
+ * refresh present the same token moments apart; ending the session for that
+ * signs the user out of every tab. Within the window the token is refused
+ * and the session left alone; after it, reuse ends the session as before.
+ */
+export const ROTATION_GRACE_MS = 10_000;
 export const ACCESS_TOKEN_TTL_SECONDS = 30 * 60;       // 30m
 
 export type RevokedReason =
@@ -89,21 +98,24 @@ export interface ValidationSuccess {
   readonly panel: 'admin' | 'tenant';
   readonly tenantId: string | null;
 }
-export interface ValidationFailure {
-  readonly ok: false;
-  readonly reason: 'not_found' | 'expired' | 'revoked' | 'reuse_detected';
-}
+export type ValidationFailure =
+  | { readonly ok: false; readonly reason: 'not_found' | 'expired' | 'revoked' | 'reuse_detected' }
+  /** Rotated within ROTATION_GRACE_MS; its session (family) is still live. */
+  | { readonly ok: false; readonly reason: 'just_rotated'; readonly familyId: string };
 export type ValidationResult = ValidationSuccess | ValidationFailure;
 
 /**
  * Look up a refresh token by hash. If the token is found AND already
  * revoked with reason='rotated', this is a reuse attack (someone is
  * presenting an old token that was already replaced). Revoke the whole
- * family before refusing.
+ * family before refusing — unless the rotation happened within
+ * ROTATION_GRACE_MS: then it is a lost race, refused as `just_rotated`
+ * with the family left valid.
  */
 export async function validateRefreshToken(
   db: Database,
   presentedToken: string,
+  nowMs: number = Date.now(),
 ): Promise<ValidationResult> {
   const tokenHash = hashRefreshToken(presentedToken);
   const [row] = await db
@@ -115,6 +127,9 @@ export async function validateRefreshToken(
   if (!row) return { ok: false, reason: 'not_found' };
 
   if (row.revokedAt) {
+    if (row.revokedReason === 'rotated' && row.revokedAt.getTime() >= nowMs - ROTATION_GRACE_MS) {
+      return { ok: false, reason: 'just_rotated', familyId: row.familyId };
+    }
     if (row.revokedReason === 'rotated') {
       // Reuse detection: a rotated token is being replayed. Revoke
       // every still-active token in the family — assume the leaked
@@ -145,18 +160,37 @@ export async function validateRefreshToken(
   };
 }
 
+/**
+ * Revoke one refresh token. Returns whether THIS call revoked it — false when
+ * it was already revoked, including by a concurrent call. Rotation relies on
+ * that: of two requests presenting the same token at once, only the one whose
+ * update wins may issue the successor.
+ */
 export async function revokeRefreshTokenById(
   db: Database,
   id: string,
   reason: RevokedReason,
-): Promise<void> {
-  await db.update(refreshTokens).set({
+): Promise<boolean> {
+  const revoked = await db.update(refreshTokens).set({
     revokedAt: new Date(),
     revokedReason: reason,
   }).where(and(
     eq(refreshTokens.id, id),
     isNull(refreshTokens.revokedAt),
-  ));
+  )).returning({ id: refreshTokens.id });
+  return revoked.length > 0;
+}
+
+/** Revoke every live token of one session (refresh family). */
+export async function revokeRefreshFamily(
+  db: Database,
+  familyId: string,
+  reason: RevokedReason,
+): Promise<void> {
+  await db.update(refreshTokens).set({
+    revokedAt: new Date(),
+    revokedReason: reason,
+  }).where(and(eq(refreshTokens.familyId, familyId), isNull(refreshTokens.revokedAt)));
 }
 
 /**

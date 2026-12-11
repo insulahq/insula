@@ -69,6 +69,16 @@ describe('enforcing it', () => {
     expect(() => enforceApiScope(req({ method: 'DELETE', scopes: ['read', 'write'] }))).toThrow(/delete/);
   });
 
+  it('a read that hands out a credential needs write — a read-only token observes, it does not carry secrets away', () => {
+    const credential = { issuesCredential: true };
+    expect(() => enforceApiScope(req({ method: 'GET', scopes: ['read'], config: credential }))).toThrow(/write/);
+    expect(() => enforceApiScope(req({ method: 'GET', scopes: ['read', 'write'], config: credential }))).not.toThrow();
+    expect(() => enforceApiScope(req({ method: 'GET', scopes: ['read'] }))).not.toThrow();
+    expect(requiredScope('GET', '/api/v1/x', undefined, undefined, true, true)).toBe('write');
+    // A POST that issues one keeps its own classification.
+    expect(requiredScope('POST', '/api/v1/tenants/:t/users/:u/reset-password', undefined, undefined, true, true)).toBe('delete');
+  });
+
   it('refuses routes closed to tokens outright', () => {
     expect(() => enforceApiScope(req({ scopes: ['read', 'write', 'delete'], config: { apiTokenForbidden: 'no' } })))
       .toThrow('no');

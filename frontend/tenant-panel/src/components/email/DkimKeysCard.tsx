@@ -180,7 +180,7 @@ export default function DkimKeysCard({ tenantId, domain }: DkimKeysCardProps) {
  * with nothing to step up with) are shown as it words them.
  */
 function ShowPrivateKey({ tenantId, domain }: { readonly tenantId: string; readonly domain: EmailDomain }) {
-  const gate = useStepUpGate(`the DKIM private key of ${domain.domainName}`);
+  const gate = useStepUpGate(`see the DKIM private key of ${domain.domainName}`);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<unknown>(null);
   const [revealed, setRevealed] = useState<DkimPrivateKey | null>(null);

@@ -34,13 +34,12 @@
  * server-side at the GET handler — the password never leaves the
  * cluster in plaintext (the URL only carries ciphertext).
  *
- * Why not single-use:
- *   Single-use enforcement requires a DB write (token table) or a
- *   shared in-memory store; both would prevent a 3-replica
- *   platform-api from working without a sticky session. 5-min TTL
- *   is the trade-off — the same operator clicking Download again
- *   gets a fresh token. The token is bound to a single bundleId
- *   so even a leaked one can't access other bundles.
+ * Single use:
+ *   The download route records each token's hash at its first use in
+ *   Postgres (shared/spent-link-tokens.ts), so a replay fails on every
+ *   replica; the token itself stays stateless. Clicking Download again
+ *   mints a fresh one. It is also bound to a single bundleId, so even a
+ *   leaked one can't reach other bundles.
  *
  * Why not JWT:
  *   JWT adds a dependency, header overhead, and the only field we
