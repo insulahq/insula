@@ -17,11 +17,18 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 > - Every server applied host migrations `2026.12.7/0001` and `0002`: the forward chain accepts
 >   only DNAT'd public ports from outside and counts what it drops, and the admin kubeconfig is
 >   0600. Flux verified the signed manifests for `v2026.12.7-rc.1` (`SourceVerified=True`).
-> - The tenant's site, the admin API and SMTP on the mail node answered every probe during the
+> - The tenant's site, the admin panel and SMTP on the mail node answered every probe during the
 >   run (525, 525 and 340 samples, none lost).
 > - After: API smoke 46/0, cluster-network smoke 41/0. From outside the cluster every NodePort,
 >   6443 and 10250 is closed, a spoofed PROXY header gets no answer, and the public mail ports
 >   answer only on the node that runs Stalwart.
+>
+> **Then 2026.12.7-rc.1 → 2026.12.7-rc.2** on the same servers, in 4 minutes 21 seconds. The
+> tenant's site, the admin panel and SMTP answered every probe (609, 609 and 399 samples). The
+> API's health check answered all 609 too; 39 of those answers were `429`, because the probe
+> asked about 108 times a minute from one address and the API allows 100 per client. Creating
+> an application returned `201` with the new application. API smoke 46/0, cluster-network smoke
+> 41/0, and the outside checks gave the same answers as on rc.1.
 >
 > **Fresh install of 2026.12.7-rc.1** from its signed release assets (three Debian 13 servers and
 > a worker). The installer confirmed the cluster runs 2026.12.7-rc.1. Of 50 integration suites,
