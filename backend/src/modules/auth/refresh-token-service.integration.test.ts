@@ -12,6 +12,8 @@ import {
   hashRefreshToken,
   generateRefreshToken,
   REFRESH_TOKEN_TTL_SECONDS,
+  ROTATION_GRACE_MS,
+  revokeRefreshFamily,
 } from './refresh-token-service.js';
 
 const skipIntegration = !await isDbAvailable();
@@ -120,14 +122,58 @@ describe.skipIf(skipIntegration)('refresh-token-service (integration)', () => {
       // Mark `a` rotated (the normal /auth/refresh path does this).
       await revokeRefreshTokenById(db, a.id, 'rotated');
 
-      // Attacker presents the now-rotated `a` again.
-      const r = await validateRefreshToken(db, a.token);
+      // Attacker presents the now-rotated `a` again, after the grace window.
+      const r = await validateRefreshToken(db, a.token, Date.now() + ROTATION_GRACE_MS + 1000);
       expect(r).toEqual({ ok: false, reason: 'reuse_detected' });
 
       // The whole family must now be revoked — including `b`.
       const [bAfter] = await db.select().from(refreshTokens).where(eq(refreshTokens.id, b.id));
       expect(bAfter.revokedAt).not.toBeNull();
       expect(bAfter.revokedReason).toBe('reuse_detected');
+    });
+  });
+
+  describe('a rotated token presented again within the grace window', () => {
+    it('is refused without ending the session — the successor keeps working', async () => {
+      const a = await issueRefreshToken(db, { userId, panel: 'admin' });
+      await revokeRefreshTokenById(db, a.id, 'rotated');
+      const b = await issueRefreshToken(db, { userId, panel: 'admin', familyId: a.familyId });
+
+      // The other tab, or a retry, a moment later.
+      expect(await validateRefreshToken(db, a.token)).toEqual({ ok: false, reason: 'just_rotated', familyId: a.familyId });
+
+      const [bAfter] = await db.select().from(refreshTokens).where(eq(refreshTokens.id, b.id));
+      expect(bAfter.revokedAt).toBeNull();
+      expect((await validateRefreshToken(db, b.token)).ok).toBe(true);
+    });
+
+    it('names its session, so sign-out with it can end the whole session', async () => {
+      const a = await issueRefreshToken(db, { userId, panel: 'admin' });
+      await revokeRefreshTokenById(db, a.id, 'rotated');
+      const b = await issueRefreshToken(db, { userId, panel: 'admin', familyId: a.familyId });
+      const r = await validateRefreshToken(db, a.token);
+      expect(r).toEqual({ ok: false, reason: 'just_rotated', familyId: a.familyId });
+      await revokeRefreshFamily(db, a.familyId, 'logout');
+      expect(await validateRefreshToken(db, b.token)).toEqual({ ok: false, reason: 'revoked' });
+    });
+  });
+
+  describe('revokeRefreshTokenById as the rotation claim', () => {
+    it('lets exactly one of two simultaneous claims win', async () => {
+      const issued = await issueRefreshToken(db, { userId, panel: 'admin' });
+      const results = await Promise.all([
+        revokeRefreshTokenById(db, issued.id, 'rotated'),
+        revokeRefreshTokenById(db, issued.id, 'rotated'),
+      ]);
+      expect(results.filter(Boolean)).toHaveLength(1);
+    });
+
+    it('reports false for a token that is already revoked', async () => {
+      const issued = await issueRefreshToken(db, { userId, panel: 'admin' });
+      expect(await revokeRefreshTokenById(db, issued.id, 'logout')).toBe(true);
+      expect(await revokeRefreshTokenById(db, issued.id, 'rotated')).toBe(false);
+      const [row] = await db.select().from(refreshTokens).where(eq(refreshTokens.id, issued.id));
+      expect(row.revokedReason).toBe('logout');
     });
   });
 

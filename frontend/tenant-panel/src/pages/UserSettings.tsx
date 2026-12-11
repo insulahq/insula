@@ -3,6 +3,7 @@ import { User, KeyRound, Save, Loader2, Fingerprint, Trash2, Plus, AlertCircle }
 import { useAuth } from '@/hooks/use-auth';
 import { useUpdateProfile } from '@/hooks/use-profile';
 import { usePasskey } from '@/hooks/use-passkey';
+import { useStepUpGate } from '@/hooks/use-step-up-gate';
 import { ApiError } from '@/lib/api-client';
 import type { PasskeySummary, PasskeyMode } from '@insula/api-contracts';
 import TotpSection from '@/components/settings/TotpSection';
@@ -73,6 +74,9 @@ function PasswordSection() {
 
 function PasskeySection() {
   const passkey = usePasskey();
+  // Adding a passkey adds a way to sign in: the server asks the account
+  // holder to confirm it is them first (when they have a password or passkey).
+  const stepUp = useStepUpGate('add a passkey to your account');
   const [list, setList] = useState<readonly PasskeySummary[]>([]);
   const [mode, setMode] = useState<PasskeyMode>(null);
   const [loading, setLoading] = useState(true);
@@ -104,7 +108,8 @@ function PasskeySection() {
     setBusy(true);
     setError(null);
     try {
-      await passkey.register(pendingNickname.trim());
+      const added = await stepUp.run(() => passkey.register(pendingNickname.trim()));
+      if (added === undefined) return; // confirming was cancelled
       setPendingNickname('');
       await refresh();
     } catch (err) {
@@ -149,6 +154,7 @@ function PasskeySection() {
           Passkeys
         </h2>
       </div>
+      {stepUp.dialog}
 
       {!passkey.supported && (
         <div className="mb-4 rounded-lg border border-amber-200 bg-amber-50 dark:border-amber-700 dark:bg-amber-900/20 px-3 py-2 text-sm text-amber-900 dark:text-amber-100" data-testid="passkey-unsupported">

@@ -121,7 +121,9 @@ export function operationFromRoute(route: RouteOptions, method: string): Operati
   };
   const { roles, panel } = guardTags(route);
   const rule = config.apiScope;
-  const scope = typeof rule === 'function' ? 'varies' : requiredScope(method, url, rule) as McpScope;
+  const scope = typeof rule === 'function'
+    ? 'varies'
+    : requiredScope(method, url, rule, undefined, true, config.issuesCredential === true) as McpScope;
   return {
     key: `${method} ${path}`,
     method,

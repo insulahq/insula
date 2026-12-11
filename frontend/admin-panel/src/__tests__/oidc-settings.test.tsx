@@ -4,6 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import OidcPage from '../pages/security/OidcPage';
 import { apiFetch } from '@/lib/api-client';
+import { useAuth } from '@/hooks/use-auth';
 
 vi.mock('@/lib/api-client', () => ({
   API_BASE: 'http://localhost:3000',
@@ -51,6 +52,27 @@ function setupMockApi(providers: unknown[] = []) {
 
 beforeEach(() => {
   vi.clearAllMocks();
+  // Changing sign-in providers is super_admin only; the page reads the role.
+  useAuth.setState({ user: { id: 'u1', email: 'root@example.test', fullName: 'Root', role: 'super_admin' } });
+});
+
+describe('OidcPage — read-only below super_admin', () => {
+  it('shows an admin the providers and settings, but no way to change them', async () => {
+    useAuth.setState({ user: { id: 'u2', email: 'ops@example.test', fullName: 'Ops', role: 'admin' } });
+    setupMockApi([{
+      id: 'p1', displayName: 'Corp SSO', issuerUrl: 'https://idp.example.test', tenantId: 'c',
+      panelScope: 'admin', enabled: true, backchannelLogoutEnabled: false, displayOrder: 0,
+      discoveryMetadata: null, autoProvision: false, defaultRole: 'read_only', additionalClaims: null,
+      createdAt: '', updatedAt: '',
+    }]);
+    render(<OidcPage />, { wrapper: createWrapper() });
+    expect(await screen.findByTestId('oidc-read-only-notice')).toBeInTheDocument();
+    expect(screen.getByText('Corp SSO')).toBeInTheDocument();
+    expect(screen.queryByTestId('add-provider-button')).toBeNull();
+    expect(screen.queryByTestId('edit-provider-p1')).toBeNull();
+    expect(screen.queryByTestId('delete-provider-p1')).toBeNull();
+    expect(screen.getByTestId('save-global-settings')).toBeDisabled();
+  });
 });
 
 describe('OidcPage', () => {

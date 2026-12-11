@@ -523,3 +523,4 @@ git -C "$ROOT" tag -a "$TAG" -m "Release ${TAG}"
 
 echo "✓ committed + tagged ${TAG}."
 echo "  Push to fire release.yml:  git push && git push origin ${TAG}"
+echo "  Then approve the run's \`release\` deployment (it holds the signing key)."

@@ -12,6 +12,78 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Security
+
+- **Sign-in hand-off without credentials in URLs.** OIDC sign-in returns only to a panel's own
+  `/login` page, is bound to the browser that started it, and hands the panel a 60-second
+  single-use code that it exchanges for a session. Break-glass and "Login as tenant" use the same
+  kind of code. OIDC accounts are linked by e-mail only when the IdP marks the address verified
+  (a per-provider opt-out exists). New providers no longer auto-provision accounts. Provisioning
+  never grants `super_admin`: migration 0202 resets any provider whose `default_role` was
+  `super_admin`. Provider and OIDC settings are `super_admin`-only.
+- **Passkeys belong to their owner.** A "Login as tenant" session cannot register a passkey, and
+  registering one needs a recent step-up.
+- **Session cookies are host-only.** `platform_session` and `platform_refresh` are never shared
+  with other subdomains any more. Admin UIs on their own subdomains (Longhorn, VMUI, the
+  Stalwart web admin) use a separate gate-only `platform_ui_gate` cookie. The gate reads the
+  account's current role and status, so a disabled or demoted operator loses those UIs at once.
+  Longhorn needs `admin` or higher.
+- **Password sign-in is throttled per account.** Wrong passwords are limited per 15 minutes:
+  10 for each account from one source, and 100 for each account from all sources together. Past
+  a limit, password sign-in answers `429 LOGIN_LOCKED` until the window ends. A guesser locks
+  out only their own source, never the owner signing in from elsewhere. Passkey, SSO and
+  break-glass sign-in are not counted. Unknown e-mail addresses take as long to refuse as wrong
+  passwords. IP rate limits count an IPv6 /64 as one client.
+- **A `read`-scoped API token cannot fetch credentials**, such as the Stalwart admin password;
+  doing so needs `write`.
+- **Credentials stay out of access logs.** The panels' nginx and the backend redact sign-in codes,
+  tokens and download-link tokens in URLs. A tenant-bundle download link works once.
+- **The panels send a script Content-Security-Policy** (`script-src 'self'`, no inline script,
+  no `eval`). CI guard `ci-panel-csp-check.sh`.
+- **Mail's PROXY-protocol listeners are cluster-internal.** They moved from `stalwart-mail` to a
+  ClusterIP-only Service, `stalwart-mail-proxy`, which only the HAProxy DaemonSet uses. Before,
+  anyone who reached one of their NodePorts (or an external IP, in the HAProxy modes) could open a
+  mail session claiming any client address.
+  **Upgrade, HAProxy modes only:** HAProxy rolls once, one node at a time, and a node's HAProxy
+  refuses mail from the moment the Service changes until its own pod is replaced. In the lab, with
+  HAProxy on two nodes, that was under 1 s on the first and 26 s on the second; each further node
+  waits its turn. The node that runs Stalwart is not affected, and sending servers retry.
+- **The firewall's forward chain admits outside traffic only on public ports.** Traffic from pods,
+  cluster peers and trusted ranges passes as before. Banned sources are dropped, now also on
+  hostPort traffic such as Traefik's. Anything else passes only when it is DNAT'd to 80/443, the
+  mail ports, SFTP or a tenant port. NodePorts, externalIP Service ports and pod addresses can no
+  longer be reached from outside. **A cloud load balancer that forwards to or health-checks
+  NodePorts, and a VPN client that reaches NodePorts or pod addresses, needs its source range
+  added as a trusted range** (Settings → Cluster Networking); a cluster network range given at
+  install (`--cluster-network-cidr`, or a detected mesh interface) already is one. Existing nodes get this from host-migration
+  `2026.12.7/0001-forward-chain-public-dnat-only`, on every supported OS's nft.
+- **The k3s admin kubeconfig is readable by root only** (0600, was 0644). Existing servers get this
+  from host-migration `2026.12.7/0002-kubeconfig-root-only`, which does not restart k3s.
+- **Bootstrap verifies what it downloads.** yq is pinned to v4.54.3 and checked against its
+  SHA-256. Every Helm chart bootstrap installs is checked against a pinned SHA-256 before it is
+  installed. CI guard `ci-chart-digest-check.sh` holds future chart bumps and chart-installing
+  host-migrations to the same rule.
+- **Releases are signed only from the protected `release` environment**, for `v*` tags on `main`,
+  after a reviewer approves. `v*` tags are admin-only. Operators who maintain a fork should move
+  `COSIGN_PRIVATE_KEY` to an environment secret (RELEASING.md).
+- **Bulwark's admin sign-in and setup wizard sit behind the admin-UI gate** (`admin` or higher). The
+  public webmail, and the branding and theme assets every user loads, are unchanged.
+- Smaller hardening:
+  - A refresh token rotates once, even when two requests present it at the same moment. Tabs
+    refresh one at a time, and a token presented again within 10 seconds of its rotation is
+    refused without ending the session, so a lost race no longer signs the user out everywhere.
+  - WebSocket upgrades from a page on another origin are refused.
+  - Catalog `url` and `documentation` links are kept only when they are http(s).
+  - MCP client registration is rate-limited per source.
+
+### Changed
+
+- **Alpine 3.24 → 3.25.0** as the base of the backup-rclone, node-terminal, private-worker-agent
+  and sftp-gateway images and of the Coraza plugin's download stage, and for the bare utility
+  containers: the storage fsck Job, Stalwart's bootstrap Job and the install-time provisioning
+  pods. Of the packages these use, BusyBox moves 1.37 → 1.38 and the OpenSSH client 10.3 → 10.6;
+  OpenSSL 3.5.10, curl 8.23.0 and GNU tar 1.35 stay.
+
 ## [2026.12.6] - 2026-12-10
 
 > **Measured on lab staging** (three servers, 2026.12.5 → 2026.12.6-rc.1 with the Kubernetes step,

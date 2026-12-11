@@ -72,7 +72,7 @@ export default function ReleaseSourceSettings({ canEdit, className }: { readonly
   const query = useReleaseSource();
   const save = useSaveReleaseSource();
   const check = useCheckReleaseSource();
-  const gate = useStepUpGate('the release source');
+  const gate = useStepUpGate('change where releases come from');
   const [draft, setDraft] = useState<Draft | null>(null);
   // True from the Save click until the save (and any step-up it needed) is over.
   const [saving, setSaving] = useState(false);

@@ -172,6 +172,83 @@ describe('attemptRefresh(): which refresh failures end the session', () => {
     expect(document.getElementById('token-expired-overlay')).not.toBeNull();
   });
 
+  it('uses the token another tab stored when it lost a simultaneous rotation', async () => {
+    // Two tabs presented the same refresh token at once; the server let the
+    // other tab's rotation through and refused this one. The other tab has
+    // already stored the successor pair — this tab must use it, not sign out.
+    const { apiFetch } = await freshClient();
+    seedSession();
+    const fetchMock = vi.fn()
+      .mockResolvedValueOnce(errorResponse(401, 'INVALID_TOKEN'))
+      .mockImplementationOnce(() => {
+        localStorage.setItem('auth_token', 'other-tab-token');
+        localStorage.setItem('auth_refresh_token', 'other-tab-refresh');
+        return Promise.resolve(errorResponse(401, 'REFRESH_TOKEN_INVALID'));
+      })
+      .mockResolvedValueOnce(okResponse({ data: 'retried' }));
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(apiFetch('/api/v1/tenants')).resolves.toEqual({ data: 'retried' });
+    expect(document.getElementById('token-expired-overlay')).toBeNull();
+    expect(localStorage.getItem('auth_refresh_token')).toBe('other-tab-refresh');
+    const retryHeaders = fetchMock.mock.calls[2][1]?.headers as Record<string, string> | Headers | undefined;
+    const auth = retryHeaders instanceof Headers ? retryHeaders.get('Authorization') : retryHeaders?.Authorization;
+    expect(auth).toBe('Bearer other-tab-token');
+  });
+
+  it('does not present a token another tab rotated while this tab waited for the lock', async () => {
+    // Every tab refreshes under one Web Lock. A tab that queued behind
+    // another tab's rotation finds the successor stored when its turn comes,
+    // and must use it rather than present the spent token — the server reads
+    // a second use of a rotated token as theft and ends the whole session.
+    const { attemptRefresh } = await freshClient();
+    seedSession();
+    const lockNames: string[] = [];
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      locks: {
+        request: async (name: string, fn: () => Promise<unknown>) => {
+          lockNames.push(name);
+          localStorage.setItem('auth_token', 'other-tab-token');
+          localStorage.setItem('auth_refresh_token', 'other-tab-refresh');
+          return fn();
+        },
+      },
+    });
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(attemptRefresh()).resolves.toBe('refreshed');
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect(lockNames).toEqual(['insula-auth-refresh']);
+    expect(localStorage.getItem('auth_refresh_token')).toBe('other-tab-refresh');
+  });
+
+  it('rotates under the cross-tab lock when no other tab got there first', async () => {
+    const { attemptRefresh } = await freshClient();
+    seedSession();
+    let held = false;
+    vi.stubGlobal('navigator', {
+      ...navigator,
+      locks: {
+        request: async (_name: string, fn: () => Promise<unknown>) => {
+          held = true;
+          try { return await fn(); } finally { held = false; }
+        },
+      },
+    });
+    const fetchMock = vi.fn().mockImplementation(() => {
+      expect(held).toBe(true);
+      return Promise.resolve(okResponse({ data: { token: 'new-token', refreshToken: 'new-refresh' } }));
+    });
+    vi.stubGlobal('fetch', fetchMock);
+
+    await expect(attemptRefresh()).resolves.toBe('refreshed');
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    expect(JSON.parse(fetchMock.mock.calls[0][1].body as string)).toEqual({ refreshToken: 'valid-refresh' });
+    expect(localStorage.getItem('auth_refresh_token')).toBe('new-refresh');
+  });
+
   it('retries the original request after a successful refresh', async () => {
     const { apiFetch } = await freshClient();
     seedSession();

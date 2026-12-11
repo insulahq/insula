@@ -208,11 +208,11 @@ patches:
 
 images:
   - name: ghcr.io/insulahq/insula/backend
-    newTag: "20261210111005-e4d2c10" # {"$imagepolicy": "flux-system:backend:tag"}
+    newTag: "20261211115004-8a5a7f8" # {"$imagepolicy": "flux-system:backend:tag"}
   - name: ghcr.io/insulahq/insula/admin-panel
-    newTag: "20261210111010-e4d2c10" # {"$imagepolicy": "flux-system:admin-panel:tag"}
+    newTag: "20261211115002-8a5a7f8" # {"$imagepolicy": "flux-system:admin-panel:tag"}
   - name: ghcr.io/insulahq/insula/tenant-panel
-    newTag: "20261210111015-e4d2c10" # {"$imagepolicy": "flux-system:tenant-panel:tag"}
+    newTag: "20261211115004-8a5a7f8" # {"$imagepolicy": "flux-system:tenant-panel:tag"}
   # Internal DaemonSet/sidecar images — pinned to an immutable <timestamp>-<sha>
   # tag by each image's OWN build workflow (.github/workflows/ci-*.yml →
   # .github/scripts/pin-image-tag.sh) AFTER the push completes, so Flux only
@@ -227,8 +227,8 @@ images:
   - name: ghcr.io/insulahq/insula/host-config-reconciler
     newTag: "20261030110505-e0f6dea"
   - name: ghcr.io/insulahq/insula/backup-rclone
-    newTag: "20261113161534-fdebc0a"
+    newTag: "20261211115025-8a5a7f8"
   - name: ghcr.io/insulahq/insula/sftp-gateway
-    newTag: "20261030110359-e0f6dea"
+    newTag: "20261211122108-8a5a7f8"
   - name: ghcr.io/insulahq/insula/tenant-backup-tools
     newTag: "20261210110954-e4d2c10"

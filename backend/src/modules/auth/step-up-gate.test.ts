@@ -63,6 +63,25 @@ describe('assertFreshStepUp', () => {
     expect(err.message).toMatch(/passkey/);
   });
 
+  describe('passWithoutMethod (adding a first passkey)', () => {
+    it('lets an active account with no method through', async () => {
+      await expect(assertFreshStepUp(dbWith({ ...password, passwordHash: null }).db, session, 'passkey_register', { passWithoutMethod: true }))
+        .resolves.toBeUndefined();
+    });
+
+    it('still asks an account that has a password', async () => {
+      const err = await errorOf(assertFreshStepUp(dbWith(password).db, session, 'passkey_register', { passWithoutMethod: true }));
+      expect(err.code).toBe('STEP_UP_REQUIRED');
+    });
+
+    it('never lets a disabled or missing account through', async () => {
+      for (const user of [{ ...password, passwordHash: null, status: 'disabled' }, null]) {
+        const err = await errorOf(assertFreshStepUp(dbWith(user).db, session, 'passkey_register', { passWithoutMethod: true }));
+        expect(err.code).toBe('STEP_UP_UNAVAILABLE');
+      }
+    });
+  });
+
   const admin = { role: 'admin', status: 'active' };
 
   it('under "Login as tenant" asks for the staff member\'s own credential, and lets a fresh one through', async () => {

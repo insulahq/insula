@@ -10,7 +10,10 @@ import { fileURLToPath } from 'node:url';
 import { describe, it, expect, vi } from 'vitest';
 import {
   JMAP_UPLOAD_PRIORITY,
+  WEBMAIL_ADMIN_PRIORITY,
   exclusionHostPatterns,
+  isWebmailAdminMatch,
+  webmailAdminMatch,
   jmapStreamMatch,
   liveMailExclusions,
   reconcileMailEdgeGuards,
@@ -242,5 +245,70 @@ describe('reconcileMailEdgeGuards', () => {
       expect(r.patched).toEqual([]);
       expect(custom.patchNamespacedCustomObject).not.toHaveBeenCalled();
     }
+  });
+});
+
+describe('withMailEdgeGuards: the gated Bulwark admin route', () => {
+  const NAME = 'platform-webmail-ingress';
+  const gateOf = (routes: ReadonlyArray<{ match?: string }>) => routes.find((r) => isWebmailAdminMatch(r.match ?? ''));
+
+  it('derives it from the webmail route: same host and backend, gate after CrowdSec', () => {
+    const r = withMailEdgeGuards(NAME, webmailRoute(), LIVE, { adminGate: true });
+    expect(r.changed).toBe(true);
+    expect(r.routes).toHaveLength(2);
+    const gate = gateOf(r.routes) as { match: string; priority: number; services: unknown; middlewares: MiddlewareRef[] };
+    expect(gate.match).toBe(webmailAdminMatch('webmail.example.test'));
+    expect(gate.priority).toBe(WEBMAIL_ADMIN_PRIORITY);
+    expect(gate.services).toEqual([{ name: 'bulwark', port: 80 }]);
+    expect(names(gate.middlewares)).toEqual(['crowdsec', 'admin-auth-cookie', 'waf-body-limit', 'modsecurity-crs', 'inflight-per-client', 'compress']);
+    // The webmail route itself is not gated.
+    expect(names(r.routes[0].middlewares)).not.toContain('admin-auth-cookie');
+  });
+
+  it('covers the admin pages, its sign-in and the setup wizard, not the public assets', () => {
+    const rule = webmailAdminMatch('webmail.example.test');
+    for (const p of ['/admin', '/api/admin/auth', '/api/admin/change-password', '/setup', '/api/setup']) {
+      expect(rule).toContain(`PathPrefix(\`${p}\`)`);
+    }
+    expect(rule).not.toContain('PathPrefix(`/api/admin`)');
+  });
+
+  it('is a no-op once in place', () => {
+    const first = withMailEdgeGuards(NAME, webmailRoute(), LIVE, { adminGate: true });
+    const again = withMailEdgeGuards(NAME, first.routes, LIVE, { adminGate: true });
+    expect(again.changed).toBe(false);
+    expect(again.routes).toEqual(first.routes);
+  });
+
+  it('follows the webmail route to a new host and a new backend', () => {
+    const first = withMailEdgeGuards(NAME, webmailRoute(), LIVE, { adminGate: true }).routes;
+    const moved = first.map((r, i) => (i === 0
+      ? { ...r, match: 'Host(`mail.example.test`)', services: [{ name: 'roundcube', port: 80 }] }
+      : r));
+    const r = withMailEdgeGuards(NAME, moved, LIVE, { adminGate: true });
+    expect(r.changed).toBe(true);
+    const gate = gateOf(r.routes) as { match: string; services: unknown };
+    expect(gate.match).toBe(webmailAdminMatch('mail.example.test'));
+    expect(gate.services).toEqual([{ name: 'roundcube', port: 80 }]);
+  });
+
+  it('puts the gate back when it was dropped from the route', () => {
+    const first = withMailEdgeGuards(NAME, webmailRoute(), LIVE, { adminGate: true }).routes;
+    const stripped = first.map((r) => (isWebmailAdminMatch(r.match ?? '')
+      ? { ...r, middlewares: (r.middlewares ?? []).filter((m) => m.name !== 'admin-auth-cookie') }
+      : r));
+    const r = withMailEdgeGuards(NAME, stripped, LIVE, { adminGate: true });
+    expect(r.changed).toBe(true);
+    expect(names((gateOf(r.routes) as { middlewares: MiddlewareRef[] }).middlewares)).toContain('admin-auth-cookie');
+  });
+
+  it('adds no route while the gate Middleware is not known to exist', () => {
+    const r = withMailEdgeGuards(NAME, webmailRoute(), LIVE, { adminGate: false });
+    expect(gateOf(r.routes)).toBeUndefined();
+  });
+
+  it('never adds it to the Stalwart route', () => {
+    const r = withMailEdgeGuards('stalwart-webadmin', stalwartRoutes(), LIVE, { adminGate: true });
+    expect(gateOf(r.routes)).toBeUndefined();
   });
 });

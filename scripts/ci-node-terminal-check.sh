@@ -118,8 +118,13 @@ fi
 # rather than a fixed spelling. The old fixed pattern silently stopped matching
 # when `jwt|` was inserted, so this guard had been failing on `development`
 # .
-if ! grep -Eq "\(token\|([a-z]+\|)*replica\)=" "$APP_TS"; then
-  fail "app.ts Pino redact must scrub ?token=/?replica= from URLs to prevent ws-token leakage in logs."
+# The rule lives in shared/redact-url.ts; app.ts must censor req.url with it.
+REDACT_TS="$ROOT/backend/src/shared/redact-url.ts"
+if ! grep -Eq "\(token\|([a-z_]+\|)*replica(\|[a-z_]+)*\)=" "$REDACT_TS"; then
+  fail "shared/redact-url.ts must scrub ?token=/?replica= from URLs to prevent ws-token leakage in logs."
+fi
+if ! grep -A3 "paths: \['req.url'\]" "$APP_TS" | grep -q "redactUrl("; then
+  fail "app.ts Pino redact must censor req.url with redactUrl() (shared/redact-url.ts)."
 fi
 
 # 11. consumeWsTokenForSession must enforce a TTL (security finding C1).

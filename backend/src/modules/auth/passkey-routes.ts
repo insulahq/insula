@@ -1,5 +1,6 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { ApiError, invalidToken } from '../../shared/errors.js';
+import { assertAccessToken } from '../../middleware/auth.js';
 import { auditLogs, users } from '../../db/schema.js';
 import { eq } from 'drizzle-orm';
 import { randomUUID } from 'node:crypto';
@@ -16,6 +17,7 @@ import {
   type PasskeyPanel,
 } from './passkey-service.js';
 import { issueSession } from './session.js';
+import { assertFreshStepUp, type StepUpCaller } from './step-up-service.js';
 import { isLocalAuthDisabled } from '../oidc/service.js';
 import type { Database } from '../../db/index.js';
 
@@ -70,7 +72,11 @@ export async function passkeyRoutes(app: FastifyInstance) {
    * a cross-site form submission can't enroll an attacker's passkey.
    */
   app.post('/auth/passkey/registration/options', async (request, reply) => {
-    await assertBearerAuth(request);
+    await assertOwnerAuth(request);
+    // A passkey is a new way in. Confirm it is the account holder, not
+    // whoever holds this session's token, whenever the account has a
+    // password or passkey to confirm with.
+    await assertFreshStepUp(app.db, request.user as StepUpCaller, 'passkey_register', { passWithoutMethod: true });
     const payload = request.user as { sub: string; panel: 'admin' | 'tenant' };
     const options = await beginRegistration(app.db, config, payload.sub, payload.panel);
     return reply.send({ data: options });
@@ -82,7 +88,8 @@ export async function passkeyRoutes(app: FastifyInstance) {
    * "YubiKey 5C", etc. on the manage page.
    */
   app.post('/auth/passkey/registration/verify', async (request, reply) => {
-    await assertBearerAuth(request);
+    await assertOwnerAuth(request);
+    await assertFreshStepUp(app.db, request.user as StepUpCaller, 'passkey_register', { passWithoutMethod: true });
     const payload = request.user as { sub: string; panel: 'admin' | 'tenant' };
     const body = (request.body ?? {}) as { response?: unknown; nickname?: unknown };
     if (!body.response || typeof body.nickname !== 'string' || body.nickname.length === 0) {
@@ -172,7 +179,7 @@ export async function passkeyRoutes(app: FastifyInstance) {
 
   /** Delete a passkey. */
   app.delete('/auth/passkey/:id', async (request, reply) => {
-    await assertBearerAuth(request);
+    await assertOwnerAuth(request);
     const payload = request.user as { sub: string; panel: 'admin' | 'tenant' };
     const passkeyId = (request.params as { id: string }).id;
     await deletePasskey(app.db, payload.sub, passkeyId);
@@ -182,7 +189,7 @@ export async function passkeyRoutes(app: FastifyInstance) {
 
   /** Set passkey mode for the current user. */
   app.patch('/auth/passkey-mode', async (request, reply) => {
-    await assertBearerAuth(request);
+    await assertOwnerAuth(request);
     const payload = request.user as { sub: string; panel: 'admin' | 'tenant' };
     const body = (request.body ?? {}) as { mode?: unknown };
     const mode = body.mode;
@@ -210,9 +217,19 @@ async function assertBearerAuth(request: FastifyRequest): Promise<void> {
     throw invalidToken();
   }
   await request.jwtVerify();
-  const payload = request.user as { step?: string };
-  // Pre-auth tokens carry a `step` claim — they're not access tokens.
-  if (payload.step) {
-    throw invalidToken();
+  // Pre-auth (`step`) and single-use (`use`) tokens are not access tokens.
+  assertAccessToken(request.user);
+}
+
+/**
+ * Changing how an account signs in belongs to its owner. Under "Login as
+ * tenant" the token is the staff member's, acting as the tenant: a passkey
+ * registered then would be a way back in long after the impersonation ended.
+ */
+async function assertOwnerAuth(request: FastifyRequest): Promise<void> {
+  await assertBearerAuth(request);
+  if ((request.user as { impersonatedBy?: string }).impersonatedBy) {
+    throw new ApiError('IMPERSONATION_FORBIDDEN',
+      'Passkeys belong to the account owner and cannot be changed while impersonating.', 403);
   }
 }

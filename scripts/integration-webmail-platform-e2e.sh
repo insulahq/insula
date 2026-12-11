@@ -369,7 +369,14 @@ pass "6.1 active engine = ${INITIAL_ENGINE} (default URL: ${WEBMAIL_DEFAULT_URL}
 # ── Phase 7: impersonate to tenant_admin ────────────────────────────
 phase "7. Impersonate as tenant_admin"
 IMP_RESP=$(api POST "/api/v1/admin/impersonate/${TENANT_ID}" "{}")
-CLIENT_TOKEN=$(echo "$IMP_RESP" | jq -r '.data.token // empty')
+# The route answers with a single-use sign-in code; the tenant panel trades it
+# for the impersonation token, and so does this harness.
+IMP_CODE=$(echo "$IMP_RESP" | jq -r '.data.loginCode // empty')
+CLIENT_TOKEN=""
+if [[ -n "$IMP_CODE" ]]; then
+  CLIENT_TOKEN=$(api POST "/api/v1/auth/impersonation/exchange" "$(jq -nc --arg c "$IMP_CODE" '{code:$c}')" \
+    | jq -r '.data.token // empty')
+fi
 if [[ -z "$CLIENT_TOKEN" ]]; then
   fail "7.1 impersonate failed: $(echo "$IMP_RESP" | head -c 300)"
   exit 1

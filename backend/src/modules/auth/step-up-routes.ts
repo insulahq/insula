@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { randomUUID } from 'node:crypto';
 import { ApiError, invalidToken } from '../../shared/errors.js';
+import { assertAccessToken } from '../../middleware/auth.js';
 import { auditLogs } from '../../db/schema.js';
 import type { Database } from '../../db/index.js';
 import {
@@ -35,11 +36,9 @@ async function assertBearerAuth(request: FastifyRequest): Promise<StepUpCaller &
     throw invalidToken();
   }
   await request.jwtVerify();
-  const payload = request.user as StepUpCaller & { step?: string; panel: 'admin' | 'tenant' };
-  // Reject pre-auth tokens (they carry step:'passkey_2fa').
-  if (payload.step) {
-    throw invalidToken();
-  }
+  // Pre-auth (`step`) and single-use (`use`) tokens are not access tokens.
+  assertAccessToken(request.user);
+  const payload = request.user as StepUpCaller & { panel: 'admin' | 'tenant' };
   // An API token cannot step up (and needs not: the gated routes let it
   // through on its scopes). A step-up recorded for it would bind nothing.
   if (payload.apiToken) {

@@ -512,6 +512,22 @@ describe('auth middleware', () => {
       expect(() => assertAccessToken({ step: null })).not.toThrow();
       expect(() => assertAccessToken(undefined)).not.toThrow();
     });
+
+    it('assertAccessToken throws for a single-use token (the admin-UI gate cookie travels to every subdomain)', () => {
+      expect(() => assertAccessToken({ role: 'admin', panel: 'admin', use: 'admin_ui_gate' })).toThrow();
+      expect(() => assertAccessToken({ role: 'admin', use: '' })).toThrow();
+    });
+
+    it('REJECTS a gate-only token at `authenticate`', async () => {
+      const now = Math.floor(Date.now() / 1000);
+      const gateToken = preAuthApp.jwt.sign({
+        sub: 'user-2fa', panel: 'admin', role: 'super_admin', use: 'admin_ui_gate', iat: now,
+      } as never);
+      const res = await preAuthApp.inject({
+        method: 'GET', url: '/gated', headers: { authorization: `Bearer ${gateToken}` },
+      });
+      expect(res.statusCode).toBe(401);
+    });
   });
 });
 

@@ -35,8 +35,8 @@ data:
   # the line to add.
   stalwart-admin-url: "https://stalwart.${DOMAIN}:2011/"
   cors-origins: "http://admin.${DOMAIN},http://tenant.${DOMAIN},http://localhost:5173,http://localhost:5174"
-  # Cookie domain for platform_session — covers admin.*, tenant.*, and
-  # stalwart.* so a single login works across all three hostnames.
+  # Domain of the admin-UI gate cookie (platform_ui_gate) only, so the
+  # gate on stalwart.* sees it. Session and refresh cookies stay host-only.
   session-cookie-domain: ".${DOMAIN}"
   # Passkey (WebAuthn) RP — placeholder-templated. Resolved by Flux
   # postBuild.substituteFrom (or bootstrap envsubst).

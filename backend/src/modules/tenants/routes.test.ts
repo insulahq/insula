@@ -99,6 +99,20 @@ vi.mock('./sub-users-service.js', () => ({
   getEffectiveMaxSubUsers: vi.fn().mockResolvedValue(10),
 }));
 
+const createHandoffCodeMock = vi.hoisted(() => vi.fn().mockResolvedValue('one-time-code'));
+vi.mock('../auth/login-handoff.js', async (importActual) => ({
+  ...(await importActual<typeof import('../auth/login-handoff.js')>()),
+  createHandoffCode: createHandoffCodeMock,
+}));
+vi.mock('./impersonation.js', async (importActual) => ({
+  ...(await importActual<typeof import('./impersonation.js')>()),
+  findImpersonationTarget: vi.fn().mockResolvedValue({ id: 'u-owner', email: 'owner@acme.test', fullName: 'Owner' }),
+}));
+vi.mock('../tenant-archive/sessions.js', async (importActual) => ({
+  ...(await importActual<typeof import('../tenant-archive/sessions.js')>()),
+  assertTenantOpenForSignIn: vi.fn().mockResolvedValue(undefined),
+}));
+
 // Import routes AFTER mocking
 const { tenantRoutes } = await import('./routes.js');
 
@@ -776,6 +790,41 @@ describe('tenant routes', () => {
     it('requires auth', async () => {
       const res = await app.inject({ method: 'DELETE', url: '/api/v1/tenants/c1/users/u1' });
       expect(res.statusCode).toBe(401);
+    });
+  });
+
+  describe('POST /api/v1/admin/impersonate/:tenantId', () => {
+    it('returns a single-use sign-in code, never a tenant token', async () => {
+      createHandoffCodeMock.mockClear();
+      const res = await app.inject({
+        method: 'POST', url: '/api/v1/admin/impersonate/c1',
+        headers: { authorization: `Bearer ${supportToken}` },
+      });
+      expect(res.statusCode).toBe(200);
+      const { data } = res.json();
+      expect(data.loginCode).toBe('one-time-code');
+      expect(data).not.toHaveProperty('token');
+      expect(JSON.stringify(data)).not.toMatch(/eyJ/);
+      expect(data).toMatchObject({ impersonatedBy: 'support-1', expiresIn: 3600, user: { id: 'u-owner', tenantId: 'c1' } });
+      expect(createHandoffCodeMock).toHaveBeenCalledWith(expect.anything(), {
+        purpose: 'impersonation', userId: 'u-owner', impersonatorId: 'support-1', tenantId: 'c1',
+      });
+    });
+
+    it('refuses read_only staff', async () => {
+      const res = await app.inject({
+        method: 'POST', url: '/api/v1/admin/impersonate/c1',
+        headers: { authorization: `Bearer ${readOnlyToken}` },
+      });
+      expect(res.statusCode).toBe(403);
+    });
+
+    it('refuses a tenant user', async () => {
+      const res = await app.inject({
+        method: 'POST', url: '/api/v1/admin/impersonate/c1',
+        headers: { authorization: `Bearer ${tenantAdminToken}` },
+      });
+      expect(res.statusCode).toBe(403);
     });
   });
 });

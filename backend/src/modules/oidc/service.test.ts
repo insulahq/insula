@@ -144,7 +144,7 @@ describe('findOrCreateOidcUser', () => {
     const { db } = makeDb(() => []);
 
     await expect(findOrCreateOidcUser(db, {
-      sub: 'sub-new', iss: 'https://dex', email: 'new@example.com',
+      sub: 'sub-new', iss: 'https://dex', email: 'new@example.com', email_verified: true,
       aud: 'hosting-platform', exp: 9999999999, iat: 1000000000,
     }, makeProvider({ panelScope: 'tenant', autoProvision: 0 }))).rejects.toThrow('Your account is not registered on this platform');
   });
@@ -229,6 +229,7 @@ describe('findOrCreateOidcUser', () => {
     const result = await findOrCreateOidcUser(db, {
       sub: 'sub-new', iss: 'https://dex',
       email: 'Staff@Example.TEST',           // ← different casing from the DB
+      email_verified: true,
       aud: 'hosting-platform', exp: 9999999999, iat: 1000000000,
     }, makeProvider({ panelScope: 'tenant', autoProvision: 1 }));
 
@@ -257,7 +258,7 @@ describe('findOrCreateOidcUser', () => {
     });
 
     const result = await findOrCreateOidcUser(db, {
-      sub: 'sub-shared', iss: 'https://dex', email: 'person-tenant@example.test',
+      sub: 'sub-shared', iss: 'https://dex', email: 'person-tenant@example.test', email_verified: true,
       aud: 'hosting-platform', exp: 9999999999, iat: 1000000000,
     }, makeProvider({ panelScope: 'tenant' }));
 

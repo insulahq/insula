@@ -28,6 +28,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { createOidcProviderSchema, updateOidcProviderSchema } from '@insula/api-contracts';
 import OidcPage from '../pages/security/OidcPage';
 import { apiFetch } from '@/lib/api-client';
+import { useAuth } from '@/hooks/use-auth';
 
 vi.mock('@/lib/api-client', () => ({
   API_BASE: 'http://localhost:3000',
@@ -61,6 +62,7 @@ const PROVIDER = {
 
 beforeEach(() => {
   sentBodies.length = 0;
+  useAuth.setState({ user: { id: 'u1', email: 'root@example.test', fullName: 'Root', role: 'super_admin' } });
   mockApiFetch.mockImplementation((url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     if (url.includes('/oidc/providers') && method !== 'GET') {

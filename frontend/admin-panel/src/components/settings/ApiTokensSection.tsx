@@ -21,8 +21,8 @@ import SortableHeader from '@/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
 
 const SCOPE_HELP: Record<McpScope, string> = {
-  read: 'View anything the admin role can see.',
-  write: 'Make changes — create, update, suspend, move files to the trash.',
+  read: 'View anything the admin role can see, except passwords and private keys.',
+  write: 'Make changes — create, update, suspend, move files to the trash — and fetch passwords and private keys.',
   delete: 'Irreversible actions — delete, purge, restore over existing data, rotate credentials.',
 };
 

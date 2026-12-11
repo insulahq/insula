@@ -805,6 +805,15 @@ export async function backupsV2Routes(app: FastifyInstance): Promise<void> {
         exportCtx(app), bundleId, (component) => store.listArtifacts(handle, component),
       ));
 
+      // One download per link: a link that turns up in a log, a history or
+      // a shared screen is spent once it has been used. Spent only here,
+      // once the bundle is found and readable, so a lookup that fails does
+      // not cost the link. The panel mints a fresh one for every click.
+      const { claimLinkToken } = await import('../../shared/spent-link-tokens.js');
+      if (!(await claimLinkToken(app.db, token, v.value.expiresAtMs))) {
+        throw new ApiError('TOKEN_USED', 'This download link has already been used. Start the download again from the panel.', 401);
+      }
+
       let stream: import('node:stream').Readable;
       if (format === 'zip') {
         const { streamZipExport } = await import('./data-export.js');

@@ -53,6 +53,30 @@ spec:
         # engine, also flip this services[0].name to match.
         - name: bulwark
           port: 80
+    # Bulwark's admin sign-in, password change and setup wizard, behind the
+    # admin-UI gate (admin+). The rest of /api/admin/* needs the session only
+    # these issue, and part of it (branding, themes, plugin bundles) is what
+    # every webmail user loads. Kept in step by platform-api
+    # (backend/src/shared/traefik-mail-waf.ts: webmailAdminMatch).
+    - match: "Host(`webmail.${DOMAIN}`) && (PathPrefix(`/admin`) || PathPrefix(`/api/admin/auth`) || PathPrefix(`/api/admin/change-password`) || PathPrefix(`/setup`) || PathPrefix(`/api/setup`))"
+      kind: Rule
+      priority: 1000
+      middlewares:
+        - name: crowdsec
+          namespace: traefik
+        - name: admin-auth-cookie
+          namespace: traefik
+        - name: waf-body-limit
+          namespace: traefik
+        - name: modsecurity-crs
+          namespace: traefik
+        - name: inflight-per-client
+          namespace: traefik
+        - name: compress
+          namespace: traefik
+      services:
+        - name: bulwark
+          port: 80
   tls:
     secretName: platform-webmail-tls
 ---

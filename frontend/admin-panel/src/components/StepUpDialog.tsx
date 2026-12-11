@@ -108,7 +108,7 @@ export default function StepUpDialog({ what, refusal, onVerified, onCancel }: St
 
         <div className="space-y-4 px-5 py-4">
           <p className="text-sm text-gray-600 dark:text-gray-400" data-testid="step-up-explainer">
-            You are about to see {what}. Confirm it is you to continue
+            You are about to {what}. Confirm it is you to continue
             {lasts ? `; it then stays unlocked for ${lasts}, in this browser session only.` : '.'}
           </p>
 

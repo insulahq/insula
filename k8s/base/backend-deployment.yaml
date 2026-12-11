@@ -462,11 +462,10 @@ spec:
                   name: platform-config
                   key: cors-origins
                   optional: true
-            # Cookie Domain attribute for the platform_session cookie. Empty
-            # means "no Domain=" (host-only cookie, only admin.* gets it).
-            # Set to ".<apex>" to share the session across all platform
-            # subdomains — required for the Stalwart web-admin auth_request
-            # gate since that request lands on stalwart.<apex>, not admin.
+            # Domain attribute for the admin-UI gate cookie (platform_ui_gate)
+            # only. Empty means host-only (admin.<apex>). ".<apex>" lets the
+            # gate on stalwart.<apex> see it. The session and refresh cookies
+            # are host-only regardless (auth/session.ts).
             - name: SESSION_COOKIE_DOMAIN
               valueFrom:
                 configMapKeyRef:

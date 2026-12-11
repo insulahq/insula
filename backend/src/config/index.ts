@@ -49,9 +49,10 @@ const configSchema = z.object({
   STORAGE_SNAPSHOT_HOST_ROOT: z.string().default('/var/lib/platform/snapshots'),
   STORAGE_SNAPSHOT_LOCAL_ROOT: z.string().default('/snapshots'),
   DISABLE_RATE_LIMIT: z.string().optional(),
-  // Domain attribute for the platform_session cookie. Empty → host-only
-  // (admin.<apex> only). Set to `.<apex>` to share the session across
-  // subdomains (required for the Stalwart web-admin auth_request gate).
+  // Domain attribute for the admin-UI gate cookie (platform_ui_gate) ONLY.
+  // Empty → host-only (admin.<apex>). Set to `.<apex>` so the gate on
+  // stalwart.<apex> (the Stalwart web admin) sees it. The session and
+  // refresh cookies are always host-only (auth/session.ts).
   SESSION_COOKIE_DOMAIN: z.string().optional(),
   // Canonical public origin for URLs we emit back to tenants (e.g. the
   // CRL distribution point in mTLS provider metadata). Derived from

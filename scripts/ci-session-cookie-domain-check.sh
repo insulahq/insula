@@ -1,20 +1,21 @@
 #!/usr/bin/env bash
 # ci-session-cookie-domain-check.sh — guard that the production overlay shares
-# the platform_session cookie across ALL platform subdomains.
+# the admin-UI gate cookie across ALL platform subdomains.
 #
-# WHY: the admin panel iframes/opens the Stalwart web-admin at stalwart.<apex>,
-# which is gated by the `admin-auth-cookie` Traefik auth_request. That request
-# lands on stalwart.<apex>, NOT admin.<apex> — so a HOST-ONLY platform_session
-# cookie (scoped to admin.<apex>) never reaches it and the gate 401s for every
-# operator. The fix is to issue the cookie as `Domain=.<apex>; SameSite=None`
-# by setting `SESSION_COOKIE_DOMAIN=.<apex>` — wired via the platform-config
-# ConfigMap key `session-cookie-domain`.
+# WHY: the admin panel iframes/opens admin UIs on their own subdomains, such as
+# the Stalwart web-admin at stalwart.<apex>, gated by the `admin-auth-cookie`
+# Traefik forwardAuth. That request lands on stalwart.<apex>, NOT admin.<apex>,
+# so the gate needs a cookie the browser sends there: `platform_ui_gate`, a
+# gate-only token issued as `Domain=.<apex>; SameSite=Lax` when
+# `SESSION_COOKIE_DOMAIN=.<apex>` is set — wired via the platform-config
+# ConfigMap key `session-cookie-domain`. Without it every operator gets a 401
+# from every subdomain admin UI. The session cookies themselves
+# (`platform_session`, `platform_refresh`) are host-only whatever this says.
 #
-# `buildSessionCookie` already keys off SESSION_COOKIE_DOMAIN and is unit-tested
-# (auth/routes.test.ts). The bug was purely that the production/staging overlay
-# did NOT set the value — a config gap the integration suite could not catch
-# because it runs on dev/dind, where the key IS set (so the cookie is already
-# shared). This guard makes the config deterministic.
+# `sessionCookies` (auth/session.ts) keys off SESSION_COOKIE_DOMAIN and is
+# unit-tested (auth/routes.test.ts). The overlay setting is a config gap the integration
+# suite cannot catch, because it runs on dev/dind where the key IS set. This
+# guard makes the config deterministic.
 #
 # Invariant: the production platform-config ConfigMap MUST set
 # `session-cookie-domain` to a value that spans the apex (".${DOMAIN}").
@@ -40,7 +41,7 @@ elif ! grep -qF "$EXPECT" "$CFG_PATCH"; then
   echo "✗ k8s/overlays/production/platform-config-patch.yaml MUST set" >&2
   echo "    $EXPECT" >&2
   echo "  Required so the Stalwart web-admin auth_request gate on stalwart.<apex> receives the" >&2
-  echo "  platform_session cookie (a host-only admin.<apex> cookie never crosses the subdomain →" >&2
+  echo "  platform_ui_gate cookie (a host-only admin.<apex> cookie never crosses the subdomain →" >&2
   echo "  401 for every operator; dev/dind already set this, prod/staging must too)." >&2
   failures=$((failures + 1))
 fi

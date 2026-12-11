@@ -1,17 +1,19 @@
-import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyRequest } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { loginSchema, changePasswordSchema, updateProfileSchema } from './schema.js';
 import { authenticateUser, verifyPassword, hashNewPassword } from './service.js';
 import { deleteAdminSeedSecret } from './seed-cleanup.js';
 import { isLocalAuthDisabled } from '../oidc/service.js';
 import { ApiError, invalidToken } from '../../shared/errors.js';
+import { rateLimitClientKey } from '../../shared/client-ip-key.js';
 import { success } from '../../shared/response.js';
 import { users } from '../../db/schema.js';
 import type { StorageOperationType, TenantStorageNotice } from '@insula/api-contracts';
 import { loadStorageNotice } from './storage-notice-load.js';
+import { adminUiAllows, classifyAdminUi, isSessionEnded, loadGateUser } from './admin-ui-gate.js';
+import { readCookieFromHeader } from './login-handoff.js';
 import {
   extractPlatformSessionCookie,
-  PLATFORM_SESSION_COOKIE,
   assertAccessToken,
   verifyAccessToken,
   type JwtPayload,
@@ -22,6 +24,7 @@ import {
   issueRefreshToken,
   listActiveSessionsForUser,
   validateRefreshToken,
+  revokeRefreshFamily,
   revokeRefreshTokenById,
   revokeAllUserRefreshTokens,
   touchLastUsed,
@@ -30,7 +33,10 @@ import {
 } from './refresh-token-service.js';
 import { signAccessToken } from './access-token.js';
 import { PRE_AUTH_TOKEN_TTL_SECONDS, signPreAuthToken } from './pre-auth.js';
-import { issueSession } from './session.js';
+import {
+  issueSession, setSessionCookies, clearSessionCookies, refreshCookie, signAdminUiGateToken,
+  REFRESH_COOKIE, ADMIN_UI_GATE_COOKIE, ADMIN_UI_GATE_USE,
+} from './session.js';
 import { isTotpEnabled } from './totp-service.js';
 
 // Phase 3: split-token auth.
@@ -41,40 +47,6 @@ import { isTotpEnabled } from './totp-service.js';
 // auth_request gates that can't carry a Bearer header). It expires when
 // the access JWT expires; the frontend silently refreshes via
 // /auth/refresh up to the refresh-token TTL.
-const REFRESH_COOKIE = 'platform_refresh';
-
-function buildSessionCookie(name: string, token: string, maxAge: number): string {
-  const domain = process.env.SESSION_COOKIE_DOMAIN;
-  // SameSite=None (with Secure) when SESSION_COOKIE_DOMAIN is set so the
-  // cookie crosses subdomains for iframe-hosted admin tools (Longhorn,
-  // Stalwart, etc). Otherwise Lax — same-origin only, safer default.
-  const sameSite = domain ? 'None' : 'Lax';
-  const parts = [
-    `${name}=${token}`,
-    'Path=/',
-    'HttpOnly',
-    'Secure',
-    `SameSite=${sameSite}`,
-    `Max-Age=${maxAge}`,
-  ];
-  if (domain) parts.push(`Domain=${domain}`);
-  return parts.join('; ');
-}
-
-function setSessionCookies(reply: FastifyReply, accessToken: string, refreshToken: string): void {
-  reply.header('Set-Cookie', [
-    buildSessionCookie(PLATFORM_SESSION_COOKIE, accessToken, ACCESS_TOKEN_TTL_SECONDS),
-    buildSessionCookie(REFRESH_COOKIE, refreshToken, REFRESH_TOKEN_TTL_SECONDS),
-  ]);
-}
-
-function clearSessionCookies(reply: FastifyReply): void {
-  reply.header('Set-Cookie', [
-    buildSessionCookie(PLATFORM_SESSION_COOKIE, '', 0),
-    buildSessionCookie(REFRESH_COOKIE, '', 0),
-  ]);
-}
-
 function extractRefreshTokenFromCookie(cookieHeader: string | undefined): string | undefined {
   if (!cookieHeader) return undefined;
   for (const pair of cookieHeader.split(';')) {
@@ -104,6 +76,44 @@ const LOGIN_RATE_LIMIT_MAX = (() => {
   return env === 'production' ? 10 : 200;
 })();
 const LOGIN_RATE_LIMIT_WINDOW = process.env.AUTH_LOGIN_RATE_LIMIT_WINDOW ?? '15 minutes';
+
+/**
+ * Who a forwardAuth subrequest is from: the gate cookie's gate-only token
+ * (it may span subdomains), else the host-only session cookie on the admin
+ * host. null when neither verifies.
+ */
+function gateIdentity(request: FastifyRequest): JwtPayload | null {
+  const gateToken = readCookieFromHeader(request.headers.cookie, ADMIN_UI_GATE_COOKIE);
+  if (gateToken) {
+    try {
+      const claims = request.server.jwt.verify<JwtPayload & { use?: unknown }>(gateToken);
+      if (claims.use === ADMIN_UI_GATE_USE) return claims;
+    } catch {
+      // Expired or foreign: the session cookie may still speak for the browser.
+    }
+  }
+  const sessionToken = extractPlatformSessionCookie(request.headers.cookie);
+  if (!sessionToken) return null;
+  try {
+    const claims = request.server.jwt.verify<JwtPayload>(sessionToken);
+    // Defense-in-depth: a pre-auth or gate-only token in this cookie is not
+    // a session, and the gate must not be the one place that honours it.
+    assertAccessToken(claims);
+    return claims;
+  } catch {
+    return null;
+  }
+}
+
+/** The UI a forwardAuth subrequest is for, as adminUiAllows takes it. */
+function gateTarget(request: FastifyRequest, role: string): Parameters<typeof adminUiAllows> {
+  const header = (name: string): string | undefined => {
+    const v = request.headers[name];
+    return Array.isArray(v) ? v[0] : v;
+  };
+  const uri = header('x-forwarded-uri');
+  return [classifyAdminUi(header('x-forwarded-host'), uri), role, header('x-forwarded-method'), uri];
+}
 
 export async function authRoutes(app: FastifyInstance) {
   app.post('/auth/login', {
@@ -177,7 +187,7 @@ export async function authRoutes(app: FastifyInstance) {
     }
 
     const { email, password } = parsed.data;
-    const user = await authenticateUser(app.db, email, password);
+    const user = await authenticateUser(app.db, email, password, rateLimitClientKey(request.ip));
 
     // Two-step sign-in: a user with an authenticator app (TOTP) on gets no
     // session from the password alone — a single-use pre-auth token instead,
@@ -458,7 +468,7 @@ export async function authRoutes(app: FastifyInstance) {
     });
     // Refresh the session cookie so the browser also picks up the new
     // refresh token. Access cookie is left in place until expiry.
-    reply.header('Set-Cookie', buildSessionCookie(REFRESH_COOKIE, issued.token, REFRESH_TOKEN_TTL_SECONDS));
+    reply.header('Set-Cookie', refreshCookie(issued.token));
 
     return reply.send({
       data: {
@@ -514,8 +524,11 @@ export async function authRoutes(app: FastifyInstance) {
     const presented = pickRefreshToken(request);
     if (presented) {
       const validation = await validateRefreshToken(app.db, presented);
-      if (validation.ok) {
-        await revokeRefreshTokenById(app.db, validation.id, 'logout');
+      // Sign-out ends the session, not just the token presented: another tab
+      // may rotate it at this very moment (or just has, `just_rotated`), and
+      // the successor would carry the session on.
+      if (validation.ok || validation.reason === 'just_rotated') {
+        await revokeRefreshFamily(app.db, validation.familyId, 'logout');
       }
       // not_found / expired / revoked / reuse_detected — no-op, the
       // tenant is already logged out from the server's POV.
@@ -536,35 +549,33 @@ export async function authRoutes(app: FastifyInstance) {
   // cookie is always the authoritative signal for this gate.
   //
   // Returns:
-  //   204 — authenticated admin-panel staff with a non-read-only role
+  //   204 — an active admin-panel operator whose CURRENT role may use the UI
+  //         the request is for (admin-ui-gate.ts: Longhorn admin+, Stalwart
+  //         web admin support+, VMUI read-only for billing/support)
   //   401 — no cookie, invalid cookie, or expired session
-  //   403 — authenticated but not allowed on admin-only subdomains
-  //         (tenant-panel session, or admin-panel read_only role)
-  // No body — nginx only inspects status.
+  //   403 — authenticated but not allowed (tenant-panel session, disabled
+  //         account, or a role that UI does not admit)
+  // No body — Traefik forwardAuth only inspects status.
   app.get('/auth/verify-admin-session', async (request, reply) => {
-    const token = extractPlatformSessionCookie(request.headers.cookie);
-    if (!token) {
-      return reply.code(401).send();
-    }
-    let user: JwtPayload;
-    try {
-      user = request.server.jwt.verify<JwtPayload>(token);
-      // Defense-in-depth: a pre-auth (passkey_2fa) token never reaches
-      // this cookie today (login short-circuits before setSessionCookies
-      // in second_factor mode), but the gate must not become the one
-      // place a `step` token is honoured if that ever changes.
-      assertAccessToken(user);
-    } catch {
+    const user = gateIdentity(request);
+    if (!user) {
       return reply.code(401).send();
     }
     if (user.panel !== 'admin') {
       return reply.code(403).send();
     }
-    // read_only is an admin-panel role, but it's a reporting role (dashboard
-    // reads only). The Stalwart web-admin is a write UI, so we exclude
-    // read_only from the gate. super_admin / admin / billing / support pass.
-    const allowed: ReadonlyArray<JwtPayload['role']> = ['super_admin', 'admin', 'billing', 'support'];
-    if (!allowed.includes(user.role)) {
+    // A copy of the cookie outlives sign-out; the session it names must not.
+    if (user.sid && await isSessionEnded(app.db, user.sid)) {
+      return reply.code(401).send();
+    }
+    // The account as it is NOW — a disabled or demoted operator loses the
+    // UIs at once, not when this access token expires. Which roles a UI
+    // admits depends on the UI (admin-ui-gate.ts).
+    const current = await loadGateUser(app.db, user.sub);
+    if (!current || current.status !== 'active' || current.panel !== 'admin') {
+      return reply.code(403).send();
+    }
+    if (!adminUiAllows(...gateTarget(request, current.role))) {
       return reply.code(403).send();
     }
     return reply.code(204).send();
@@ -587,9 +598,6 @@ export async function authRoutes(app: FastifyInstance) {
   //   204 — active user with allowed role
   //   401 — header missing or empty (upstream oauth2-proxy misconfigured)
   //   403 — email unknown, user disabled, or role not in allow-list
-  const allowedAdminRoles: ReadonlySet<string> = new Set([
-    'super_admin', 'admin', 'billing', 'support',
-  ]);
   // Redact email for audit logs: keep the domain, redact the local part.
   // Prevents leaking user identities into logs while still giving enough
   // signal to diagnose "which tenant got blocked" incidents.
@@ -622,7 +630,7 @@ export async function authRoutes(app: FastifyInstance) {
       request.log.warn({ gate: 'admin-email', reason: 'INACTIVE', email: redactEmail(trimmed) }, 'auth gate denied');
       return reply.code(403).send();
     }
-    if (!allowedAdminRoles.has(user.roleName)) {
+    if (user.panel !== 'admin' || !adminUiAllows(...gateTarget(request, user.roleName))) {
       request.log.warn({ gate: 'admin-email', reason: 'INSUFFICIENT_ROLE', role: user.roleName, email: redactEmail(trimmed) }, 'auth gate denied');
       return reply.code(403).send();
     }
@@ -662,6 +670,10 @@ export async function authRoutes(app: FastifyInstance) {
       // reuse_detected is special — log it for incident review.
       if (validation.reason === 'reuse_detected') {
         request.log.warn({ event: 'refresh_token_reuse' }, 'Refresh token reuse detected — family revoked');
+      } else if (validation.reason === 'just_rotated') {
+        // Usually two tabs or a retry. It is also what a thief who refreshed
+        // first would cause; the trail is here for an incident review.
+        request.log.info({ event: 'refresh_token_just_rotated', sessionId: validation.familyId }, 'Refresh token presented again just after its rotation');
       }
       throw new ApiError('REFRESH_TOKEN_INVALID', `Refresh token ${validation.reason}`, 401);
     }
@@ -694,8 +706,14 @@ export async function authRoutes(app: FastifyInstance) {
       }
     }
 
-    // Rotate: revoke the presented token (rotated), issue a new one.
-    await revokeRefreshTokenById(app.db, validation.id, 'rotated');
+    // Rotate: revoke the presented token (rotated), issue a new one. The revoke
+    // is the claim: when two requests present the same token at once, both
+    // pass validation but only one revokes it, and only that one gets a
+    // successor. The other is refused (the panel then picks up the token the
+    // winner stored); the family stays valid.
+    if (!(await revokeRefreshTokenById(app.db, validation.id, 'rotated'))) {
+      throw new ApiError('REFRESH_TOKEN_INVALID', 'Refresh token revoked', 401);
+    }
     const issued = await issueRefreshToken(app.db, {
       userId: user.id,
       panel: validation.panel,
@@ -733,7 +751,9 @@ export async function authRoutes(app: FastifyInstance) {
       sessionId: validation.familyId,
     });
 
-    setSessionCookies(reply, accessToken, issued.token);
+    setSessionCookies(reply, accessToken, issued.token, impersonatedBy ? null : signAdminUiGateToken(app, {
+      userId: user.id, role: user.roleName, panel: user.panel ?? 'admin', sessionId: validation.familyId,
+    }));
 
     return reply.send({
       data: {

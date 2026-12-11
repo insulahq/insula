@@ -1,7 +1,7 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Loader2, Shield, KeyRound, Fingerprint } from 'lucide-react';
-import { useAuth } from '@/hooks/use-auth';
+import { useAuth, type AuthUser } from '@/hooks/use-auth';
 import { usePasskey } from '@/hooks/use-passkey';
 import TotpStep from '@/components/auth/TotpStep';
 import { useAuthStatus } from '@/hooks/use-auth-status';
@@ -10,6 +10,7 @@ import { apiFetch, API_BASE, ApiError } from '@/lib/api-client';
 import { sanitizeRedirect } from '@/lib/sanitize-redirect';
 import { useSystemInfo, useDocumentTitle } from '@/hooks/use-system-info';
 import { proxySsoProvider, markProxySsoAttempt, resetProxySso } from '@/lib/proxy-sso';
+import { exchangeOidcCode } from '@/lib/sign-in-handoff';
 
 // Apex is the admin panel's hostname with its first label stripped.
 // admin.staging.example.test  → staging.example.test
@@ -68,7 +69,7 @@ export default function Login() {
   const { state: authState, retryNow } = useAuthStatus('admin');
   const authStatus = authState.kind === 'ready' ? authState.status : null;
 
-  const { login, error, setTokenAndUser, totpChallenge, clearTotpChallenge } = useAuth();
+  const { login, error, setTokenAndUser, setSession, totpChallenge, clearTotpChallenge } = useAuth();
   const passkey = usePasskey();
   const [passkeyError, setPasskeyError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -91,18 +92,25 @@ export default function Login() {
   const redirectTarget = sanitizeRedirect(searchParams.get('rd'), origin, apex, routerFrom);
   const isEmergency = searchParams.get('emergency') === 'true';
 
+  // The OIDC callback returns here with a single-use sign-in code (never a
+  // token: a URL is no place for a credential). Trade it once — the ref keeps
+  // a re-run of the effect from spending the code twice.
+  const handoffStarted = useRef(false);
   useEffect(() => {
-    const token = searchParams.get('token');
-    const userJson = searchParams.get('user');
-    if (token && userJson) {
-      try {
-        const user = JSON.parse(decodeURIComponent(userJson));
-        setTokenAndUser(token, user);
+    const code = searchParams.get('oidc_code');
+    if (!code || handoffStarted.current) return;
+    handoffStarted.current = true;
+    exchangeOidcCode(code)
+      .then((session) => {
+        setSession(session.token, session.refreshToken, session.user);
         resetProxySso(sessionStorage);
         goToTarget(redirectTarget, navigate);
-      } catch { /* ignore */ }
-    }
-  }, [searchParams, navigate, setTokenAndUser, redirectTarget]);
+      })
+      .catch((err: unknown) => {
+        const message = err instanceof ApiError ? err.message : 'Sign-in failed. Please try again.';
+        navigate(`/login?error=sign_in_failed&message=${encodeURIComponent(message)}`, { replace: true });
+      });
+  }, [searchParams, navigate, setSession, redirectTarget]);
 
   // NO auto-redirect to the IdP, even when there is exactly one provider and
   // local auth is off. The visitor always clicks "Sign in with …" first.
@@ -166,11 +174,12 @@ export default function Login() {
       ? {}
       : /^\d{3}\s?\d{3}$/.test(breakGlassCode.trim()) ? { code: breakGlassCode.trim() } : { backup_code: breakGlassCode.trim() };
     try {
-      const res = await apiFetch<{ data: { token: string; user: { id: string; email: string; fullName: string; role: string } } }>('/api/v1/auth/break-glass', {
+      const res = await apiFetch<{ data: { token: string; refreshToken: string; user: AuthUser } }>('/api/v1/auth/break-glass', {
         method: 'POST',
         body: JSON.stringify({ email, password, break_glass_secret: breakGlassSecret, ...factor }),
       });
-      setTokenAndUser(res.data.token, res.data.user);
+      // A full session now (refresh token included), like a password sign-in.
+      setSession(res.data.token, res.data.refreshToken, res.data.user);
       goToTarget(redirectTarget, navigate);
     } catch (err) {
       setBreakGlassError(err instanceof ApiError ? err.message : 'Emergency sign-in failed.');
@@ -192,7 +201,7 @@ export default function Login() {
     const providerId = proxySsoProvider({
       proxyProviderId: authStatus.proxyProviderId,
       providerIds: authStatus.providers.map((p) => p.id),
-      callbackInProgress: searchParams.has('token') || searchParams.has('error'),
+      callbackInProgress: searchParams.has('oidc_code') || searchParams.has('error'),
       storage: sessionStorage,
       now: Date.now(),
     });
@@ -209,7 +218,7 @@ export default function Login() {
   const oidcMessage = searchParams.get('message');
 
   // API-readiness gate. Deliberately placed AFTER every hook — in particular
-  // after the effect that consumes `?token=&user=` — so the OIDC callback leg
+  // after the effect that consumes `?oidc_code=` — so the OIDC callback leg
   // still completes while the API is flapping. That leg needs no authStatus.
   //
   // Break-glass (?emergency=true) bypasses the gate entirely: an emergency

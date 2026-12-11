@@ -1,4 +1,4 @@
-import { useState, useEffect, type FormEvent } from 'react';
+import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Loader2, Shield, Fingerprint } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
@@ -10,6 +10,7 @@ import { API_BASE, ApiError } from '@/lib/api-client';
 import { useSystemInfo, useDocumentTitle } from '@/hooks/use-system-info';
 import { proxySsoProvider, markProxySsoAttempt, resetProxySso } from '@/lib/proxy-sso';
 import { keepReturnPath, safeNextPath, takeReturnPath } from '@/lib/safe-next-path';
+import { exchangeOidcCode, exchangeImpersonationCode } from '@/lib/sign-in-handoff';
 
 export default function Login() {
   // The login screen sits OUTSIDE <Layout>, so the useDocumentTitle call
@@ -29,7 +30,7 @@ export default function Login() {
   const { state: authState, retryNow } = useAuthStatus('tenant');
   const authStatus = authState.kind === 'ready' ? authState.status : null;
 
-  const { login, error, setTokenAndUser, totpChallenge, clearTotpChallenge } = useAuth();
+  const { login, error, setTokenAndUser, setSession, totpChallenge, clearTotpChallenge } = useAuth();
   const passkey = usePasskey();
   const [passkeyError, setPasskeyError] = useState<string | null>(null);
   const navigate = useNavigate();
@@ -40,20 +41,30 @@ export default function Login() {
   const fromLocation = (location.state as { from?: { pathname: string; search?: string } })?.from;
   const from = safeNextPath(fromLocation ? `${fromLocation.pathname}${fromLocation.search ?? ''}` : null);
 
+  // Another sign-in leg hands over with a single-use code, never a token (a
+  // URL is no place for a credential): `oidc_code` from the SSO callback,
+  // `login_code` from an operator's "Login as tenant". Trade it once — the
+  // ref keeps a re-run of the effect from spending the code twice.
+  const handoffStarted = useRef(false);
   useEffect(() => {
-    const token = searchParams.get('token');
-    const userJson = searchParams.get('user');
-    if (token && userJson) {
-      try {
-        const user = JSON.parse(decodeURIComponent(userJson));
-        setTokenAndUser(token, user);
+    const oidcCode = searchParams.get('oidc_code');
+    const loginCode = searchParams.get('login_code');
+    if ((!oidcCode && !loginCode) || handoffStarted.current) return;
+    handoffStarted.current = true;
+    const exchange = oidcCode ? exchangeOidcCode(oidcCode) : exchangeImpersonationCode(loginCode as string);
+    exchange
+      .then((session) => {
+        setSession(session.token, session.refreshToken, session.user);
         resetProxySso(sessionStorage);
         // "Login as tenant" from an admin link names the page it was about; an
         // SSO sign-in returns to the page that sent the visitor to sign in.
         navigate(safeNextPath(searchParams.get('next') ?? takeReturnPath(sessionStorage)), { replace: true });
-      } catch { /* ignore */ }
-    }
-  }, [searchParams, navigate, setTokenAndUser]);
+      })
+      .catch((err: unknown) => {
+        const message = err instanceof ApiError ? err.message : 'Sign-in failed. Please try again.';
+        navigate(`/login?error=sign_in_failed&message=${encodeURIComponent(message)}`, { replace: true });
+      });
+  }, [searchParams, navigate, setSession]);
 
   // NO auto-redirect to the IdP, even when there is exactly one provider and
   // local auth is off. The visitor always clicks "Sign in with …" first —
@@ -119,7 +130,7 @@ export default function Login() {
     const providerId = proxySsoProvider({
       proxyProviderId: authStatus.proxyProviderId,
       providerIds: authStatus.providers.map((p) => p.id),
-      callbackInProgress: searchParams.has('token') || searchParams.has('error'),
+      callbackInProgress: searchParams.has('oidc_code') || searchParams.has('login_code') || searchParams.has('error'),
       storage: sessionStorage,
       now: Date.now(),
     });
@@ -137,7 +148,7 @@ export default function Login() {
   const oidcMessage = searchParams.get('message');
 
   // API-readiness gate. Deliberately placed AFTER every hook — in particular
-  // after the effect that consumes `?token=&user=` — so the OIDC callback leg
+  // after the effect that consumes `?oidc_code=` / `?login_code=` — so the sign-in leg
   // still completes while the API is flapping. That leg needs no authStatus.
   if (authState.kind === 'unreachable') {
     return (
