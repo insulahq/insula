@@ -41,8 +41,13 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - **The panels send a script Content-Security-Policy** (`script-src 'self'`, no inline script,
   no `eval`). CI guard `ci-panel-csp-check.sh`.
 - **Mail's PROXY-protocol listeners are cluster-internal.** They moved from `stalwart-mail` to a
-  ClusterIP-only Service, `stalwart-mail-proxy`, which only the HAProxy DaemonSet uses. HAProxy
-  rolls once on upgrade.
+  ClusterIP-only Service, `stalwart-mail-proxy`, which only the HAProxy DaemonSet uses. Before,
+  anyone who reached one of their NodePorts (or an external IP, in the HAProxy modes) could open a
+  mail session claiming any client address.
+  **Upgrade, HAProxy modes only:** HAProxy rolls once, one node at a time, and a node's HAProxy
+  refuses mail from the moment the Service changes until its own pod is replaced. In the lab, with
+  HAProxy on two nodes, that was under 1 s on the first and 26 s on the second; each further node
+  waits its turn. The node that runs Stalwart is not affected, and sending servers retry.
 - **The firewall's forward chain admits outside traffic only on public ports.** Traffic from pods,
   cluster peers and trusted ranges passes as before. Banned sources are dropped, now also on
   hostPort traffic such as Traefik's. Anything else passes only when it is DNAT'd to 80/443, the
