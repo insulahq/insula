@@ -5,6 +5,10 @@
  * MongoDB 7 containers.
  */
 import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chooseTenantAdminUsername, ensureTenantAdmin, setTenantAdminPassword, asTenantAdminMysql, tenantAdminLogsIn } from './tenant-admin.js';
 import type { DbCommandRunner } from './db-exec.js';
 import { DbExecError, type DbManagerContext } from './db-manager.js';
@@ -369,8 +373,8 @@ describe('PostgreSQL', () => {
     expect(check.text).toContain(`PGPASSWORD='p'\\''w'`);
     expect(check.text).toContain('hostname -i');
     expect(check.text).not.toContain('127.0.0.1');
-    // no address, no check: an empty -h would be the socket, which trusts anyone
-    expect(check.text).toContain('[ -n "$h" ] || exit 1');
+    // no address, no check: the loop never reaches psql and the script exits 1
+    expect(check.text).toMatch(/; exit 1$/);
   });
 
   it('an account whose attributes were changed (SUPERUSER, CREATEROLE, …) has them put back', async () => {
@@ -576,5 +580,67 @@ describe('setTenantAdminPassword', () => {
   it('a refused change throws', async () => {
     const r = recorder([], () => true);
     await expect(setTenantAdminPassword(ctx('postgresql'), account, r.run)).rejects.toThrow(DbExecError);
+  });
+});
+
+/**
+ * The PostgreSQL login check is a shell script run in the server's pod. Run the
+ * real script under `sh`, with stand-ins for `hostname` (the pod's addresses)
+ * and `psql` (accepts the password on the listed addresses only, records each).
+ */
+describe('PostgreSQL login check, run under sh', () => {
+  const account = { username: 'dbadmin', password: "p'w" };
+
+  async function loginScript(): Promise<string> {
+    const r = recorder();
+    await tenantAdminLogsIn(ctx('postgresql'), account, r.run);
+    return r.calls[0]!.text;
+  }
+
+  function runScript(script: string, addresses: string, accepting: readonly string[]): { ok: boolean; tried: string[] } {
+    const dir = mkdtempSync(join(tmpdir(), 'pg-login-'));
+    try {
+      const log = join(dir, 'tried');
+      writeFileSync(join(dir, 'hostname'), `#!/bin/sh\n[ "$1" = "-i" ] && echo '${addresses}'\n`, { mode: 0o755 });
+      // -h <host> is the 3rd/4th argument: psql -X -h HOST -U USER ...
+      writeFileSync(join(dir, 'psql'), [
+        '#!/bin/sh',
+        'while [ $# -gt 0 ]; do [ "$1" = "-h" ] && h="$2"; shift; done',
+        `echo "$h" >> '${log}'`,
+        `[ "$PGPASSWORD" = "p'w" ] || exit 2`,
+        `for a in ${accepting.join(' ')}; do [ "$a" = "$h" ] && exit 0; done`,
+        'exit 2',
+      ].join('\n') + '\n', { mode: 0o755 });
+      const res = spawnSync('sh', ['-c', script], { env: { PATH: `${dir}:/usr/bin:/bin` } });
+      const tried = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
+      return { ok: res.status === 0, tried };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('dual-stack, IPv6 listed first, pg_hba naming IPv4 only: the password is good, checked over IPv4 alone', async () => {
+    const out = runScript(await loginScript(), 'fd42:42::7 10.42.0.7', ['10.42.0.7']);
+    expect(out).toEqual({ ok: true, tried: ['10.42.0.7'] });
+  });
+
+  it('dual-stack with only an IPv6 rule: falls through to IPv6', async () => {
+    const out = runScript(await loginScript(), '10.42.0.7 fd42:42::7', ['fd42:42::7']);
+    expect(out).toEqual({ ok: true, tried: ['10.42.0.7', 'fd42:42::7'] });
+  });
+
+  it('a wrong password fails on every address, so it is still set back', async () => {
+    const out = runScript(await loginScript(), 'fd42:42::7 10.42.0.7', []);
+    expect(out).toEqual({ ok: false, tried: ['10.42.0.7', 'fd42:42::7'] });
+  });
+
+  it('IPv4-only and IPv6-only pods are checked on their one address', async () => {
+    expect(runScript(await loginScript(), '10.42.0.7', ['10.42.0.7'])).toEqual({ ok: true, tried: ['10.42.0.7'] });
+    expect(runScript(await loginScript(), 'fd42:42::7', ['fd42:42::7'])).toEqual({ ok: true, tried: ['fd42:42::7'] });
+  });
+
+  it('never the trusted loopback, and no address at all fails without running psql', async () => {
+    expect(runScript(await loginScript(), '127.0.0.1 ::1 ::ffff:127.0.0.1', ['127.0.0.1', '::1', '::ffff:127.0.0.1'])).toEqual({ ok: false, tried: [] });
+    expect(runScript(await loginScript(), '', ['10.42.0.7'])).toEqual({ ok: false, tried: [] });
   });
 });

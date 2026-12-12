@@ -75,6 +75,23 @@ describe('idleScaleDownDue', () => {
     expect(idleScaleDownDue(fresh, 0, NOW)).toBeNull();
   });
 
+  /**
+   * ★ Lab staging: deleting an app with its data started a file manager idle
+   * for a day; the next tick (one second after it came up) scaled it down, and
+   * the move of the data to the recycle bin never ran. A scale-up from 0 is a
+   * start like a creation: the same grace window, whoever asked for it.
+   */
+  it('gives a file-manager just scaled up from zero its full grace window, then lets it go idle', () => {
+    const startedAt = (ms: number) => {
+      const d = idleFileManager();
+      return { ...d, metadata: { ...d.metadata, annotations: { ...d.metadata.annotations, 'insula.host/file-manager-started-at': String(ms) } } };
+    };
+    expect(idleScaleDownDue(startedAt(NOW - 1_000), 0, NOW)).toBeNull();
+    expect(idleScaleDownDue(startedAt(NOW - 11 * 60_000), 0, NOW)).toBeGreaterThan(10 * 60 * 1000);
+    // A malformed stamp counts for nothing; it never blocks the loop.
+    expect(idleScaleDownDue(startedAt(Number.NaN), 0, NOW)).toBeGreaterThan(10 * 60 * 1000);
+  });
+
   it('honours this replica\'s in-memory access time', () => {
     expect(idleScaleDownDue(idleFileManager(), NOW - 30_000, NOW)).toBeNull();
   });

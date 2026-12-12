@@ -1,7 +1,7 @@
 import { createK8sClients, type K8sClients } from '../k8s-provisioner/k8s-client.js';
 import { STRATEGIC_MERGE_PATCH } from '../../shared/k8s-patch.js';
 import { STORAGE_QUIESCED_ANNOTATION } from '../../shared/scale-deployment.js';
-import { LAST_ACCESS_ANNOTATION, hasLiveLease } from './lease-annotations.js';
+import { LAST_ACCESS_ANNOTATION, STARTED_AT_ANNOTATION, hasLiveLease } from './lease-annotations.js';
 import { withSchedulerLease, type LeaseDb } from '../../shared/scheduler-lease.js';
 
 const IDLE_TIMEOUT_MS = 10 * 60 * 1000; // 10 minutes
@@ -113,14 +113,17 @@ export function idleScaleDownDue(deploy: IdleCandidate, cachedLastAccessMs: numb
   // immediately — racing /start. Use the Deployment's own creationTimestamp as
   // the floor so a brand-new FM gets a full IDLE_TIMEOUT_MS grace window even
   // before any /status poll lands.
+  //
+  // A scale-up from 0 is the same moment for an existing Deployment, and gets
+  // the same floor (STARTED_AT_ANNOTATION, written by the scale-up itself).
+  // Without it a file manager started by platform code that records no access
+  // was days idle by this clock and scaled down one tick after it came up.
+  const finiteOr0 = (v: number): number => (Number.isFinite(v) ? v : 0);
   const annotated = Number(annotations[LAST_ACCESS_ANNOTATION] ?? '');
+  const startedAt = Number(annotations[STARTED_AT_ANNOTATION] ?? '');
   const rawCreated = deploy.metadata?.creationTimestamp;
   const created = rawCreated instanceof Date ? rawCreated.getTime() : Date.parse(rawCreated ?? '');
-  const lastAccess = Math.max(
-    Number.isFinite(annotated) ? annotated : 0,
-    cachedLastAccessMs,
-    Number.isFinite(created) ? created : 0,
-  );
+  const lastAccess = Math.max(finiteOr0(annotated), cachedLastAccessMs, finiteOr0(created), finiteOr0(startedAt));
   const idleMs = now - lastAccess;
   return idleMs > IDLE_TIMEOUT_MS ? idleMs : null;
 }

@@ -172,10 +172,25 @@ export async function trustRoutineCreators(x: Exec): Promise<string[]> {
 /**
  * As the tenant administrator with its password. The image trusts 127.0.0.1,
  * so over the pod's own address, which pg_hba sends to scram. No address, no
- * check: an empty -h would be the socket, which trusts anyone.
+ * check: an empty -h would be the socket, which trusts anyone — so the loopback
+ * is never tried either, and no address at all fails the check.
+ *
+ * Every address the pod has, IPv4 first, and the password is good when one of
+ * them accepts it. On a dual-stack cluster the pod's first address is often its
+ * IPv6 one, and a server whose pg_hba.conf only names IPv4 networks answers
+ * "no pg_hba.conf entry" there: taken as a wrong password, that set the
+ * account's password back every few minutes. A wrong password fails on every
+ * address, so it is still caught.
  */
 function pgTenantAdminLogin(account: TenantAdminAccount): string[] {
-  return ['sh', '-c', `h=$(hostname -i | cut -d' ' -f1); [ -n "$h" ] || exit 1; PGPASSWORD=${shellQuote(account.password)} psql -X -h "$h" -U ${shellQuote(account.username)} -d postgres -tAc 'SELECT 1'`];
+  const login = `PGPASSWORD=${shellQuote(account.password)} psql -X -h "$1" -U ${shellQuote(account.username)} -d postgres -tAc 'SELECT 1'`;
+  return ['sh', '-c', [
+    `try() { ${login}; }`,
+    'a=$(hostname -i)',
+    'for h in $a; do case "$h" in 127.*|*:*) ;; *) try "$h" && exit 0 ;; esac; done',
+    'for h in $a; do case "$h" in ::1|::ffff:127.*) ;; *:*) try "$h" && exit 0 ;; esac; done',
+    'exit 1',
+  ].join('; ')];
 }
 
 /** The server's own databases: never handed to the tenant. */

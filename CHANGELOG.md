@@ -12,6 +12,26 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Fixed
+
+- **Deleting an app with its data moves the data to the recycle bin again when the file manager
+  was stopped.** The delete started the tenant's file manager, and the idle cleanup stopped it
+  again one second later. It judged the file manager by the last time someone opened their files,
+  days earlier on lab staging. The delete then waited 30 seconds for a file manager that was gone
+  and removed the app anyway; the move of its data was skipped and nothing was logged, so the
+  folder would stay where it was. Starting a stopped file manager now records the start, and the
+  idle cleanup gives it its full 10 minutes, as it already did for a new one. This covers every
+  start, not only deletes. A file manager started by the platform (a folder size, the folder
+  picker) now stays up those 10 minutes too, instead of a minute at most: 64 MiB reserved for
+  that time. If moving the data fails for another reason, it is logged. Broken since 2026.10.7.
+- **On a dual-stack cluster, tenant PostgreSQL servers no longer have their administrator
+  password set again every 9 minutes.** The check signs in as the administrator over the pod's
+  own address, and on a dual-stack cluster it picked the IPv6 one. A server whose access rules
+  list only IPv4 networks refused that address, and the platform took the refusal for a changed
+  password. The check now tries the pod's IPv4 address first, then IPv6. It never uses the
+  loopback or the socket, which accept anyone. A wrong password still fails on every address and
+  is set back. Broken since 2026.11.16.
+
 ## [2026.12.7] - 2026-12-11
 
 > **Measured on lab staging** (three servers, 2026.12.6 → 2026.12.7-rc.1, applied from the
