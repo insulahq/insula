@@ -162,6 +162,7 @@ const EVERY_REPLICA: Readonly<Record<string, readonly string[]>> = {
   'modules/dr-recover/task-reporter.ts': ['progress ticker of a recovery running in this process'],
   'modules/cnpg-backup-now/progress.ts': ['follows the "Backup now" this process created, until it ends'],
   'modules/file-manager/lease.ts': ['renewal of a file-manager hold taken by this process'],
+  'db/stale-server-guard.ts': ['checks which database server this process\'s own pooled connections reach, and closes the ones left on a replaced primary'],
   'modules/mail-admin/task-liveness.ts': ['renewal of the liveness lease of a mail task running in this process'],
   'modules/tenant-bundles/cluster-concurrency.ts': ['heartbeat of a backup stream running in this process'],
   'shared/scheduler-lease.ts': [

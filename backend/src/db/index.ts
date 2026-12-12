@@ -1,17 +1,32 @@
 import { drizzle } from 'drizzle-orm/node-postgres';
 import pg from 'pg';
 import * as schema from './schema.js';
+import { createStaleServerGuard, type ServerIdentity, type StaleServerGuard } from './stale-server-guard.js';
 
 let pool: pg.Pool | null = null;
+let staleServerGuard: StaleServerGuard | null = null;
+
+/** TCP keepalive on every pooled connection: an idle one whose server went
+ *  without closing it is found and dropped from the pool, instead of being
+ *  handed to the next request. */
+export const DB_KEEPALIVE = { keepAlive: true, keepAliveInitialDelayMillis: 10_000 } as const;
 
 export function getDb(connectionString: string) {
   if (!pool) {
+    // Records which server each connection reached (its `verify`); the probe
+    // that closes connections to a replaced server only runs once
+    // startDbServerWatch() is called, by the API server (not by one-shot CLI
+    // commands).
+    staleServerGuard = createStaleServerGuard({ name: 'platform-api' });
     pool = new pg.Pool({
       connectionString,
       max: 25,                          // Max connections in the pool
       idleTimeoutMillis: 60_000,        // Close idle connections after 60s
       connectionTimeoutMillis: 10_000,  // Timeout for new connections
+      ...DB_KEEPALIVE,
+      verify: staleServerGuard.verify,
     });
+    staleServerGuard.attach(pool);
     // MANDATORY. pg.Pool is an EventEmitter and emits 'error' when an IDLE
     // pooled client's backend goes away — which is exactly what a Postgres
     // restart does to every idle connection at once. An EventEmitter that
@@ -38,7 +53,27 @@ export function getDb(connectionString: string) {
   return drizzle(pool, { schema });
 }
 
+/**
+ * Start closing pooled connections to a database server that was replaced
+ * (failover, restart, restore) instead of letting queries on them hang until
+ * TCP gives up. See stale-server-guard.ts. A no-op before getDb().
+ */
+export function startDbServerWatch(): void {
+  staleServerGuard?.start();
+}
+
+/**
+ * The database server the API pool's probe reaches now (null when none
+ * answered, or before getDb()). pg-boss's guard shares it: one probe
+ * connection per process, not one per pool, against max_connections 100.
+ */
+export function identifyDbServer(): Promise<ServerIdentity | null> {
+  return staleServerGuard?.identifyServer() ?? Promise.resolve(null);
+}
+
 export async function closeDb(): Promise<void> {
+  await staleServerGuard?.stop();
+  staleServerGuard = null;
   if (pool) {
     await pool.end();
     pool = null;

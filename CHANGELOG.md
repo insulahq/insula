@@ -91,6 +91,47 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   restore found no `platform` Kustomization to suspend and ran its cutover with Flux still
   applying. A lab run showed it: with the name set on `platform-api`, the Job still suspended and
   resumed `platform`. The Job now gets each of these that is set on `platform-api`.
+- **When the server under the platform database's primary dies, requests stop hanging on it after
+  the failover, instead of for 15 minutes.** A server that stops without closing its connections
+  (it lost power or its network, and CNPG promoted another instance) leaves the API's pooled
+  connections to the old primary open. A query sent on one is retransmitted until the kernel gives
+  up, about 15 minutes later, and the request that drew it hangs that long; with all 25 of a pod's
+  connections caught like that, the pod answers nothing. Each API process now notes, for every new
+  connection, which server it reached (address, port, start time), and asks every 5 seconds which
+  server is the primary. Once the old primary has stopped answering and a different one answers
+  as primary, every connection still open to the old one is closed: a query on it fails at once,
+  and the pool opens new ones to the new primary. Nothing is closed while the old primary is only
+  slow or unreachable, so its connections work again if it comes back. A new connection that has
+  not answered its first query in 10 seconds is dropped instead of handed out, idle connections
+  send TCP keepalives, and pg-boss's pool is covered the same way. `DB_STALE_SERVER_GUARD=off`
+  turns the check off. On lab staging (three database instances, three API replicas) the server
+  under the primary was frozen for nine minutes. On 2026.12.7 every connection the API pods held
+  at that moment stayed stuck for all nine minutes, and the requests on them were still waiting
+  when the test gave up after 300 seconds. With the fix, the API closed them 2 seconds after CNPG
+  had promoted a new primary, and the five requests waiting on them ended then. In both versions
+  requests fail while the database has no primary: 81 and 134 seconds in these two runs.
+- **The file manager answers right after another API replica stops it.** For 10 seconds after a
+  replica sees a tenant's file manager answer, it sends requests straight to it without asking
+  again. When another replica stopped it in that time (an admin's stop, the idle cleanup), those
+  requests went to its deleted Service. On lab staging, with three API replicas, a listing, a
+  download and an archive each hung for over two minutes and then failed. The cluster DNS keeps
+  its answers for up to 30 seconds, so the Service's name still led to the deleted Service's
+  address, where a connection is neither answered nor refused; Node waited out the kernel's 133
+  seconds. A replica's own stop did not clear its 10 seconds either, so its next request failed
+  at once with "not found", and so did the next ones, after the file manager was running again:
+  the DNS also keeps a "no such name" answer. Now the address is the Service's ClusterIP as the
+  Kubernetes API has it, read again after every start, not its name. A connection that has not
+  opened in 5 seconds is given up. A request that never reached the file manager (refused, no
+  such name, or no connection) starts it and is sent once more; a request that may have reached
+  one that then went away is only sent again when it reads. On lab staging the same steps all
+  answered: a listing after another replica's stop in about 8 seconds, after its own stop in 4.
+  Reading an uploaded bundle for an import gets the same retry, now to the restarted file
+  manager's address, and its error no longer shows the file manager's internal address.
+- **A download, archive, extraction, fetch from a URL or site clone that fails answers with an
+  error.** These routes take over the response to stream it. An error after that and before the
+  file manager answered left the tenant's request open with no answer at all. They now answer
+  with the error: 503 when the file manager could not be reached, its own message when it
+  refused the request, and a general failure otherwise.
 
 ## [2026.12.7] - 2026-12-11
 
