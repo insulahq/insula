@@ -1,4 +1,8 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, afterEach } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { chmodSync, existsSync, mkdtempSync, mkdirSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { buildPasswordResetInitContainer, findAdminPasswordEnvVar } from './password-reset.js';
 
 describe('buildPasswordResetInitContainer', () => {
@@ -25,7 +29,7 @@ describe('buildPasswordResetInitContainer', () => {
     expect(maria).toContain('--aria-pagecache-buffer-size=8M --key-buffer-size=8M');
     const pg = buildPasswordResetInitContainer({ ...baseArgs, catalogCode: 'postgresql', image: 'postgres:18', passwordEnvVar: 'POSTGRES_PASSWORD' })!.command[2]!;
     // Small buffers, and no library loaded or WAL archived while the login is put back.
-    expect(pg).toContain("-c listen_addresses='' -c shared_buffers=16MB -c max_connections=10 -c work_mem=1MB -c maintenance_work_mem=16MB -c shared_preload_libraries= -c archive_mode=off");
+    expect(pg).toContain("-c listen_addresses='' -c hba_file=$RESET_HBA -c shared_buffers=16MB -c max_connections=10 -c work_mem=1MB -c maintenance_work_mem=16MB -c shared_preload_libraries= -c archive_mode=off");
     const mongo = buildPasswordResetInitContainer({ ...baseArgs, catalogCode: 'mongodb-7', image: 'mongo:7.0', passwordEnvVar: 'MONGO_INITDB_ROOT_PASSWORD', passwordEnvVarUser: 'MONGO_INITDB_ROOT_USERNAME' })!.command[2]!;
     expect(mongo).toContain('--wiredTigerCacheSizeGB 0.25');
   });
@@ -239,13 +243,12 @@ describe('buildPasswordResetInitContainer', () => {
       }
     });
 
-    it('postgresql restores pg_hba.conf on every exit path', () => {
+    it('postgresql never writes into pg_hba.conf in place: every write is a whole file renamed over it', () => {
       const script = buildPasswordResetInitContainer({ ...baseArgs, ...ENGINES[2] })!.command[2];
-      // Without the trap, an early exit leaves the main container running with
-      // trust auth for every local connection.
-      expect(script).toContain('trap ');
-      expect(script).toContain('restore_hba');
-      expect(script).toMatch(/EXIT INT TERM/);
+      // A run cut off half-way must leave a whole file with the server's rules.
+      expect(script).not.toMatch(/>>? *"\$(HBA|PGDATA\/pg_hba\.conf)"/);
+      expect(script).toContain('mv -f "$NEW" "$HBA"');
+      expect(script).toContain('trap cleanup EXIT');
     });
   });
 
@@ -318,5 +321,95 @@ describe('buildPasswordResetInitContainer', () => {
     it('returns undefined for a non-database deployment', () => {
       expect(findAdminPasswordEnvVar(['APP_SECRET', 'SESSION_KEY'])).toBeUndefined();
     });
+  });
+});
+
+/**
+ * The PostgreSQL reset script, run for real by sh against a stand-in data
+ * directory, with pg_ctl and psql stubbed. On lab staging a reset cut off
+ * half-way (the node shut down while the pod started) left pg_hba.conf
+ * trust-only, the next run backed that up over the real rules, and the
+ * server answered no address but its own.
+ */
+describe('PostgreSQL reset script, run: the server keeps its pg_hba.conf rules', () => {
+  const ORIGINAL = 'local all all scram-sha-256\nhost all all all scram-sha-256\n';
+  const TRUST_ONLY = 'local all all trust\nhost all all 127.0.0.1/32 trust\nhost all all ::1/128 trust\n';
+  const HEADER = '# platform: administrator login (local), before every rule below';
+  const dirs: string[] = [];
+  afterEach(() => { for (const d of dirs.splice(0)) rmSync(d, { recursive: true, force: true }); });
+
+  const script = buildPasswordResetInitContainer({
+    storagePath: 'database/postgresql/db', volumeMountName: 'v', cpuRequest: '100m', memoryRequest: '256Mi',
+    catalogCode: 'postgresql', image: 'postgres:18', passwordEnvVar: 'POSTGRES_PASSWORD',
+  })!.command[2]!;
+
+  /**
+   * pg_ctl's start records its -o options, the rules file they name and the
+   * server's pg_hba.conf at that moment; `onStart` runs then too (a signal).
+   */
+  function run(files: Record<string, string>, onStart = '') {
+    const root = mkdtempSync(join(tmpdir(), 'pg-reset-'));
+    dirs.push(root);
+    const pgdata = join(root, 'mount', '18', 'docker');
+    const bin = join(root, 'bin');
+    mkdirSync(pgdata, { recursive: true });
+    mkdirSync(bin);
+    writeFileSync(join(pgdata, 'PG_VERSION'), '18\n');
+    for (const [name, body] of Object.entries(files)) writeFileSync(join(pgdata, name), body);
+    writeFileSync(join(bin, 'pg_ctl'), [
+      '#!/bin/sh',
+      'for a in "$@"; do',
+      '  case "$a" in *hba_file=*)',
+      `    printf '%s' "$a" > "${root}/options"`,
+      `    f=\${a#*hba_file=}; f=\${f%% *}; cat "$f" > "${root}/reset-rules"; cat "$PGDATA/pg_hba.conf" > "${root}/hba-while-running"`,
+      `    ${onStart}`,
+      '  ;; esac',
+      'done',
+      'exit 0',
+    ].join('\n'));
+    writeFileSync(join(bin, 'psql'), '#!/bin/sh\nexit 0\n');
+    chmodSync(join(bin, 'pg_ctl'), 0o755);
+    chmodSync(join(bin, 'psql'), 0o755);
+    const r = spawnSync('sh', ['-c', script.replace('MOUNT=/var/lib/postgresql', `MOUNT=${join(root, 'mount')}`)], {
+      env: { PATH: `${bin}:${process.env.PATH ?? '/usr/bin:/bin'}` }, encoding: 'utf8', timeout: 20_000,
+    });
+    const read = (f: string) => (existsSync(join(root, f)) ? readFileSync(join(root, f), 'utf8') : '');
+    return {
+      status: r.status,
+      hba: readFileSync(join(pgdata, 'pg_hba.conf'), 'utf8'),
+      left: readdirSync(pgdata).filter((f) => f !== 'PG_VERSION' && f !== 'pg_hba.conf'),
+      options: read('options'), resetRules: read('reset-rules'), hbaWhileRunning: read('hba-while-running'),
+    };
+  }
+
+  it('starts the temporary server on its own rules file and leaves the server\'s rules in place the whole time', () => {
+    const r = run({ 'pg_hba.conf': ORIGINAL });
+    expect(r.status).toBe(0);
+    expect(r.options).toMatch(/hba_file=\S+\/pg_hba\.platform-reset\.conf/);
+    expect(r.resetRules).toBe('local all all trust\n');
+    // While the temporary server runs, pg_hba.conf already is the final file.
+    expect(r.hbaWhileRunning).toContain(ORIGINAL);
+    expect(r.hba).toBe(`${HEADER}\n${TRUST_ONLY}${ORIGINAL}`);
+    expect(r.left).toEqual([]);
+  });
+
+  it('a second run changes nothing', () => {
+    const first = run({ 'pg_hba.conf': ORIGINAL }).hba;
+    expect(run({ 'pg_hba.conf': first }).hba).toBe(first);
+  });
+
+  it('puts back the rules an earlier version set aside and never restored', () => {
+    // Cut off after it wrote the trust-only file: the real rules sat in .bak.
+    const r = run({ 'pg_hba.conf': TRUST_ONLY, 'pg_hba.conf.bak': ORIGINAL });
+    expect(r.status).toBe(0);
+    expect(r.hba).toBe(`${HEADER}\n${TRUST_ONLY}${ORIGINAL}`);
+    expect(r.left).toEqual([]);
+  });
+
+  it('stopped by SIGTERM while the temporary server runs: exits 0, rules in place, nothing left behind', () => {
+    const r = run({ 'pg_hba.conf': ORIGINAL }, 'kill -TERM $PPID');
+    expect(r.status).toBe(0);
+    expect(r.hba).toContain(ORIGINAL);
+    expect(r.left).toEqual([]);
   });
 });

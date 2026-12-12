@@ -24,13 +24,25 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   start, not only deletes. A file manager started by the platform (a folder size, the folder
   picker) now stays up those 10 minutes too, instead of a minute at most: 64 MiB reserved for
   that time. If moving the data fails for another reason, it is logged. Broken since 2026.10.7.
-- **On a dual-stack cluster, tenant PostgreSQL servers no longer have their administrator
-  password set again every 9 minutes.** The check signs in as the administrator over the pod's
-  own address, and on a dual-stack cluster it picked the IPv6 one. A server whose access rules
-  list only IPv4 networks refused that address, and the platform took the refusal for a changed
-  password. The check now tries the pod's IPv4 address first, then IPv6. It never uses the
-  loopback or the socket, which accept anyone. A wrong password still fails on every address and
-  is set back. Broken since 2026.11.16.
+- **A tenant PostgreSQL server no longer loses its network access rules when a restart is cut
+  short.** Each time the pod starts, a short step before PostgreSQL puts back the platform's
+  administrator login. It swapped `pg_hba.conf` for a file that trusts only the server's own
+  socket and loopback, and swapped the real file back at the end. When that step was killed in
+  between, for example because its server shut down, the trust-only file stayed. The next start
+  then saved that file over the real rules. From then on the server refused every connection from
+  another pod, including the tenant's applications. The platform checks the tenant
+  administrator's password from the pod's own address, and it took each refusal for a changed
+  password. On lab staging it set the password again about every 10 minutes. The step now leaves
+  `pg_hba.conf` in place and starts its temporary server on a rules file of its own. It writes
+  every change as a whole new file renamed over the old one, and restores rules that an
+  interrupted run set aside. A lab test killed it at random points 40 times on PostgreSQL 18 and
+  lost no rule; the old step lost them in 18 of 20 such runs. A server that has already lost its
+  rules gets back the image's default, `host all all all scram-sha-256`, when its file holds only
+  the old step's trust-only rules. The superuser has no password, so it still cannot log in that
+  way. Any other file is left alone: when its rules refuse the pod's own address, the platform
+  leaves the password as it is and logs why, once. The check also tries the pod's IPv4 address
+  before its IPv6 one. The swap was there from the first release; the password loop started in
+  2026.11.16.
 - **After a restore of the platform database, the API stops waiting up to 15 minutes on
   connections to the old database.** The restore deleted the old database pods with no grace
   period. Kubernetes then took their network away at once, while PostgreSQL was still running, so

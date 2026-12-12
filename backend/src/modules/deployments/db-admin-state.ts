@@ -72,6 +72,8 @@ export interface InstanceOutcome {
   readonly pod?: string;
   /** MongoDB root's password was replaced this run. */
   readonly rotated?: boolean;
+  /** Something wrong that the check cannot fix (also in `detail`), for the operator's log. */
+  readonly notice?: string;
 }
 
 /**

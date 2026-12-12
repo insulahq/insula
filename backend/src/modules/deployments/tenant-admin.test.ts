@@ -377,6 +377,78 @@ describe('PostgreSQL', () => {
     expect(check.text).toMatch(/; exit 1$/);
   });
 
+  describe('a login refused for the address, not the password', () => {
+    const refusing = (message: string) => {
+      const r = recorder([...world({ exists: true, dbs: [] }), [/^SELECT rolcanlogin AND/, 't']]);
+      const run: DbCommandRunner = async (c, argv, stdin) => {
+        if (argv.join(' ').includes('PGPASSWORD=')) { await r.run(c, argv, stdin); throw new DbExecError(message); }
+        return r.run(c, argv, stdin);
+      };
+      return { r, run };
+    };
+    const NO_ENTRY = (host: string) => `psql: error: connection to server at "${host}", port 5432 failed: FATAL:  no pg_hba.conf entry for host "${host}", user "dbadmin", database "postgres", no encryption`;
+
+    it('every address refused by pg_hba.conf: the password is left alone and the operator told why', async () => {
+      // Lab staging: a pg_hba.conf with no network rule refused both of the pod's
+      // addresses, and the check set the password again on every pass.
+      const { r, run } = refusing(`${NO_ENTRY('10.42.0.7')}\n${NO_ENTRY('fd42::7')}`);
+      const result = await ensureTenantAdmin(ctx('postgresql'), account, { harden: false }, run);
+      expect(r.texts.some((t) => t.startsWith('ALTER ROLE "dbadmin" PASSWORD'))).toBe(false);
+      expect(result.changes).toEqual([]);
+      expect(result.notice).toContain("pg_hba.conf refuses dbadmin's login from the pod's own address");
+      expect(result.notice).toContain('no pg_hba.conf entry for host "10.42.0.7"');
+    });
+
+    it('one address refused, another judging the password wrong: the password is set back', async () => {
+      const { r, run } = refusing(`${NO_ENTRY('fd42::7')}\npsql: error: connection to server at "10.42.0.7", port 5432 failed: FATAL:  password authentication failed for user "dbadmin"`);
+      const result = await ensureTenantAdmin(ctx('postgresql'), account, { harden: false }, run);
+      expect(r.texts).toContain(`ALTER ROLE "dbadmin" PASSWORD 'pw-2'`);
+      expect(result.notice).toBeUndefined();
+    });
+  });
+
+  it('the old reset step\'s trust-only pg_hba.conf is given the image\'s default before the login is checked', async () => {
+    const r = recorder([
+      ...world({ exists: true, dbs: [] }), [/^SELECT rolcanlogin AND/, 't'],
+      [/pg_hba_file_rules/, '3,0'],
+      [/current_setting\('data_directory'\)/, `${hex('/pgdata')},${hex('/pgdata/pg_hba.conf')}`],
+    ]);
+    const result = await ensureTenantAdmin(ctx('postgresql'), account, { harden: false }, r.run);
+    const append = r.texts.findIndex((t) => t.includes('>> "$3"'));
+    const login = r.texts.findIndex((t) => t.includes('PGPASSWORD='));
+    expect(append).toBeGreaterThanOrEqual(0);
+    expect(append).toBeLessThan(login);
+    expect(result.changes[0]).toContain('host all all all scram-sha-256');
+  });
+
+  it('a repair that fails is a notice; the account check and the rest of the pass still run', async () => {
+    const r = recorder([...world({ exists: true, dbs: [] }), [/^SELECT rolcanlogin AND/, 't']], (c) => c.text.includes('pg_hba_file_rules'));
+    const result = await ensureTenantAdmin(ctx('postgresql'), account, { harden: false }, r.run);
+    expect(result.notice).toContain('the check for a trust-only pg_hba.conf failed');
+    expect(r.texts.some((t) => t.includes('PGPASSWORD='))).toBe(true);
+    expect(r.texts.some((t) => t.startsWith('SELECT rolcanlogin AND'))).toBe(true);
+  });
+
+  it('refused for the address after the platform put the rule back: reloads and tries once more', async () => {
+    const r = recorder([
+      ...world({ exists: true, dbs: [] }), [/^SELECT rolcanlogin AND/, 't'],
+      [/current_setting\('data_directory'\)/, `${hex('/pgdata')},${hex('/pgdata/pg_hba.conf')}`],
+    ]);
+    let logins = 0;
+    const run: DbCommandRunner = async (c, argv, stdin) => {
+      const out = await r.run(c, argv, stdin);
+      if (argv.join(' ').includes('PGPASSWORD=') && ++logins === 1) {
+        throw new DbExecError('FATAL:  no pg_hba.conf entry for host "10.42.0.7", user "dbadmin", database "postgres", no encryption');
+      }
+      return out;
+    };
+    const result = await ensureTenantAdmin(ctx('postgresql'), account, { harden: false }, run);
+    expect(logins).toBe(2);
+    expect(r.texts).toContain('SELECT pg_catalog.pg_reload_conf()');
+    expect(result.notice).toBeUndefined();
+    expect(r.texts.some((t) => t.startsWith('ALTER ROLE "dbadmin" PASSWORD'))).toBe(false);
+  });
+
   it('an account whose attributes were changed (SUPERUSER, CREATEROLE, …) has them put back', async () => {
     const r = recorder([...world({ exists: true, dbs: [] }), [/^SELECT rolcanlogin AND/, 'f']]);
     const changed = await ensureTenantAdmin(ctx('postgresql'), account, { harden: false }, r.run);

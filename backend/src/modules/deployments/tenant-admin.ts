@@ -40,6 +40,7 @@ import {
   adoptRootDefinedObjects, allDatabasesGrants, ensureAllDatabasesAccounts, listTenantDatabases, narrowAccount, narrowAccounts, PREFIX_PATTERN,
 } from './mysql-hardening.js';
 import { clearTenantTemplates, connectableDatabases, hardenClosedDatabase, hardenPostgresCluster, hardenPostgresDatabase } from './pg-hardening.js';
+import { reloadIfReopened, reopenNetworkAccess } from './pg-hba-network.js';
 import { demotePrivilegedUsers } from './mongo-hardening.js';
 
 export { SELF_SERVICE_DB_PREFIX, TENANT_ADMIN_USERNAMES };
@@ -62,6 +63,8 @@ export interface TenantAdminResult {
    * stop the others, nor the account — and the next pass tries it again.
    */
   readonly problems: string[];
+  /** Something wrong that no change here can fix, for the operator: the account itself is as it should be. */
+  readonly notice?: string;
 }
 
 /** One hardening step: its changes, or its failure noted in `problems`. */
@@ -176,11 +179,9 @@ export async function trustRoutineCreators(x: Exec): Promise<string[]> {
  * is never tried either, and no address at all fails the check.
  *
  * Every address the pod has, IPv4 first, and the password is good when one of
- * them accepts it. On a dual-stack cluster the pod's first address is often its
- * IPv6 one, and a server whose pg_hba.conf only names IPv4 networks answers
- * "no pg_hba.conf entry" there: taken as a wrong password, that set the
- * account's password back every few minutes. A wrong password fails on every
- * address, so it is still caught.
+ * them accepts it: on a dual-stack cluster the pod's first address is often its
+ * IPv6 one, which a pg_hba.conf naming only IPv4 networks refuses. A wrong
+ * password fails on every address, so it is still caught.
  */
 function pgTenantAdminLogin(account: TenantAdminAccount): string[] {
   const login = `PGPASSWORD=${shellQuote(account.password)} psql -X -h "$1" -U ${shellQuote(account.username)} -d postgres -tAc 'SELECT 1'`;
@@ -192,6 +193,22 @@ function pgTenantAdminLogin(account: TenantAdminAccount): string[] {
     'exit 1',
   ].join('; ')];
 }
+
+/**
+ * Every address the check tried was refused by pg_hba.conf, and none of them
+ * judged the password: a new password would be refused the same way.
+ */
+export function refusedForAddressOnly(error: string): boolean {
+  return /no pg_hba\.conf entry|pg_hba\.conf rejects connection/i.test(error)
+    && !/password authentication failed|role "[^"]*" does not exist|is not permitted to log in/i.test(error);
+}
+
+function firstLine(text: string): string {
+  return (text.split('\n').find((l) => l.trim()) ?? '').trim().slice(0, 300);
+}
+
+/** How long a reload of pg_hba.conf gets before the login is tried again (the reload is a signal). */
+const RELOAD_SETTLE_MS = 1000;
 
 /** The server's own databases: never handed to the tenant. */
 const PG_SERVER_DATABASES: ReadonlySet<string> = new Set(['postgres', 'template0', 'template1']);
@@ -205,8 +222,15 @@ async function ensurePostgresTenantAdmin(x: Exec, account: TenantAdminAccount, o
   const { ctx } = x;
   const changed: string[] = [];
   const problems: string[] = [];
+  const notices: string[] = [];
   const role = pgIdent(account.username);
   const name = pgString(account.username);
+  // The old reset step's leftover refuses every other pod, the check below included.
+  try {
+    changed.push(...(await reopenNetworkAccess(x)));
+  } catch (err) {
+    notices.push(`the check for a trust-only pg_hba.conf failed, it is tried again next time: ${firstLine(err instanceof Error ? err.message : String(err))}`);
+  }
   const exists = (await sh(x, pgSuperuser(ctx, `SELECT COUNT(*) FROM pg_catalog.pg_roles WHERE rolname = ${name}`))).trim() !== '0';
   if (!exists) {
     await sh(x, pgSuperuser(ctx, `CREATE ROLE ${role} LOGIN CREATEDB NOSUPERUSER NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD ${pgString(account.password)}`));
@@ -214,9 +238,21 @@ async function ensurePostgresTenantAdmin(x: Exec, account: TenantAdminAccount, o
   } else {
     // The image trusts 127.0.0.1, so test the password where it is checked:
     // the pod's own address, which pg_hba sends to scram.
-    if (!(await works(x, pgTenantAdminLogin(account)))) {
-      await sh(x, pgSuperuser(ctx, `ALTER ROLE ${role} PASSWORD ${pgString(account.password)}`));
-      changed.push(`set ${account.username}'s password back to the one in the panel`);
+    let login = await tryRun(x, pgTenantAdminLogin(account));
+    // The rule put back above, not loaded yet (or its reload failed): once more after a reload.
+    if (!login.ok && refusedForAddressOnly(login.error) && (await reloadIfReopened(x))) {
+      await new Promise((resolve) => setTimeout(resolve, RELOAD_SETTLE_MS));
+      login = await tryRun(x, pgTenantAdminLogin(account));
+    }
+    if (!login.ok) {
+      // Refused for the address, not the password: setting the password again
+      // changes nothing, and did so on every check.
+      if (refusedForAddressOnly(login.error)) {
+        notices.push(`pg_hba.conf refuses ${account.username}'s login from the pod's own address, so its password cannot be checked (left as it is): ${firstLine(login.error)}`);
+      } else {
+        await sh(x, pgSuperuser(ctx, `ALTER ROLE ${role} PASSWORD ${pgString(account.password)}`));
+        changed.push(`set ${account.username}'s password back to the one in the panel`);
+      }
     }
     const shaped = (await sh(x, pgSuperuser(ctx,
       `SELECT rolcanlogin AND rolcreatedb AND NOT rolsuper AND NOT rolcreaterole AND NOT rolreplication AND NOT rolbypassrls FROM pg_catalog.pg_roles WHERE rolname = ${name}`))).trim();
@@ -266,7 +302,7 @@ async function ensurePostgresTenantAdmin(x: Exec, account: TenantAdminAccount, o
     await sh(x, pgSuperuser(ctx, `GRANT ${pgIdent(a)} TO ${role}`));
     changed.push(`${account.username} is a member of ${a}`);
   }
-  return { changes: changed, problems };
+  return { changes: changed, problems, ...(notices.length > 0 ? { notice: notices.join('; ') } : {}) };
 }
 
 // ─── MongoDB ────────────────────────────────────────────────────────────────

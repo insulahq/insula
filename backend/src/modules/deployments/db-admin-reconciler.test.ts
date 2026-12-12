@@ -580,6 +580,16 @@ describe('reconcileInstance', () => {
       expect(o.detail).toBe('the hardening pass did not finish, it is tried again within the hour: narrowing accounts: ERROR 1045; objects that ran as root: boom');
     });
 
+    it('a notice from the account check is the detail, alongside a pass that did not finish, and counts as neither', async () => {
+      const notice = "pg_hba.conf refuses dbadmin's login from the pod's own address, so its password cannot be checked (left as it is): no pg_hba.conf entry";
+      vi.mocked(ensureTenantAdmin).mockResolvedValue({ changes: [], problems: [], notice });
+      const o = await reconcileInstance(deps(fakeDb().db), mdFor());
+      expect(o).toMatchObject({ detail: notice, notice, hardened: true, stuck: false });
+      vi.mocked(ensureTenantAdmin).mockResolvedValue({ changes: [], problems: ['narrowing: boom'], notice });
+      expect((await reconcileInstance(deps(fakeDb().db), mdFor())).detail)
+        .toBe(`${notice}; the hardening pass did not finish, it is tried again within the hour: narrowing: boom`);
+    });
+
     it('a check that did not harden (not due) leaves it as it was', async () => {
       await reconcileInstance(deps(fakeDb().db), mdFor(), prevRow({ hardenedAt: new Date(NOW.getTime() - 3600_000), hardenedPod: 'pod' }));
       expect(markTenantAdminReady).not.toHaveBeenCalled();
@@ -1077,6 +1087,16 @@ describe('reconcileDatabaseAdmin — unreachable incidents, concurrency, limits'
       expect(vi.mocked(console.warn).mock.calls[0]![0]).toContain('password — an app stack');
       vi.mocked(console.warn).mockClear();
       await reconcileDatabaseAdmin(deps(fakeDb({ prev: [prevRow({ deploymentId: 'lim-1', mode: 'password' })] }).db), [mdN(1)]);
+      expect(console.warn).not.toHaveBeenCalled();
+    });
+
+    it('a notice from the account check is logged when it first appears, not on every tick', async () => {
+      const notice = "pg_hba.conf refuses dbadmin's login from the pod's own address";
+      vi.mocked(ensureTenantAdmin).mockResolvedValue({ changes: [], problems: [], notice });
+      await reconcileDatabaseAdmin(deps(fakeDb({ prev: [prevRow({ deploymentId: 'lim-1', mode: 'socket' })] }).db), [mdN(1)]);
+      expect(console.warn).toHaveBeenCalledWith(expect.stringContaining(notice));
+      vi.mocked(console.warn).mockClear();
+      await reconcileDatabaseAdmin(deps(fakeDb({ prev: [prevRow({ deploymentId: 'lim-1', mode: 'socket', detail: notice })] }).db), [mdN(1)]);
       expect(console.warn).not.toHaveBeenCalled();
     });
 
