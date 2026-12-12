@@ -496,6 +496,15 @@ jobs:
       - name: Ensure base ref is available
         run: git fetch origin main --depth=200 || true
       - name: Verify an install-time host-shape change ships a host-migration
+        # Compared with the shape the change started from: a push with the
+        # branch tip it replaced, a pull request with its base. development has
+        # no merge base with main (a promotion copies the tree). A promotion
+        # into main is not compared again: each change in it was checked when
+        # it was pushed to development, and cut-release audits the whole
+        # release with its waivers, which the promotion's own commits lack.
+        env:
+          BASE_REF: ${{ github.event_name == 'pull_request' && github.event.pull_request.base.sha || github.event.before != '0000000000000000000000000000000000000000' && github.event.before || 'origin/main' }}
+          FWSHAPE_BASE_COMPARE: ${{ github.event_name == 'pull_request' && github.base_ref == 'main' && 'off' || 'on' }}
         run: ./scripts/ci-migration-coverage.sh
 
   integration-test-coverage:

@@ -35,8 +35,10 @@
 #   ci-migration-coverage.sh --update-baseline → rewrite the baseline to current
 #   ci-migration-coverage.sh --print           → print the current shape (debug)
 #
-# Testable: FWSHAPE_BOOTSTRAP / FWSHAPE_BASELINE override the inputs, and
-# MIGRATION_ADDED / WAIVER / BASELINE_UPDATED override the git-derived signals.
+# Testable: FWSHAPE_BOOTSTRAP / FWSHAPE_BASELINE override the inputs,
+# FWSHAPE_BASE_SHAPE (a file holding the shape at BASE_REF) the git-rendered one
+# (FWSHAPE_BASE_COMPARE=off skips that comparison),
+# and MIGRATION_ADDED / WAIVER / BASELINE_UPDATED the git-derived signals.
 set -uo pipefail
 
 REPO_ROOT="${REPO_ROOT:-$(cd "$(dirname "$0")/.." && pwd)}"
@@ -239,6 +241,7 @@ helm_values_shape() {
 # fresh-vs-existing delta as a pin bump. Anchored to this script, like LIB_DIR.
 PLUGIN_DIR="${FWSHAPE_PLUGIN_DIR:-$SCRIPT_DIR/../k8s/base/traefik/plugins/modsecurity}"
 PLUGIN_FILES="modsecurity.go go.mod .traefik.yml"
+PLUGIN_REL="k8s/base/traefik/plugins/modsecurity"
 traefik_plugin_source_shape() {
   local f
   for f in $PLUGIN_FILES; do
@@ -350,7 +353,12 @@ shape_at_base() {
     fi
   done
   [ "$got" -eq 1 ] || return 1
-  ( BOOTSTRAP="$tmp/bootstrap.sh"; LIB_DIR="$tmp/lib"; render_shape )
+  # The plugin source too: what running Traefik pods loaded is BASE_REF's.
+  mkdir -p "$tmp/plugin"
+  for f in $PLUGIN_FILES; do
+    git -C "$REPO_ROOT" show "$BASE_REF:$PLUGIN_REL/$f" > "$tmp/plugin/$f" 2>/dev/null || return 1
+  done
+  ( BOOTSTRAP="$tmp/bootstrap.sh"; LIB_DIR="$tmp/lib"; PLUGIN_DIR="$tmp/plugin"; render_shape )
 }
 
 assert_unit_shape_non_vacuous || exit 1
@@ -368,7 +376,28 @@ esac
 cur="$(current_hash)"
 base="$(cat "$BASELINE" 2>/dev/null || echo "")"
 
-if [[ "$cur" == "$base" ]]; then
+# The shape existing clusters were installed with: BASE_REF's. A baseline
+# refreshed in the same change matches the current shape, so on its own it
+# says nothing about BASE_REF — and the documented flow (bump, then
+# --update-baseline) passed here with no host-migration at all. Only a fixture
+# run (any FWSHAPE_* input) without FWSHAPE_BASE_SHAPE, or a git failure, skips
+# the comparison.
+changed_since_base() {
+  local at_base
+  # off: a promotion into main (see the workflow) — every change in it was
+  # checked when it was pushed to development.
+  [ "${FWSHAPE_BASE_COMPARE:-on}" = off ] && return 1
+  if [ -n "${FWSHAPE_BASE_SHAPE:-}" ]; then
+    at_base="$(cat "$FWSHAPE_BASE_SHAPE")" || return 1
+  elif [ -z "${FWSHAPE_BOOTSTRAP:-}${FWSHAPE_LIB_DIR:-}${FWSHAPE_PLUGIN_DIR:-}" ]; then
+    at_base="$(shape_at_base 2>/dev/null)" && [ -n "$at_base" ] || return 1
+  else
+    return 1
+  fi
+  [[ "$at_base" != "$(render_shape)" ]]
+}
+
+if [[ "$cur" == "$base" ]] && ! changed_since_base; then
   echo "ci-migration-coverage: firewall shape + infra pins + install-time units + helm values unchanged — OK."
   exit 0
 fi
@@ -385,12 +414,15 @@ done
 
 # Shape changed → require coverage. Signals are git-derived in CI, overridable
 # in tests.
-migration_added="${MIGRATION_ADDED:-$(git -C "$REPO_ROOT" diff --diff-filter=A --name-only "$BASE_REF"...HEAD -- 'platform/host-migrations/' 2>/dev/null | grep -E '/[0-9]+-[a-z0-9-]+\.sh$' | grep -vc '\.test\.sh$')}"
+# Two trees, not BASE_REF...HEAD: development and main share no merge base (a
+# promotion copies the tree), and a three-dot diff with none fails — read as
+# "nothing added".
+migration_added="${MIGRATION_ADDED:-$(git -C "$REPO_ROOT" diff --diff-filter=A --name-only "$BASE_REF" HEAD -- 'platform/host-migrations/' 2>/dev/null | grep -E '/[0-9]+-[a-z0-9-]+\.sh$' | grep -vc '\.test\.sh$')}"
 # Line-anchored: the waiver token must START a commit-message line (optionally
 # indented), so a prose/markdown mention mid-sentence (e.g. "... a
 # `[no-host-migration]` waiver") does NOT count as a waiver.
 waiver="${WAIVER:-$(git -C "$REPO_ROOT" log "$BASE_REF"..HEAD --format=%B 2>/dev/null | grep -cE '^[[:space:]]*\[no-host-migration\]')}"
-baseline_updated="${BASELINE_UPDATED:-$(git -C "$REPO_ROOT" diff --name-only "$BASE_REF"...HEAD -- "$BASELINE" 2>/dev/null | grep -c .)}"
+baseline_updated="${BASELINE_UPDATED:-$(git -C "$REPO_ROOT" diff --name-only "$BASE_REF" HEAD -- "$BASELINE" 2>/dev/null | grep -c .)}"
 # Coerce to integers (now guaranteed numeric-or-empty; empty → 0).
 migration_added=$(( migration_added + 0 )) 2>/dev/null || migration_added=0
 waiver=$(( waiver + 0 )) 2>/dev/null || waiver=0

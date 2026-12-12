@@ -61,6 +61,16 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   leaves the password as it is and logs why, once. The check also tries the pod's IPv4 address
   before its IPv6 one. The swap was there from the first release; the password loop started in
   2026.11.16.
+- **The CI guard that requires a host migration for a bootstrap pin or host-shape change now
+  checks it.** It compared the shape with the committed baseline. The documented steps — change
+  the pin, then refresh the baseline — make the two match, so the guard passed without a host
+  migration. A test confirmed it: a CNPG pin bump and a Traefik plugin edit, each with a
+  refreshed baseline and no migration, both passed. The guard now compares the shape with the
+  one the change started from: for a push, the branch tip it replaced; for a pull request, its
+  base. Both cases now fail until a migration or a waiver is added. Its git checks also read two
+  trees instead of a merge base. `development` and `main` share no merge base, so those checks
+  had always found nothing. A promotion into `main` is not compared again: every change in it
+  was checked when it was pushed, and `cut-release.sh` audits the whole release.
 - **After a restore of the platform database, the API stops waiting up to 15 minutes on
   connections to the old database.** The restore deleted the old database pods with no grace
   period. Kubernetes then took their network away at once, while PostgreSQL was still running, so
