@@ -12,6 +12,24 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **Traefik moves to 3.8.0, in chart 43.0.0, up from 3.7.20 in chart 42.4.3.** Most of Traefik
+  3.8 is Gateway API support, which the platform does not turn on. It also adds a `tap`
+  middleware, per-router timeouts, `**.` host wildcards, an opt-in Yaegi v2 plugin runtime, and
+  reads `urn:k8s:configmap:` strings in plugin settings. Plugins still run on Yaegi v1 (the same
+  v0.16.3), and no plugin setting here holds such a string. With the platform's settings the two
+  charts produce the same manifests except for the version labels and the image, and they ship
+  the same CRDs. Existing clusters get the new chart from host migration `2026.12.8/0001`, which
+  rolls Traefik one node at a time. Like the previous Traefik migration, it rolls back and stops
+  if a pod cannot load its plugins. Before installing, it checks the chart archive against its
+  pinned SHA-256.
+  Four Traefik advisories published this week are fixed in 3.7.21 and 3.8.1, not in 3.8.0. None
+  applies here: the platform uses no file provider (GHSA-m3gr-xf9r-m4pm) and no WASM plugin
+  mounts (GHSA-mr26-95m4-7g93). It sets no `crossProviderNamespaces` (GHSA-wggr-xpvg-397w) and no
+  TLS options on an entry point (GHSA-h422-c34x-hh7w). 3.8.1 and later are still in their soak.
+  The ModSecurity plugin passed all 12 of its live checks inside Traefik 3.8.0.
+
 ### Fixed
 
 - **Deleting an app with its data moves the data to the recycle bin again when the file manager

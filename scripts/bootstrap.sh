@@ -526,8 +526,8 @@ LONGHORN_VERSION="v1.13.0"               # V1 engine only (no V2/SPDK). 1.13 add
 # unpinned drift is how the ssa-policy surprise class happens).
 # Existing clusters: host-migration 2026.11.16/0002.
 FLUX_VERSION="2.10.1"
-# Existing clusters: host-migration 2026.12.1/0001.
-TRAEFIK_CHART_VERSION="42.4.3"          # app v3.7.20; verify: helm search repo traefik/traefik
+# Existing clusters: host-migration 2026.12.8/0001.
+TRAEFIK_CHART_VERSION="43.0.0"          # app v3.8.0; verify: helm search repo traefik/traefik
 
 # ─── Remote installer script integrity ──────────
 # k3s, Helm and Flux are installed by piping an upstream shell script into a
@@ -722,7 +722,7 @@ SKIP_CNPG=false                          # --skip-cnpg flag sets this
 # published; fetch_pinned_chart refuses them. Bump a chart pin and its digest
 # together (CI: ci-chart-digest-check.sh).
 declare -A CHART_SHA256=(
-  [traefik-42.4.3]="894ea5b9c52315d1515b12787c2535d035f12cffdf702899f2d95bd1efd4b9ae"
+  [traefik-43.0.0]="29cbf019c5e013d9455c89fa29be66d2dd9007c84ed51b969220225fd1b7983c"
   [cert-manager-1.21.3]="9ec67938b2981d8b333af61b3fcf53e26b4f6f5deb7ccda3de4ea116bb373a17"
   [sealed-secrets-2.22.0]="1ed23bb224652aa6c8477979d4bddccd207205b27b12b120f62f360890c80606"
   [longhorn-1.13.0]="e57f010d2a8bcf0da5b8b03ffecf49c5bc35ddc2663588ce8f22b7567b6133ed"
