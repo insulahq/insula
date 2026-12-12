@@ -81,6 +81,16 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   PostgreSQL stops while the network is still up, its connections close, and the API opens new
   ones to the restored database. A pod still there a minute later is force-deleted, as before.
   The restore's step list says how many pods stopped and which, if any, had to be forced.
+  On lab staging the API's 27 connections to the old database were all closed within 7 seconds
+  of the old primary going, and the same API pod answered again 4 seconds after the restored
+  primary was running. Requests failed for 65 seconds in all, the time the database was gone.
+- **The restore's operator settings reach the restore.** `PITR_FLUX_KS_NAME`,
+  `PITR_FLUX_KS_NAMESPACE`, `PITR_FORCE_TEMP_CLUSTER` and `PITR_SKIP_HA_STABLE_WAIT` are set on
+  `platform-api`, but the restore runs in a Job of its own, and the Job was never given them. So
+  none of them had any effect: on a deployment whose Flux Kustomization has another name, the
+  restore found no `platform` Kustomization to suspend and ran its cutover with Flux still
+  applying. A lab run showed it: with the name set on `platform-api`, the Job still suspended and
+  resumed `platform`. The Job now gets each of these that is set on `platform-api`.
 
 ## [2026.12.7] - 2026-12-11
 

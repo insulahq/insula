@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, beforeEach } from 'vitest';
-import { isPostgresRestoreInProgress, isPostgresRestoreInProgressClusterWide, STALE_IN_MEMORY_LOCK_MS, promotePostgresFromSnapshot, acquirePitrLockOrThrow, createPitrJob, getPlatformApiImage, releasePitrLock, runPitrPrechecks } from './service.js';
+import { isPostgresRestoreInProgress, isPostgresRestoreInProgressClusterWide, STALE_IN_MEMORY_LOCK_MS, promotePostgresFromSnapshot, acquirePitrLockOrThrow, createPitrJob, getPlatformApiImage, releasePitrLock, runPitrPrechecks, PITR_OPERATOR_OVERRIDES } from './service.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 import type { Database } from '../../db/index.js';
 
@@ -11,6 +11,12 @@ vi.mock('../../db/schema.js', () => ({
   // Tests don't exercise lock contention — the mock makeDb returns
   // empty rows so the lock check passes.
   platformSettings: { key: 'platform_settings.key', value: 'platform_settings.value' },
+}));
+
+// recoverInterruptedRestore notifies the admins; the real notifier needs tables
+// the schema mock above does not have.
+vi.mock('../notifications/events.js', () => ({
+  notifyAdminOperationalEvent: vi.fn().mockResolvedValue(undefined),
 }));
 
 vi.mock('../../shared/k8s-exec.js', () => ({
@@ -260,6 +266,66 @@ describe('promotePostgresFromSnapshot — preflight only (real K8s ops mocked)',
     expect(envByName.PITR_RECOVERY_TARGET_TIME).toBe('2026-05-03T20:00:00Z');
     expect(envByName.PITR_ACTOR_USER_ID).toBe('user-1');
     expect(createCall[0].body.spec.template.spec.containers[0].image).toBe('ghcr.io/test/backend:abc123');
+  });
+
+  it('createPitrJob forwards the operator overrides set on platform-api, and only those set', async () => {
+    // The orchestration runs in the Job; an override that stays on the
+    // platform-api Deployment never reaches the code that reads it.
+    const saved = Object.fromEntries(PITR_OPERATOR_OVERRIDES.map((n) => [n, process.env[n]]));
+    try {
+      for (const n of PITR_OPERATOR_OVERRIDES) delete process.env[n];
+      process.env.PITR_FLUX_KS_NAME = 'platform-fork';
+      process.env.PITR_FLUX_KS_NAMESPACE = 'gitops';
+      process.env.PITR_FORCE_TEMP_CLUSTER = 'true';
+      process.env.PITR_SKIP_HA_STABLE_WAIT = '';
+      const k8s = makeK8s();
+      await createPitrJob(k8s, {
+        clusterNamespace: 'platform', clusterName: 'postgres', snapshotName: 'snap-1',
+        recoveryTargetTime: null, actorUserId: null, image: 'ghcr.io/test/backend:abc123',
+      });
+      const call = (k8s.batch as unknown as { createNamespacedJob: { mock: { calls: Array<[{ body: { spec: { template: { spec: { containers: Array<{ env: Array<{ name: string; value?: string }> }> } } } } }]> } } }).createNamespacedJob.mock.calls[0];
+      const env = call[0].body.spec.template.spec.containers[0].env;
+      const forwarded = env.filter((e) => (PITR_OPERATOR_OVERRIDES as readonly string[]).includes(e.name));
+      expect(forwarded).toEqual([
+        { name: 'PITR_FLUX_KS_NAME', value: 'platform-fork' },
+        { name: 'PITR_FLUX_KS_NAMESPACE', value: 'gitops' },
+        { name: 'PITR_FORCE_TEMP_CLUSTER', value: 'true' },
+      ]);
+    } finally {
+      for (const [n, v] of Object.entries(saved)) {
+        if (v === undefined) delete process.env[n]; else process.env[n] = v;
+      }
+    }
+  });
+
+  it('recoverInterruptedRestore resumes the Kustomization the restore suspended, not its own setting', async () => {
+    const { recoverInterruptedRestore } = await import('./service.js');
+    const withLock = (lock: Record<string, unknown>): Database => {
+      const rows = Promise.resolve([{ key: 'pitr_lock', value: JSON.stringify(lock) }]);
+      const ok = Promise.resolve(undefined);
+      return {
+        select: () => ({ from: () => ({ where: () => Object.assign(rows, { limit: () => rows }) }) }),
+        insert: () => ({ values: () => Object.assign(ok, { onConflictDoUpdate: () => ok }) }),
+        delete: () => ({ where: () => ok }),
+      } as unknown as Database;
+    };
+    const base = { clusterNamespace: 'platform', clusterName: 'system-db', snapshot: 's', startedAt: new Date().toISOString(), phase: 'cutover', fluxSuspended: true };
+    const kustomizationPatches = (k8s: K8sClients) =>
+      (k8s.custom as unknown as { patchNamespacedCustomObject: { mock: { calls: Array<[{ plural: string; namespace: string; name: string; body: unknown }]> } } })
+        .patchNamespacedCustomObject.mock.calls.map((c) => c[0]).filter((a) => a.plural === 'kustomizations');
+
+    const k8s = makeK8s();
+    await recoverInterruptedRestore(withLock({ ...base, fluxTarget: { namespace: 'gitops', name: 'platform-fork' } }), k8s);
+    expect(kustomizationPatches(k8s)).toEqual([
+      expect.objectContaining({ namespace: 'gitops', name: 'platform-fork', body: { spec: { suspend: false } } }),
+    ]);
+
+    // A lock written before the target was stored: the recovery's own setting.
+    const legacy = makeK8s();
+    await recoverInterruptedRestore(withLock(base), legacy);
+    expect(kustomizationPatches(legacy)).toEqual([
+      expect.objectContaining({ namespace: 'flux-system', name: 'platform', body: { spec: { suspend: false } } }),
+    ]);
   });
 
   it('buildRecoveryCluster propagates spec.plugins on rebuild (FAST recovery — no sidecar miss)', async () => {
