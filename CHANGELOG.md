@@ -31,6 +31,16 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   password. The check now tries the pod's IPv4 address first, then IPv6. It never uses the
   loopback or the socket, which accept anyone. A wrong password still fails on every address and
   is set back. Broken since 2026.11.16.
+- **After a restore of the platform database, the API stops waiting up to 15 minutes on
+  connections to the old database.** The restore deleted the old database pods with no grace
+  period. Kubernetes then took their network away at once, while PostgreSQL was still running, so
+  the connections the API held open were never told the old database had gone. The API kept them,
+  and a request that drew one hung until the kernel gave up on it, about 15 minutes later. In a
+  lab test six such connections stayed open for 15.5 minutes; in an earlier one the API stopped
+  answering for 16 minutes. The restore now deletes the old pods with 5 seconds' grace:
+  PostgreSQL stops while the network is still up, its connections close, and the API opens new
+  ones to the restored database. A pod still there a minute later is force-deleted, as before.
+  The restore's step list says how many pods stopped and which, if any, had to be forced.
 
 ## [2026.12.7] - 2026-12-11
 
