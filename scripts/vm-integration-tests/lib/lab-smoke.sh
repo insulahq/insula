@@ -11,9 +11,16 @@
 
 # _lab_smoke_api <first-server-ip> — 0 when every API check passes.
 _lab_smoke_api() {
-  local svc d=/tmp/insula-lab-smoke rc=0
+  local s1="$1" svc d=/tmp/insula-lab-smoke rc=0 mail_host
   svc="$(lab_svc_ip)"
-  echo "── API smoke (scripts/smoke-test.sh) from ${LAB_SVC_VM} ──"
+  # Mail by the address of the node Stalwart runs on. The lab's DNS answers every name
+  # under the apex with the first server (one wildcard record), but in the activeNodeOnly
+  # exposure mode only the active mail node listens on the mail ports, so mail.<apex>
+  # failed every mail check whenever mail ran elsewhere. Falls back to the name.
+  mail_host="$(_vssh "$s1" "KUBECONFIG=/etc/rancher/k3s/k3s.yaml kubectl -n mail get pod -l app=stalwart-mail \
+      --field-selector=status.phase=Running -o jsonpath='{.items[0].status.hostIP}'" </dev/null 2>/dev/null || true)"
+  [[ "$mail_host" =~ ^[0-9a-fA-F.:]+$ ]] || mail_host="mail.${CL_APEX}"
+  echo "── API smoke (scripts/smoke-test.sh) from ${LAB_SVC_VM}, mail on ${mail_host} ──"
   _vssh "$svc" "rm -rf $d && mkdir -p $d/lib" || return 1
   scp -q -i "$VMTEST_SSH_KEY" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null \
     "$REPO/scripts/smoke-test.sh" "root@${svc}:${d}/" || return 1
@@ -25,7 +32,7 @@ _lab_smoke_api() {
 API_URL=$(printf %q "https://admin.${CL_APEX}")
 ADMIN_EMAIL=$(printf %q "admin@${CL_APEX}")
 ADMIN_PASSWORD=$(printf %q "$(lab_state_secret "LAB_${CL_NAME^^}_ADMIN_PASSWORD" 24)")
-MAIL_HOST=$(printf %q "mail.${CL_APEX}")
+MAIL_HOST=$(printf %q "$mail_host")
 CURL_CA_BUNDLE=/var/lib/lab/step/certs/root_ca.crt
 ENV
   return "$rc"
