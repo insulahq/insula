@@ -102,7 +102,7 @@ components:
     name: Traefik (ingress / TLS termination / WAF plugin host)
     tier: "0"
     kind: chart
-    pinned: "43.0.0"
+    pinned: "43.1.0"
     app_version: "v3.8.0"
     pin_source: scripts/bootstrap.sh
     pin_check: true
@@ -1127,7 +1127,7 @@ components:
     name: versitygw (dev and lab S3 fixture)
     tier: "3"
     kind: image
-    pinned: "v1.11.0"
+    pinned: "v1.12.0"
     pin_source: k8s/dev/s3/s3.yaml
     pin_check: true
     repos: [versity/versitygw]

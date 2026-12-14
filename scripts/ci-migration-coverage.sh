@@ -417,7 +417,10 @@ done
 # Two trees, not BASE_REF...HEAD: development and main share no merge base (a
 # promotion copies the tree), and a three-dot diff with none fails — read as
 # "nothing added".
-migration_added="${MIGRATION_ADDED:-$(git -C "$REPO_ROOT" diff --diff-filter=A --name-only "$BASE_REF" HEAD -- 'platform/host-migrations/' 2>/dev/null | grep -E '/[0-9]+-[a-z0-9-]+\.sh$' | grep -vc '\.test\.sh$')}"
+# --no-renames: the runner keys a migration on its version directory and file
+# name, so a migration renamed before its release (retargeted to a newer pin)
+# is a new one that every node runs; with rename detection it read as R, not A.
+migration_added="${MIGRATION_ADDED:-$(git -C "$REPO_ROOT" diff --no-renames --diff-filter=A --name-only "$BASE_REF" HEAD -- 'platform/host-migrations/' 2>/dev/null | grep -E '/[0-9]+-[a-z0-9-]+\.sh$' | grep -vc '\.test\.sh$')}"
 # Line-anchored: the waiver token must START a commit-message line (optionally
 # indented), so a prose/markdown mention mid-sentence (e.g. "... a
 # `[no-host-migration]` waiver") does NOT count as a waiver.

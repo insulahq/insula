@@ -14,13 +14,15 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Changed
 
-- **Traefik moves to 3.8.0, in chart 43.0.0, up from 3.7.20 in chart 42.4.3.** Most of Traefik
+- **Traefik moves to 3.8.0, in chart 43.1.0, up from 3.7.20 in chart 42.4.3.** Most of Traefik
   3.8 is Gateway API support, which the platform does not turn on. It also adds a `tap`
   middleware, per-router timeouts, `**.` host wildcards, an opt-in Yaegi v2 plugin runtime, and
   reads `urn:k8s:configmap:` strings in plugin settings. Plugins still run on Yaegi v1 (the same
   v0.16.3), and no plugin setting here holds such a string. With the platform's settings the two
-  charts produce the same manifests except for the version labels and the image, and they ship
-  the same CRDs. Existing clusters get the new chart from host migration `2026.12.8/0001`, which
+  charts produce the same manifests except for the version labels, the image and one permission:
+  Traefik may now read pods only in its own namespace, not in every namespace. It reads only its
+  own pod. The CRDs that 43.1.0 changes are Traefik Hub's, which the platform does not use.
+  Existing clusters get the new chart from host migration `2026.12.8/0001`, which
   rolls Traefik one node at a time. Like the previous Traefik migration, it rolls back and stops
   if a pod cannot load its plugins. Before installing, it checks the chart archive against its
   pinned SHA-256.
@@ -29,6 +31,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   mounts (GHSA-mr26-95m4-7g93). It sets no `crossProviderNamespaces` (GHSA-wggr-xpvg-397w) and no
   TLS options on an entry point (GHSA-h422-c34x-hh7w). 3.8.1 and later are still in their soak.
   The ModSecurity plugin passed all 12 of its live checks inside Traefik 3.8.0.
+- **versitygw v1.11.0 → v1.12.0**, the S3 endpoint of the DEV cluster and the VM lab (not
+  deployed to real clusters). Its new options are all opt-in; a 30 MB multipart upload, a
+  download and a purge through rclone behaved as on v1.11.0.
 
 ### Fixed
 

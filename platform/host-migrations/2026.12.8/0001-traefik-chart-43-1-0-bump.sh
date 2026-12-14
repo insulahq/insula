@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# description: Traefik moves to chart 43.0.0 (Traefik v3.7.20 -> v3.8.0, a new minor); rolls the DaemonSet node by node.
-# idempotent: the guard reads the release with `helm list` and exits 0 when it is at a chart newer than 43.0.0 (in any state: a newer chart belongs to its own migration), or `deployed` at 43.0.0 with the traefik namespace's insula.host/traefik-chart-verified annotation saying every pod loaded its plugins on it (a floor, never a ceiling); at 43.0.0 but unverified it re-runs only the plugin check. Runs on CONTROL-PLANE nodes only (helm needs the admin kubeconfig); a second server finds the first one's result and skips.
+# description: Traefik moves to chart 43.1.0 (Traefik v3.7.20 -> v3.8.0, a new minor); rolls the DaemonSet node by node.
+# idempotent: the guard reads the release with `helm list` and exits 0 when it is at a chart newer than 43.1.0 (in any state: a newer chart belongs to its own migration), or `deployed` at 43.1.0 with the traefik namespace's insula.host/traefik-chart-verified annotation saying every pod loaded its plugins on it (a floor, never a ceiling); at 43.1.0 but unverified it re-runs only the plugin check. Runs on CONTROL-PLANE nodes only (helm needs the admin kubeconfig); a second server finds the first one's result and skips.
 # allow-paths: none — operates solely on the cluster via helm + the node kubeconfig; helm's cache/config/data dirs and the pulled chart archive live in a private mktemp -d (PrivateTmp), removed on EXIT, because ProtectHome=yes makes $HOME/.config unwritable.
 # blocks-on-failure: no    # ADR-056: --atomic and the plugin check roll a failed upgrade back to the working Traefik; the next converge retries, at most three upgrade attempts per chart; no later migration depends on this one.
 # phase: before-services    # ADR-064: swaps the chart version under the release's own values; needs nothing from the new release's manifests
@@ -8,10 +8,10 @@
 set -euo pipefail
 
 # Backfills the Traefik chart bump onto EXISTING clusters. scripts/bootstrap.sh
-# installs chart 43.0.0 on fresh clusters (TRAEFIK_CHART_VERSION);
+# installs chart 43.1.0 on fresh clusters (TRAEFIK_CHART_VERSION);
 # ci-migration-coverage.sh requires this migration to accompany that change.
 #
-# WHAT CHANGES: chart 42.4.3 -> 43.0.0 moves Traefik v3.7.20 -> v3.8.0, a new
+# WHAT CHANGES: chart 42.4.3 -> 43.1.0 moves Traefik v3.7.20 -> v3.8.0, a new
 # minor. Its changes are almost all Gateway API features, which the platform
 # does not enable; besides those it adds a tap middleware, per-router
 # responding timeouts, `**.` host wildcards, Yaegi v2 as an opt-in plugin
@@ -19,9 +19,12 @@ set -euo pipefail
 # The default plugin runtime stays Yaegi v1 (still yaegi v0.16.3), and no
 # plugin configuration here holds a `urn:k8s:` string. The chart's breaking
 # change is that it supports only Traefik v3.7+. Rendered with bootstrap's
-# values, 42.4.3 and 43.0.0 differ only in the version labels and the image,
-# and the two charts ship the same CRDs (Helm never upgrades a chart's crds/
-# anyway). The image changes, so the DaemonSet rolls.
+# values, 42.4.3 and 43.1.0 differ in the version labels, the image and one
+# permission: 43.1.0 lets Traefik read pods only in its own namespace (a Role
+# and RoleBinding there) instead of in every namespace (the ClusterRole rule
+# goes); Traefik reads only its own pod. 43.1.0 changes only Traefik Hub's
+# CRDs, which the platform does not use (and Helm never upgrades a chart's
+# crds/ anyway). The image changes, so the DaemonSet rolls.
 #
 # The chart archive is pulled and checked against its pinned SHA-256 (the same
 # digest as CHART_SHA256 in bootstrap.sh) before anything installs it: a chart
@@ -57,14 +60,14 @@ set -euo pipefail
 #     converge reports them again until they are fixed;
 #   * success is recorded as insula.host/traefik-chart-verified, so a run cut
 #     short after the upgrade re-checks the plugins next time instead of
-#     reading "already at 43.0.0" as done;
+#     reading "already at 43.1.0" as done;
 #   * a release left pending by a killed run is reported, not upgraded over.
 
-MIG="traefik-chart-43-0-0-bump"
-TARGET_CHART="43.0.0"
+MIG="traefik-chart-43-1-0-bump"
+TARGET_CHART="43.1.0"
 TARGET_APP="v3.8.0"
-# The archive's SHA-256 — keep equal to CHART_SHA256[traefik-43.0.0] in bootstrap.sh.
-CHART_SHA256="29cbf019c5e013d9455c89fa29be66d2dd9007c84ed51b969220225fd1b7983c"
+# The archive's SHA-256 — keep equal to CHART_SHA256[traefik-43.1.0] in bootstrap.sh.
+CHART_SHA256="301a57a778c4ad7130dfe6bd13a5ed6c546551b9a22df45cc90a3fb206acf53f"
 CHART_URL="https://traefik.github.io/charts/traefik/traefik-${TARGET_CHART}.tgz"
 REJECTED_ANNOTATION="insula.host/traefik-chart-rejected"
 VERIFIED_ANNOTATION="insula.host/traefik-chart-verified"

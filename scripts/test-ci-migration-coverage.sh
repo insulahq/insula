@@ -98,6 +98,31 @@ BASE_REF="$WBASE" REPO_ROOT="$G" FWSHAPE_BOOTSTRAP="$D/changed.sh" FWSHAPE_BASEL
 expect "line-anchored waiver → OK" 0 $?
 rm -rf "$G"
 
+echo "== a migration renamed before its release counts as added (git-derived) =="
+# The runner keys a migration on <version>/<file name>, so a rename is a new
+# migration every node runs. Git's rename detection reported it as R, and the
+# --diff-filter=A count missed it (2026.12.8/0001 retargeted 43.0.0 → 43.1.0).
+G=$(mktemp -d)
+git -C "$G" init -q
+mkdir -p "$G/platform/host-migrations/9999.1.1"
+printf '#!/usr/bin/env bash\n# description: chart to 1.0.0\nTARGET="1.0.0"\necho one\necho two\necho three\n' \
+  > "$G/platform/host-migrations/9999.1.1/0001-chart-1-0-0-bump.sh"
+git -C "$G" add -A && git -C "$G" -c user.email=t@t -c user.name=t commit -q -m "base"
+RBASE=$(git -C "$G" rev-parse HEAD)
+git -C "$G" mv platform/host-migrations/9999.1.1/0001-chart-1-0-0-bump.sh platform/host-migrations/9999.1.1/0001-chart-1-1-0-bump.sh
+sed -i 's/1\.0\.0/1.1.0/' "$G/platform/host-migrations/9999.1.1/0001-chart-1-1-0-bump.sh"
+git -C "$G" add -A && git -C "$G" -c user.email=t@t -c user.name=t commit -q -m "retarget"
+BASE_REF="$RBASE" REPO_ROOT="$G" FWSHAPE_BOOTSTRAP="$D/changed.sh" FWSHAPE_BASELINE="$D/baseline" \
+  WAIVER=0 BASELINE_UPDATED=1 bash "$GUARD" >/dev/null 2>&1
+expect "renamed (retargeted) migration → OK" 0 $?
+RNAME=$(git -C "$G" rev-parse HEAD)
+sed -i 's/echo three/echo four/' "$G/platform/host-migrations/9999.1.1/0001-chart-1-1-0-bump.sh"
+git -C "$G" add -A && git -C "$G" -c user.email=t@t -c user.name=t commit -q -m "edit in place"
+BASE_REF="$RNAME" REPO_ROOT="$G" FWSHAPE_BOOTSTRAP="$D/changed.sh" FWSHAPE_BASELINE="$D/baseline" \
+  WAIVER=0 BASELINE_UPDATED=1 bash "$GUARD" >/dev/null 2>&1
+expect "an existing migration edited in place is not a new one → FAIL" 1 $?
+rm -rf "$G"
+
 echo "== removing a drop RULE is detected (HIGH: pattern must match @set_v4) =="
 fake_bootstrap "" | sed '/ip  saddr @blacklist_v4 drop/d' > "$D/nodrop.sh"
 run "$D/nodrop.sh" "$D/baseline" 0 0 0; expect "drop rule removed + no coverage → FAIL" 1 $?
