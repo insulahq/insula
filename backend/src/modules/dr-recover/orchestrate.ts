@@ -438,12 +438,19 @@ export async function runDrRecover(
   //       (ADR-047), so a `databases-by-id` item is queued right after
   //       the `files-paths` item — the `.sql` must land on the PVC first.
   //       It is NOT a request-contract component; it piggybacks on `files`.
+  //       When the post-restore reconcile will redeploy the workloads (a
+  //       re-created tenant, or `reconcile: true` after a lost namespace),
+  //       no database instance runs during this cart: its import would only
+  //       be skipped. The databases are then restored after the redeploy,
+  //       in a cart of their own (§8b).
   const mailboxMode = input.mailboxMode ?? MAILBOX_RESTORE_MODE_DEFAULT;
+  const reconcileRequested = input.reconcile ?? recreated;
+  const databasesAfterRedeploy = reconcileRequested && applied.includes('files');
   const itemPayloads: AddItemPayload[] = [];
   for (const component of applied) {
     itemPayloads.push(buildItemPayload(component, bundleId, mailboxMode));
-    if (component === 'files') {
-      itemPayloads.push({ bundleId, type: 'databases-by-id', selector: { kind: 'all' } });
+    if (component === 'files' && !databasesAfterRedeploy) {
+      itemPayloads.push(DATABASES_ITEM(bundleId));
     }
   }
   for (const payload of itemPayloads) {
@@ -501,7 +508,7 @@ export async function runDrRecover(
   //       dead node, or suppress it with `reconcile: false`. Default keeps a
   //       normal recover into a LIVE tenant from disruptively redeploying its
   //       running workloads. Never fails the recover. See `./reconcile.ts`.
-  const runReconcile = status === 'done' && (input.reconcile ?? recreated);
+  const runReconcile = status === 'done' && reconcileRequested;
   let reconcile: DrRecoverResponse['reconcile'];
   if (runReconcile) {
     await reporter.step('reconcile', 'running');
@@ -531,6 +538,33 @@ export async function runDrRecover(
     );
   }
 
+  // ── 8b. The databases, into the instances the reconcile just redeployed.
+  //        The executor waits for each instance to run and for its tenant
+  //        administrator (the login the import runs as) to be set up.
+  let databasesCartId: string | undefined;
+  let finalStatus: RestoreJobStatus = status;
+  if (!databasesAfterRedeploy) {
+    await reporter.step('databases', 'skipped', applied.includes('files') ? 'Restored with the data' : 'The bundle has no files');
+  } else if (!runReconcile || !reconcile) {
+    await reporter.step('databases', 'skipped', !runReconcile ? 'The restore did not complete' : 'The workloads were not redeployed');
+    if (runReconcile) residualGaps.push(DATABASES_NOT_RESTORED_GAP);
+  } else {
+    // An instance whose redeploy failed is skipped by the executor (it is
+    // not meant to run), and the others are restored.
+    await reporter.step('databases', 'running');
+    const run = await runDatabasesCart(app, auth, tenantId, bundleId);
+    databasesCartId = run.cartId ?? undefined;
+    if (!run.ok) {
+      finalStatus = 'failed';
+      residualGaps.push(`The databases were not restored: ${run.error} — run that restore again from Restores once the cause is fixed.`);
+    } else if (run.skipped) {
+      // Not a failure (an instance newer than the bundle has nothing in it),
+      // but never silent: it is the case this step exists for.
+      residualGaps.push(`Not every database was restored: ${run.summary}`);
+    }
+    await reporter.step('databases', run.ok ? 'done' : 'failed', run.ok ? run.headline : 'The databases restore failed');
+  }
+
   // ── 9. /execute is synchronous so `status` is already terminal
   //       (done | failed); the client may still GET the cart for per-item
   //       detail. ─────────────────────────────────────────────────────────
@@ -539,9 +573,89 @@ export async function runDrRecover(
     bundleId,
     components: [...applied],
     provisioned: shouldProvision,
-    status,
+    status: finalStatus,
     recreated,
     residualGaps,
     ...(reconcile ? { reconcile } : {}),
+    ...(databasesCartId ? { databasesCartId } : {}),
   };
+}
+
+/** The item that restores every database instance of the tenant from the bundle. */
+const DATABASES_ITEM = (bundleId: string): AddItemPayload => ({ bundleId, type: 'databases-by-id', selector: { kind: 'all' } });
+
+const DATABASES_NOT_RESTORED_GAP =
+  'The databases were not restored: once the database instances run again, restore them from Restores '
+  + '(this bundle, databases).';
+
+interface DatabasesCartRun {
+  /** Null when the cart could not be created. */
+  readonly cartId: string | null;
+  /** The cart ran to `done`. */
+  readonly ok: boolean;
+  /** Why not, when not ok. */
+  readonly error: string;
+  /** The item's first line ("Databases restore: imported …"), for the step. */
+  readonly headline: string | null;
+  /** The item's whole summary, and whether it skipped any instance or database. */
+  readonly summary: string;
+  readonly skipped: boolean;
+}
+
+/**
+ * A cart with only the databases item, run to its end. Never throws: by now
+ * the rest of the tenant is back, and a failure here is the result's
+ * (`status: 'failed'` and a manual step), not the whole recovery's.
+ */
+async function runDatabasesCart(
+  app: FastifyInstance,
+  auth: AuthProvider,
+  tenantId: string,
+  bundleId: string,
+): Promise<DatabasesCartRun> {
+  let cartId: string | null = null;
+  const failed = (error: string): DatabasesCartRun => ({ cartId, ok: false, error, headline: null, summary: '', skipped: false });
+  try {
+    const cartRes = await app.inject({
+      method: 'POST',
+      url: '/api/v1/admin/restores/carts',
+      headers: { authorization: await auth(), 'content-type': 'application/json' },
+      payload: { tenantId, description: `dr-recover ${bundleId} (databases)` },
+    });
+    assertCredentialAccepted(cartRes, 'creating the databases restore');
+    cartId = cartRes.statusCode === 201 ? (JSON.parse(cartRes.body) as { data?: { id?: string } }).data?.id ?? null : null;
+    if (!cartId) return failed(`the restore could not be created (upstream ${upstreamError(cartRes).code})`);
+    const itemRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/restores/carts/${encodeURIComponent(cartId)}/items`,
+      headers: { authorization: await auth(), 'content-type': 'application/json' },
+      payload: DATABASES_ITEM(bundleId),
+    });
+    assertCredentialAccepted(itemRes, 'queuing the databases-by-id item');
+    if (itemRes.statusCode !== 201) return failed(`the databases item could not be queued (upstream ${upstreamError(itemRes).code})`);
+    const execRes = await app.inject({
+      method: 'POST',
+      url: `/api/v1/admin/restores/carts/${encodeURIComponent(cartId)}/execute`,
+      headers: { authorization: await auth(), 'content-type': 'application/json' },
+      payload: {},
+    });
+    assertCredentialAccepted(execRes, 'running the databases restore');
+    if (execRes.statusCode >= 400) return failed(`the restore could not run (upstream ${upstreamError(execRes).code})`);
+    const body = JSON.parse(execRes.body) as {
+      data?: { status?: RestoreJobStatus; lastError?: string | null; items?: Array<{ type?: string; progressMessage?: string | null }> };
+    };
+    if (body.data?.status !== 'done') return failed(body.data?.lastError ?? `the restore ended ${body.data?.status ?? 'without a status'}`);
+    const summary = body.data.items?.find((i) => i.type === 'databases-by-id')?.progressMessage ?? '';
+    const { summaryCounts } = await import('../backup-restore/executors/databases-by-id.js');
+    const counts = summaryCounts(summary);
+    return {
+      cartId, ok: true, error: '', summary,
+      headline: summary.split('\n')[0] || null,
+      skipped: (counts?.skipped ?? 0) > 0,
+    };
+  } catch (err) {
+    if (err instanceof ApiError) return failed(err.message);
+    app.log.error({ err, tenantId, cartId }, 'dr-recover: the databases restore stopped on an unexpected error');
+    return failed('the restore stopped on an unexpected error (see the server log)');
+  }
 }

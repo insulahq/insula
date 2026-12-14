@@ -29,16 +29,32 @@ function leasesHeldElsewhere(): { db: never; claims: () => number } {
 const k8s = { core: { listNamespacedSecret: async () => ({ items: [] }) } } as never;
 const quiet = { info: () => {}, warn: () => {}, error: () => {}, debug: () => {} } as never;
 
-/** Let work that is not a timer — a tick's `await import(…)` — finish before the clock moves on. */
-const settle = async (): Promise<void> => {
+/** Real time a loop may take to re-arm (its tick's first `await import(…)` loads a module graph). */
+const REARM_WAIT_MS = 20_000;
+
+/**
+ * Let work that is not a timer — a tick's `await import(…)` — finish before the clock moves on.
+ * With `armed`, also wait until that many timers are armed again. A loop whose tick is still
+ * loading its module has none, and a clock that moves on without it loses that loop's ticks
+ * for as long as the load takes: a module's first import can take seconds of real time on a
+ * busy runner, which is weeks of this clock.
+ */
+const settle = async (armed = 0): Promise<void> => {
   for (let i = 0; i < 3; i++) await new Promise<void>((resolve) => setImmediate(resolve));
+  const deadline = performance.now() + REARM_WAIT_MS;
+  while (vi.getTimerCount() < armed) {
+    if (performance.now() > deadline) {
+      throw new Error(`${vi.getTimerCount()} of ${armed} timers armed ${REARM_WAIT_MS} ms after the clock moved: a loop stopped re-arming`);
+    }
+    await new Promise<void>((resolve) => setImmediate(resolve));
+  }
 };
 
-/** Advance the clock in steps no longer than the shortest interval, settling after each. */
-async function advance(totalMs: number, stepMs: number): Promise<void> {
+/** Advance the clock in steps, settling after each (see `settle` for `armed`). */
+async function advance(totalMs: number, stepMs: number, armed = 0): Promise<void> {
   for (let elapsed = 0; elapsed < totalMs; elapsed += stepMs) {
     await vi.advanceTimersByTimeAsync(stepMs);
-    await settle();
+    await settle(armed);
   }
 }
 
@@ -134,18 +150,23 @@ describe('a leased loop keeps ticking on a replica that does not hold the lease'
     const { startStorageLifecycleScheduler } = await import('../modules/storage-lifecycle/scheduler.js');
     const { db, claims } = leasesHeldElsewhere();
     const { stop } = startStorageLifecycleScheduler(db, k8s, {});
+    // Eight timers: the seven leased loops and the orphan Secret sweep each arm one as they
+    // start and re-arm after every tick. The step is longer than the shortest interval, so a
+    // tick must not be left loading across steps.
+    const armed = vi.getTimerCount();
     try {
+      expect(armed).toBe(8);
       // A week holds a whole number of every interval:
       //   operation pick-up 2 min → 5040, workload health 1 min → 10080, quiesce
       //   watchdog 15 min → 672, namespace integrity 30 min → 336, snapshot
       //   expiry 6 h → 28, auto-archive 6 h → 28, audit 7 d → 1. (The orphan
       //   Secret sweep takes no lease.)
       const perWeek = 5040 + 10080 + 672 + 336 + 28 + 28 + 1;
-      await advance(7 * DAY, 5 * MIN);
+      await advance(7 * DAY, 5 * MIN, armed);
       const first = claims();
-      await advance(7 * DAY, 5 * MIN);
+      await advance(7 * DAY, 5 * MIN, armed);
       const second = claims();
-      await advance(7 * DAY, 5 * MIN);
+      await advance(7 * DAY, 5 * MIN, armed);
       const third = claims();
       expect({ secondWeek: second - first, thirdWeek: third - second }).toEqual({ secondWeek: perWeek, thirdWeek: perWeek });
     } finally {

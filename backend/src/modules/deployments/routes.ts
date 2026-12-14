@@ -1410,7 +1410,12 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
     if (!k8s) {
       return success({ checked: 0, updated: 0, errors: ['K8s cluster not available'] });
     }
-    const result = await reconcileDeploymentStatuses(app.db, k8s, app.log);
+    const encryptionKey = platformEncryptionKey();
+    const result = await reconcileDeploymentStatuses(app.db, k8s, app.log, encryptionKey ? {
+      onDatabaseInstanceRunning: (deploymentId) => {
+        void reconcileDatabaseAdminFor({ db: app.db, k8s, kubeconfigPath: kubeconfigPathOf(), encryptionKey }, deploymentId);
+      },
+    } : {});
     return success(result);
   });
 

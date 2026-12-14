@@ -216,7 +216,7 @@ describe('background recovery — starting it', () => {
     expect(args.label).toBe('Recover tenant Acme');
     expect(args.target).toEqual({ type: 'modal', modal: 'dr-recover', modalProps: { tenantId: 't-1' } });
     const details = args.details as { steps: DrRecoverStep[]; result: unknown; error: unknown };
-    expect(details.steps.map((s) => s.key)).toEqual(['recreate', 'bundle', 'provision', 'queue', 'restore', 'reconcile']);
+    expect(details.steps.map((s) => s.key)).toEqual(['recreate', 'bundle', 'provision', 'queue', 'restore', 'reconcile', 'databases']);
     expect(details.steps.every((s) => s.state === 'pending')).toBe(true);
     expect(details.result).toBeNull();
     await finished();
@@ -314,7 +314,7 @@ describe('background recovery — the run on its task', () => {
       cartId: 'rstr-cart-1', bundleId: 'bundle-9', status: 'done', components: ['config', 'files'], recreated: false,
     });
     expect(stateOf(fin.detailsPatch?.steps)).toEqual({
-      recreate: 'skipped', bundle: 'done', provision: 'done', queue: 'done', restore: 'done', reconcile: 'skipped',
+      recreate: 'skipped', bundle: 'done', provision: 'done', queue: 'done', restore: 'done', reconcile: 'skipped', databases: 'skipped',
     });
     const bundleStep = fin.detailsPatch!.steps!.find((s) => s.key === 'bundle')!;
     expect(bundleStep.note).toBe('Taken 2026-01-02 03:04 UTC · config, files');
@@ -326,8 +326,8 @@ describe('background recovery — the run on its task', () => {
     expect(patches).toContainEqual({ cartId: 'rstr-cart-1' });
     expect(patches).toContainEqual({ bundleId: 'bundle-9' });
     const texts = vi.mocked(taskService.progress).mock.calls.map((c) => c[2].text).filter(Boolean);
-    expect(texts).toContain('Step 2 of 6 — Check the bundle');
-    expect(texts).toContain('Step 5 of 6 — Restore the data');
+    expect(texts).toContain('Step 2 of 7 — Check the bundle');
+    expect(texts).toContain('Step 5 of 7 — Restore the data');
   });
 
   it('folds the provision and restore-cart rows under the recovery', async () => {

@@ -117,7 +117,7 @@ export const drRecoverResponseSchema = z.object({
   components: z.array(drRecoverComponentSchema),
   /** Whether re-provisioning ran as part of this call. */
   provisioned: z.boolean(),
-  /** Terminal cart status reflected from the synchronous `/execute` call. */
+  /** Terminal cart status from the synchronous `/execute` call — `failed` too when the databases cart (`databasesCartId`) failed. */
   status: restoreJobStatusSchema,
   /**
    * True when the tenant's DB row was ABSENT and this call re-created it from
@@ -139,6 +139,12 @@ export const drRecoverResponseSchema = z.object({
    * Present when the reconcile ran after a completed restore; absent otherwise.
    */
   reconcile: drRecoverReconcileSchema.optional(),
+  /**
+   * The cart that restored the databases after the reconcile redeployed their
+   * instances (`status` is `failed` when it failed). Absent when they were
+   * restored with the data, in `cartId`.
+   */
+  databasesCartId: z.string().optional(),
 });
 export type DrRecoverResponse = z.infer<typeof drRecoverResponseSchema>;
 

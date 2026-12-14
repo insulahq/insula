@@ -92,6 +92,18 @@ for _ in $(seq 1 20); do
 done
 k get ingressroute -n "$NS" -o name 2>/dev/null | grep -q . \
   && pass "IngressRoute built for $HOST" || fail "no IngressRoute — route scope will be untestable"
+# The site must SERVE before the first burst. A pod that starts between the two
+# bursts has only the second one on its counters — a counter with no earlier
+# sample reads as rate zero — so the tenant was missing from the picker on some
+# runs (the first burst answered 503) and step 5 had no pods to list.
+SERVING=""
+for _ in $(seq 1 60); do
+  SERVING=$(ssh $SSH_OPTS -i "$SSH_KEY" "root@${CONTROL_HOST}" \
+    "curl -sk -o /dev/null -w '%{http_code}' --resolve '$HOST:443:127.0.0.1' 'https://$HOST/'" 2>/dev/null)
+  [[ "$SERVING" =~ ^[234] ]] && break; sleep 5
+done
+[[ "$SERVING" =~ ^[234] ]] && pass "$HOST serves (status $SERVING)" \
+  || fail "$HOST never served (last status ${SERVING:-none}) — the tenant's pod counters cannot be judged"
 
 # ── 2. move real bytes ───────────────────────────────────────────────────────
 # Through the ingress, with the Host header, so BOTH Traefik's per-service
@@ -172,7 +184,14 @@ done
 
 # ── 5. a tenant key opens that tenant's pods ─────────────────────────────────
 echo "→ 5. tenant → pods"
-TKEY=$(subjects_json tenant traffic | jq -r --arg ns "$NS" '[.data.subjects[] | select(.key==$ns)][0].key // .data.subjects[0].key // empty')
+# This suite's own tenant: the first subject could be a tenant an earlier suite
+# already deleted, which has traffic in the window and no pods.
+TSUBJ=$(subjects_json tenant traffic)
+TKEY=$(echo "$TSUBJ" | jq -r --arg ns "$NS" '[.data.subjects[] | select(.key==$ns)][0].key // empty')
+if [[ -z "$TKEY" ]]; then
+  fail "this suite's tenant $NS is not in the tenant picker (offered: $(echo "$TSUBJ" | jq -r '[.data.subjects[].key] | join(", ")'))"
+  TKEY="$NS"
+fi
 PODS=$(subjects_json pod traffic "$TKEY")
 PN=$(echo "$PODS" | jq '[.data.subjects[]?] | length')
 if [[ "${PN:-0}" -gt 0 ]]; then pass "tenant $TKEY lists $PN pod(s)"

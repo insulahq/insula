@@ -24,6 +24,12 @@ export const drRecoverStepKeySchema = z.enum([
   'queue',
   'restore',
   'reconcile',
+  /**
+   * The databases, restored after `reconcile` redeployed their instances (a
+   * re-created tenant, or a forced reconcile). Skipped when they were restored
+   * with the data in `restore`.
+   */
+  'databases',
 ]);
 export type DrRecoverStepKey = z.infer<typeof drRecoverStepKeySchema>;
 

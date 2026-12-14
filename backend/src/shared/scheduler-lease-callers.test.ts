@@ -62,6 +62,15 @@ const STARTED_ELSEWHERE: Readonly<Record<string, string>> = {
     'builds the stop/redeploy pair only; every move that uses it runs under the instance\'s own database-admin:<id> lock '
     + '(database-data.ts withInstanceLock), which the tick\'s move and the reconciler take too',
 
+  // A database instance that turns running gets its tenant administrator set
+  // up from the status tick; these start the same set-up for one instance.
+  'deployment-status-reconcile modules/deployments/db-admin-reconciler.ts#reconcileDatabaseAdminFor <- modules/backup-restore/executors/databases-by-id.ts':
+    'sets up one instance under its own database-admin:<id> lock (reconcileOnce), which the status tick\'s start and the ten-minute pass take too: a start while another runs does nothing',
+  'deployment-status-reconcile modules/deployments/db-admin-reconciler.ts#reconcileDatabaseAdminFor <- modules/deployments/routes.ts':
+    'sets up one instance under its own database-admin:<id> lock (reconcileOnce), which the status tick\'s start and the ten-minute pass take too: a start while another runs does nothing',
+  'deployment-status-reconcile modules/deployments/db-admin-reconciler.ts#reconcileDatabaseAdminFor <- modules/plesk-migration/db-sync.ts':
+    'sets up one instance under its own database-admin:<id> lock (reconcileOnce), which the status tick\'s start and the ten-minute pass take too: a start while another runs does nothing',
+
   // ── "Run now" buttons ──
   'namespace-integrity modules/namespace-integrity/service.ts#sweepFleetIntegrity <- modules/namespace-integrity/routes.ts': 'run-lock',
   'node-health-monitor modules/node-health/scheduler.ts#reconcileNodeHealth <- modules/node-health/routes.ts': 'run-lock',
@@ -76,7 +85,8 @@ const STARTED_ELSEWHERE: Readonly<Record<string, string>> = {
   'mailbox-usage-sync modules/mail-stats/service.ts#reconcileMailboxUsage <- modules/mail-stats/routes.ts':
     'writes each mailbox\'s measured size, the same numbers from both runs; the over-quota check that notifies is not part of this call',
   'deployment-status-reconcile modules/deployments/status-reconciler.ts#reconcileDeploymentStatuses <- modules/deployments/routes.ts':
-    'copies each deployment\'s state from the cluster into its row, the same values from both runs; it sends nothing',
+    'copies each deployment\'s state from the cluster into its row, the same values from both runs; it sends nothing. '
+    + 'A database instance it sees turn running gets its administrator set up under that instance\'s database-admin:<id> lock',
   'waf-log-scraper modules/ingress-routes/waf-log-scraper.ts#scrapeWafLogs <- modules/security-hardening/routes.ts':
     'an event with a ModSecurity unique id is stored once, whoever read it. The rare event without one is stored again by '
     + 'every read of its window — which a refresh is, overlapping the tick or not — so a lock would change nothing',

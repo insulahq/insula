@@ -7993,16 +7993,10 @@ spec:
         name: platform-cluster-state-backup
 KUSTYAML
 
-  if [[ "$PLATFORM_ENV" == "staging" ]]; then
-    warn "Image automation requires GitHub push credentials for the development branch."
-    warn "Create the flux-github-auth secret before enabling automation:"
-    warn "  kubectl create secret generic flux-github-auth -n flux-system \\"
-    warn "    --from-literal=username=x-access-token \\"
-    warn "    --from-literal=password=<GITHUB_PAT>"
-  fi
-
   if [[ -n "$flux_tag" ]]; then
     log "Flux v2 installed and configured for ${PLATFORM_ENV} (tag=${flux_tag})."
+  elif [[ -n "$flux_semver" ]]; then
+    log "Flux v2 installed and configured for ${PLATFORM_ENV} (tag-semver=${flux_semver})."
   else
     log "Flux v2 installed and configured for ${PLATFORM_ENV} (branch=${flux_branch})."
   fi

@@ -39,12 +39,12 @@ import {
   refuseSystemDatabaseExport,
 } from './db-manager.js';
 
-function createMockK8s(pods: Array<{ name: string; phase: string }>): K8sClients {
+function createMockK8s(pods: Array<{ name: string; phase: string; deleting?: boolean }>): K8sClients {
   return {
     core: {
       listNamespacedPod: vi.fn().mockResolvedValue({
         items: pods.map((p) => ({
-          metadata: { name: p.name },
+          metadata: { name: p.name, ...(p.deleting ? { deletionTimestamp: '2026-01-01T00:00:00Z' } : {}) },
           status: { phase: p.phase },
         })),
       }),
@@ -119,6 +119,24 @@ describe('db-manager', () => {
       expect(ctx.podName).toBe('mydb-0');
       expect(ctx.containerName).toBe('mariadb');
       expect(ctx.namespace).toBe('tenant-abc');
+    });
+
+    it('takes the new pod during a redeploy, not the one being replaced (still Running until it stops)', async () => {
+      const k8s = createMockK8s([
+        { name: 'mydb-old', phase: 'Running', deleting: true },
+        { name: 'mydb-new', phase: 'Running' },
+      ]);
+      const ctx = await buildDbContext(k8s, undefined, 'tenant-abc', 'mydb', { runtime: 'mariadb', code: 'mariadb' }, {});
+      expect(ctx.podName).toBe('mydb-new');
+    });
+
+    it('still takes the pod being replaced when it is the only one running', async () => {
+      const k8s = createMockK8s([
+        { name: 'mydb-old', phase: 'Running', deleting: true },
+        { name: 'mydb-new', phase: 'Pending' },
+      ]);
+      const ctx = await buildDbContext(k8s, undefined, 'tenant-abc', 'mydb', { runtime: 'mariadb', code: 'mariadb' }, {});
+      expect(ctx.podName).toBe('mydb-old');
     });
 
     it('should detect postgresql engine', async () => {

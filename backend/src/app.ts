@@ -2901,7 +2901,16 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
             const { createK8sClients } = await import('./modules/k8s-provisioner/k8s-client.js');
             const { reconcileDeploymentStatuses } = await import('./modules/deployments/status-reconciler.js');
             const k8s = createK8sClients(kubePath);
-            await reconcileDeploymentStatuses(app.db, k8s, app.log);
+            // A database instance that has just come up gets its tenant
+            // administrator now (a restore into it waits for that), not at
+            // the next ten-minute database-admin pass.
+            const encryptionKey = app.config?.PLATFORM_ENCRYPTION_KEY ?? process.env.PLATFORM_ENCRYPTION_KEY;
+            const { reconcileDatabaseAdminFor } = await import('./modules/deployments/db-admin-reconciler.js');
+            await reconcileDeploymentStatuses(app.db, k8s, app.log, encryptionKey ? {
+              onDatabaseInstanceRunning: (deploymentId) => {
+                void reconcileDatabaseAdminFor({ db: app.db, k8s, kubeconfigPath: kubePath, encryptionKey }, deploymentId);
+              },
+            } : {});
           }, { log: app.log });
         } catch (err) {
           app.log.warn({ err }, 'Deployment status reconciliation failed — skipping cycle');

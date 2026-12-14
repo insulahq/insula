@@ -30,7 +30,7 @@ import * as taskService from '../tasks/service.js';
 import type { DrRecoverContext, DrRecoverReporter } from './orchestrate.js';
 
 export const DR_RECOVER_STEP_ORDER: readonly DrRecoverStepKey[] = [
-  'recreate', 'bundle', 'provision', 'queue', 'restore', 'reconcile',
+  'recreate', 'bundle', 'provision', 'queue', 'restore', 'reconcile', 'databases',
 ];
 
 export const DR_RECOVER_STEP_LABELS: Readonly<Record<DrRecoverStepKey, string>> = {
@@ -40,6 +40,7 @@ export const DR_RECOVER_STEP_LABELS: Readonly<Record<DrRecoverStepKey, string>> 
   queue: 'Queue the restore',
   restore: 'Restore the data',
   reconcile: 'Re-establish services',
+  databases: 'Restore the databases into the redeployed instances',
 };
 
 /** Share of the bar each step covers: [start, end] in percent. */
@@ -48,8 +49,9 @@ const STEP_PCT: Readonly<Record<DrRecoverStepKey, readonly [number, number]>> = 
   bundle: [10, 15],
   provision: [15, 35],
   queue: [35, 40],
-  restore: [40, 92],
-  reconcile: [92, 99],
+  restore: [40, 88],
+  reconcile: [88, 92],
+  databases: [92, 99],
 };
 
 const ITEM_LABEL: Readonly<Record<RestoreItemType, string>> = {

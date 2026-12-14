@@ -12,8 +12,6 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
-## [2026.12.8-rc.1] - 2026-12-14
-
 ### Changed
 
 - **Traefik moves to 3.8.0, in chart 43.1.0, up from 3.7.20 in chart 42.4.3.** Most of Traefik
@@ -62,6 +60,30 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   download and a purge through rclone behaved as on v1.11.0.
 
 ### Fixed
+
+- **A tenant recovery brings back the tenant's databases, not only its files.** A recovery that
+  redeploys the workloads (a re-created tenant, or `reconcile: true` after a lost namespace) ran
+  the databases restore before the redeploy, when no database pod existed, and the databases
+  came back empty. Since 2026.11.16 the restore failed for want of the instance's
+  administrator account, which failed the recovery before its reconcile, so the applications
+  were not redeployed either; before that, every instance was skipped as "not running" and the
+  recovery reported success. The databases are now restored in a restore of their own, after
+  the redeploy, once each instance runs. It shows as the recovery's new last step, "Restore the
+  databases into the redeployed instances", with its own table of restore items, and as
+  `databasesCartId` in its result. If it fails, the recovery fails and lists the manual step. An
+  instance it skips is listed as a manual step too. Wrong since the recovery began redeploying
+  workloads.
+- **A database restore into a new instance waits for its administrator account instead of
+  refusing.** A restore runs as the instance's tenant administrator, which the platform set up on
+  its next ten-minute pass. A restore in the first minutes after creating an instance failed
+  with "the administrator account is still being set up". The same refusal hit a recovered
+  instance, whose new, empty data directory lacks the account the platform has on record. Now:
+  - The account is set up as soon as an instance turns running.
+  - A restore starts the set-up itself and waits for the account to log in to the running pod,
+    up to 10 minutes. The restore page shows what it waits for.
+  - For MongoDB, that set-up restarts the pod once, and the restart now always comes before the
+    import, never during it.
+  - Database tools now pick the new pod during a redeploy, not the one shutting down.
 
 - **Deleting an app with its data moves the data to the recycle bin again when the file manager
   was stopped.** The delete started the tenant's file manager, and the idle cleanup stopped it
@@ -153,6 +175,11 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   file manager answered left the tenant's request open with no answer at all. They now answer
   with the error: 503 when the file manager could not be reached, its own message when it
   refused the request, and a general failure otherwise.
+- **A staging install no longer tells the operator to set up image automation.** `bootstrap.sh
+  --env staging` warned that image automation needs a `flux-github-auth` secret with push
+  rights to `development`. Staging has no image automation: it follows signed release tags
+  through a semver range. The warning is gone, and the closing line names that range instead
+  of an empty `branch=`.
 - **The CI guard that requires a host migration for a bootstrap pin or host-shape change now
   checks it.** It compared the shape with the committed baseline. The documented steps — change
   the pin, then refresh the baseline — make the two match, so the guard passed without a host

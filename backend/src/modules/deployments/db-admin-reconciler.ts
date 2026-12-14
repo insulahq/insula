@@ -436,10 +436,13 @@ export async function reconcileDatabaseAdminFor(deps: ReconcileDeps, deploymentI
   if (lastOnDemand.size > 1000) {
     for (const [id, at] of lastOnDemand) if (nowMs - at >= ON_DEMAND_MIN_INTERVAL_MS) lastOnDemand.delete(id);
   }
-  lastOnDemand.set(deploymentId, nowMs);
   try {
     const one = await listManagedDatabases(deps.db, deploymentId);
-    if (one.length > 0) await reconcileDatabaseAdmin(deps, one);
+    // Counted only when it runs: a look while the instance is still deploying
+    // (not listed yet) must not hold off the start once it runs.
+    if (one.length === 0) return;
+    lastOnDemand.set(deploymentId, nowMs);
+    await reconcileDatabaseAdmin(deps, one);
   } catch (err) {
     console.warn(`[database-admin] ${deploymentId}: ${err instanceof Error ? err.message : String(err)}`);
   }

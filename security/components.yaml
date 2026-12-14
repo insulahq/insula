@@ -983,6 +983,7 @@ components:
     kind: image
     pinned: "node:22-alpine"
     pin_source: catalog-images/node22/Dockerfile
+    repos: ["ghcr.io/insulahq/application-catalog/nodejs"]
     pin_check: true
     watch: { type: github_releases, repo: nodejs/node, advisories: nodejs/node, tag_regex: '^v(22\.\d+\.\d+)$' }
     scan: trivy

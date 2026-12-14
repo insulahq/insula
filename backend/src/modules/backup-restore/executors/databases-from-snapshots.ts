@@ -81,12 +81,22 @@ export interface FromSnapshotsArgs {
   readonly targets: readonly TargetDeployment[];
   readonly rows: readonly DatabaseSnapshotRow[];
   readonly secretsKeyHex: string;
-  /** The tenant's administrator on an instance; null when it has none, 'not-ready' while it is set up. */
-  readonly loginFor: (deploymentId: string) => Promise<{ username: string; password: string } | null | 'not-ready'>;
+  /** The login to restore an instance as (awaited by the caller: see RestoreLogin). */
+  readonly loginFor: (deploymentId: string) => Promise<RestoreLogin>;
   readonly onProgress: (msg: string) => Promise<void>;
 }
 
-const NOT_READY = 'the database administrator account is still being set up — run the restore again in a few minutes';
+/**
+ * The login a restore runs as on one instance: its tenant administrator once
+ * it logs in to the running pod; `none` when the instance has none; `no-pod`
+ * when the instance does not run; `not-ready` when its administrator was not
+ * set up in time.
+ */
+export type RestoreLogin =
+  | { readonly kind: 'login'; readonly login: { readonly username: string; readonly password: string } }
+  | { readonly kind: 'none' }
+  | { readonly kind: 'no-pod'; readonly detail: string }
+  | { readonly kind: 'not-ready'; readonly error: string };
 
 export async function restoreDatabasesFromSnapshots(args: FromSnapshotsArgs): Promise<DatabasesRestoreSummary> {
   const mode: DatabaseRestoreMode = args.selector.mode ?? 'replace';
@@ -114,10 +124,19 @@ export async function restoreDatabasesFromSnapshots(args: FromSnapshotsArgs): Pr
       outcomes.push({ ...base, status: 'skipped', imported: [], failed: [], skipped: skipped.length ? skipped : [`skipped ${dep.deploymentName}: this bundle has no backup of its databases`] });
       continue;
     }
+    // Awaited first: the account's set-up may restart the pod, so the
+    // context below is taken from the pod it answered in.
     const login = await args.loginFor(dep.deploymentId);
-    if (login === null || login === 'not-ready') {
-      const error = login === null ? 'this database has no tenant administrator to restore as' : NOT_READY;
+    if (login.kind === 'none' || login.kind === 'not-ready') {
+      const error = login.kind === 'none' ? 'this database has no tenant administrator to restore as' : login.error;
       outcomes.push({ ...base, status: 'failed', imported: [], skipped, failed: requests.map((r) => ({ database: r.source, error })) });
+      continue;
+    }
+    const notRunning = (why: string): void => {
+      outcomes.push({ ...base, status: 'skipped', imported: [], failed: [], skipped: [...skipped, `skipped ${dep.deploymentName}: database workload not running (start it, then run this restore again) — ${why}`] });
+    };
+    if (login.kind === 'no-pod') {
+      notRunning(login.detail);
       continue;
     }
     let ctx: Awaited<ReturnType<typeof buildDbContext>>;
@@ -125,12 +144,12 @@ export async function restoreDatabasesFromSnapshots(args: FromSnapshotsArgs): Pr
       ctx = await buildDbContext(args.k8s, args.kubeconfigPath, args.namespace, dep.deploymentName,
         { runtime: dep.catalogRuntime, code: dep.catalogCode }, dep.configuration ?? {});
     } catch (err) {
-      outcomes.push({ ...base, status: 'skipped', imported: [], failed: [], skipped: [...skipped, `skipped ${dep.deploymentName}: database workload not running (start it, then run this restore again) — ${(err as Error).message}`] });
+      notRunning((err as Error).message);
       continue;
     }
     const result = await restoreInstanceFromSnapshots({
       k8s: args.k8s, ctx, namespace: args.namespace, tenantId: args.tenantId, restoreId: args.restoreId,
-      deploymentId: dep.deploymentId, mode, requests, login,
+      deploymentId: dep.deploymentId, mode, requests, login: login.login,
       toolsImage: resolvePlatformImage('tenant-backup-tools'), resticCreds, placement, onProgress: args.onProgress,
     });
     const imported = result.restored.map((r) => describe(mode, r));
