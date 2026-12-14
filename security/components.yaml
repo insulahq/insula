@@ -390,7 +390,7 @@ components:
     name: VictoriaMetrics vmsingle (metrics TSDB + scraper + VMUI)
     tier: "1"
     kind: image
-    pinned: "v1.157.0"
+    pinned: "v1.158.0"
     pin_source: k8s/base/monitoring/vmsingle.yaml
     pin_check: true
     repos: [victoriametrics/victoria-metrics]
@@ -400,7 +400,7 @@ components:
     notes: >-
       ADR-051. Latest stable OSS release — VictoriaMetrics LTS lines are
       ENTERPRISE-image-only (no OSS v1.136.x tags exist), so the rolling line
-      is the only OSS option. Serves the admin-gated metrics.<apex> VMUI;
+      is the only OSS option. Serves the admin-gated VMUI at admin.<apex>/metrics;
       reads kube API (read-only scrape RBAC) and kubelet metrics.
 
   - id: firewall-reconciler

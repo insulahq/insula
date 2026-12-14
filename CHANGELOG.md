@@ -40,6 +40,17 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   up healthy, and a ban survived both. The agent raised the same alerts from the same 20
   probing requests on both versions. The image's fixable high-severity findings drop from 27 to
   9, none critical.
+- **VictoriaMetrics moves to 1.158.0, up from 1.157.0.** It fixes two problems that reach the
+  admin metrics page. One malformed query from any operator allowed to view metrics, billing
+  and support included, crashed the metrics store: `AGGR_OVER_TIME("min_over_time", up[1m])`
+  stopped 1.157.0 in a lab test, losing up to 10 minutes of samples and blinding the alert
+  rules until it restarted. And another web page could make a signed-in administrator's browser
+  trigger maintenance actions, such as a storage snapshot that holds space on its 2 GiB volume
+  for days: those now refuse GET and cross-site requests. The store now writes one search
+  index per day instead of a global one. Existing history stays readable, but going back to
+  1.157.0 would hide series first recorded on 1.158.0 until it is upgraded again. Every flag
+  and scrape setting the platform uses is unchanged, and an upgrade and a rollback were tested
+  with the platform's flags, user and 384 MiB limit.
 - **versitygw v1.11.0 → v1.12.0**, the S3 endpoint of the DEV cluster and the VM lab (not
   deployed to real clusters). Its new options are all opt-in; a 30 MB multipart upload, a
   download and a purge through rclone behaved as on v1.11.0.
