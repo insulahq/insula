@@ -31,6 +31,15 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   mounts (GHSA-mr26-95m4-7g93). It sets no `crossProviderNamespaces` (GHSA-wggr-xpvg-397w) and no
   TLS options on an entry point (GHSA-h422-c34x-hh7w). 3.8.1 and later are still in their soak.
   The ModSecurity plugin passed all 12 of its live checks inside Traefik 3.8.0.
+- **CrowdSec moves to 1.8.3, up from 1.8.2.** Its security fixes are in parts of CrowdSec the
+  platform does not run: its own WAF module and its HTTP log intake. The LAPI's database is
+  unchanged, so going back to 1.8.2 needs nothing. It now uses version 5 of its PostgreSQL
+  driver, and serves its debugging pages only inside each pod, no longer on its metrics port.
+  Two LAPI replicas that register a new Traefik pod at the same moment no longer fail one of the
+  two inserts. In a lab run against PostgreSQL 18 with TLS, the upgrade and a rollback each came
+  up healthy, and a ban survived both. The agent raised the same alerts from the same 20
+  probing requests on both versions. The image's fixable high-severity findings drop from 27 to
+  9, none critical.
 - **versitygw v1.11.0 → v1.12.0**, the S3 endpoint of the DEV cluster and the VM lab (not
   deployed to real clusters). Its new options are all opt-in; a 30 MB multipart upload, a
   download and a purge through rclone behaved as on v1.11.0.

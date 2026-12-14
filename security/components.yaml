@@ -206,7 +206,7 @@ components:
     name: CrowdSec LAPI (IPS / behavioural bouncer)
     tier: "0"
     kind: image
-    pinned: "v1.8.2"
+    pinned: "v1.8.3"
     pin_source: k8s/base/crowdsec/deployment.yaml
     pin_check: true
     repos: [crowdsecurity/crowdsec]
