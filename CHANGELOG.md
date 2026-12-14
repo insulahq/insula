@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.8-rc.2] - 2026-12-14
+
 ### Changed
 
 - **Traefik moves to 3.8.0, in chart 43.1.0, up from 3.7.20 in chart 42.4.3.** Most of Traefik
