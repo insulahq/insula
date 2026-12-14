@@ -150,14 +150,22 @@ DCID=$(printf '%s' "$BODY"|jq -r '.data.databasesCartId // empty')
 echo "  recover answered in $(( $(date +%s) - T0 )) s: status=$RST databasesCartId=${DCID:-none}"
 printf '%s' "$BODY"|jq -r '.data.residualGaps[]?|"    gap: \(.)"'|rd
 [[ "$RST" == "done" ]] && ok "recovery done" || no "recovery status=$RST"
-[[ -n "$DCID" ]] && ok "the databases were restored in a cart of their own, after the redeploy" || { no "no databases cart in the recover response"; exit 1; }
-parse "$(api GET "/admin/restores/carts/$DCID" '' "$TOKEN")"
-printf '%s' "$BODY"|jq -r '.data.items[]?|"    \(.type) \(.status): \(.progressMessage // .lastError // "")"'|rd
-DIST=$(printf '%s' "$BODY"|jq -r '[.data.items[]?|select(.type=="databases-by-id")][0].status // empty')
-[[ "$DIST" == "done" ]] && ok "databases-by-id item done" || no "databases-by-id item status=${DIST:-missing}"
+# Without one (a release before 2026.12.8) the rows below show what came back.
+if [[ -n "$DCID" ]]; then
+  ok "the databases were restored in a cart of their own, after the redeploy"
+  parse "$(api GET "/admin/restores/carts/$DCID" '' "$TOKEN")"
+  printf '%s' "$BODY"|jq -r '.data.items[]?|"    \(.type) \(.status): \(.progressMessage // .lastError // "")"'|rd
+  DIST=$(printf '%s' "$BODY"|jq -r '[.data.items[]?|select(.type=="databases-by-id")][0].status // empty')
+  [[ "$DIST" == "done" ]] && ok "databases-by-id item done" || no "databases-by-id item status=${DIST:-missing}"
+else
+  no "no databases cart in the recover response"
+  CID=$(printf '%s' "$BODY"|jq -r '.data.cartId // empty')
+  parse "$(api GET "/admin/restores/carts/$CID" '' "$TOKEN")"
+  printf '%s' "$BODY"|jq -r '.data.items[]?|"    first cart: \(.type) \(.status): \(.progressMessage // .lastError // "")"'|rd
+fi
 
 cyn "7. ASSERT the database is back"
-dst=$(api GET "/tenants/$TENANT_ID/deployments/$DEP_ID" '' "$TOKEN"|sed '$d'|jq -r '.data.status')
+dst=""; for i in $(seq 1 40); do dst=$(api GET "/tenants/$TENANT_ID/deployments/$DEP_ID" '' "$TOKEN"|sed '$d'|jq -r '.data.status'); [[ "$dst" == running ]] && break; sleep 5; done
 [[ "$dst" == running ]] && ok "instance running again" || no "instance status=$dst"
 AST=$(api GET "/tenants/$TENANT_ID/deployments/$DEP_ID/credentials" '' "$TOKEN"|sed '$d'|jq -r '.data.adminAccountStatus // empty')
 [[ "$AST" == ready ]] && ok "its administrator account is ready" || no "administrator account status=${AST:-?}"
