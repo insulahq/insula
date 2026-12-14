@@ -3,8 +3,8 @@
 
 Usage: component-watch-sweep.py <osv.json> <latest.json> <components.yaml> <cve-ledger.yaml>
 
-Sections: open ledger items (with SLA flag), new OSV HIGH/CRITICAL findings,
-components behind upstream. Part of ADR-050; consumed by component-watch.yml.
+Sections: open ledger items (with SLA flag), waivers due for review, new OSV
+HIGH/CRITICAL findings, components behind upstream. Part of ADR-050; consumed by component-watch.yml.
 """
 import datetime
 import json
@@ -22,6 +22,35 @@ def load_json(path):
             return json.load(f)
     except (OSError, json.JSONDecodeError):
         return None
+
+
+def review_due_section(ledger: list, today: datetime.date) -> list:
+    """Markdown lines listing ledger verdicts whose review_by date has come."""
+    due = []
+    for e in ledger:
+        if e.get("status") == "fixed" or not e.get("review_by"):
+            continue
+        try:
+            when = datetime.date.fromisoformat(str(e.get("review_by")))
+        except ValueError:
+            due.append((e, "unreadable date"))
+            continue
+        if when <= today:
+            due.append((e, f"{(today - when).days}d past {when.isoformat()}"))
+    lines = [f"## Ledger verdicts due for review ({len(due)})\n"]
+    if not due:
+        lines.append("None.\n")
+        return lines
+    lines.append("Re-check each against the image the platform pulls now, then move "
+                 "`review_by` forward, change the status, or close it as `fixed`.\n")
+    lines.append("| CVE | Component | Status | Images | Due |")
+    lines.append("|---|---|---|---|---|")
+    for e, age in sorted(due, key=lambda d: str(d[0].get("review_by"))):
+        images = ", ".join((e.get("trivy_scope") or {}).get("images") or []) or "—"
+        lines.append(f"| {e.get('id')} | {e.get('component', '?')} | {e.get('status')} "
+                     f"| {images} | {age} |")
+    lines.append("")
+    return lines
 
 
 def main() -> int:
@@ -67,6 +96,12 @@ def main() -> int:
             out.append(f"| {e.get('id')} | {comp} | {tier} | {e.get('severity')} "
                        f"| {e.get('status')} | {sla} |")
         out.append("")
+
+    # ── waivers due for review ──
+    # A not_affected/accepted verdict carries a review_by date. Nothing else
+    # reads it: CI only requires that an accepted entry has one, so a verdict
+    # past its date stayed silent (nine of them, two weeks, 2026-12).
+    out.extend(review_due_section(ledger, today))
 
     # ── new OSV HIGH/CRITICAL findings ──
     tracked = {str(e.get("id")) for e in ledger

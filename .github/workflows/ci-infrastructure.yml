@@ -81,6 +81,9 @@ on:
       # ci-nginx-image-sync.sh takes the panels' nginx from their Dockerfiles. A
       # Dependabot base-image PR touches only those, and must still run it.
       - 'frontend/*/Dockerfile'
+      # The tests of .github/scripts run below; a change to one of those
+      # scripts alone must run its own test.
+      - '.github/scripts/**'
       - '.github/workflows/ci-infrastructure.yml'
   pull_request:
     branches: [development, main]
@@ -162,6 +165,9 @@ on:
       # ci-nginx-image-sync.sh takes the panels' nginx from their Dockerfiles. A
       # Dependabot base-image PR touches only those, and must still run it.
       - 'frontend/*/Dockerfile'
+      # The tests of .github/scripts run below; a change to one of those
+      # scripts alone must run its own test.
+      - '.github/scripts/**'
       - '.github/workflows/ci-infrastructure.yml'
 
 # Least privilege (2026-07-28 security review): these workflows only read the
@@ -313,6 +319,7 @@ jobs:
       - run: ./scripts/test-vmtest-log-gate-wiring.sh
       - run: ./.github/scripts/test-pin-image-tag.sh
       - run: ./.github/scripts/test-component-watch-gate.sh
+      - run: ./.github/scripts/test-component-watch-sweep.sh
       - run: ./.github/scripts/test-pin-config-image.sh
       # Guards the DEV cluster against a slow build pinning its older images
       # over a newer pin — see pin-would-regress.sh for the incident.

@@ -95,7 +95,17 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   base. Both cases now fail until a migration or a waiver is added. Its git checks also read two
   trees instead of a merge base. `development` and `main` share no merge base, so those checks
   had always found nothing. A promotion into `main` is not compared again: every change in it
-  was checked when it was pushed, and `cut-release.sh` audits the whole release.
+  was checked when it was pushed, and `cut-release.sh` audits the whole release. A host
+  migration renamed before its release now counts as a new one, which it is to every node: the
+  guard read the rename of `2026.12.8/0001` (retargeted to chart 43.1.0) as no migration at all.
+- **CVE waivers whose review date has come are listed in the weekly component-watch issue.**
+  Each `not_affected` or `accepted` verdict in `security/cve-ledger.yaml` carries a `review_by`
+  date, but nothing read it: CI only checks that an accepted verdict has one. Nine verdicts sat
+  two weeks past 2026-11-30 unnoticed. All nine were checked again against the images the
+  platform pulls today: brotli in nginx is closed as fixed (every nginx pod is pinned to a build
+  that carries the fixed library), and the other eight keep their verdicts with new dates and
+  corrected notes. Two of those (in Longhorn's images) close with Longhorn 1.13.1, out since
+  today and still in its soak.
 - **After a restore of the platform database, the API stops waiting up to 15 minutes on
   connections to the old database.** The restore deleted the old database pods with no grace
   period. Kubernetes then took their network away at once, while PostgreSQL was still running, so
