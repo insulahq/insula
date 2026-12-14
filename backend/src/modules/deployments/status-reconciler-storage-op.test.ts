@@ -113,6 +113,8 @@ interface Row {
   readonly status: string;
   readonly updatedAt: Date;
   readonly source?: 'catalog' | 'custom';
+  /** The catalog entry's type (default an app). */
+  readonly catalogType?: string;
 }
 
 /**
@@ -154,7 +156,7 @@ function fakeDb(row: Row, activeOp: ActiveOp) {
     }
     if (table === catalogEntries) {
       return [{
-        id: 'ce-1', code: 'static-nginx', image: null,
+        id: 'ce-1', code: 'static-nginx', image: null, type: row.catalogType ?? 'static',
         components: [{ name: 'web', type: 'deployment', image: 'static-nginx:1', ports: [] }],
       }];
     }
@@ -401,5 +403,40 @@ describe('getDeploymentStatus surfaces what the reconciler decides on', () => {
     const pods = [readyPod(newer), { ...readyPod(older), metadata: { ...readyPod(older).metadata, name: `${APP}-2` } }];
     const status = await getDeploymentStatus(fakeK8s({ deployments: [deploy(2, 2, false)], pods }), NS, APP, COMPONENTS);
     expect(status.components[0].oldestPodCreatedAtMs).toBe(older.getTime());
+  });
+});
+
+// ─── A database instance coming up ─────────────────────────────────────────
+
+describe('a database instance that has just come up', () => {
+  const up = (): K8sClients => fakeK8s({ deployments: [deploy(1, 1, false)], pods: [readyPod(new Date(NOW - 20_000))] });
+
+  it('starts its administrator set-up the moment it turns running', async () => {
+    const { db, writes } = fakeDb({ status: 'pending', updatedAt: new Date(NOW - 60_000), catalogType: 'database' }, false);
+    const onDatabaseInstanceRunning = vi.fn();
+
+    await reconcileDeploymentStatuses(db, up(), {}, { onDatabaseInstanceRunning });
+
+    expect(writes.map((w) => w.status)).toEqual(['running']);
+    expect(onDatabaseInstanceRunning).toHaveBeenCalledExactlyOnceWith('d-1');
+  });
+
+  it('not again while it stays running', async () => {
+    const { db } = fakeDb({ status: 'running', updatedAt: new Date(NOW - 3_600_000), catalogType: 'database' }, false);
+    const onDatabaseInstanceRunning = vi.fn();
+
+    await reconcileDeploymentStatuses(db, up(), {}, { onDatabaseInstanceRunning });
+
+    expect(onDatabaseInstanceRunning).not.toHaveBeenCalled();
+  });
+
+  it('not for an app that turns running: it has no tenant administrator', async () => {
+    const { db, writes } = fakeDb({ status: 'pending', updatedAt: new Date(NOW - 60_000) }, false);
+    const onDatabaseInstanceRunning = vi.fn();
+
+    await reconcileDeploymentStatuses(db, up(), {}, { onDatabaseInstanceRunning });
+
+    expect(writes.map((w) => w.status)).toEqual(['running']);
+    expect(onDatabaseInstanceRunning).not.toHaveBeenCalled();
   });
 });

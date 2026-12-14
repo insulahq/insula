@@ -168,6 +168,7 @@ export default function DrRecoverProgressModal({ taskId, onClose, taskStatus, ta
           )}
 
           {details?.cartId && <RestoreItemsTable cartId={details.cartId} />}
+          {details?.result?.databasesCartId && <RestoreItemsTable cartId={details.result.databasesCartId} />}
 
           {details?.result && <RecoverResultSummary result={details.result} />}
         </div>

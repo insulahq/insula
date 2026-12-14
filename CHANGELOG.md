@@ -61,6 +61,27 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **A tenant recovery brings back the tenant's databases, not only its files.** A recovery that
+  redeploys the workloads (a re-created tenant, or `reconcile: true` after a lost namespace) ran
+  the databases restore before the redeploy, when no database pod existed. Every instance was
+  skipped as "not running", the recovery reported success, and the databases came back empty.
+  The databases are now restored in a restore of their own, after the redeploy. It shows as the
+  recovery's new last step, "Restore the databases into the redeployed instances", and as
+  `databasesCartId` in its result. If it fails, the recovery fails and lists the manual step. An
+  instance it skips is listed as a manual step too. Wrong since the recovery began redeploying
+  workloads.
+- **A database restore into a new instance waits for its administrator account instead of
+  refusing.** A restore runs as the instance's tenant administrator, which the platform set up on
+  its next ten-minute pass. A restore in the first minutes after creating an instance failed
+  with "the administrator account is still being set up". The same refusal hit a recovered
+  instance, whose new, empty data directory lacks the account the platform has on record. Now:
+  - The account is set up as soon as an instance turns running.
+  - A restore starts the set-up itself and waits for the account to log in to the running pod,
+    up to 10 minutes. The restore page shows what it waits for.
+  - For MongoDB, that set-up restarts the pod once, and the restart now always comes before the
+    import, never during it.
+  - Database tools now pick the new pod during a redeploy, not the one shutting down.
+
 - **Deleting an app with its data moves the data to the recycle bin again when the file manager
   was stopped.** The delete started the tenant's file manager, and the idle cleanup stopped it
   again one second later. It judged the file manager by the last time someone opened their files,

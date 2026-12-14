@@ -15,6 +15,7 @@ import {
   sanitizeDumpName,
   isPodNotRunning,
   formatSummary,
+  summaryCounts,
   type TargetDeployment,
   type RequestedDeploymentRow,
   type DatabasesRestoreDeps,
@@ -415,5 +416,23 @@ describe('formatSummary', () => {
       "    database 'x' not present in maria-b",
       "    database 'y' not present in maria-b",
     ]);
+  });
+});
+
+describe('summaryCounts', () => {
+  it('reads back the counts formatSummary states (the DR recovery reports a skip from them)', () => {
+    const text = formatSummary({
+      deployments: [
+        { deploymentId: 'a', deploymentName: 'app-db', status: 'imported', imported: ['shop'], skipped: [], failed: [] },
+        { deploymentId: 'b', deploymentName: 'old-db', status: 'skipped', imported: [], skipped: ['skipped old-db: database workload not running'], failed: [] },
+      ],
+      totalImported: 1, totalSkipped: 1, totalFailed: 0,
+    });
+    expect(summaryCounts(text)).toEqual({ imported: 1, skipped: 1, failed: 0 });
+  });
+
+  it('null for any other message', () => {
+    expect(summaryCounts('databases restore — no database deployments to restore')).toBeNull();
+    expect(summaryCounts(null)).toBeNull();
   });
 });

@@ -41,6 +41,7 @@ function steps(states: Partial<Record<DrRecoverStep['key'], DrRecoverStep['state
     queue: 'Queue the restore',
     restore: 'Restore the data',
     reconcile: 'Re-establish services',
+    databases: 'Restore the databases into the redeployed instances',
   };
   return (Object.keys(labels) as DrRecoverStep['key'][]).map((key) => ({
     key, label: labels[key], state: states[key] ?? 'pending', note: notes[key] ?? null,
@@ -182,6 +183,22 @@ describe('DrRecoverProgressModal', () => {
     expect(within(gaps).getAllByRole('listitem')).toHaveLength(2);
     expect(screen.getByTestId('dr-recover-cart-id')).toHaveTextContent('rstr-cart-1');
     expect(screen.getByTestId('dr-recover-close')).toHaveTextContent('Close');
+  });
+
+  it('a recovery that redeployed the instances shows the databases restore that followed', async () => {
+    tasks = [task({
+      status: 'succeeded', progressPct: 100, finishedAt: new Date().toISOString(),
+      details: details({
+        steps: steps({ recreate: 'done', bundle: 'done', provision: 'done', queue: 'done', restore: 'done', reconcile: 'done', databases: 'done' }),
+        result: { ...RESULT, components: ['config', 'files'], databasesCartId: 'rstr-cart-1' },
+      }) as unknown as Record<string, unknown>,
+    })];
+    wrap(<DrRecoverProgressModal taskId={TASK_ID} onClose={() => {}} />);
+    expect(await screen.findByTestId('dr-recover-databases-cart-id')).toHaveTextContent('rstr-cart-1');
+    expect(screen.getByTestId('dr-recover-step-databases')).toHaveAttribute('data-state', 'done');
+    expect(screen.getByText('Restore the databases into the redeployed instances')).toBeInTheDocument();
+    // Its items are listed too, next to the first restore's.
+    expect(screen.getAllByTestId('dr-recover-items')).toHaveLength(2);
   });
 
   it('renders a failure as an OperatorError, on the step where it stopped', async () => {

@@ -39,6 +39,12 @@ export default function RecoverResultSummary({ result }: { readonly result: DrRe
           <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">Restore</dt>
           <dd className="break-all font-mono text-xs text-gray-900 dark:text-gray-100" data-testid="dr-recover-cart-id">{result.cartId}</dd>
         </div>
+        {result.databasesCartId && (
+          <div>
+            <dt className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">Databases restore</dt>
+            <dd className="break-all font-mono text-xs text-gray-900 dark:text-gray-100" data-testid="dr-recover-databases-cart-id">{result.databasesCartId}</dd>
+          </div>
+        )}
       </dl>
 
       {result.recreated && (

@@ -1166,6 +1166,14 @@ describe('reconcileDatabaseAdminFor', () => {
     expect(buildDbContext).not.toHaveBeenCalled();
   });
 
+  it('a look while the instance is still deploying does not hold off the start once it runs', async () => {
+    // Not listed yet (still deploying): nothing to do, and nothing counted.
+    await reconcileDatabaseAdminFor(deps(fakeDb({ managed: [] }).db, { now: at0(0) }), 'od-6');
+    // A second later it runs: handled at once, not 30 seconds later.
+    await reconcileDatabaseAdminFor(deps(fakeDb({ managed: [managedRow('od-6')] }).db, { now: at0(1000) }), 'od-6');
+    expect(ensureDatabaseAdminAccess).toHaveBeenCalledTimes(1);
+  });
+
   it('never throws', async () => {
     const broken = { select: () => { throw new Error('connection refused'); } } as unknown as Database;
     await expect(reconcileDatabaseAdminFor(deps(broken, { now: at0(0) }), 'od-5')).resolves.toBeUndefined();
