@@ -151,6 +151,11 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   file manager answered left the tenant's request open with no answer at all. They now answer
   with the error: 503 when the file manager could not be reached, its own message when it
   refused the request, and a general failure otherwise.
+- **A staging install no longer tells the operator to set up image automation.** `bootstrap.sh
+  --env staging` warned that image automation needs a `flux-github-auth` secret with push
+  rights to `development`. Staging has no image automation: it follows signed release tags
+  through a semver range. The warning is gone, and the closing line names that range instead
+  of an empty `branch=`.
 - **The CI guard that requires a host migration for a bootstrap pin or host-shape change now
   checks it.** It compared the shape with the committed baseline. The documented steps — change
   the pin, then refresh the baseline — make the two match, so the guard passed without a host
