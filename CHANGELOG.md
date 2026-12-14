@@ -12,6 +12,166 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **Traefik moves to 3.8.0, in chart 43.1.0, up from 3.7.20 in chart 42.4.3.** Most of Traefik
+  3.8 is Gateway API support, which the platform does not turn on. It also adds a `tap`
+  middleware, per-router timeouts, `**.` host wildcards, an opt-in Yaegi v2 plugin runtime, and
+  reads `urn:k8s:configmap:` strings in plugin settings. Plugins still run on Yaegi v1 (the same
+  v0.16.3), and no plugin setting here holds such a string. With the platform's settings the two
+  charts produce the same manifests except for the version labels, the image and one permission:
+  Traefik may now read pods only in its own namespace, not in every namespace. It reads only its
+  own pod. The CRDs that 43.1.0 changes are Traefik Hub's, which the platform does not use.
+  Existing clusters get the new chart from host migration `2026.12.8/0001`, which
+  rolls Traefik one node at a time. Like the previous Traefik migration, it rolls back and stops
+  if a pod cannot load its plugins. Before installing, it checks the chart archive against its
+  pinned SHA-256.
+  Four Traefik advisories published this week are fixed in 3.7.21 and 3.8.1, not in 3.8.0. None
+  applies here: the platform uses no file provider (GHSA-m3gr-xf9r-m4pm) and no WASM plugin
+  mounts (GHSA-mr26-95m4-7g93). It sets no `crossProviderNamespaces` (GHSA-wggr-xpvg-397w) and no
+  TLS options on an entry point (GHSA-h422-c34x-hh7w). 3.8.1 and later are still in their soak.
+  The ModSecurity plugin passed all 12 of its live checks inside Traefik 3.8.0.
+- **CrowdSec moves to 1.8.3, up from 1.8.2.** Its security fixes are in parts of CrowdSec the
+  platform does not run: its own WAF module and its HTTP log intake. The LAPI's database is
+  unchanged, so going back to 1.8.2 needs nothing. It now uses version 5 of its PostgreSQL
+  driver, and serves its debugging pages only inside each pod, no longer on its metrics port.
+  Two LAPI replicas that register a new Traefik pod at the same moment no longer fail one of the
+  two inserts. In a lab run against PostgreSQL 18 with TLS, the upgrade and a rollback each came
+  up healthy, and a ban survived both. The agent raised the same alerts from the same 20
+  probing requests on both versions. The image's fixable high-severity findings drop from 27 to
+  9, none critical. On lab DEV both LAPI replicas and the agent rolled with no restarts, Traefik
+  pulled its decisions from 1.8.3, and after a restart of the platform database both replicas
+  wrote and read a ban as soon as it was back.
+- **VictoriaMetrics moves to 1.158.0, up from 1.157.0.** It fixes two problems that reach the
+  admin metrics page. One malformed query from any operator allowed to view metrics, billing
+  and support included, crashed the metrics store: `AGGR_OVER_TIME("min_over_time", up[1m])`
+  stopped 1.157.0 in a lab test, losing up to 10 minutes of samples and blinding the alert
+  rules until it restarted. And another web page could make a signed-in administrator's browser
+  trigger maintenance actions, such as a storage snapshot that holds space on its 2 GiB volume
+  for days: those now refuse GET and cross-site requests. The store now writes one search
+  index per day instead of a global one. Existing history stays readable, but going back to
+  1.157.0 would hide series first recorded on 1.158.0 until it is upgraded again. Every flag
+  and scrape setting the platform uses is unchanged, and an upgrade and a rollback were tested
+  with the platform's flags, user and 384 MiB limit. On lab DEV every scrape target was up, the
+  admin monitoring pages and the tenants' measured usage answered, the crashing query answered
+  200 and a GET of `snapshot/create` 405.
+- **versitygw v1.11.0 → v1.12.0**, the S3 endpoint of the DEV cluster and the VM lab (not
+  deployed to real clusters). Its new options are all opt-in; a 30 MB multipart upload, a
+  download and a purge through rclone behaved as on v1.11.0.
+
+### Fixed
+
+- **Deleting an app with its data moves the data to the recycle bin again when the file manager
+  was stopped.** The delete started the tenant's file manager, and the idle cleanup stopped it
+  again one second later. It judged the file manager by the last time someone opened their files,
+  days earlier on lab staging. The delete then waited 30 seconds for a file manager that was gone
+  and removed the app anyway; the move of its data was skipped and nothing was logged, so the
+  folder would stay where it was. Starting a stopped file manager now records the start, and the
+  idle cleanup gives it its full 10 minutes, as it already did for a new one. This covers every
+  start, not only deletes. A file manager started by the platform (a folder size, the folder
+  picker) now stays up those 10 minutes too, instead of a minute at most: 64 MiB reserved for
+  that time. If moving the data fails for another reason, it is logged. Broken since 2026.10.7.
+- **A tenant PostgreSQL server no longer loses its network access rules when a restart is cut
+  short.** Each time the pod starts, a short step before PostgreSQL puts back the platform's
+  administrator login. It swapped `pg_hba.conf` for a file that trusts only the server's own
+  socket and loopback, and swapped the real file back at the end. When that step was killed in
+  between, for example because its server shut down, the trust-only file stayed. The next start
+  then saved that file over the real rules. From then on the server refused every connection from
+  another pod, including the tenant's applications. The platform checks the tenant
+  administrator's password from the pod's own address, and it took each refusal for a changed
+  password. On lab staging it set the password again about every 10 minutes. The step now leaves
+  `pg_hba.conf` in place and starts its temporary server on a rules file of its own. It writes
+  every change as a whole new file renamed over the old one, and restores rules that an
+  interrupted run set aside. A lab test killed it at random points 40 times on PostgreSQL 18 and
+  lost no rule; the old step lost them in 18 of 20 such runs. A server that has already lost its
+  rules gets back the image's default, `host all all all scram-sha-256`, when its file holds only
+  the old step's trust-only rules. The superuser has no password, so it still cannot log in that
+  way. Any other file is left alone: when its rules refuse the pod's own address, the platform
+  leaves the password as it is and logs why, once. The check also tries the pod's IPv4 address
+  before its IPv6 one. The swap was there from the first release; the password loop started in
+  2026.11.16.
+- **After a restore of the platform database, the API stops waiting up to 15 minutes on
+  connections to the old database.** The restore deleted the old database pods with no grace
+  period. Kubernetes then took their network away at once, while PostgreSQL was still running, so
+  the connections the API held open were never told the old database had gone. The API kept them,
+  and a request that drew one hung until the kernel gave up on it, about 15 minutes later. In a
+  lab test six such connections stayed open for 15.5 minutes; in an earlier one the API stopped
+  answering for 16 minutes. The restore now deletes the old pods with 5 seconds' grace:
+  PostgreSQL stops while the network is still up, its connections close, and the API opens new
+  ones to the restored database. A pod still there a minute later is force-deleted, as before.
+  The restore's step list says how many pods stopped and which, if any, had to be forced.
+  On lab staging the API's 27 connections to the old database were all closed within 7 seconds
+  of the old primary going, and the same API pod answered again 4 seconds after the restored
+  primary was running. Requests failed for 65 seconds in all, the time the database was gone.
+- **The restore's operator settings reach the restore.** `PITR_FLUX_KS_NAME`,
+  `PITR_FLUX_KS_NAMESPACE`, `PITR_FORCE_TEMP_CLUSTER` and `PITR_SKIP_HA_STABLE_WAIT` are set on
+  `platform-api`, but the restore runs in a Job of its own, and the Job was never given them. So
+  none of them had any effect: on a deployment whose Flux Kustomization has another name, the
+  restore found no `platform` Kustomization to suspend and ran its cutover with Flux still
+  applying. A lab run showed it: with the name set on `platform-api`, the Job still suspended and
+  resumed `platform`. The Job now gets each of these that is set on `platform-api`.
+- **When the server under the platform database's primary dies, requests stop hanging on it after
+  the failover, instead of for 15 minutes.** A server that stops without closing its connections
+  (it lost power or its network, and CNPG promoted another instance) leaves the API's pooled
+  connections to the old primary open. A query sent on one is retransmitted until the kernel gives
+  up, about 15 minutes later, and the request that drew it hangs that long; with all 25 of a pod's
+  connections caught like that, the pod answers nothing. Each API process now notes, for every new
+  connection, which server it reached (address, port, start time), and asks every 5 seconds which
+  server is the primary. Once the old primary has stopped answering and a different one answers
+  as primary, every connection still open to the old one is closed: a query on it fails at once,
+  and the pool opens new ones to the new primary. Nothing is closed while the old primary is only
+  slow or unreachable, so its connections work again if it comes back. A new connection that has
+  not answered its first query in 10 seconds is dropped instead of handed out, idle connections
+  send TCP keepalives, and pg-boss's pool is covered the same way. `DB_STALE_SERVER_GUARD=off`
+  turns the check off. On lab staging (three database instances, three API replicas) the server
+  under the primary was frozen for nine minutes. On 2026.12.7 every connection the API pods held
+  at that moment stayed stuck for all nine minutes, and the requests on them were still waiting
+  when the test gave up after 300 seconds. With the fix, the API closed them 2 seconds after CNPG
+  had promoted a new primary, and the five requests waiting on them ended then. In both versions
+  requests fail while the database has no primary: 81 and 134 seconds in these two runs.
+- **The file manager answers right after another API replica stops it.** For 10 seconds after a
+  replica sees a tenant's file manager answer, it sends requests straight to it without asking
+  again. When another replica stopped it in that time (an admin's stop, the idle cleanup), those
+  requests went to its deleted Service. On lab staging, with three API replicas, a listing, a
+  download and an archive each hung for over two minutes and then failed. The cluster DNS keeps
+  its answers for up to 30 seconds, so the Service's name still led to the deleted Service's
+  address, where a connection is neither answered nor refused; Node waited out the kernel's 133
+  seconds. A replica's own stop did not clear its 10 seconds either, so its next request failed
+  at once with "not found", and so did the next ones, after the file manager was running again:
+  the DNS also keeps a "no such name" answer. Now the address is the Service's ClusterIP as the
+  Kubernetes API has it, read again after every start, not its name. A connection that has not
+  opened in 5 seconds is given up. A request that never reached the file manager (refused, no
+  such name, or no connection) starts it and is sent once more; a request that may have reached
+  one that then went away is only sent again when it reads. On lab staging the same steps all
+  answered: a listing after another replica's stop in about 8 seconds, after its own stop in 4.
+  Reading an uploaded bundle for an import gets the same retry, now to the restarted file
+  manager's address, and its error no longer shows the file manager's internal address.
+- **A download, archive, extraction, fetch from a URL or site clone that fails answers with an
+  error.** These routes take over the response to stream it. An error after that and before the
+  file manager answered left the tenant's request open with no answer at all. They now answer
+  with the error: 503 when the file manager could not be reached, its own message when it
+  refused the request, and a general failure otherwise.
+- **The CI guard that requires a host migration for a bootstrap pin or host-shape change now
+  checks it.** It compared the shape with the committed baseline. The documented steps — change
+  the pin, then refresh the baseline — make the two match, so the guard passed without a host
+  migration. A test confirmed it: a CNPG pin bump and a Traefik plugin edit, each with a
+  refreshed baseline and no migration, both passed. The guard now compares the shape with the
+  one the change started from: for a push, the branch tip it replaced; for a pull request, its
+  base. Both cases now fail until a migration or a waiver is added. Its git checks also read two
+  trees instead of a merge base. `development` and `main` share no merge base, so those checks
+  had always found nothing. A promotion into `main` is not compared again: every change in it
+  was checked when it was pushed, and `cut-release.sh` audits the whole release. A host
+  migration renamed before its release now counts as a new one, which it is to every node: the
+  guard read the rename of `2026.12.8/0001` (retargeted to chart 43.1.0) as no migration at all.
+- **CVE waivers whose review date has come are listed in the weekly component-watch issue.**
+  Each `not_affected` or `accepted` verdict in `security/cve-ledger.yaml` carries a `review_by`
+  date, but nothing read it: CI only checks that an accepted verdict has one. Nine verdicts sat
+  two weeks past 2026-11-30 unnoticed. All nine were checked again against the images the
+  platform pulls today: brotli in nginx is closed as fixed (every nginx pod is pinned to a build
+  that carries the fixed library), and the other eight keep their verdicts with new dates and
+  corrected notes. Two of those (in Longhorn's images) close with Longhorn 1.13.1, out since
+  today and still in its soak.
+
 ## [2026.12.7] - 2026-12-11
 
 > **Measured on lab staging** (three servers, 2026.12.6 → 2026.12.7-rc.1, applied from the

@@ -61,6 +61,23 @@ run "$D/changed.sh" "$D/baseline" 1 0 1; expect "changed + migration + baseline 
 run "$D/changed.sh" "$D/baseline" 0 1 1; expect "changed + waiver + baseline refreshed → OK" 0 $?
 run "$D/changed.sh" "$D/baseline" 0 1 0; expect "changed + waiver but baseline NOT refreshed → FAIL" 1 $?
 
+echo "== baseline refreshed in the same change: the shape at BASE_REF decides =="
+# The documented flow — bump, then --update-baseline — leaves a baseline that
+# matches the current shape. It used to read as "unchanged — OK" with no
+# host-migration at all; what existing clusters run is the shape at BASE_REF.
+FWSHAPE_BOOTSTRAP="$D/bootstrap.sh" bash "$GUARD" --print > "$D/shape-at-base"
+FWSHAPE_BOOTSTRAP="$D/changed.sh" FWSHAPE_BASELINE="$D/refreshed" bash "$GUARD" --update-baseline >/dev/null
+runb() { # <base-shape-file> <MIGRATION_ADDED> <WAIVER>
+  FWSHAPE_BOOTSTRAP="$D/changed.sh" FWSHAPE_BASELINE="$D/refreshed" FWSHAPE_BASE_SHAPE="$1" \
+  MIGRATION_ADDED="$2" WAIVER="$3" BASELINE_UPDATED=1 bash "$GUARD" >/dev/null 2>&1
+}
+runb "$D/shape-at-base" 0 0; expect "refreshed baseline, shape changed since base, no migration → FAIL" 1 $?
+runb "$D/shape-at-base" 1 0; expect "refreshed baseline, shape changed since base, migration → OK" 0 $?
+runb "$D/shape-at-base" 0 1; expect "refreshed baseline, shape changed since base, waiver → OK" 0 $?
+FWSHAPE_BOOTSTRAP="$D/changed.sh" bash "$GUARD" --print > "$D/shape-now"
+runb "$D/shape-now" 0 0; expect "refreshed baseline, shape as at base → OK" 0 $?
+FWSHAPE_BASE_COMPARE=off runb "$D/shape-at-base" 0 0; expect "a promotion into main (comparison off) → the baseline decides, OK" 0 $?
+
 echo "== waiver must START a commit-message line — prose mention does NOT waive (git-derived) =="
 # Exercises the real git-log waiver grep (not the WAIVER env override): a
 # mid-sentence prose/markdown mention of the token must not count, only a line
@@ -79,6 +96,31 @@ git -C "$G" -c user.email=t@t -c user.name=t commit -q --allow-empty \
 BASE_REF="$WBASE" REPO_ROOT="$G" FWSHAPE_BOOTSTRAP="$D/changed.sh" FWSHAPE_BASELINE="$D/baseline" \
   MIGRATION_ADDED=0 BASELINE_UPDATED=1 bash "$GUARD" >/dev/null 2>&1
 expect "line-anchored waiver → OK" 0 $?
+rm -rf "$G"
+
+echo "== a migration renamed before its release counts as added (git-derived) =="
+# The runner keys a migration on <version>/<file name>, so a rename is a new
+# migration every node runs. Git's rename detection reported it as R, and the
+# --diff-filter=A count missed it (2026.12.8/0001 retargeted 43.0.0 → 43.1.0).
+G=$(mktemp -d)
+git -C "$G" init -q
+mkdir -p "$G/platform/host-migrations/9999.1.1"
+printf '#!/usr/bin/env bash\n# description: chart to 1.0.0\nTARGET="1.0.0"\necho one\necho two\necho three\n' \
+  > "$G/platform/host-migrations/9999.1.1/0001-chart-1-0-0-bump.sh"
+git -C "$G" add -A && git -C "$G" -c user.email=t@t -c user.name=t commit -q -m "base"
+RBASE=$(git -C "$G" rev-parse HEAD)
+git -C "$G" mv platform/host-migrations/9999.1.1/0001-chart-1-0-0-bump.sh platform/host-migrations/9999.1.1/0001-chart-1-1-0-bump.sh
+sed -i 's/1\.0\.0/1.1.0/' "$G/platform/host-migrations/9999.1.1/0001-chart-1-1-0-bump.sh"
+git -C "$G" add -A && git -C "$G" -c user.email=t@t -c user.name=t commit -q -m "retarget"
+BASE_REF="$RBASE" REPO_ROOT="$G" FWSHAPE_BOOTSTRAP="$D/changed.sh" FWSHAPE_BASELINE="$D/baseline" \
+  WAIVER=0 BASELINE_UPDATED=1 bash "$GUARD" >/dev/null 2>&1
+expect "renamed (retargeted) migration → OK" 0 $?
+RNAME=$(git -C "$G" rev-parse HEAD)
+sed -i 's/echo three/echo four/' "$G/platform/host-migrations/9999.1.1/0001-chart-1-1-0-bump.sh"
+git -C "$G" add -A && git -C "$G" -c user.email=t@t -c user.name=t commit -q -m "edit in place"
+BASE_REF="$RNAME" REPO_ROOT="$G" FWSHAPE_BOOTSTRAP="$D/changed.sh" FWSHAPE_BASELINE="$D/baseline" \
+  WAIVER=0 BASELINE_UPDATED=1 bash "$GUARD" >/dev/null 2>&1
+expect "an existing migration edited in place is not a new one → FAIL" 1 $?
 rm -rf "$G"
 
 echo "== removing a drop RULE is detected (HIGH: pattern must match @set_v4) =="

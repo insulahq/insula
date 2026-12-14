@@ -7,7 +7,10 @@
  * `setBossForTesting()`.
  */
 import { PgBoss } from 'pg-boss';
+import type pg from 'pg';
 import { NOTIFICATIONS_EMAIL_QUEUE, NOTIFICATIONS_NTFY_QUEUE } from './types.js';
+import { DB_KEEPALIVE, identifyDbServer } from '../../../db/index.js';
+import { createStaleServerGuard, type StaleServerGuard } from '../../../db/stale-server-guard.js';
 
 /** Minimum surface of pg-boss the rest of the queue module relies on.
  *  Lets us inject a fake in tests without polyfilling the whole class. */
@@ -18,6 +21,8 @@ export interface BossLike {
   /** EventEmitter surface. Present so the mandatory 'error' listener below is
    *  type-checked; fakes may omit it (see attachErrorHandler). */
   on?(event: 'error', listener: (err: unknown) => void): unknown;
+  /** pg-boss's own database layer; fakes may omit it (see openGuardedPool). */
+  getDb?(): unknown;
   send(
     queue: string,
     data: unknown,
@@ -31,6 +36,13 @@ export interface BossLike {
 }
 
 let instance: BossLike | null = null;
+/** pg-boss's pool reaches the same database as the API's: one probe for both. */
+function newPoolGuard(): StaleServerGuard {
+  return createStaleServerGuard({ name: 'pg-boss', probe: identifyDbServer });
+}
+
+/** One per process, like the instance: its `verify` goes into pg-boss's pool. */
+let poolGuard: StaleServerGuard = newPoolGuard();
 
 function buildBoss(): BossLike {
   const connectionString = process.env.DATABASE_URL;
@@ -39,11 +51,44 @@ function buildBoss(): BossLike {
   }
   // We track retries in notification_deliveries ourselves and re-enqueue
   // via startAfter, so pg-boss-side retry is disabled at queue/send time.
-  return new PgBoss({
+  // pg-boss hands its whole config to its pg.Pool, so the pool's own keys
+  // (not in pg-boss's option type) reach the pool from here.
+  const options = {
     connectionString,
     // pg-boss internal schema — isolated from our migration namespace.
     schema: 'pgboss',
-  }) as unknown as BossLike;
+    ...DB_KEEPALIVE,
+    verify: poolGuard.verify,
+  };
+  return new PgBoss(options) as unknown as BossLike;
+}
+
+/** pg-boss's default database layer: a pg.Pool it creates in open(). */
+interface PgBossDb {
+  readonly opened: boolean;
+  readonly pool?: pg.Pool;
+  open(): Promise<void>;
+}
+
+function isPgBossDb(db: unknown): db is PgBossDb {
+  const d = db as Partial<PgBossDb> | null;
+  return typeof d === 'object' && d !== null && typeof d.open === 'function' && typeof d.opened === 'boolean';
+}
+
+/**
+ * Open pg-boss's pool before start() does (start() skips an opened one),
+ * so the stale-server guard sees every connection from the first. Its
+ * poller and job queries would otherwise hang ~15 minutes on connections to
+ * a database server that failed over, like the API's own pool.
+ */
+async function openGuardedPool(boss: BossLike): Promise<void> {
+  const db = boss.getDb?.();
+  if (!isPgBossDb(db) || db.opened) return;
+  await db.open();
+  if (db.pool && typeof db.pool.on === 'function') {
+    poolGuard.attach(db.pool);
+    poolGuard.start();
+  }
 }
 
 /**
@@ -88,6 +133,7 @@ export async function getBoss(): Promise<BossLike> {
     // BEFORE start(): the poller can emit as soon as it is running, and an
     // unhandled 'error' at that point is fatal to the process.
     attachErrorHandler(instance);
+    await openGuardedPool(instance);
     await instance.start();
     await instance.createQueue(NOTIFICATIONS_EMAIL_QUEUE);
     await instance.createQueue(NOTIFICATIONS_NTFY_QUEUE);
@@ -96,6 +142,9 @@ export async function getBoss(): Promise<BossLike> {
 }
 
 export async function stopBoss(): Promise<void> {
+  await poolGuard.stop();
+  // A pool opened after this is a new one: a guard attaches to one pool.
+  poolGuard = newPoolGuard();
   if (instance) {
     await instance.stop({ graceful: true, timeout: 5_000 });
     instance = null;

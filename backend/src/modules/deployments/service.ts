@@ -1416,7 +1416,7 @@ export async function hardDeleteDeployment(
           // anyone goes looking: without `deploymentName` the bin would show an
           // opaque storage path. Restoring returns the FILES only — it cannot
           // resurrect the deployment, and the panel says so.
-          await fileManagerRequest(k8s, kubeconfigPath, namespace, getFileManagerImage(), '/rm', {
+          const removed = await fileManagerRequest(k8s, kubeconfigPath, namespace, getFileManagerImage(), '/rm', {
             method: 'POST',
             body: JSON.stringify({
               path: `/${dataFolder}`,
@@ -1427,8 +1427,19 @@ export async function hardDeleteDeployment(
             }),
             contentType: 'application/json',
           });
-        } catch {
-          // Storage path removal failed — still delete DB record
+          // 404: the folder is not there (the tenant removed it already), so
+          // nothing is left behind.
+          if (removed.status >= 300 && removed.status !== 404) {
+            throw new Error(`the file manager answered HTTP ${removed.status}: ${removed.body.slice(0, 200)}`);
+          }
+        } catch (err) {
+          // The deployment is still deleted: its Kubernetes objects are gone
+          // already, and the folder is the tenant's to find in the file manager.
+          // But never silently — this was a bare catch, and a data folder the
+          // tenant asked to remove stayed behind with nothing said anywhere.
+          console.warn(`[deployments] hard-delete: the data folder '${dataFolder}' of '${deployment.name}' in ${namespace} was not `
+            + `${permanentData === true ? 'removed' : 'moved to the recycle bin'} and is still in the tenant's files: `
+            + `${err instanceof Error ? err.message : String(err)}`);
         }
       }
     }

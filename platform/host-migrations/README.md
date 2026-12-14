@@ -143,7 +143,9 @@ are not a fresh-vs-existing gap.
    (A mid-sentence prose mention of the token, like this sentence, does not
    count: the guard line-anchors the match.)
 
-Otherwise the build fails. This is why the firewall-blacklist gap (2026-06-06 —
+Otherwise the build fails. The guard compares the shape with the one the change
+started from (a push: the branch tip it replaced; a pull request: its base), so a
+refreshed baseline alone no longer passes a changed shape. This is why the firewall-blacklist gap (2026-06-06 —
 an nft rule that only fresh installs got) cannot recur silently.
 
 **Defence-in-depth at release time:** `scripts/cut-release.sh` re-runs the same

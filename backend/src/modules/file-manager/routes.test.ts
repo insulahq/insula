@@ -50,8 +50,23 @@ vi.mock('./service.js', () => ({
   streamToFileManager: vi.fn().mockResolvedValue({
     status: 200, body: '{}', bodyBuffer: Buffer.from('{}'), headers: {},
   }),
-  resolveFmServiceUrlForRoute: vi.fn().mockResolvedValue(null),
+  proxyToFileManagerStream: vi.fn().mockImplementation(async (
+    _kc: string | undefined,
+    _ns: string,
+    _path: string,
+    _body: string,
+    tenantRes: import('node:http').ServerResponse,
+  ) => {
+    tenantRes.writeHead(200, { 'Content-Type': 'application/x-ndjson' });
+    tenantRes.end('{"done":true}\n');
+  }),
   ensureFileManagerReady: vi.fn().mockResolvedValue({ directUrl: null }),
+  // The real one retries `run` once when the file manager is gone; here it
+  // only hands `run` its URL, so a route's own error handling is under test.
+  withReadyFileManager: vi.fn().mockImplementation(async (
+    _k8s: unknown, _ns: string, _image: string,
+    run: (directUrl: string | null) => Promise<unknown>,
+  ) => run(null)),
   getFileManagerStatus: vi.fn().mockResolvedValue({ ready: true, phase: 'ready' }),
   ensureFileManagerRunning: vi.fn().mockResolvedValue(undefined),
   stopFileManager: vi.fn().mockResolvedValue(undefined),
@@ -302,6 +317,67 @@ describe('file-manager routes', () => {
     expect(res.headers['content-type']).toBe('application/octet-stream');
     expect(res.headers['content-disposition']).toContain('attachment');
     expect(Buffer.from(res.rawPayload)).toEqual(binaryContent);
+  });
+
+  // A streamed reply is taken over before the file manager answers, so
+  // Fastify no longer answers an error for it. These failed by timing out:
+  // the tenant's request stayed open with no answer.
+  it('GET …/files/download answers 503 when the file manager cannot be reached', async () => {
+    const { streamFromFileManager } = await import('./service.js');
+    const { ApiError } = await import('../../shared/errors.js');
+    (streamFromFileManager as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      new ApiError('FILE_MANAGER_UNAVAILABLE', 'The file manager could not be reached.', 503),
+    );
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/v1/tenants/c1/files/download?path=/test.txt',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(res.statusCode).toBe(503);
+    expect(res.json().error.code).toBe('FILE_MANAGER_UNAVAILABLE');
+  });
+
+  it('GET …/files/download keeps the file manager\'s own error message', async () => {
+    const { streamFromFileManager } = await import('./service.js');
+    (streamFromFileManager as ReturnType<typeof vi.fn>).mockRejectedValueOnce(
+      Object.assign(new Error('File manager returned 404'), { upstreamStatus: 404, upstreamBody: '{"error":"No such file"}' }),
+    );
+    const res = await app.inject({
+      method: 'GET',
+      url: '/api/v1/tenants/c1/files/download?path=/missing.txt',
+      headers: { authorization: `Bearer ${adminToken}` },
+    });
+    expect(res.statusCode).toBe(404);
+    expect(res.json().error).toMatchObject({ code: 'FILE_ERROR', message: 'No such file' });
+  });
+
+  it.each([
+    ['/api/v1/tenants/c1/files/archive', { paths: ['/a'], destPath: '/a.zip', format: 'zip' }],
+    ['/api/v1/tenants/c1/files/fetch-url', { url: 'https://example.test/x', path: '/x' }],
+  ])('POST %s answers an error the file manager relay threw', async (url, payload) => {
+    const { proxyToFileManagerStream } = await import('./service.js');
+    (proxyToFileManagerStream as ReturnType<typeof vi.fn>).mockRejectedValueOnce(new Error('socket hang up'));
+    const res = await app.inject({
+      method: 'POST',
+      url,
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload,
+    });
+    expect(res.statusCode).toBe(500);
+    expect(res.json().error.code).toBe('FILE_ERROR');
+    // The raw socket error stays in the log, not in the tenant's answer.
+    expect(res.body).not.toContain('socket hang up');
+  });
+
+  it('POST …/files/fetch-url relays the streamed answer', async () => {
+    const res = await app.inject({
+      method: 'POST',
+      url: '/api/v1/tenants/c1/files/fetch-url',
+      headers: { authorization: `Bearer ${adminToken}` },
+      payload: { url: 'https://example.test/x', path: '/x' },
+    });
+    expect(res.statusCode).toBe(200);
+    expect(res.body).toBe('{"done":true}\n');
   });
 
   // ─── Storage-op guard ──────────────────────────────────────────────────

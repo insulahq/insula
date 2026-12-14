@@ -128,7 +128,7 @@ spec:
         # copy + chown into an emptyDir, drops all capabilities except the two
         # the copy needs, and the LAPI itself keeps running as uid 1000.
         - name: seed-config
-          image: docker.io/crowdsecurity/crowdsec:v1.8.2
+          image: docker.io/crowdsecurity/crowdsec:v1.8.3
           imagePullPolicy: IfNotPresent
           securityContext:
             runAsUser: 0
@@ -277,11 +277,13 @@ spec:
           effect: NoSchedule
       containers:
         - name: crowdsec
-          # v1.8.1 — latest stable. 1.8.0 fixes two denial-of-service bugs in
-          # the HTTP and k8s-audit datasources (unused here) and migrates the
-          # LAPI's Postgres schema on start, additively (bouncers.stream_cursor,
-          # a new decisions index); each bouncer does one full resync after.
-          image: docker.io/crowdsecurity/crowdsec:v1.8.2
+          # 1.8.0 migrated the LAPI's Postgres schema on start, additively
+          # (bouncers.stream_cursor, a new decisions index); 1.8.1 to 1.8.3
+          # change no schema, so going back within 1.8.x needs nothing.
+          # 1.8.3 moves the Postgres driver to pgx v5 and serves its profiling
+          # pages only on the pod's loopback (127.0.0.1:6092), no longer on
+          # the metrics port.
+          image: docker.io/crowdsecurity/crowdsec:v1.8.3
           imagePullPolicy: IfNotPresent
           # DISABLE_ONLINE_API comes from the crowdsec-capi-config ConfigMap
           # (community blocklist opt-in). `optional: true` is deliberate and

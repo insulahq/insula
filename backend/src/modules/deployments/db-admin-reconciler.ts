@@ -276,11 +276,14 @@ export async function reconcileInstance(deps: ReconcileDeps, md: ManagedDatabase
     const stuck = (harden && result.problems.length > 0) || (retryWait && Boolean(prev?.stuckSince));
     if (harden && result.problems.length > 0) detail = `the hardening pass did not finish, it is tried again within the hour: ${result.problems.join('; ')}`;
     else if (stuck) detail = prev?.detail ?? undefined;
+    // First, so the row's 1000-character cap never cuts it; a stuck pass carries
+    // the previous detail forward, which may hold it already.
+    if (result.notice && !detail?.includes(result.notice)) detail = detail ? `${result.notice}; ${detail}` : result.notice;
     // Shown once it exists AND what a tenant could have left is gone — or
     // root is not the platform's alone anyway (settled on the password
     // login: the socket does not work in this pod).
     if (hardened || (!TARGET_MODES.has(access.mode) && !access.partial)) await markTenantAdminReady(deps.db, md.deploymentId, now);
-    return { ...base, detail, hardened, stuck, hardenTried: harden && result.problems.length > 0, rotated: false };
+    return { ...base, detail, hardened, stuck, hardenTried: harden && result.problems.length > 0, rotated: false, ...(result.notice ? { notice: result.notice } : {}) };
   } catch (err) {
     const msg = err instanceof Error ? err.message : String(err);
     return { ...base, detail: `the tenant administrator account could not be set up: ${msg}`, rotated: false };
@@ -374,6 +377,8 @@ export async function reconcileDatabaseAdmin(deps: ReconcileDeps, only?: Readonl
         counts.locked += 1;
         console.error(`[database-admin] ${label}: the platform cannot log in as administrator — ${o.detail ?? 'no detail'}`);
       }
+      // Once, when it first appears: the row keeps it while it lasts.
+      if (o.notice && !before?.detail?.includes(o.notice)) console.warn(`[database-admin] ${label}: ${o.notice}`);
       // Logged when it comes about, not on every tick (an app stack stays there).
       if ((o.mode === 'password' && before?.mode !== 'password') || (o.mode === 'unreachable' && !before?.unreachableSince)) {
         console.warn(`[database-admin] ${label}: ${o.mode} — ${o.detail ?? ''}`);
