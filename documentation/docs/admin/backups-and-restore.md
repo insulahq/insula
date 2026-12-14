@@ -487,11 +487,17 @@ the **Task Center** in the top bar:
 
 - **Recover Tenant** shows each phase as it runs — re-creating a deleted
   tenant, checking the bundle, provisioning, queuing and running the restore,
-  re-establishing services — with the restore's items one by one (which is
-  applying, which are done). When it finishes it shows what came back: whether
-  the tenant was re-created, the ingress / mail-signing / workload reconcile,
-  and any **remaining manual steps**. A failure names the step it stopped at,
-  with what to do about it.
+  re-establishing services, restoring the databases — with the restore's items
+  one by one (which is applying, which are done). When it finishes it shows what
+  came back: whether the tenant was re-created, the ingress / mail-signing /
+  workload reconcile, and any **remaining manual steps**. A failure names the
+  step it stopped at, with what to do about it.
+- When the recovery redeploys the tenant's applications (a re-created tenant,
+  or one whose namespace was lost), its databases are restored last, in a
+  restore of their own, once their database instances run again. Each instance
+  first gets its administrator account set up; the restore waits for that, up
+  to 10 minutes. A database it could not restore is listed as a remaining
+  manual step.
 - **Recover All** shows one row per tenant — waiting, the step it is on,
   recovered, or why it failed — plus the tenants the run passed over.
 

@@ -118,7 +118,14 @@ apij -X POST "$API_BASE/api/v1/admin/backup-configs/$TARGET_CFG_ID/activate" -d 
 
 # Probe pod — re-use across stages so we don't pay image-pull cost each time.
 ssh -i "$SSH_KEY" "$STAGING_HOST" "bash -s" <<'REMOTE' > /dev/null 2>&1
-kubectl -n mail get pod stalwart-probe -o jsonpath='{.status.phase}' 2>/dev/null | grep -q Running && exit 0
+# Reuse only while it holds the current master password: the env var is read
+# once at pod start, so after a master-user rotation every JMAP call fails.
+if kubectl -n mail get pod stalwart-probe -o jsonpath='{.status.phase}' 2>/dev/null | grep -q Running; then
+  have=$(kubectl -n mail exec stalwart-probe -- sh -c 'printf %s "$STALWART_MASTER_PASSWORD"' 2>/dev/null | sha256sum)
+  want=$(kubectl -n mail get secret mail-secrets -o jsonpath='{.data.STALWART_MASTER_PASSWORD}' | base64 -d | sha256sum)
+  [ "$have" = "$want" ] && exit 0
+fi
+kubectl -n mail delete pod stalwart-probe --ignore-not-found --wait=true
 cat <<EOF | kubectl apply -f -
 apiVersion: v1
 kind: Pod

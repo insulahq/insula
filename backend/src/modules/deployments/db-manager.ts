@@ -383,9 +383,12 @@ async function findPodName(
     : `app=${deploymentName}`;
   const pods = await k8s.core.listNamespacedPod({ namespace, labelSelector: selector });
   const podList =
-    (pods as { items?: Array<{ metadata?: { name?: string }; status?: { phase?: string } }> })
+    (pods as { items?: Array<{ metadata?: { name?: string; deletionTimestamp?: unknown }; status?: { phase?: string } }> })
       .items ?? [];
-  const running = podList.find((p) => p.status?.phase === 'Running');
+  // A pod being replaced (a redeploy) still reads Running until it stops:
+  // work sent there is cut off with it, so the new pod is taken when it runs.
+  const runningPods = podList.filter((p) => p.status?.phase === 'Running');
+  const running = runningPods.find((p) => !p.metadata?.deletionTimestamp) ?? runningPods[0];
   if (!running?.metadata?.name) {
     throw new ApiError(
       'POD_NOT_FOUND',

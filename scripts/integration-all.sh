@@ -386,6 +386,7 @@ PARALLEL=(
   # required for SFTP/CIFS stores (else restore 404s on a durable snapshot).
   "dr-tenant-restore:integration-dr-tenant-restore-e2e.sh"
   "dr-database-restore:integration-dr-database-restore-e2e.sh"
+  "dr-recover-database:integration-dr-recover-database-e2e.sh"
   "dr-recover-all:integration-dr-recover-all-e2e.sh"
   "migration:integration-migration-e2e.sh"
   # Tenant-bundle restic round-trip (external-tier: soft-skips without S3 egress).
@@ -574,7 +575,7 @@ declare -A SUITE_TIER=(
   [waf-failure]=slow [wal-archive-failure]=slow [db-dumps]=slow
   [backup-rclone-shim]=external [dr-drill-shim]=external
   # newly-wired manual suites
-  [dr-tenant-restore]=slow [dr-database-restore]=slow [dr-recover-all]=slow
+  [dr-tenant-restore]=slow [dr-database-restore]=slow [dr-recover-database]=slow [dr-recover-all]=slow
   [migration]=slow [postgres-barman-restore]=slow [custom-deployments]=slow
   [custom-deployments-phase2]=slow [private-worker]=slow [mailbox-aux]=slow
   [mail-external-reachability]=slow [master-user-rotation]=slow
@@ -595,7 +596,7 @@ declare -A SUITE_TIMEOUT=(
   # forSeconds=300 twice (fire + resolve) plus evaluator ticks.
   [monitoring-slo]=1500
   # newly-wired manual suites (above expected max → catch HANGs)
-  [dr-tenant-restore]=1800 [dr-database-restore]=1800 [dr-recover-all]=1800
+  [dr-tenant-restore]=1800 [dr-database-restore]=1800 [dr-recover-database]=1800 [dr-recover-all]=1800
   [migration]=1800 [postgres-barman-restore]=2400 [custom-deployments]=1500
   [custom-deployments-phase2]=1500 [private-worker]=1200 [mailbox-aux]=1200
   # node-memory-protection: worst case ~4 min (metric-ingest polling)

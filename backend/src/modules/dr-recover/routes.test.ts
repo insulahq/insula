@@ -60,6 +60,14 @@ interface RecordedCall {
 interface StubOptions {
   provisionStatus?: string; // provision/status task status (default 'completed')
   execStatus?: string; // execute terminal cart status (default 'done')
+  /** Per-call execute statuses, in order (overrides execStatus while it lasts). */
+  execStatuses?: string[];
+  /** lastError of an execute that answers `failed`. */
+  execLastError?: string;
+  /** Per-call execute items, in order. */
+  execItems?: unknown[][];
+  /** Per-call execute HTTP codes, in order (default 200). */
+  execCodes?: number[];
   /** Rows the raw-SQL newest-bundle lookup answers with. */
   executeRows?: Row[];
   provisionTriggerCode?: number; // POST provision statusCode (default 202)
@@ -95,7 +103,14 @@ function stubRoutesPlugin(calls: RecordedCall[], opts: StubOptions) {
     });
     app.post('/admin/restores/carts/:id/execute', async (req, reply) => {
       record(req);
-      reply.status(200).send({ data: { id: 'rstr-cart-1', status: opts.execStatus ?? 'done', items: [] } });
+      const code = opts.execCodes?.shift() ?? 200;
+      if (code >= 400) {
+        reply.status(code).send({ error: { code: 'INTERNAL_ERROR', message: 'boom' } });
+        return;
+      }
+      const status = opts.execStatuses?.shift() ?? opts.execStatus ?? 'done';
+      const items = opts.execItems?.shift() ?? [];
+      reply.status(200).send({ data: { id: 'rstr-cart-1', status, lastError: status === 'failed' ? (opts.execLastError ?? null) : null, items } });
     });
   };
 }
@@ -472,6 +487,124 @@ describe('POST /api/v1/admin/dr/tenants/:tenantId/recover', () => {
       const body = JSON.parse(res.body).data;
       expect(body.reconcile).toEqual(RECONCILE_REPORT);
       expect(body.residualGaps).toEqual(['Cross-cluster DNS: re-point client DNS at this cluster.']);
+    });
+  });
+
+  describe('databases after the redeploy (the reconcile brings the instances back)', () => {
+    const seqOf = (calls: RecordedCall[]): string[] => calls.map((c) => `${c.method} ${c.url.replace('/api/v1', '')}`);
+
+    it('restores the databases in a cart of their own AFTER the workloads are redeployed', async () => {
+      const order: string[] = [];
+      vi.mocked(reconcileRecoveredTenant).mockImplementation(async () => {
+        order.push('reconcile');
+        return { report: RECONCILE_REPORT, residualGaps: [] };
+      });
+      const { app, calls, adminToken } = await setupApp([[TENANT], [BUNDLE], ALL_COMPONENTS]);
+      const res = await app.inject({
+        method: 'POST', url: recoverUrl(),
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { reconcile: true },
+      });
+      expect(res.statusCode).toBe(202);
+      const body = JSON.parse(res.body).data;
+      expect(body.status).toBe('done');
+      expect(body.databasesCartId).toBe('rstr-cart-1');
+      // The first cart carries no databases item: no instance runs during it.
+      const items = itemCalls(calls).map((c) => (c.body as { type: string }).type);
+      expect(items).toEqual(['config-tables', 'files-paths', 'mailboxes-by-address', 'databases-by-id']);
+      const seq = seqOf(calls);
+      const executes = seq.flatMap((c, i) => (c.endsWith('/execute') ? [i] : []));
+      expect(executes).toHaveLength(2);
+      // Second cart: created, given the databases item, run — after the first one ran.
+      expect(seq.slice(executes[0]! + 1)).toEqual([
+        'POST /admin/restores/carts',
+        'POST /admin/restores/carts/rstr-cart-1/items',
+        'POST /admin/restores/carts/rstr-cart-1/execute',
+      ]);
+      const cartBodies = calls.filter((c) => c.url.endsWith('/restores/carts')).map((c) => (c.body as { description: string }).description);
+      expect(cartBodies[1]).toMatch(/\(databases\)$/);
+      expect(order).toEqual(['reconcile']);
+      expect(vi.mocked(reconcileRecoveredTenant)).toHaveBeenCalledTimes(1);
+    });
+
+    it('a failed databases restore fails the recovery and says what to do', async () => {
+      vi.mocked(reconcileRecoveredTenant).mockResolvedValue({ report: RECONCILE_REPORT, residualGaps: ['dns'] });
+      const { app, adminToken } = await setupApp([[TENANT], [BUNDLE], ALL_COMPONENTS], {
+        execStatuses: ['done', 'failed'], execLastError: 'item 0 (databases-by-id): DB_RESTORE_IMPORT_FAILED: database restore had 1 failure(s)',
+      });
+      const res = await app.inject({
+        method: 'POST', url: recoverUrl(),
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { reconcile: true },
+      });
+      const body = JSON.parse(res.body).data;
+      expect(body.status).toBe('failed');
+      expect(body.databasesCartId).toBe('rstr-cart-1');
+      expect(body.residualGaps).toEqual([
+        'dns',
+        expect.stringContaining('The databases were not restored: item 0 (databases-by-id): DB_RESTORE_IMPORT_FAILED'),
+      ]);
+    });
+
+    it('an instance the databases restore skipped is a manual step, never silent', async () => {
+      vi.mocked(reconcileRecoveredTenant).mockResolvedValue({ report: RECONCILE_REPORT, residualGaps: [] });
+      const summary = 'Databases restore: imported 1, skipped 1, failed 0\n• app-db: imported 1 (shop)\n• skipped old-db: database workload not running (start it, then run this restore again) — the instance is not running';
+      const { app, adminToken } = await setupApp([[TENANT], [BUNDLE], ALL_COMPONENTS], {
+        execItems: [[], [{ type: 'databases-by-id', status: 'done', progressMessage: summary }]],
+      });
+      const res = await app.inject({
+        method: 'POST', url: recoverUrl(),
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { reconcile: true },
+      });
+      const body = JSON.parse(res.body).data;
+      expect(body.status).toBe('done');
+      expect(body.residualGaps).toEqual([`Not every database was restored: ${summary}`]);
+    });
+
+    it('a databases restore that cannot run keeps the recovery\'s result (the rest of the tenant is back)', async () => {
+      vi.mocked(reconcileRecoveredTenant).mockResolvedValue({ report: RECONCILE_REPORT, residualGaps: [] });
+      const { app, adminToken } = await setupApp([[TENANT], [BUNDLE], ALL_COMPONENTS], { execCodes: [200, 500] });
+      const res = await app.inject({
+        method: 'POST', url: recoverUrl(),
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { reconcile: true },
+      });
+      expect(res.statusCode).toBe(202);
+      const body = JSON.parse(res.body).data;
+      expect(body.status).toBe('failed');
+      expect(body.reconcile).toEqual(RECONCILE_REPORT);
+      expect(body.databasesCartId).toBe('rstr-cart-1');
+      expect(body.residualGaps).toEqual([expect.stringMatching(/^The databases were not restored: the restore could not run \(upstream /)]);
+    });
+
+    it('no redeploy (the reconcile could not run) → no databases cart, and a manual step says so', async () => {
+      vi.mocked(reconcileRecoveredTenant).mockRejectedValue(new Error('k8s down'));
+      const { app, calls, adminToken } = await setupApp([[TENANT], [BUNDLE], ALL_COMPONENTS]);
+      const res = await app.inject({
+        method: 'POST', url: recoverUrl(),
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { reconcile: true },
+      });
+      const body = JSON.parse(res.body).data;
+      expect(seqOf(calls).filter((c) => c.endsWith('/execute'))).toHaveLength(1);
+      expect(body.databasesCartId).toBeUndefined();
+      expect(body.residualGaps.some((g: string) => g.startsWith('The databases were not restored'))).toBe(true);
+    });
+
+    it('a failed first restore runs neither the reconcile nor the databases', async () => {
+      vi.mocked(reconcileRecoveredTenant).mockReset();
+      const { app, calls, adminToken } = await setupApp([[TENANT], [BUNDLE], ALL_COMPONENTS], { execStatus: 'failed' });
+      const res = await app.inject({
+        method: 'POST', url: recoverUrl(),
+        headers: { authorization: `Bearer ${adminToken}` },
+        payload: { reconcile: true },
+      });
+      const body = JSON.parse(res.body).data;
+      expect(body.status).toBe('failed');
+      expect(vi.mocked(reconcileRecoveredTenant)).not.toHaveBeenCalled();
+      expect(seqOf(calls).filter((c) => c.endsWith('/execute'))).toHaveLength(1);
+      expect(itemCalls(calls).map((c) => (c.body as { type: string }).type)).not.toContain('databases-by-id');
     });
   });
 

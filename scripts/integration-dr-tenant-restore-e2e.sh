@@ -140,10 +140,21 @@ PLAN_ID=$(api GET /plans '' "$TOKEN"|sed '$d'|jq -r '.data[]|select(.name=="Star
 REGION_ID=$(api GET /regions '' "$TOKEN"|sed '$d'|jq -r '.data[0].id')
 [[ -n "$CFG" && -n "$PLAN_ID" && -n "$REGION_ID" ]] || { no "missing cfg/plan/region"; exit 1; }
 ok "cfg=$CFG plan+region resolved"
-# A stale probe pod (restartPolicy:Never sleep ended → phase=Succeeded) can't be
-# exec'd into and `kubectl apply` won't recreate it — delete any non-Running pod
-# before applying a fresh one.
-ssh_node "kubectl -n mail get pod stalwart-probe -o jsonpath='{.status.phase}' 2>/dev/null | grep -q Running" </dev/null 2>/dev/null || \
+# Reuse the probe pod only while it is Running AND holds the current master
+# password; otherwise delete it and apply a fresh one. A finished pod
+# (restartPolicy:Never, sleep ended → Succeeded) can't be exec'd into, and
+# `kubectl apply` won't recreate it. The password comes from an env var, read
+# once at pod start: after a master-user rotation (the master-user-rotation
+# suite runs one) every JMAP call failed, and the mailbox read as "never
+# JMAP-reachable".
+probe_current(){ ssh_node "bash -s" <<'REMOTE' 2>/dev/null
+kubectl -n mail get pod stalwart-probe -o jsonpath='{.status.phase}' 2>/dev/null | grep -q Running || exit 1
+have=$(kubectl -n mail exec stalwart-probe -- sh -c 'printf %s "$STALWART_MASTER_PASSWORD"' 2>/dev/null | sha256sum)
+want=$(kubectl -n mail get secret mail-secrets -o jsonpath='{.data.STALWART_MASTER_PASSWORD}' | base64 -d | sha256sum)
+[ "$have" = "$want" ]
+REMOTE
+}
+probe_current || \
 ssh_node "kubectl -n mail delete pod stalwart-probe --ignore-not-found --wait=true >/dev/null 2>&1; cat <<'EOF' | kubectl apply -f - >/dev/null; kubectl -n mail wait --for=condition=ready pod/stalwart-probe --timeout=120s
 apiVersion: v1
 kind: Pod

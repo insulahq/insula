@@ -238,10 +238,21 @@ export interface ReconcileLogger {
   warn?: (obj: unknown, msg?: string) => void;
 }
 
+export interface ReconcileHooks {
+  /**
+   * A standalone database instance (catalog type `database`) has just turned
+   * `running`: its tenant administrator account is set up now, not at the
+   * next ten-minute database-admin pass — a restore into a new instance
+   * waits for that account. Fire-and-forget; must not throw.
+   */
+  readonly onDatabaseInstanceRunning?: (deploymentId: string) => void;
+}
+
 export async function reconcileDeploymentStatuses(
   db: Database,
   k8s: K8sClients,
   logger: ReconcileLogger = {},
+  hooks: ReconcileHooks = {},
 ): Promise<ReconcileResult> {
   let checked = 0;
   let updated = 0;
@@ -464,6 +475,9 @@ export async function reconcileDeploymentStatuses(
 
         await db.update(deployments).set(updateValues).where(eq(deployments.id, deployment.id));
         updated++;
+        if (newDbStatus === 'running' && deployment.status !== 'running' && entry.type === 'database') {
+          hooks.onDatabaseInstanceRunning?.(deployment.id);
+        }
       }
     } catch (err) {
       errors.push(`${deployment.name} (${deployment.id}): ${err instanceof Error ? err.message : String(err)}`);

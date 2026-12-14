@@ -35,7 +35,13 @@ export const CART_STATUS_BADGE: Record<RestoreJobStatus, string> = {
   failed: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
 };
 
-export default function RestoreItemsTable({ cartId }: { readonly cartId: string }) {
+interface RestoreItemsTableProps {
+  readonly cartId: string;
+  /** The heading; a recovery with a second restore (its databases) names each. */
+  readonly title?: string;
+}
+
+export default function RestoreItemsTable({ cartId, title = 'Restore items' }: RestoreItemsTableProps) {
   const live = useLiveRestoreCart(cartId);
   const cart = live.data?.data ?? null;
   const polling = cart != null && !isTerminalCartStatus(cart.status);
@@ -43,7 +49,7 @@ export default function RestoreItemsTable({ cartId }: { readonly cartId: string 
   return (
     <section className="rounded-lg border border-gray-200 dark:border-gray-700" data-testid="dr-recover-items">
       <div className="flex items-center justify-between border-b border-gray-200 px-3 py-2 dark:border-gray-700">
-        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Restore items</h3>
+        <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
         <div className="flex items-center gap-2">
           {cart && (
             <span className={`inline-block rounded px-1.5 py-0.5 text-[11px] font-medium ${CART_STATUS_BADGE[cart.status]}`}>

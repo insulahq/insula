@@ -41,9 +41,11 @@
  */
 
 import { deletePredumpsFromPvc } from '../../tenant-bundles/components/database-predump-orchestration.js';
-import { loadDatabaseSnapshotRows, restoreDatabasesFromSnapshots } from './databases-from-snapshots.js';
+import { loadDatabaseSnapshotRows, restoreDatabasesFromSnapshots, type RestoreLogin } from './databases-from-snapshots.js';
 import type { FastifyInstance } from 'fastify';
 import { loadTenantAdminAccount, tenantAdminReady } from '../../deployments/tenant-admin-store.js';
+import { tenantAdminLogsIn } from '../../deployments/tenant-admin.js';
+import { awaitTenantAdmin, TENANT_ADMIN_WAIT_MS, type TenantAdminWait } from './await-tenant-admin.js';
 import { and, eq, inArray } from 'drizzle-orm';
 import {
   databasesSelectorSchema,
@@ -421,11 +423,41 @@ function summarise(outcomes: readonly DeploymentOutcome[]): DatabasesRestoreSumm
 }
 
 /**
+ * Statuses of an instance that was put down on purpose: a restore that finds
+ * no pod for one of them skips it rather than wait. The same rule the DR
+ * reconcile uses for what to redeploy (dr-recover/reconcile.ts).
+ */
+const DOWN_ON_PURPOSE: ReadonlySet<string> = new Set(['stopped', 'deleting', 'deleted']);
+
+/** How long a `failed` status still counts as an instance on its way up. */
+export const FRESH_FAILURE_MS = 5 * 60 * 1000;
+
+/**
+ * Whether an instance without a running pod is on its way up, so a restore
+ * waits for it. A deliberate stop never is. A `failed` status is only while
+ * it is fresh: a DR recovery restores the databases seconds after
+ * redeploying the instances into a namespace it just made, and the status
+ * reconciler reports the new ReplicaSet's FailedCreate (the namespace's
+ * quota not counted yet) as `failed` until the pod runs. An instance that
+ * failed earlier, with no pod, is skipped at once.
+ */
+export function isMeantToRun(
+  row: { readonly status: string; readonly updatedAt: Date } | undefined,
+  nowMs: number,
+): boolean {
+  if (!row || DOWN_ON_PURPOSE.has(row.status)) return false;
+  if (row.status !== 'failed') return true;
+  return nowMs - row.updatedAt.getTime() < FRESH_FAILURE_MS;
+}
+
+/**
  * The item's result, in full, for its progress_message: a totals line, then
  * one line per instance, and under it one line per database that failed or
  * was skipped, with the reason. Nothing is cut — the reasons are what the
  * reader needs, and they come last.
  */
+const SUMMARY_HEAD = /^Databases restore: imported (\d+), skipped (\d+), failed (\d+)/;
+
 export function formatSummary(summary: DatabasesRestoreSummary): string {
   const lines = [
     `Databases restore: imported ${summary.totalImported}, skipped ${summary.totalSkipped}, failed ${summary.totalFailed}`,
@@ -446,6 +478,12 @@ export function formatSummary(summary: DatabasesRestoreSummary): string {
     for (const why of d.skipped) lines.push(`    ${why}`);
   }
   return lines.join('\n');
+}
+
+/** The counts a databases item's progress message (formatSummary) states; null for any other message. */
+export function summaryCounts(message: string | null | undefined): { imported: number; skipped: number; failed: number } | null {
+  const m = SUMMARY_HEAD.exec(message ?? '');
+  return m ? { imported: Number(m[1]), skipped: Number(m[2]), failed: Number(m[3]) } : null;
 }
 
 // ─── Executor entrypoint ─────────────────────────────────────────────────────
@@ -488,30 +526,81 @@ export async function execDatabasesByIdItem(args: {
   const k8s: K8sClients = createK8sClients(kubeconfigPath);
 
   const encryptionKey = ((app.config as Record<string, unknown>).PLATFORM_ENCRYPTION_KEY as string | undefined) ?? process.env.PLATFORM_ENCRYPTION_KEY;
-  const NOT_READY = 'the database administrator account is still being set up — run the restore again in a few minutes';
+  const contextOf = (dep: TargetDeployment): Promise<DbManagerContext> => buildDbContext(
+    k8s,
+    kubeconfigPath,
+    namespace,
+    dep.deploymentName,
+    { runtime: dep.catalogRuntime, code: dep.catalogCode },
+    dep.configuration ?? {},
+  );
   /**
    * The login a restore runs as: a standalone instance's tenant
-   * administrator, and nothing else — not set up yet means not now, never
-   * root (the dump's code would run with the platform's privileges). An app
-   * stack's database restores as its own root, which the tenant holds.
+   * administrator, and nothing else — never root (the dump's code would run
+   * with the platform's privileges). A new or re-created instance's account
+   * is set up now and awaited (await-tenant-admin.ts), once per instance and
+   * item. An app stack's database restores as its own root, which the tenant
+   * holds.
    */
-  const restoreLogin = async (deploymentId: string | undefined): Promise<{ username: string; password: string } | null | 'not-ready'> => {
-    if (!deploymentId) return null;
+  const waits = new Map<string, Promise<TenantAdminWait>>();
+  const tenantAdminOf = (dep: TargetDeployment): Promise<TenantAdminWait> => {
+    const known = waits.get(dep.deploymentId);
+    if (known) return known;
+    const id = dep.deploymentId;
+    const wait = !encryptionKey
+      ? Promise.resolve<TenantAdminWait>({ kind: 'not-ready', detail: 'the platform encryption key is not configured' })
+      : awaitTenantAdmin<DbManagerContext>({
+        loadReadyAccount: async () => (await tenantAdminReady(app.db, id)) ? loadTenantAdminAccount(app.db, id, encryptionKey) : null,
+        buildCtx: () => contextOf(dep),
+        logsIn: (ctx, account) => tenantAdminLogsIn(ctx, account),
+        meantToRun: async () => {
+          const [row] = await app.db
+            .select({ status: deployments.status, updatedAt: deployments.updatedAt })
+            .from(deployments).where(eq(deployments.id, id));
+          return isMeantToRun(row, Date.now());
+        },
+        startSetUp: async () => {
+          const { reconcileDatabaseAdminFor } = await import('../../deployments/db-admin-reconciler.js');
+          await reconcileDatabaseAdminFor({ db: app.db, k8s, kubeconfigPath, encryptionKey }, id);
+        },
+        sleep: (ms) => new Promise((resolve) => { setTimeout(resolve, ms); }),
+        now: () => Date.now(),
+        onWaiting: (why) => setProgress(app, item, `${dep.deploymentName}: waiting up to ${TENANT_ADMIN_WAIT_MS / 60000} minutes — ${why}`),
+      });
+    waits.set(id, wait);
+    return wait;
+  };
+  const targetById = new Map(targets.map((t) => [t.deploymentId, t]));
+  const restoreLogin = async (deploymentId: string | undefined): Promise<RestoreLogin> => {
+    if (!deploymentId) return { kind: 'none' };
     const [row] = await app.db.select({ type: catalogEntries.type }).from(deployments)
       .innerJoin(catalogEntries, eq(catalogEntries.id, deployments.catalogEntryId)).where(eq(deployments.id, deploymentId));
-    if (row?.type !== 'database') return null;
-    if (!encryptionKey || !(await tenantAdminReady(app.db, deploymentId))) return 'not-ready';
-    return (await loadTenantAdminAccount(app.db, deploymentId, encryptionKey)) ?? 'not-ready';
+    if (row?.type !== 'database') return { kind: 'none' };
+    const dep = targetById.get(deploymentId);
+    if (!dep) return { kind: 'not-ready', error: `deployment ${deploymentId} is not one this restore targets` };
+    const wait = await tenantAdminOf(dep);
+    if (wait.kind === 'ready') return { kind: 'login', login: wait.account };
+    if (wait.kind === 'no-pod') return wait;
+    return {
+      kind: 'not-ready',
+      error: `the database administrator account was not ready after ${TENANT_ADMIN_WAIT_MS / 60000} minutes (${wait.detail}) — run the restore again once the database shows its administrator account`,
+    };
+  };
+  /** The import's login: the tenant administrator, root for an app stack's database, or why neither. */
+  const importLogin = async (deploymentId: string | undefined): Promise<{ as?: { username: string; password: string }; error?: string }> => {
+    const login = await restoreLogin(deploymentId);
+    if (login.kind === 'login') return { as: login.login };
+    if (login.kind === 'none') return {};
+    if (login.kind === 'not-ready') return { error: login.error };
+    return { error: `the database workload is not running (start it, then run this restore again) — ${login.detail}` };
   };
   const deps: DatabasesRestoreDeps<DbManagerContext> = {
-    buildDbContext: (dep) => buildDbContext(
-      k8s,
-      kubeconfigPath,
-      namespace,
-      dep.deploymentName,
-      { runtime: dep.catalogRuntime, code: dep.catalogCode },
-      dep.configuration ?? {},
-    ),
+    // The administrator account first: its set-up may restart the pod, so
+    // the context is taken after it, from the pod it answered in.
+    buildDbContext: async (dep) => {
+      await tenantAdminOf(dep);
+      return contextOf(dep);
+    },
     listDumpFiles: (_ctx, deploymentName) => listPredumpFiles(k8s, kubeconfigPath, namespace, deploymentName),
     listDatabaseNames: async (ctx) => (await listDatabases(ctx)).map((d) => d.name),
     // As the tenant's administrator where the instance has one: the dump is
@@ -519,15 +608,15 @@ export async function execDatabasesByIdItem(args: {
     // its functions, constraints and definers would run with the platform's
     // privileges. An app stack's database has none and restores as before.
     importSql: async (ctx, database, filePath, deploymentSubPath, deploymentId) => {
-      const login = await restoreLogin(deploymentId);
-      if (login === 'not-ready') return { success: false, error: NOT_READY };
-      const result = await importSqlFromPvcFile(ctx, database, '', filePath, deploymentSubPath, { ...(login ? { as: login } : {}), fromOwnFolder: true });
+      const login = await importLogin(deploymentId);
+      if (login.error) return { success: false, error: login.error };
+      const result = await importSqlFromPvcFile(ctx, database, '', filePath, deploymentSubPath, { ...(login.as ? { as: login.as } : {}), fromOwnFolder: true });
       return { success: result.success, error: result.error };
     },
     importMongoArchive: async (ctx, filePath, deploymentSubPath, deploymentId) => {
-      const login = await restoreLogin(deploymentId);
-      if (login === 'not-ready') return { success: false, error: NOT_READY };
-      const result = await importMongoArchiveFromPvcFile(ctx, filePath, deploymentSubPath, { ...(login ? { as: login } : {}), fromOwnFolder: true });
+      const login = await importLogin(deploymentId);
+      if (login.error) return { success: false, error: login.error };
+      const result = await importMongoArchiveFromPvcFile(ctx, filePath, deploymentSubPath, { ...(login.as ? { as: login.as } : {}), fromOwnFolder: true });
       return { success: result.success, error: result.error };
     },
   };
