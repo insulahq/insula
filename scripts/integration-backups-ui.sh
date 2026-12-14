@@ -250,7 +250,9 @@ else
     LH_STATUS=''
     for _ in $(seq 1 20); do
       api GET "/api/v1/tenants/$SNAP_TENANT/snapshots" '' LIST_RESP LIST_CODE
-      LH_STATUS=$(printf '%s' "$LIST_RESP" | tr '{' '\n' | grep "\"id\":\"$LH_ID\"" | sed -nE 's/.*"status":"([^"]+)".*/\1/p' | head -1)
+      # `|| true`: until the new snapshot is listed, grep matches nothing, and
+      # under `set -euo pipefail` that ended the whole suite with no message.
+      LH_STATUS=$(printf '%s' "$LIST_RESP" | tr '{' '\n' | grep "\"id\":\"$LH_ID\"" | sed -nE 's/.*"status":"([^"]+)".*/\1/p' | head -1 || true)
       [[ "$LH_STATUS" == "ready" || "$LH_STATUS" == "error" ]] && break
       sleep 3
     done
