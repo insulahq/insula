@@ -1,5 +1,6 @@
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 import { checkLonghornBudgetForRecovery } from './longhorn-budget-preflight.js';
+import { stopSourcePods, describeStoppedPods } from './source-pods.js';
 import { ApiError } from '../../shared/errors.js';
 import type { Database } from '../../db/index.js';
 import { MERGE_PATCH, JSON_PATCH } from '../../shared/k8s-patch.js';
@@ -102,6 +103,11 @@ interface PersistedLock {
   // resume — otherwise Flux stays suspended forever and no manifest
   // changes (storage, ingress, scaling) propagate.
   readonly fluxSuspended?: boolean;
+  // The Kustomization the orchestration suspended. The recovery runs in
+  // platform-api, whose PITR_FLUX_KS_* may differ from the Job's (an edit
+  // to the Deployment while the restore ran): it resumes this one. Absent
+  // in a lock written before it existed — the recovery's own setting then.
+  readonly fluxTarget?: FluxTarget;
   /** P4b — append-only list of completed steps with
    *  elapsedMs + detail. Persisted after every steps.push() in the
    *  orchestrator so the wizard's live progress modal can render
@@ -126,6 +132,12 @@ const FLUX_KS_VERSION = 'v1';
 const FLUX_KS_PLURAL = 'kustomizations';
 const FLUX_KS_NAMESPACE = process.env.PITR_FLUX_KS_NAMESPACE || 'flux-system';
 const FLUX_KS_NAME = process.env.PITR_FLUX_KS_NAME || 'platform';
+
+interface FluxTarget {
+  readonly namespace: string;
+  readonly name: string;
+}
+const CONFIGURED_FLUX_TARGET: FluxTarget = { namespace: FLUX_KS_NAMESPACE, name: FLUX_KS_NAME };
 
 /**
  * Suspend the platform Flux Kustomization for the duration of the PITR
@@ -163,10 +175,10 @@ async function suspendFluxKustomization(k8s: K8sClients): Promise<boolean> {
  * mask the orchestration's actual outcome. Operator can resume manually
  * via `flux resume kustomization platform -n flux-system`.
  */
-async function resumeFluxKustomization(k8s: K8sClients): Promise<void> {
+async function resumeFluxKustomization(k8s: K8sClients, target: FluxTarget = CONFIGURED_FLUX_TARGET): Promise<void> {
   await patchCustomMerge(k8s, {
     group: FLUX_KS_GROUP, version: FLUX_KS_VERSION,
-    namespace: FLUX_KS_NAMESPACE, plural: FLUX_KS_PLURAL, name: FLUX_KS_NAME,
+    namespace: target.namespace, plural: FLUX_KS_PLURAL, name: target.name,
     body: { spec: { suspend: false } },
   });
 }
@@ -577,13 +589,14 @@ export async function recoverInterruptedRestore(
     // notices — the only way out otherwise is `flux resume kustomization
     // platform`. Best-effort, with admin notification on failure.
     if (lock.fluxSuspended) {
+      const target = lock.fluxTarget ?? CONFIGURED_FLUX_TARGET;
       try {
-        await resumeFluxKustomization(k8s);
+        await resumeFluxKustomization(k8s, target);
       } catch (rerr) {
         await emitAdminNotification(
           db,
-          `Crashed PITR left Flux Kustomization ${FLUX_KS_NAMESPACE}/${FLUX_KS_NAME} suspended; auto-resume failed (${(rerr as Error).message}). ` +
-          `Manifest changes will NOT reconcile until: flux resume kustomization ${FLUX_KS_NAME} -n ${FLUX_KS_NAMESPACE}`,
+          `Crashed PITR left Flux Kustomization ${target.namespace}/${target.name} suspended; auto-resume failed (${(rerr as Error).message}). ` +
+          `Manifest changes will NOT reconcile until: flux resume kustomization ${target.name} -n ${target.namespace}`,
           'PITR recovery — Flux Kustomization stuck suspended',
         ).catch(() => undefined);
       }
@@ -1941,6 +1954,7 @@ export async function promotePostgresFromSnapshot(
       // the same process survives — Job-pod kill / OOM / node failure
       // all need the next-boot recovery path to handle resume).
       fluxSuspended,
+      ...(fluxSuspended ? { fluxTarget: CONFIGURED_FLUX_TARGET } : {}),
     });
 
     // 7. Delete source (PVCs survive: Retain reclaim)
@@ -1948,34 +1962,24 @@ export async function promotePostgresFromSnapshot(
     markInFlight('delete-source');
     await deleteCustom(deps.k8s, { group: CNPG_GROUP, version: CNPG_VERSION, namespace: inputs.clusterNamespace, plural: 'clusters', name: inputs.clusterName });
     sourceDeleted = true;
-    // PERF: force-delete the source cluster's pods (gracePeriodSeconds=0). Otherwise
-    // CNPG's finalizer waits out postgres's graceful smart-shutdown before releasing the
-    // pod name, and the new SAME-NAMED primary in recreate-source (step 8) cannot be
-    // created until the old one is gone. On the VM tier this "<cluster>-1 Terminating"
-    // wait was ~136s — the single largest chunk of the restore wall-clock. We are
-    // restoring FROM a snapshot taken earlier, so the current primary's post-snapshot
-    // data is intentionally discarded: a clean shutdown buys nothing. PVCs survive via
-    // Retain reclaim (same force-delete pattern as quiesce.ts).
-    try {
-      const pods = await deps.k8s.core.listNamespacedPod({ namespace: inputs.clusterNamespace });
-      const items = (pods as { items?: Array<{ metadata?: { name?: string; labels?: Record<string, string> } }> }).items ?? [];
-      for (const p of items) {
-        const name = p.metadata?.name;
-        if (name && p.metadata?.labels?.['cnpg.io/cluster'] === inputs.clusterName) {
-          await (deps.k8s.core as unknown as {
-            deleteNamespacedPod: (a: { name: string; namespace: string; gracePeriodSeconds?: number }) => Promise<unknown>;
-          }).deleteNamespacedPod({ name, namespace: inputs.clusterNamespace, gracePeriodSeconds: 0 }).catch(() => undefined);
-        }
-      }
-    } catch { /* best-effort — the finalizer-wait loop below still bounds the delete */ }
-    // CNPG finalizer cleanup takes 30-60s (seconds once the pods are force-gone)
+    // Stop the source cluster's pods with a short grace period instead of waiting
+    // out Postgres's own shutdown. The data they hold is discarded (the restore
+    // comes from an earlier snapshot), and the new same-named primary in step 8
+    // cannot start until they are gone. Not grace 0: see source-pods.ts. That
+    // left every platform-api connection hanging for 15 minutes. PVCs survive
+    // via Retain reclaim.
+    const stopped = await stopSourcePods(deps.k8s, inputs.clusterNamespace, inputs.clusterName);
+    if (stopped.remaining.length > 0) {
+      console.warn(`[pitr] source pods not confirmed gone, even after a force delete: ${stopped.remaining.join(', ')}`);
+    }
+    // CNPG finalizer cleanup takes 30-60s (seconds once the pods are gone)
     for (let i = 0; i < 90; i++) {
       try {
         await getCustom<CnpgCluster>(deps.k8s, { group: CNPG_GROUP, version: CNPG_VERSION, namespace: inputs.clusterNamespace, plural: 'clusters', name: inputs.clusterName });
         await new Promise((r) => setTimeout(r, 2_000));
       } catch { break; }
     }
-    recordStep({ step: 'delete-source', ok: true, elapsedMs: nowMs() - t7 });
+    recordStep({ step: 'delete-source', ok: true, elapsedMs: nowMs() - t7, detail: describeStoppedPods(stopped) });
 
     // 8. Re-create source Cluster from temp's snapshot.
     //
@@ -2502,6 +2506,20 @@ export interface CreatePitrJobInputs {
   readonly extraEnv?: ReadonlyArray<{ readonly name: string; readonly value: string }>;
 }
 
+/**
+ * Operator overrides read by the restore orchestration, which runs in the
+ * Job, not in platform-api. The Job gets only the env createPitrJob lists,
+ * so an override set on the platform-api Deployment has to be forwarded —
+ * without it, a renamed Flux Kustomization was never suspended for the
+ * cutover, and the slow-path / HA-wait switches did nothing.
+ */
+export const PITR_OPERATOR_OVERRIDES = [
+  'PITR_FLUX_KS_NAME',
+  'PITR_FLUX_KS_NAMESPACE',
+  'PITR_FORCE_TEMP_CLUSTER',
+  'PITR_SKIP_HA_STABLE_WAIT',
+] as const;
+
 export interface CreatePitrJobResult {
   readonly jobName: string;
   readonly namespace: string;
@@ -2608,6 +2626,11 @@ export async function createPitrJob(
   ];
   if (inputs.recoveryTargetTime) env.push({ name: 'PITR_RECOVERY_TARGET_TIME', value: inputs.recoveryTargetTime });
   if (inputs.actorUserId) env.push({ name: 'PITR_ACTOR_USER_ID', value: inputs.actorUserId });
+  const forwarded = PITR_OPERATOR_OVERRIDES.filter((name) => process.env[name]);
+  for (const name of forwarded) env.push({ name, value: process.env[name] });
+  if (forwarded.length > 0) {
+    console.warn(`[pitr] ${jobName}: operator overrides passed to the restore: ${forwarded.map((n) => `${n}=${process.env[n]}`).join(', ')}`);
+  }
   // Phase 3.1 — barman promote forwards extra env vars (e.g.
   // BARMAN_PROMOTE_MODE + BARMAN_PROMOTE_RESTORED_CLUSTER) so the Job's
   // pitr-job CLI can run a post-success side-by-side cluster cleanup.

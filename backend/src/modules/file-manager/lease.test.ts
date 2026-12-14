@@ -2,7 +2,7 @@ import { readdirSync, readFileSync } from 'node:fs';
 import { join, relative } from 'node:path';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { acquireFileManagerLease, type LeaseDeps } from './lease.js';
-import { FM_LEASE_PREFIX, LAST_ACCESS_ANNOTATION, hasLiveLease } from './lease-annotations.js';
+import { FM_LEASE_PREFIX, LAST_ACCESS_ANNOTATION, STARTED_AT_ANNOTATION, hasLiveLease } from './lease-annotations.js';
 import { STORAGE_QUIESCED_ANNOTATION } from '../../shared/scale-deployment.js';
 
 const NS = 'tenant-a';
@@ -133,6 +133,21 @@ describe('acquireFileManagerLease', () => {
     c.annotate(STORAGE_QUIESCED_ANNOTATION, 'true');
     await lease.release();
     expect(d.scaleToZero).not.toHaveBeenCalled();
+  });
+
+  it('the scale-up\'s start stamp is not an access: what the lease started, it still hands back at 0', async () => {
+    const c = fakeCluster({ replicas: 0, annotations: { [LAST_ACCESS_ANNOTATION]: '1' } });
+    const d = deps(c);
+    (d.startPod as ReturnType<typeof vi.fn>).mockImplementation(async () => {
+      // What ensureFileManagerRunning's scale-up writes.
+      c.annotate(STARTED_AT_ANNOTATION, String(Date.now()));
+      c.setReplicas(1);
+      return 'file-manager-abc';
+    });
+    const lease = await acquireFileManagerLease(c.k8s, NS, 'bundle', d);
+    await lease.release();
+    expect(d.scaleToZero).toHaveBeenCalledWith(NS);
+    expect(c.deploy!.spec.replicas).toBe(0);
   });
 
   it('holds a file manager it had to create, and hands it back at 0', async () => {

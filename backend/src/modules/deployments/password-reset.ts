@@ -192,30 +192,40 @@ function buildPostgresqlResetScript(): string {
     'if [ -z "$PGDATA" ]; then echo "No existing data (PG_VERSION not found), skipping password reset"; exit 0; fi',
     'export PGDATA',
     'echo "Detected PGDATA=$PGDATA"',
-    '# Backup pg_hba.conf. The trap is load-bearing: this script rewrites pg_hba',
-    '# to trust-auth, so ANY early exit between here and the restore would hand the',
-    '# main container a database that trusts every local connection. Restore first,',
-    '# report second, and never exit non-zero (a crash-looping init container would',
-    '# take the tenant database down).',
-    '# The file comes back with the platform\'s local rules first (the image\'s own',
-    '# defaults): rules a tenant wrote below them cannot refuse the platform\'s login,',
-    '# so a repair of a pg_hba.conf lockout stays repaired. Written into the same file,',
-    '# which keeps its owner.',
+    // The server's own pg_hba.conf is never swapped out while this runs: an
+    // earlier version replaced it with a trust-only file and relied on a trap
+    // to put it back, and a run cut off in between (a node shut down during a
+    // pod start) left the trust-only file — its next run then backed THAT up
+    // over the real rules, and the server answered no address but its own.
+    // Every write below is a new file renamed into place, so a run stopped at
+    // any point leaves a whole pg_hba.conf behind. Never exit non-zero (a
+    // crash-looping init container would take the tenant database down).
+    'umask 077',
+    'HBA="$PGDATA/pg_hba.conf"',
+    'NEW="$PGDATA/pg_hba.conf.platform-new"',
+    'RESET_HBA="$PGDATA/pg_hba.platform-reset.conf"',
+    'rm -f "$NEW"',
+    '# The rules an earlier version of this script kept aside and never put back.',
+    'if [ -s "$HBA.bak" ]; then',
+    '  cat "$HBA.bak" > "$NEW" && mv -f "$NEW" "$HBA" && rm -f "$HBA.bak" && echo "pg_hba.conf: restored the rules an interrupted reset had set aside"',
+    'fi',
+    '# The platform\'s local rules come first (the image\'s own defaults): rules a',
+    '# tenant wrote below them cannot refuse the platform\'s login, so a repair of a',
+    '# pg_hba.conf lockout stays repaired.',
     'LOCAL_RULES="# platform: administrator login (local), before every rule below"',
-    'restore_hba() {',
-    '  if [ -f "$PGDATA/pg_hba.conf.bak" ]; then',
-    '    { grep -qxF "$LOCAL_RULES" "$PGDATA/pg_hba.conf.bak" || printf "%s\\nlocal all all trust\\nhost all all 127.0.0.1/32 trust\\nhost all all ::1/128 trust\\n" "$LOCAL_RULES"; cat "$PGDATA/pg_hba.conf.bak"; } > "$PGDATA/pg_hba.conf" && rm -f "$PGDATA/pg_hba.conf.bak"',
-    '  fi',
-    '}',
-    'trap \'pg_ctl -D "$PGDATA" -m immediate -w stop >/dev/null 2>&1 || true; restore_hba\' EXIT INT TERM',
-    'cp "$PGDATA/pg_hba.conf" "$PGDATA/pg_hba.conf.bak"',
-    '# Temporarily allow trust auth for local connections',
-    'printf "local all all trust\\nhost all all 127.0.0.1/32 trust\\nhost all all ::1/128 trust\\n" > "$PGDATA/pg_hba.conf"',
+    'if ! grep -qxF "$LOCAL_RULES" "$HBA"; then',
+    '  { printf "%s\\nlocal all all trust\\nhost all all 127.0.0.1/32 trust\\nhost all all ::1/128 trust\\n" "$LOCAL_RULES"; cat "$HBA"; } > "$NEW" && mv -f "$NEW" "$HBA"',
+    'fi',
+    '# The temporary server reads its own rules (the socket, trusted), never the server\'s file.',
+    'printf "local all all trust\\n" > "$RESET_HBA"',
+    'cleanup() { pg_ctl -D "$PGDATA" -m immediate -w stop >/dev/null 2>&1 || true; rm -f "$RESET_HBA" "$NEW"; }',
+    'trap cleanup EXIT',
+    'trap \'cleanup; exit 0\' INT TERM',
     '# Start postgres locally',
     // The temporary server runs inside the database container's memory limit
     // (see LEAN_SERVER_FLAGS) with small buffers, and loads no library and
     // archives nothing while the platform's login is put back.
-    `if pg_ctl -D "$PGDATA" -o "-c listen_addresses='' ${PG_LEAN_SERVER_OPTIONS}" -w start; then`,
+    `if pg_ctl -D "$PGDATA" -o "-c listen_addresses='' -c hba_file=$RESET_HBA ${PG_LEAN_SERVER_OPTIONS}" -w start; then`,
     // The superuser the image was initialised with, by the local trust the
     // platform uses (db-admin-access.ts); its password goes, so it cannot be
     // reached over the network. A standalone instance's — the only kind this
@@ -230,7 +240,7 @@ function buildPostgresqlResetScript(): string {
     'else',
     '  echo "WARNING: temporary server did not start — skipping postgres password reset"',
     'fi',
-    '# trap restores pg_hba.conf on the way out',
+    '# the trap stops the temporary server and removes its rules file',
     'exit 0',
   ].join('\n');
 }

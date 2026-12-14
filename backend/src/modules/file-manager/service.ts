@@ -1,5 +1,9 @@
 import * as k8s from '@kubernetes/client-node';
-import { ensureFileManagerRunning, getFileManagerStatus } from './k8s-lifecycle.js';
+import { ensureFileManagerRunning, getFileManagerStatus, stopFileManager as deleteFileManager } from './k8s-lifecycle.js';
+import { isIPv6 } from 'node:net';
+import { ApiError } from '../../shared/errors.js';
+import { isNotFound } from '../../shared/k8s-errors.js';
+import { CONNECT_TIMEOUT_CODE, limitConnectTime } from './connect-limit.js';
 import { getFileManagerImage } from './image.js';
 import { deriveFmSecret } from './internal-secret.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
@@ -13,29 +17,117 @@ const STARTUP_TIMEOUT_MS = 30_000;
 const POLL_INTERVAL_MS = 250;
 
 // Phase 1: in-memory ready cache. Populated on every confirmed-ready
-// observation, expired after READY_CACHE_TTL_MS. Hot-path callers skip
-// readNamespacedDeployment + listNamespacedPod entirely on cache hit,
-// going straight to the proxy. On cache miss (or after a request
-// returns non-2xx), we re-do the full check.
+// observation, with the address the file manager answered at, and expired
+// after READY_CACHE_TTL_MS. Hot-path callers skip the Kubernetes API
+// entirely on a cache hit, going straight to the proxy. On a cache miss (or
+// after a request returns 5xx or cannot connect), we re-do the full check.
 const READY_CACHE_TTL_MS = 10_000;
-const readyCache = new Map<string, number>();
 
-function cacheReady(namespace: string): void {
-  readyCache.set(namespace, Date.now());
+interface ReadyMark {
+  readonly at: number;
+  /** In-cluster, the Service address it answered at; null out of cluster. */
+  readonly url: string | null;
+}
+const readyCache = new Map<string, ReadyMark>();
+
+function cacheReady(namespace: string, url: string | null): void {
+  readyCache.set(namespace, { at: Date.now(), url });
 }
 
-function recentlySeenReady(namespace: string): boolean {
-  const at = readyCache.get(namespace);
-  if (!at) return false;
-  if (Date.now() - at > READY_CACHE_TTL_MS) {
+function recentlySeenReady(namespace: string): ReadyMark | null {
+  const mark = readyCache.get(namespace);
+  if (!mark) return null;
+  if (Date.now() - mark.at > READY_CACHE_TTL_MS) {
     readyCache.delete(namespace);
-    return false;
+    return null;
   }
-  return true;
+  return mark;
 }
 
 function invalidateReady(namespace: string): void {
   readyCache.delete(namespace);
+}
+
+/**
+ * A file manager that could not be reached, in a way that makes sending the
+ * request again safe: nothing listened behind the Service (stopped,
+ * idle-scaled or restarting), the Service name or address no longer
+ * resolved, or a read met a kept-alive socket the pod had closed as it went.
+ * A caller that still holds the request can start the file manager and send
+ * it again.
+ *
+ * A 503 the error handler renders as is: the file manager is coming back,
+ * and retrying is the right thing for the tenant to do.
+ */
+export class FileManagerUnreachableError extends ApiError {
+  readonly causeCode: string;
+
+  constructor(causeCode: string) {
+    super(
+      'FILE_MANAGER_UNAVAILABLE',
+      'The file manager could not be reached. It is starting again; retry in a moment.',
+      503,
+    );
+    this.name = 'FileManagerUnreachableError';
+    this.causeCode = causeCode;
+  }
+}
+
+/** The name lookup failed: it comes before anything is sent. */
+const LOOKUP_CODES: ReadonlySet<string> = new Set(['ENOTFOUND', 'EAI_AGAIN']);
+/** The connection was refused or could not be made. These prove nothing was
+ *  sent only when connect() reports them: the same codes on an open socket (a
+ *  route lost mid-request) can follow a request that had arrived. ETIMEDOUT
+ *  from connect() is the kernel giving up on the handshake (limitConnectTime
+ *  normally ends it first). */
+const CONNECT_CODES: ReadonlySet<string> = new Set(['ECONNREFUSED', 'EHOSTUNREACH', 'ENETUNREACH', 'ETIMEDOUT']);
+/** A reused keep-alive socket the far end had already closed (Node's
+ *  documented retry case, `request.reusedSocket`). The same codes also come
+ *  from a file manager killed while it worked on the request, on a fresh
+ *  socket or a reused one, so they only count for a read, which is safe to
+ *  send twice. */
+const STALE_SOCKET_CODES: ReadonlySet<string> = new Set(['ECONNRESET', 'EPIPE']);
+const SAFE_TO_REPEAT: ReadonlySet<string> = new Set(['GET', 'HEAD']);
+
+/**
+ * The FileManagerUnreachableError for a request error that makes sending
+ * the request again safe, else null: nothing answered (the request was never
+ * delivered), or a read met a closed keep-alive socket. `responded`: whether
+ * any answer had arrived on the request.
+ */
+export function undeliveredFileManagerError(
+  err: Error & { code?: string; syscall?: string },
+  req: { readonly reusedSocket: boolean; readonly method: string },
+  responded: boolean,
+): FileManagerUnreachableError | null {
+  const code = err.code ?? '';
+  if (responded) return null;
+  const neverSent = code === CONNECT_TIMEOUT_CODE
+    || LOOKUP_CODES.has(code)
+    || (err.syscall === 'connect' && CONNECT_CODES.has(code));
+  const staleSocketRead = req.reusedSocket && SAFE_TO_REPEAT.has(req.method.toUpperCase()) && STALE_SOCKET_CODES.has(code);
+  if (neverSent || staleSocketRead) {
+    return new FileManagerUnreachableError(code);
+  }
+  return null;
+}
+
+/**
+ * The 'error' listener for every direct request to a file manager. Any
+ * connection failure drops the namespace's ready mark, so the next request
+ * checks again instead of trusting the 10 s cache; one that proves the
+ * request was never delivered is turned into a FileManagerUnreachableError.
+ */
+function onDirectRequestError(
+  namespace: string,
+  req: import('node:http').ClientRequest,
+  responded: () => boolean,
+  reject: (err: Error) => void,
+): (err: Error & { code?: string }) => void {
+  return (err) => {
+    invalidateReady(namespace);
+    reject(undeliveredFileManagerError(err, req, responded()) ?? err);
+  };
 }
 
 /**
@@ -85,37 +177,54 @@ async function getHttpAgent(): Promise<import('node:http').Agent> {
 
 /**
  * Phase 2: Direct ClusterIP path. When platform-api runs in-cluster
- * (the normal case), we resolve the FM Service ClusterIP and hit it
- * directly — bypassing the K8s service proxy through the apiserver,
- * which adds 0.5-1.5s per request because every byte routes through
- * the apiserver TLS proxy + service VIP + node kubelet.
- *
- * Returns null when:
- *   - we're not in-cluster (kubeconfig has explicit server URL)
- *   - the Service can't be resolved (FM not deployed yet)
- * Caller falls back to the apiserver-proxy path in that case.
+ * (the normal case), requests go straight to the file manager's Service
+ * ClusterIP, bypassing the apiserver proxy, which adds 0.5-1.5 s per
+ * request because every byte routes through the apiserver TLS proxy +
+ * service VIP + node kubelet. Out of cluster (local dev with a kubeconfig)
+ * there is no direct address and requests take the apiserver proxy.
  */
-export async function resolveFmServiceUrlForRoute(
-  k8sTenants: K8sClients,
-  namespace: string,
-): Promise<string | null> {
-  return resolveFmServiceUrl(k8sTenants, namespace);
+function inCluster(): boolean {
+  return Boolean(process.env.KUBERNETES_SERVICE_HOST);
 }
 
-async function resolveFmServiceUrl(
-  k8sTenants: K8sClients,
-  namespace: string,
-): Promise<string | null> {
-  // In-cluster check: KUBERNETES_SERVICE_HOST is set when running
-  // inside a Pod; absent on local dev with kubeconfig.
-  if (!process.env.KUBERNETES_SERVICE_HOST) return null;
+function serviceDnsUrl(namespace: string): string {
+  return `http://${FM_SERVICE}.${namespace}.svc.cluster.local:${FM_PORT}`;
+}
+
+/** A URL's host as http.request wants it: an IPv6 address without the
+ *  brackets URL keeps around it (with them the lookup fails, ENOTFOUND). */
+function connectHost(u: URL): string {
+  return u.hostname.startsWith('[') ? u.hostname.slice(1, -1) : u.hostname;
+}
+
+/**
+ * In-cluster, the address of the file manager's Service as the Kubernetes
+ * API has it now, `http://<ClusterIP>:8111`; null when there is no Service,
+ * and out of cluster.
+ *
+ * Not the Service's DNS name. The cluster DNS caches its answers (30 s with
+ * the k3s defaults), so for half a minute after a stop or a restart the name
+ * can still resolve to the deleted Service's address, which nothing answers
+ * or rejects (a connect that waited two minutes, measured on lab staging),
+ * or not resolve at all (a cached NXDOMAIN) while the new Service is up.
+ * The API's answer is current. It is read on a ready-cache miss, never per
+ * request; the name stays the fallback when the API cannot be read. A cached
+ * address can outlive its Service by up to READY_CACHE_TTL_MS, and the cluster
+ * could give it to another Service in that time, as a cached DNS answer could:
+ * every file-manager route but /health requires the namespace's own secret
+ * (X-Platform-Internal), so another tenant's file manager refuses the request.
+ */
+async function readServiceUrl(k8sTenants: K8sClients, namespace: string): Promise<string | null> {
+  if (!inCluster()) return null;
   try {
-    // Cluster DNS form is more stable than ClusterIP across Service
-    // re-creations and avoids a per-call API GET. CoreDNS resolves
-    // <svc>.<ns>.svc.cluster.local in <1ms.
-    return `http://${FM_SERVICE}.${namespace}.svc.cluster.local:${FM_PORT}`;
-  } catch {
-    return null;
+    const svc = await k8sTenants.core.readNamespacedService({ name: FM_SERVICE, namespace });
+    const ip = svc.spec?.clusterIP;
+    if (!ip || ip === 'None') return serviceDnsUrl(namespace);
+    return `http://${isIPv6(ip) ? `[${ip}]` : ip}:${FM_PORT}`;
+  } catch (err: unknown) {
+    if (isNotFound(err)) return null;
+    console.warn(`[file-manager] ${namespace}: could not read the Service (${err instanceof Error ? err.message : String(err)}); using its DNS name`);
+    return serviceDnsUrl(namespace);
   }
 }
 
@@ -137,20 +246,103 @@ export async function ensureFileManagerReady(
   k8sTenants: K8sClients,
   namespace: string,
   image: string,
+  options: { readonly skipCache?: boolean } = {},
 ): Promise<{ directUrl: string | null }> {
-  const directUrl = await resolveFmServiceUrl(k8sTenants, namespace);
-  if (recentlySeenReady(namespace)) return { directUrl };
-  if (directUrl && await probeFmHealth(directUrl)) {
-    cacheReady(namespace);
-    return { directUrl };
+  const mark = recentlySeenReady(namespace);
+  if (mark && !options.skipCache) return { directUrl: mark.url };
+  // skipCache still asks the file manager itself, first at the address this
+  // replica last saw it answer at: no Kubernetes API read per upload chunk.
+  if (mark?.url && await probeFmHealth(mark.url)) {
+    cacheReady(namespace, mark.url);
+    return { directUrl: mark.url };
   }
+  const url = await readServiceUrl(k8sTenants, namespace);
+  if (url && await probeFmHealth(url)) {
+    cacheReady(namespace, url);
+    return { directUrl: url };
+  }
+  return { directUrl: await startFileManagerAndWait(k8sTenants, namespace, image) };
+}
+
+/** How long a file manager the API reports Ready may take to answer on
+ *  its Service: endpoints and kube-proxy rules trail the pod's Ready
+ *  condition. */
+const SERVICE_ANSWER_WAIT_MS = 5_000;
+
+/**
+ * The cold path: scale the file manager up, wait for its pod to be Ready
+ * and, in-cluster, read its Service's address and wait for it to answer
+ * there; then mark it ready at that address and return it (null out of
+ * cluster).
+ *
+ * Without the Service wait the first request after a start could still
+ * meet the old state, a refused connection, and fail although the pod was
+ * up. The address is read after the start because a start may have created
+ * the Service anew, at a new address.
+ */
+async function startFileManagerAndWait(
+  k8sTenants: K8sClients,
+  namespace: string,
+  image: string,
+): Promise<string | null> {
   await ensureFileManagerRunning(k8sTenants, namespace, image, 1);
   const status = await waitForReady(k8sTenants, namespace);
   if (!status.ready) {
     throw new Error(`File manager not ready: ${status.message}`);
   }
-  cacheReady(namespace);
-  return { directUrl };
+  const url = inCluster() ? (await readServiceUrl(k8sTenants, namespace)) ?? serviceDnsUrl(namespace) : null;
+  if (url) {
+    const deadline = Date.now() + SERVICE_ANSWER_WAIT_MS;
+    while (!(await probeFmHealth(url, 1000)) && Date.now() < deadline) {
+      await new Promise(r => setTimeout(r, POLL_INTERVAL_MS));
+    }
+  }
+  cacheReady(namespace, url);
+  return url;
+}
+
+/**
+ * Run a streaming request against a ready file manager, and send it once
+ * more if the file manager turned out to be gone.
+ *
+ * The ready cache answers for 10 s without asking the file manager, and a
+ * file manager can go in that time (stopped by an admin, idle-scaled by
+ * another replica, OOM-restarted). `run` then fails with
+ * FileManagerUnreachableError, which proves nothing was delivered: the file
+ * manager is started and `run` called a second time.
+ *
+ * `run` must be replayable: no request body it consumes, and nothing written
+ * to the tenant before the file manager answered. An upload is neither;
+ * it calls ensureFileManagerReady with skipCache instead.
+ */
+export async function withReadyFileManager<T>(
+  k8sTenants: K8sClients,
+  namespace: string,
+  image: string,
+  run: (directUrl: string | null) => Promise<T>,
+): Promise<T> {
+  const { directUrl } = await ensureFileManagerReady(k8sTenants, namespace, image);
+  try {
+    return await run(directUrl);
+  } catch (err) {
+    if (!(err instanceof FileManagerUnreachableError)) throw err;
+    console.warn(`[file-manager] ${namespace}: not reachable (${err.causeCode}); starting it and sending the request again`);
+    return run(await startFileManagerAndWait(k8sTenants, namespace, image));
+  }
+}
+
+/**
+ * Delete the file manager, and forget that this replica saw it ready.
+ * Without the second half, this replica's next requests in the following
+ * 10 s skip the start and go to a Service that no longer exists.
+ */
+export async function stopFileManager(k8sTenants: K8sClients, namespace: string): Promise<void> {
+  invalidateReady(namespace);
+  try {
+    await deleteFileManager(k8sTenants, namespace);
+  } finally {
+    invalidateReady(namespace);
+  }
 }
 
 /**
@@ -173,7 +365,7 @@ async function probeFmHealth(directUrl: string, timeoutMs = 1500): Promise<boole
   return new Promise<boolean>((resolve) => {
     const u = new URL(directUrl + '/health');
     const req = http.request({
-      hostname: u.hostname,
+      hostname: connectHost(u),
       port: u.port || 80,
       path: u.pathname,
       method: 'GET',
@@ -354,15 +546,17 @@ async function proxyDirect(
   const agent = await getHttpAgent();
 
   return new Promise((resolve, reject) => {
+    let responded = false;
     const fullUrl = new URL(baseUrl + pathAndQuery);
     const req = http.request({
-      hostname: fullUrl.hostname,
+      hostname: connectHost(fullUrl),
       port: fullUrl.port || 80,
       path: fullUrl.pathname + fullUrl.search,
       method: options.method ?? 'GET',
       headers,
       agent,
     }, (res) => {
+      responded = true;
       const chunks: Buffer[] = [];
       res.on('data', (chunk: Buffer) => chunks.push(chunk));
       res.on('end', () => {
@@ -379,7 +573,8 @@ async function proxyDirect(
         });
       });
     });
-    req.on('error', reject);
+    limitConnectTime(req);
+    req.on('error', onDirectRequestError(namespace, req, () => responded, reject));
     if (options.body) {
       const buf = Buffer.isBuffer(options.body) ? options.body : Buffer.from(options.body);
       req.end(buf);
@@ -413,7 +608,7 @@ export async function proxyToFileManager(
     platformInternal?: boolean;
     // Phase 2: when set, hit the FM Service ClusterIP directly.
     // Bypasses the apiserver proxy (saves 0.5-1.5s per call). Caller
-    // populates this from resolveFmServiceUrl().
+    // populates this from readServiceUrl().
     directUrl?: string;
   } = {},
 ): Promise<ProxyResult> {
@@ -454,7 +649,7 @@ export async function proxyToFileManager(
   return new Promise((resolve, reject) => {
     const fullUrl = new URL(`${cluster.server}${proxyPath}`);
     const req = https.request({
-      hostname: fullUrl.hostname,
+      hostname: connectHost(fullUrl),
       port: fullUrl.port || 443,
       path: fullUrl.pathname + fullUrl.search,
       method: options.method ?? 'GET',
@@ -540,9 +735,10 @@ export async function proxyToFileManagerStream(
     const { default: http } = await import('node:http');
     const httpAgent = await getHttpAgent();
     return new Promise((resolve, reject) => {
+      let responded = false;
       const u = new URL(options.directUrl + sidecarPath);
       const req = http.request({
-        hostname: u.hostname,
+        hostname: connectHost(u),
         port: u.port || 80,
         path: u.pathname + u.search,
         method: 'POST',
@@ -552,11 +748,13 @@ export async function proxyToFileManagerStream(
           'Content-Length': String(Buffer.byteLength(body)),
         }),
       }, (res) => {
+        responded = true;
         writeUpstream(res);
         res.on('end', resolve);
         res.on('error', (err) => { try { tenantRes.end(); } catch { /* ignore */ } reject(err); });
       });
-      req.on('error', reject);
+      limitConnectTime(req);
+      req.on('error', onDirectRequestError(namespace, req, () => responded, reject));
       req.write(body);
       req.end();
     });
@@ -583,7 +781,7 @@ export async function proxyToFileManagerStream(
   return new Promise((resolve, reject) => {
     const fullUrl = new URL(`${cluster.server}${proxyPath}`);
     const req = https.request({
-      hostname: fullUrl.hostname,
+      hostname: connectHost(fullUrl),
       port: fullUrl.port || 443,
       path: fullUrl.pathname,
       method: 'POST',
@@ -675,16 +873,18 @@ export async function streamFromFileManager(
     const { default: http } = await import('node:http');
     const httpAgent = await getHttpAgent();
     return new Promise((resolve, reject) => {
+      let responded = false;
       const u = new URL(options.directUrl + sidecarPath + queryStr);
       const req = http.request({
-        hostname: u.hostname,
+        hostname: connectHost(u),
         port: u.port || 80,
         path: u.pathname + u.search,
         method,
         agent: httpAgent,
         headers: directHeaders(namespace),
-      }, (res) => handleUpstream(res, () => resolve(), reject));
-      req.on('error', reject);
+      }, (res) => { responded = true; handleUpstream(res, () => resolve(), reject); });
+      limitConnectTime(req);
+      req.on('error', onDirectRequestError(namespace, req, () => responded, reject));
       req.end();
     });
   }
@@ -703,7 +903,7 @@ export async function streamFromFileManager(
   return new Promise((resolve, reject) => {
     const fullUrl = new URL(`${cluster.server}${proxyPath}`);
     const req = https.request({
-      hostname: fullUrl.hostname,
+      hostname: connectHost(fullUrl),
       port: fullUrl.port || 443,
       path: fullUrl.pathname + fullUrl.search,
       method,
@@ -756,15 +956,17 @@ export async function streamToFileManager(
     const { default: http } = await import('node:http');
     const httpAgent = await getHttpAgent();
     return new Promise((resolve, reject) => {
+      let responded = false;
       const u = new URL(options.directUrl + sidecarPath + queryStr);
       const req = http.request({
-        hostname: u.hostname,
+        hostname: connectHost(u),
         port: u.port || 80,
         path: u.pathname + u.search,
         method: 'POST',
         agent: httpAgent,
         headers: buildHeaders(directHeaders(namespace)),
       }, (res) => {
+        responded = true;
         const chunks: Buffer[] = [];
         res.on('data', (chunk: Buffer) => chunks.push(chunk));
         res.on('end', () => {
@@ -781,7 +983,10 @@ export async function streamToFileManager(
           });
         });
       });
-      req.on('error', reject);
+      // The tenant's body is being read into this request, so it cannot be
+      // sent again: an unreachable file manager is reported, not retried.
+      limitConnectTime(req);
+      req.on('error', onDirectRequestError(namespace, req, () => responded, reject));
       let pipeCompleted = false;
       incomingStream.pipe(req);
       req.on('finish', () => { pipeCompleted = true; });
@@ -804,7 +1009,7 @@ export async function streamToFileManager(
   return new Promise((resolve, reject) => {
     const fullUrl = new URL(`${cluster.server}${proxyPath}`);
     const req = https.request({
-      hostname: fullUrl.hostname,
+      hostname: connectHost(fullUrl),
       port: fullUrl.port || 443,
       path: fullUrl.pathname + fullUrl.search,
       method: 'POST',
@@ -870,36 +1075,16 @@ export async function fileManagerRequest(
     platformInternal?: boolean;
   } = {},
 ): Promise<ProxyResult> {
-  // Phase 1: hot path — if we recently saw FM ready in this namespace,
-  // skip ensureFileManagerRunning + waitForReady entirely.
-  const hot = recentlySeenReady(namespace);
-  const directUrl = await resolveFmServiceUrl(k8sTenants, namespace);
-
-  if (!hot) {
-    // Phase 5: probe-first. With N platform-api replicas, the per-
-    // process cache only helps 1/N of requests. Probing FM /health
-    // via cluster DNS catches the common case (FM healthy, just not
-    // observed by this replica yet) in ~5-150ms instead of ~1.5-3s
-    // of K8s API reads + readiness polling. Falls through to the
-    // full reconcile path only when FM is genuinely unreachable
-    // (idle-scaled to 0, evicted, or never created).
-    const probedOk = directUrl ? await probeFmHealth(directUrl) : false;
-    if (probedOk) {
-      cacheReady(namespace);
-    } else {
-      await ensureFileManagerRunning(k8sTenants, namespace, image, 1);
-      const status = await waitForReady(k8sTenants, namespace);
-      if (!status.ready) {
-        throw new Error(`File manager not ready: ${status.message}`);
-      }
-      cacheReady(namespace);
-    }
-  }
-
-  const result = await proxyToFileManager(kubeconfigPath, namespace, sidecarPath, {
-    ...options,
-    ...(directUrl ? { directUrl } : {}),
-  });
+  // Ready-cache hit: straight to the file manager. Miss: probe it at its
+  // Service address, else start it and wait. Gone since this replica last
+  // saw it ready (stopped, idle-scaled by another replica, restarting): the
+  // request was never delivered and the body is still in hand, so it is
+  // started and the request sent once more (withReadyFileManager).
+  const result = await withReadyFileManager(k8sTenants, namespace, image, (directUrl) =>
+    proxyToFileManager(kubeconfigPath, namespace, sidecarPath, {
+      ...options,
+      ...(directUrl ? { directUrl } : {}),
+    }));
 
   // 5xx might mean FM died between our cache hit and now (idle-cleanup,
   // OOM, eviction). Invalidate so the next call re-checks.
@@ -942,4 +1127,4 @@ export async function getReadyFileManagerPod(
   return runningPod.metadata.name;
 }
 
-export { ensureFileManagerRunning, getFileManagerStatus, stopFileManager } from './k8s-lifecycle.js';
+export { ensureFileManagerRunning, getFileManagerStatus } from './k8s-lifecycle.js';

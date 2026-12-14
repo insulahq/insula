@@ -445,8 +445,19 @@ if [[ -n "$JOB_NAME" ]]; then
   NEW_PRIMARY=$($KUBECTL get cluster -n platform system-db -o jsonpath='{.status.currentPrimary}' 2>/dev/null || echo "")
 
   log "9a) Path selection: create-temp-cluster SKIPPED?"
-  CHIP_STEPS_RAW=$(psql_ro "SELECT details->'steps' FROM tasks WHERE ref_id='$JOB_NAME';" || echo "")
-  if [[ "$WITH_WAL" = "1" ]]; then
+  # The Job writes the step list with finishByRef shortly AFTER the status
+  # endpoint reports done (see 9c), so POLL for the finalized row. Read once,
+  # it was often still empty, and an empty list read as "slow path" here —
+  # and in WAL mode as a pass.
+  CHIP_STEPS_RAW=""
+  for _ in $(seq 1 24); do   # 24 × 5s = 2 min
+    CHIP_STEPS_RAW=$(psql_ro "SELECT details->'steps' FROM tasks WHERE ref_id='$JOB_NAME' AND status = 'succeeded';" || echo "")
+    [[ -n "$CHIP_STEPS_RAW" ]] && break
+    sleep 5
+  done
+  if [[ -z "$CHIP_STEPS_RAW" ]]; then
+    fail "no finalized step list for $JOB_NAME after 2 min — the path taken cannot be checked"
+  elif [[ "$WITH_WAL" = "1" ]]; then
     if printf '%s' "$CHIP_STEPS_RAW" | grep -q 'SKIPPED'; then
       fail "WAL mode took the fast-path (SKIPPED) — slow-path required for WAL replay"
     else

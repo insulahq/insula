@@ -57,7 +57,7 @@ spec:
         fsGroup: 65532
       containers:
         - name: versitygw
-          image: versity/versitygw:v1.11.0
+          image: versity/versitygw:v1.12.0
           imagePullPolicy: IfNotPresent
           args: ["posix", "/data"]
           env:

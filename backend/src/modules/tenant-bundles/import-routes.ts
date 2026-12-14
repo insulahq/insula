@@ -31,7 +31,8 @@ import { ApiError } from '../../shared/errors.js';
 import { tenants, backupJobs, backupConfigurations } from '../../db/schema.js';
 import { and, desc, isNotNull } from 'drizzle-orm';
 import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
-import { ensureFileManagerReady, fileManagerRequest } from '../file-manager/service.js';
+import { ensureFileManagerReady, fileManagerRequest, FileManagerUnreachableError, undeliveredFileManagerError } from '../file-manager/service.js';
+import { limitConnectTime } from '../file-manager/connect-limit.js';
 import { deriveFmSecret } from '../file-manager/internal-secret.js';
 import { recordFileManagerAccess } from '../file-manager/idle-cleanup.js';
 import { readArchiveMeta, ArchiveMetaError } from './import-archive-meta.js';
@@ -70,7 +71,8 @@ function kubeconfigPathOf(app: FastifyInstance): string | undefined {
  * which buffers the whole body into a string — the entire point of the
  * streaming meta reader is that a 25 GB upload costs the first few KB.
  */
-async function openUploadedArchive(
+/** Exported for its tests. */
+export async function openUploadedArchive(
   app: FastifyInstance,
   namespace: string,
   relPath: string,
@@ -103,8 +105,11 @@ async function openUploadedArchive(
       'The file manager is not reachable from platform-api, so the upload cannot be inspected.', 503);
   }
   const http = await import('node:http');
-  const url = new URL(`${directUrl}/download`);
-  url.searchParams.set('path', `/${relPath}`);
+  const downloadUrl = (base: string): URL => {
+    const url = new URL(`${base}/download`);
+    url.searchParams.set('path', `/${relPath}`);
+    return url;
+  };
   // ★ The sidecar enforces `X-Platform-Internal` on every direct-ClusterIP
   // request. Without it the read is a bare 403 that looks like the upload
   // never landed — which is exactly how this failed the first time on DEV.
@@ -113,8 +118,10 @@ async function openUploadedArchive(
   const headers: Record<string, string> = master
     ? { 'X-Platform-Internal': deriveFmSecret(master, namespace) }
     : {};
-  const attempt = (): Promise<Readable> => new Promise<Readable>((resolve, reject) => {
+  const attempt = (url: URL): Promise<Readable> => new Promise<Readable>((resolve, reject) => {
+    let responded = false;
     const req = http.get(url, { headers }, (res) => {
+      responded = true;
       const status = res.statusCode ?? 500;
       if (status === 404) {
         res.resume();
@@ -129,20 +136,33 @@ async function openUploadedArchive(
       }
       resolve(res);
     });
-    req.on('error', (err) => reject(new ApiError('FILE_ERROR',
-      `Could not read the uploaded archive: ${err.message}`, 502)));
+    limitConnectTime(req);
+    req.on('error', (err) => {
+      const unreachable = undeliveredFileManagerError(err, req, responded);
+      if (unreachable) {
+        reject(unreachable);
+        return;
+      }
+      // The cause names the file manager's internal address: logged, not shown.
+      app.log.warn({ namespace, err: err.message }, 'bundle-import: reading the uploaded archive failed');
+      reject(new ApiError('FILE_ERROR', 'Could not read the uploaded archive from the file manager. Retry in a moment.', 502));
+    });
   });
 
   try {
-    return await attempt();
+    return await attempt(downloadUrl(directUrl));
   } catch (err) {
     // The sidecar can vanish between the readiness probe and this GET (the
-    // idle reaper scales it to zero on its own schedule). One re-ensure +
-    // retry turns that into a slow request rather than a failed import.
-    if (!(err instanceof ApiError) || !String(err.message).includes('ECONNREFUSED')) throw err;
-    app.log.warn({ namespace }, 'bundle-import: file manager went away mid-read — re-ensuring and retrying once');
-    await ensureFileManagerReady(k8sTenants, namespace, getFileManagerImage(app));
-    return await attempt();
+    // idle reaper scales it to zero on its own schedule, an admin stops it).
+    // One re-ensure + retry turns that into a slow request rather than a
+    // failed import. skipCache: the ready cache still says "ready" for up to
+    // 10 s, and trusting it sent the retry to the same missing sidecar.
+    if (!(err instanceof FileManagerUnreachableError)) throw err;
+    app.log.warn({ namespace, code: err.causeCode }, 'bundle-import: file manager went away mid-read — re-ensuring and retrying once');
+    // At the address it answers at now: a restart may have re-created its
+    // Service at a new one.
+    const again = await ensureFileManagerReady(k8sTenants, namespace, getFileManagerImage(app), { skipCache: true });
+    return await attempt(downloadUrl(again.directUrl ?? directUrl));
   }
 }
 

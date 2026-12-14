@@ -5,6 +5,10 @@
  * MongoDB 7 containers.
  */
 import { describe, expect, it } from 'vitest';
+import { spawnSync } from 'node:child_process';
+import { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { chooseTenantAdminUsername, ensureTenantAdmin, setTenantAdminPassword, asTenantAdminMysql, tenantAdminLogsIn } from './tenant-admin.js';
 import type { DbCommandRunner } from './db-exec.js';
 import { DbExecError, type DbManagerContext } from './db-manager.js';
@@ -369,8 +373,80 @@ describe('PostgreSQL', () => {
     expect(check.text).toContain(`PGPASSWORD='p'\\''w'`);
     expect(check.text).toContain('hostname -i');
     expect(check.text).not.toContain('127.0.0.1');
-    // no address, no check: an empty -h would be the socket, which trusts anyone
-    expect(check.text).toContain('[ -n "$h" ] || exit 1');
+    // no address, no check: the loop never reaches psql and the script exits 1
+    expect(check.text).toMatch(/; exit 1$/);
+  });
+
+  describe('a login refused for the address, not the password', () => {
+    const refusing = (message: string) => {
+      const r = recorder([...world({ exists: true, dbs: [] }), [/^SELECT rolcanlogin AND/, 't']]);
+      const run: DbCommandRunner = async (c, argv, stdin) => {
+        if (argv.join(' ').includes('PGPASSWORD=')) { await r.run(c, argv, stdin); throw new DbExecError(message); }
+        return r.run(c, argv, stdin);
+      };
+      return { r, run };
+    };
+    const NO_ENTRY = (host: string) => `psql: error: connection to server at "${host}", port 5432 failed: FATAL:  no pg_hba.conf entry for host "${host}", user "dbadmin", database "postgres", no encryption`;
+
+    it('every address refused by pg_hba.conf: the password is left alone and the operator told why', async () => {
+      // Lab staging: a pg_hba.conf with no network rule refused both of the pod's
+      // addresses, and the check set the password again on every pass.
+      const { r, run } = refusing(`${NO_ENTRY('10.42.0.7')}\n${NO_ENTRY('fd42::7')}`);
+      const result = await ensureTenantAdmin(ctx('postgresql'), account, { harden: false }, run);
+      expect(r.texts.some((t) => t.startsWith('ALTER ROLE "dbadmin" PASSWORD'))).toBe(false);
+      expect(result.changes).toEqual([]);
+      expect(result.notice).toContain("pg_hba.conf refuses dbadmin's login from the pod's own address");
+      expect(result.notice).toContain('no pg_hba.conf entry for host "10.42.0.7"');
+    });
+
+    it('one address refused, another judging the password wrong: the password is set back', async () => {
+      const { r, run } = refusing(`${NO_ENTRY('fd42::7')}\npsql: error: connection to server at "10.42.0.7", port 5432 failed: FATAL:  password authentication failed for user "dbadmin"`);
+      const result = await ensureTenantAdmin(ctx('postgresql'), account, { harden: false }, run);
+      expect(r.texts).toContain(`ALTER ROLE "dbadmin" PASSWORD 'pw-2'`);
+      expect(result.notice).toBeUndefined();
+    });
+  });
+
+  it('the old reset step\'s trust-only pg_hba.conf is given the image\'s default before the login is checked', async () => {
+    const r = recorder([
+      ...world({ exists: true, dbs: [] }), [/^SELECT rolcanlogin AND/, 't'],
+      [/pg_hba_file_rules/, '3,0'],
+      [/current_setting\('data_directory'\)/, `${hex('/pgdata')},${hex('/pgdata/pg_hba.conf')}`],
+    ]);
+    const result = await ensureTenantAdmin(ctx('postgresql'), account, { harden: false }, r.run);
+    const append = r.texts.findIndex((t) => t.includes('>> "$3"'));
+    const login = r.texts.findIndex((t) => t.includes('PGPASSWORD='));
+    expect(append).toBeGreaterThanOrEqual(0);
+    expect(append).toBeLessThan(login);
+    expect(result.changes[0]).toContain('host all all all scram-sha-256');
+  });
+
+  it('a repair that fails is a notice; the account check and the rest of the pass still run', async () => {
+    const r = recorder([...world({ exists: true, dbs: [] }), [/^SELECT rolcanlogin AND/, 't']], (c) => c.text.includes('pg_hba_file_rules'));
+    const result = await ensureTenantAdmin(ctx('postgresql'), account, { harden: false }, r.run);
+    expect(result.notice).toContain('the check for a trust-only pg_hba.conf failed');
+    expect(r.texts.some((t) => t.includes('PGPASSWORD='))).toBe(true);
+    expect(r.texts.some((t) => t.startsWith('SELECT rolcanlogin AND'))).toBe(true);
+  });
+
+  it('refused for the address after the platform put the rule back: reloads and tries once more', async () => {
+    const r = recorder([
+      ...world({ exists: true, dbs: [] }), [/^SELECT rolcanlogin AND/, 't'],
+      [/current_setting\('data_directory'\)/, `${hex('/pgdata')},${hex('/pgdata/pg_hba.conf')}`],
+    ]);
+    let logins = 0;
+    const run: DbCommandRunner = async (c, argv, stdin) => {
+      const out = await r.run(c, argv, stdin);
+      if (argv.join(' ').includes('PGPASSWORD=') && ++logins === 1) {
+        throw new DbExecError('FATAL:  no pg_hba.conf entry for host "10.42.0.7", user "dbadmin", database "postgres", no encryption');
+      }
+      return out;
+    };
+    const result = await ensureTenantAdmin(ctx('postgresql'), account, { harden: false }, run);
+    expect(logins).toBe(2);
+    expect(r.texts).toContain('SELECT pg_catalog.pg_reload_conf()');
+    expect(result.notice).toBeUndefined();
+    expect(r.texts.some((t) => t.startsWith('ALTER ROLE "dbadmin" PASSWORD'))).toBe(false);
   });
 
   it('an account whose attributes were changed (SUPERUSER, CREATEROLE, …) has them put back', async () => {
@@ -576,5 +652,67 @@ describe('setTenantAdminPassword', () => {
   it('a refused change throws', async () => {
     const r = recorder([], () => true);
     await expect(setTenantAdminPassword(ctx('postgresql'), account, r.run)).rejects.toThrow(DbExecError);
+  });
+});
+
+/**
+ * The PostgreSQL login check is a shell script run in the server's pod. Run the
+ * real script under `sh`, with stand-ins for `hostname` (the pod's addresses)
+ * and `psql` (accepts the password on the listed addresses only, records each).
+ */
+describe('PostgreSQL login check, run under sh', () => {
+  const account = { username: 'dbadmin', password: "p'w" };
+
+  async function loginScript(): Promise<string> {
+    const r = recorder();
+    await tenantAdminLogsIn(ctx('postgresql'), account, r.run);
+    return r.calls[0]!.text;
+  }
+
+  function runScript(script: string, addresses: string, accepting: readonly string[]): { ok: boolean; tried: string[] } {
+    const dir = mkdtempSync(join(tmpdir(), 'pg-login-'));
+    try {
+      const log = join(dir, 'tried');
+      writeFileSync(join(dir, 'hostname'), `#!/bin/sh\n[ "$1" = "-i" ] && echo '${addresses}'\n`, { mode: 0o755 });
+      // -h <host> is the 3rd/4th argument: psql -X -h HOST -U USER ...
+      writeFileSync(join(dir, 'psql'), [
+        '#!/bin/sh',
+        'while [ $# -gt 0 ]; do [ "$1" = "-h" ] && h="$2"; shift; done',
+        `echo "$h" >> '${log}'`,
+        `[ "$PGPASSWORD" = "p'w" ] || exit 2`,
+        `for a in ${accepting.join(' ')}; do [ "$a" = "$h" ] && exit 0; done`,
+        'exit 2',
+      ].join('\n') + '\n', { mode: 0o755 });
+      const res = spawnSync('sh', ['-c', script], { env: { PATH: `${dir}:/usr/bin:/bin` } });
+      const tried = existsSync(log) ? readFileSync(log, 'utf8').split('\n').filter(Boolean) : [];
+      return { ok: res.status === 0, tried };
+    } finally {
+      rmSync(dir, { recursive: true, force: true });
+    }
+  }
+
+  it('dual-stack, IPv6 listed first, pg_hba naming IPv4 only: the password is good, checked over IPv4 alone', async () => {
+    const out = runScript(await loginScript(), 'fd42:42::7 10.42.0.7', ['10.42.0.7']);
+    expect(out).toEqual({ ok: true, tried: ['10.42.0.7'] });
+  });
+
+  it('dual-stack with only an IPv6 rule: falls through to IPv6', async () => {
+    const out = runScript(await loginScript(), '10.42.0.7 fd42:42::7', ['fd42:42::7']);
+    expect(out).toEqual({ ok: true, tried: ['10.42.0.7', 'fd42:42::7'] });
+  });
+
+  it('a wrong password fails on every address, so it is still set back', async () => {
+    const out = runScript(await loginScript(), 'fd42:42::7 10.42.0.7', []);
+    expect(out).toEqual({ ok: false, tried: ['10.42.0.7', 'fd42:42::7'] });
+  });
+
+  it('IPv4-only and IPv6-only pods are checked on their one address', async () => {
+    expect(runScript(await loginScript(), '10.42.0.7', ['10.42.0.7'])).toEqual({ ok: true, tried: ['10.42.0.7'] });
+    expect(runScript(await loginScript(), 'fd42:42::7', ['fd42:42::7'])).toEqual({ ok: true, tried: ['fd42:42::7'] });
+  });
+
+  it('never the trusted loopback, and no address at all fails without running psql', async () => {
+    expect(runScript(await loginScript(), '127.0.0.1 ::1 ::ffff:127.0.0.1', ['127.0.0.1', '::1', '::ffff:127.0.0.1'])).toEqual({ ok: false, tried: [] });
+    expect(runScript(await loginScript(), '', ['10.42.0.7'])).toEqual({ ok: false, tried: [] });
   });
 });

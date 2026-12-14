@@ -1,6 +1,6 @@
 import { loadConfig } from './config/index.js';
 import { primeDnsResolverCache } from './modules/dns-resolver/service.js';
-import { getDb, getPool, closeDb } from './db/index.js';
+import { getDb, getPool, closeDb, startDbServerWatch } from './db/index.js';
 import { buildApp } from './app.js';
 import { suspendExpiredTenants } from './modules/subscriptions/expiry-checker.js';
 import { runAutoUpgradePass } from './modules/deployments/auto-upgrade-cron.js';
@@ -117,6 +117,11 @@ process.on('uncaughtException', (err: Error) => {
 
 await app.listen({ port: config.PORT, host: '0.0.0.0' });
 console.log(`Server listening on port ${config.PORT}`);
+
+// After a failover or restore, close the pooled connections still open to the
+// replaced database server: without it a query on one hangs for ~15 minutes
+// (db/stale-server-guard.ts). DB_STALE_SERVER_GUARD=off turns it off.
+startDbServerWatch();
 
 // Warm the DNS-resolver settings cache so mail deliverability's SYNC accessor
 // (which has no db handle) sees the operator's choice on the first probe

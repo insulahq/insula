@@ -12,6 +12,7 @@ import type { FileManagerStatus } from '@insula/api-contracts';
 import { STRATEGIC_MERGE_PATCH } from '../../shared/k8s-patch.js';
 import { STORAGE_QUIESCED_ANNOTATION } from '../../shared/scale-deployment.js';
 import { deriveFmSecret } from './internal-secret.js';
+import { STARTED_AT_ANNOTATION } from './lease-annotations.js';
 import { isNotFound } from '../../shared/k8s-errors.js';
 import {
   databaseMaskMount, databaseMaskVolume, platformFilesContainer, protectedFolderDrift, protectedFolderInitContainer,
@@ -633,10 +634,19 @@ export async function ensureFileManagerRunning(
       const repin = scaleUpNode && scaleUpNode !== existingNodeHost
         ? { template: { spec: { nodeSelector: { 'kubernetes.io/hostname': scaleUpNode } } } }
         : {};
+      // The start is stamped in the same write. The idle loop judged this file
+      // manager by its last recorded access, which only the file routes and
+      // SFTP write: one started for anything else (deleting an app with its
+      // data, a folder size, the folder picker) looked idle for days, and the
+      // loop scaled it straight back down — a hard delete's move of the data to
+      // the recycle bin then waited out the start timeout and was dropped.
       await k8s.apps.patchNamespacedDeployment({
         name: FM_NAME,
         namespace,
-        body: { spec: { replicas: 1, ...repin } },
+        body: {
+          metadata: { annotations: { [STARTED_AT_ANNOTATION]: String(Date.now()) } },
+          spec: { replicas: 1, ...repin },
+        },
       } as unknown as Parameters<typeof k8s.apps.patchNamespacedDeployment>[0],
         STRATEGIC_MERGE_PATCH);
     }

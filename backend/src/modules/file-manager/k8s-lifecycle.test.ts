@@ -4,6 +4,8 @@ import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 // The protected database folder (R48): an up-to-date template carries it.
 const MASK_VOLUME = { name: 'database-mask', emptyDir: {} };
 const MASK_MOUNT = { name: 'database-mask', mountPath: '/data/database', readOnly: true };
+/** The scale-up from 0 stamps its own time (epoch ms) for the idle loop. */
+const STARTED_NOW = { annotations: { 'insula.host/file-manager-started-at': expect.stringMatching(/^\d{13}$/) } };
 
 function createMockK8sTenants(): K8sClients {
   const notFound = () => Object.assign(new Error('HTTP-Code: 404'), { statusCode: 404 });
@@ -132,7 +134,7 @@ describe('File Manager K8s Lifecycle', () => {
         await ensureFileManagerRunning(mockK8s, 'tenant-test-ns', 'file-manager:latest', 1);
         expect(mockK8s.apps.deleteNamespacedDeployment).not.toHaveBeenCalled();
         const patch = (mockK8s.apps.patchNamespacedDeployment as unknown as { mock: { calls: Array<[{ body: unknown }]> } }).mock.calls[0][0].body;
-        expect(patch).toEqual({ spec: { replicas: 1, template: { spec: { nodeSelector: { 'kubernetes.io/hostname': 'node-b' } } } } });
+        expect(patch).toEqual({ metadata: STARTED_NOW, spec: { replicas: 1, template: { spec: { nodeSelector: { 'kubernetes.io/hostname': 'node-b' } } } } });
       });
 
       it('moves it to a node holding a copy when its old pin holds none and the data node cannot be told', async () => {
@@ -148,7 +150,7 @@ describe('File Manager K8s Lifecycle', () => {
         const calls = (mockK8s.apps.patchNamespacedDeployment as unknown as { mock: { calls: Array<[{ body: unknown }]> } }).mock.calls;
         // The first replica node by name.
         expect(calls.map((c) => c[0].body)).toEqual([
-          { spec: { replicas: 1, template: { spec: { nodeSelector: { 'kubernetes.io/hostname': 'node-b' } } } } },
+          { metadata: STARTED_NOW, spec: { replicas: 1, template: { spec: { nodeSelector: { 'kubernetes.io/hostname': 'node-b' } } } } },
         ]);
       });
 
@@ -161,7 +163,7 @@ describe('File Manager K8s Lifecycle', () => {
         const { ensureFileManagerRunning } = await import('./k8s-lifecycle.js');
         await ensureFileManagerRunning(mockK8s, 'tenant-test-ns', 'file-manager:latest', 1);
         const calls = (mockK8s.apps.patchNamespacedDeployment as unknown as { mock: { calls: Array<[{ body: unknown }]> } }).mock.calls;
-        expect(calls.map((c) => c[0].body)).toEqual([{ spec: { replicas: 1 } }]);
+        expect(calls.map((c) => c[0].body)).toEqual([{ metadata: STARTED_NOW, spec: { replicas: 1 } }]);
       });
 
       it('keeps the old pin while that node still holds a copy', async () => {
@@ -173,7 +175,7 @@ describe('File Manager K8s Lifecycle', () => {
         const { ensureFileManagerRunning } = await import('./k8s-lifecycle.js');
         await ensureFileManagerRunning(mockK8s, 'tenant-test-ns', 'file-manager:latest', 1);
         const calls = (mockK8s.apps.patchNamespacedDeployment as unknown as { mock: { calls: Array<[{ body: unknown }]> } }).mock.calls;
-        expect(calls.map((c) => c[0].body)).toEqual([{ spec: { replicas: 1 } }]);
+        expect(calls.map((c) => c[0].body)).toEqual([{ metadata: STARTED_NOW, spec: { replicas: 1 } }]);
       });
 
       it('pins a RECREATED file manager to the data node too — the recreate replaces the pod anyway', async () => {
@@ -364,7 +366,7 @@ describe('File Manager K8s Lifecycle', () => {
         expect.objectContaining({
           name: 'file-manager',
           namespace: 'tenant-test-ns',
-          body: { spec: { replicas: 1 } },
+          body: { metadata: STARTED_NOW, spec: { replicas: 1 } },
         }),
         expect.anything(),
       );

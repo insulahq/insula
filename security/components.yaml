@@ -102,8 +102,8 @@ components:
     name: Traefik (ingress / TLS termination / WAF plugin host)
     tier: "0"
     kind: chart
-    pinned: "42.4.3"
-    app_version: "v3.7.20"
+    pinned: "43.1.0"
+    app_version: "v3.8.0"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     watch: { type: github_releases, repo: traefik/traefik-helm-chart, advisories: traefik/traefik }
@@ -206,7 +206,7 @@ components:
     name: CrowdSec LAPI (IPS / behavioural bouncer)
     tier: "0"
     kind: image
-    pinned: "v1.8.2"
+    pinned: "v1.8.3"
     pin_source: k8s/base/crowdsec/deployment.yaml
     pin_check: true
     repos: [crowdsecurity/crowdsec]
@@ -390,7 +390,7 @@ components:
     name: VictoriaMetrics vmsingle (metrics TSDB + scraper + VMUI)
     tier: "1"
     kind: image
-    pinned: "v1.157.0"
+    pinned: "v1.158.0"
     pin_source: k8s/base/monitoring/vmsingle.yaml
     pin_check: true
     repos: [victoriametrics/victoria-metrics]
@@ -400,7 +400,7 @@ components:
     notes: >-
       ADR-051. Latest stable OSS release — VictoriaMetrics LTS lines are
       ENTERPRISE-image-only (no OSS v1.136.x tags exist), so the rolling line
-      is the only OSS option. Serves the admin-gated metrics.<apex> VMUI;
+      is the only OSS option. Serves the admin-gated VMUI at admin.<apex>/metrics;
       reads kube API (read-only scrape RBAC) and kubelet metrics.
 
   - id: firewall-reconciler
@@ -1127,7 +1127,7 @@ components:
     name: versitygw (dev and lab S3 fixture)
     tier: "3"
     kind: image
-    pinned: "v1.11.0"
+    pinned: "v1.12.0"
     pin_source: k8s/dev/s3/s3.yaml
     pin_check: true
     repos: [versity/versitygw]

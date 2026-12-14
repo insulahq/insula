@@ -35,7 +35,7 @@
 #
 # CONFIG RELOAD: vmsingle reads -relabelConfig (read-driven-relabel.yaml) and
 # -streamAggr.config (streamaggr-config.yaml) only when it starts or on
-# SIGHUP; there is no reload-interval flag for either (v1.157.0). The sidecar
+# SIGHUP; there is no reload-interval flag for either (v1.158.0). The sidecar
 # mounts both ConfigMaps, checks them every minute, and sends SIGHUP once per
 # change. Without it a change waited for the next daily recycle: a release
 # that taught the availability rules a new metric judged a whole day without

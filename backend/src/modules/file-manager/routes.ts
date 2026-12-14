@@ -1,4 +1,4 @@
-import type { FastifyInstance, FastifyRequest } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { authenticate, requireRole, requireTenantRoleByMethod, requireTenantAccess } from '../../middleware/auth.js';
 import { writeFileInputSchema, createDirectoryInputSchema, renameInputSchema, deleteInputSchema, bulkDeleteInputSchema, bulkMoveInputSchema, bulkCopyInputSchema, bulkChmodInputSchema, bulkChownInputSchema, copyInputSchema, archiveInputSchema, extractInputSchema, gitCloneInputSchema, chmodInputSchema, chownInputSchema, trashRestoreInputSchema, trashPurgeInputSchema, listDirectoryQuerySchema, readFileQuerySchema } from '@insula/api-contracts';
@@ -6,7 +6,8 @@ import { tenants } from '../../db/schema.js';
 import { success, errorResponse } from '../../shared/response.js';
 import { ApiError } from '../../shared/errors.js';
 import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
-import { fileManagerRequest, streamToFileManager, streamFromFileManager, getFileManagerStatus, ensureFileManagerRunning, stopFileManager, resolveFmServiceUrlForRoute, ensureFileManagerReady } from './service.js';
+import { fileManagerRequest, streamToFileManager, streamFromFileManager, proxyToFileManagerStream, getFileManagerStatus, ensureFileManagerRunning, stopFileManager, ensureFileManagerReady, withReadyFileManager } from './service.js';
+import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 import { getFileManagerImage } from './image.js';
 import { recordFileManagerAccess } from './idle-cleanup.js';
 import { streamBulkPathOperation, failBulkStream, joinDestination, type BulkPathOutcome } from './bulk-stream.js';
@@ -47,6 +48,62 @@ async function resolveNamespace(
     );
   }
   return tenant.kubernetesNamespace;
+}
+
+/**
+ * Relay a streamed file-manager answer (a download, or NDJSON progress) to
+ * the tenant. `run` takes the reply over and pipes what the file manager
+ * sends; it is sent a second time when the file manager turned out to be
+ * gone (withReadyFileManager).
+ *
+ * Once the reply is taken over Fastify no longer answers for it, so an
+ * error after that point is answered here: with the error envelope when
+ * nothing was sent yet, by ending the stream when it had started. A thrown
+ * error there used to leave the tenant's request open with no answer.
+ */
+async function relayFromFileManager(
+  request: FastifyRequest,
+  reply: FastifyReply,
+  k8sTenants: K8sClients,
+  namespace: string,
+  fallbackMessage: string,
+  run: (directUrl: string | null) => Promise<void>,
+): Promise<void> {
+  let hijacked = false;
+  try {
+    await withReadyFileManager(k8sTenants, namespace, getFileManagerImage(), (directUrl) => {
+      if (!hijacked) {
+        reply.hijack();
+        hijacked = true;
+      }
+      return run(directUrl);
+    });
+  } catch (err) {
+    if (!hijacked) throw err;
+    if (reply.raw.headersSent) {
+      // Streaming already started: ending the connection is the only honest signal.
+      try { reply.raw.end(); } catch { /* ignore */ }
+      return;
+    }
+    const e = err as { upstreamStatus?: number; upstreamBody?: string };
+    let code = 'FILE_ERROR';
+    let status = e.upstreamStatus ?? 500;
+    let message = fallbackMessage;
+    if (err instanceof ApiError) {
+      ({ code, status, message } = err);
+    } else if (e.upstreamBody) {
+      try {
+        const parsed = JSON.parse(e.upstreamBody) as { error?: string; message?: string };
+        message = parsed.error ?? parsed.message ?? message;
+      } catch { /* non-JSON body: keep the generic message */ }
+    } else if (e.upstreamStatus === undefined) {
+      request.log.error({ err }, `[file-manager] ${fallbackMessage}`);
+    }
+    // Match errorResponse() so clients parse it like any other API error.
+    const body = JSON.stringify(errorResponse(code, message, status, request.id));
+    reply.raw.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)) });
+    reply.raw.end(body);
+  }
 }
 
 /** A file delete is recoverable unless the body asks for `permanent`. */
@@ -247,46 +304,20 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
     recordFileManagerAccess(namespace, getK8s().k8sTenants);
     const { k8sTenants, kubeconfigPath } = getK8s();
 
-    // Probe-first ready helper: ~10 ms when FM is healthy (most calls),
-    // skips the K8s API ensure+status round-trips that previously made
-    // download/preview cold-start take 3-7 s.
-    const { directUrl } = await ensureFileManagerReady(k8sTenants, namespace, getFileManagerImage());
-
+    // Probe-first ready helper (inside relayFromFileManager): ~10 ms when
+    // FM is healthy (most calls), skips the K8s API ensure+status round-trips
+    // that previously made download/preview cold-start take 3-7 s.
+    //
     // streamFromFileManager throws on non-2xx upstream BEFORE writing
     // any response headers (it drains a bounded 16 KiB error buffer
     // and re-throws with `upstreamStatus` + `upstreamBody`). On 2xx it
-    // hijacks reply.raw, writes upstream headers, and pipes the body.
-    // Either way Fastify-compress is bypassed (we never call reply.send
-    // on success; we throw via ApiError on failure so the global error
-    // handler formats the standard envelope).
-    try {
-      reply.hijack();
-      await streamFromFileManager(kubeconfigPath, namespace, '/download', reply.raw, {
+    // writes upstream headers to reply.raw and pipes the body. Either way
+    // Fastify-compress is bypassed (reply.send is never called).
+    await relayFromFileManager(request, reply, k8sTenants, namespace, 'Failed to download file', (directUrl) =>
+      streamFromFileManager(kubeconfigPath, namespace, '/download', reply.raw, {
         query: { path: query.path },
         ...(directUrl ? { directUrl } : {}),
-      });
-    } catch (err) {
-      const e = err as { upstreamStatus?: number; upstreamBody?: string };
-      if (reply.raw.headersSent) {
-        // Streaming already started — TCP-end is the only honest signal.
-        try { reply.raw.end(); } catch { /* ignore */ }
-        return;
-      }
-      const status = e.upstreamStatus ?? 500;
-      let message = 'Failed to download file';
-      if (e.upstreamBody) {
-        try {
-          const parsed = JSON.parse(e.upstreamBody) as { error?: string; message?: string };
-          message = parsed.error ?? parsed.message ?? message;
-        } catch { /* non-JSON body — keep generic message */ }
-      }
-      // We hijacked already, so we have to write the error envelope
-      // ourselves. Match `errorResponse()` so tenants/tests parse it
-      // identically to any other API error.
-      const body = JSON.stringify(errorResponse('FILE_ERROR', message, status, request.id));
-      reply.raw.writeHead(status, { 'Content-Type': 'application/json', 'Content-Length': String(Buffer.byteLength(body)) });
-      reply.raw.end(body);
-    }
+      }));
   });
 
   // POST /api/v1/tenants/:tenantId/files/mkdir — create directory
@@ -703,13 +734,11 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
     // Streamed NDJSON, not a buffered call: archiving a large tree runs for
     // minutes and the panel shows a running file count while it does. Same
     // relay as /fetch-url and /clone-site.
-    const { directUrl } = await ensureFileManagerReady(k8sTenants, namespace, getFileManagerImage());
-    const { proxyToFileManagerStream } = await import('./service.js');
-    reply.hijack();
-    await proxyToFileManagerStream(
-      kubeconfigPath, namespace, '/archive', JSON.stringify(parsed.data), reply.raw,
-      directUrl ? { directUrl } : {},
-    );
+    await relayFromFileManager(request, reply, k8sTenants, namespace, 'The file manager request failed', (directUrl) =>
+      proxyToFileManagerStream(
+        kubeconfigPath, namespace, '/archive', JSON.stringify(parsed.data), reply.raw,
+        directUrl ? { directUrl } : {},
+      ));
   });
 
   // POST /api/v1/tenants/:tenantId/files/extract — extract archive
@@ -726,13 +755,11 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
     // Streamed NDJSON. A buffered call could not report progress AND held the
     // whole extraction behind one request timeout; a 14k-entry archive took
     // minutes of silence before failing. Same relay as /fetch-url.
-    const { directUrl } = await ensureFileManagerReady(k8sTenants, namespace, getFileManagerImage());
-    const { proxyToFileManagerStream } = await import('./service.js');
-    reply.hijack();
-    await proxyToFileManagerStream(
-      kubeconfigPath, namespace, '/extract', JSON.stringify(parsed.data), reply.raw,
-      directUrl ? { directUrl } : {},
-    );
+    await relayFromFileManager(request, reply, k8sTenants, namespace, 'The file manager request failed', (directUrl) =>
+      proxyToFileManagerStream(
+        kubeconfigPath, namespace, '/extract', JSON.stringify(parsed.data), reply.raw,
+        directUrl ? { directUrl } : {},
+      ));
   });
 
   // POST /api/v1/tenants/:tenantId/files/git-clone — clone git repository
@@ -825,8 +852,10 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
     recordFileManagerAccess(namespace, getK8s().k8sTenants);
     const { k8sTenants, kubeconfigPath } = getK8s();
 
-    // Probe-first ready helper (same fast path as /download).
-    const { directUrl } = await ensureFileManagerReady(k8sTenants, namespace, getFileManagerImage());
+    // The body streams straight through, so the upload cannot be sent twice:
+    // ask the file manager (~10 ms) instead of trusting the 10 s ready cache,
+    // which would send it to one that has just gone.
+    const { directUrl } = await ensureFileManagerReady(k8sTenants, namespace, getFileManagerImage(), { skipCache: true });
 
     // Forward `offset` query param to enable parallel-chunked uploads.
     // When the tenant splits a file into N chunks and POSTs each with
@@ -890,17 +919,15 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
     recordFileManagerAccess(namespace, getK8s().k8sTenants);
     const { k8sTenants, kubeconfigPath } = getK8s();
 
-    const { directUrl } = await ensureFileManagerReady(k8sTenants, namespace, getFileManagerImage());
-    const { proxyToFileManagerStream } = await import('./service.js');
-    reply.hijack();
-    await proxyToFileManagerStream(
-      kubeconfigPath,
-      namespace,
-      '/fetch-url',
-      JSON.stringify({ url, path: destPath, force: force ?? false }),
-      reply.raw,
-      directUrl ? { directUrl } : {},
-    );
+    await relayFromFileManager(request, reply, k8sTenants, namespace, 'The file manager request failed', (directUrl) =>
+      proxyToFileManagerStream(
+        kubeconfigPath,
+        namespace,
+        '/fetch-url',
+        JSON.stringify({ url, path: destPath, force: force ?? false }),
+        reply.raw,
+        directUrl ? { directUrl } : {},
+      ));
   });
 
   // POST /api/v1/tenants/:tenantId/files/clone-site — clone entire website
@@ -918,16 +945,14 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
     recordFileManagerAccess(namespace, getK8s().k8sTenants);
     const { k8sTenants, kubeconfigPath } = getK8s();
 
-    const { directUrl } = await ensureFileManagerReady(k8sTenants, namespace, getFileManagerImage());
-    const { proxyToFileManagerStream } = await import('./service.js');
-    reply.hijack();
-    await proxyToFileManagerStream(
-      kubeconfigPath,
-      namespace,
-      '/clone-site',
-      JSON.stringify({ url, path: destPath, maxPages: maxPages ?? 50, maxDepth: maxDepth ?? 3, prettifyHtml: prettifyHtml ?? false, prettifyCss: prettifyCss ?? false, prettifyJs: prettifyJs ?? false }),
-      reply.raw,
-      directUrl ? { directUrl } : {},
-    );
+    await relayFromFileManager(request, reply, k8sTenants, namespace, 'The file manager request failed', (directUrl) =>
+      proxyToFileManagerStream(
+        kubeconfigPath,
+        namespace,
+        '/clone-site',
+        JSON.stringify({ url, path: destPath, maxPages: maxPages ?? 50, maxDepth: maxDepth ?? 3, prettifyHtml: prettifyHtml ?? false, prettifyCss: prettifyCss ?? false, prettifyJs: prettifyJs ?? false }),
+        reply.raw,
+        directUrl ? { directUrl } : {},
+      ));
   });
 }
