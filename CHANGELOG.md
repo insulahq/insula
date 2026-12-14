@@ -39,7 +39,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   two inserts. In a lab run against PostgreSQL 18 with TLS, the upgrade and a rollback each came
   up healthy, and a ban survived both. The agent raised the same alerts from the same 20
   probing requests on both versions. The image's fixable high-severity findings drop from 27 to
-  9, none critical.
+  9, none critical. On lab DEV both LAPI replicas and the agent rolled with no restarts, Traefik
+  pulled its decisions from 1.8.3, and after a restart of the platform database both replicas
+  wrote and read a ban as soon as it was back.
 - **VictoriaMetrics moves to 1.158.0, up from 1.157.0.** It fixes two problems that reach the
   admin metrics page. One malformed query from any operator allowed to view metrics, billing
   and support included, crashed the metrics store: `AGGR_OVER_TIME("min_over_time", up[1m])`
@@ -50,7 +52,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   index per day instead of a global one. Existing history stays readable, but going back to
   1.157.0 would hide series first recorded on 1.158.0 until it is upgraded again. Every flag
   and scrape setting the platform uses is unchanged, and an upgrade and a rollback were tested
-  with the platform's flags, user and 384 MiB limit.
+  with the platform's flags, user and 384 MiB limit. On lab DEV every scrape target was up, the
+  admin monitoring pages and the tenants' measured usage answered, the crashing query answered
+  200 and a GET of `snapshot/create` 405.
 - **versitygw v1.11.0 → v1.12.0**, the S3 endpoint of the DEV cluster and the VM lab (not
   deployed to real clusters). Its new options are all opt-in; a 30 MB multipart upload, a
   download and a purge through rclone behaved as on v1.11.0.
@@ -86,26 +90,6 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   leaves the password as it is and logs why, once. The check also tries the pod's IPv4 address
   before its IPv6 one. The swap was there from the first release; the password loop started in
   2026.11.16.
-- **The CI guard that requires a host migration for a bootstrap pin or host-shape change now
-  checks it.** It compared the shape with the committed baseline. The documented steps — change
-  the pin, then refresh the baseline — make the two match, so the guard passed without a host
-  migration. A test confirmed it: a CNPG pin bump and a Traefik plugin edit, each with a
-  refreshed baseline and no migration, both passed. The guard now compares the shape with the
-  one the change started from: for a push, the branch tip it replaced; for a pull request, its
-  base. Both cases now fail until a migration or a waiver is added. Its git checks also read two
-  trees instead of a merge base. `development` and `main` share no merge base, so those checks
-  had always found nothing. A promotion into `main` is not compared again: every change in it
-  was checked when it was pushed, and `cut-release.sh` audits the whole release. A host
-  migration renamed before its release now counts as a new one, which it is to every node: the
-  guard read the rename of `2026.12.8/0001` (retargeted to chart 43.1.0) as no migration at all.
-- **CVE waivers whose review date has come are listed in the weekly component-watch issue.**
-  Each `not_affected` or `accepted` verdict in `security/cve-ledger.yaml` carries a `review_by`
-  date, but nothing read it: CI only checks that an accepted verdict has one. Nine verdicts sat
-  two weeks past 2026-11-30 unnoticed. All nine were checked again against the images the
-  platform pulls today: brotli in nginx is closed as fixed (every nginx pod is pinned to a build
-  that carries the fixed library), and the other eight keep their verdicts with new dates and
-  corrected notes. Two of those (in Longhorn's images) close with Longhorn 1.13.1, out since
-  today and still in its soak.
 - **After a restore of the platform database, the API stops waiting up to 15 minutes on
   connections to the old database.** The restore deleted the old database pods with no grace
   period. Kubernetes then took their network away at once, while PostgreSQL was still running, so
@@ -167,6 +151,26 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   file manager answered left the tenant's request open with no answer at all. They now answer
   with the error: 503 when the file manager could not be reached, its own message when it
   refused the request, and a general failure otherwise.
+- **The CI guard that requires a host migration for a bootstrap pin or host-shape change now
+  checks it.** It compared the shape with the committed baseline. The documented steps — change
+  the pin, then refresh the baseline — make the two match, so the guard passed without a host
+  migration. A test confirmed it: a CNPG pin bump and a Traefik plugin edit, each with a
+  refreshed baseline and no migration, both passed. The guard now compares the shape with the
+  one the change started from: for a push, the branch tip it replaced; for a pull request, its
+  base. Both cases now fail until a migration or a waiver is added. Its git checks also read two
+  trees instead of a merge base. `development` and `main` share no merge base, so those checks
+  had always found nothing. A promotion into `main` is not compared again: every change in it
+  was checked when it was pushed, and `cut-release.sh` audits the whole release. A host
+  migration renamed before its release now counts as a new one, which it is to every node: the
+  guard read the rename of `2026.12.8/0001` (retargeted to chart 43.1.0) as no migration at all.
+- **CVE waivers whose review date has come are listed in the weekly component-watch issue.**
+  Each `not_affected` or `accepted` verdict in `security/cve-ledger.yaml` carries a `review_by`
+  date, but nothing read it: CI only checks that an accepted verdict has one. Nine verdicts sat
+  two weeks past 2026-11-30 unnoticed. All nine were checked again against the images the
+  platform pulls today: brotli in nginx is closed as fixed (every nginx pod is pinned to a build
+  that carries the fixed library), and the other eight keep their verdicts with new dates and
+  corrected notes. Two of those (in Longhorn's images) close with Longhorn 1.13.1, out since
+  today and still in its soak.
 
 ## [2026.12.7] - 2026-12-11
 
