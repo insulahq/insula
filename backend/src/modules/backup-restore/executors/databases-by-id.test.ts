@@ -16,6 +16,8 @@ import {
   isPodNotRunning,
   formatSummary,
   summaryCounts,
+  isMeantToRun,
+  FRESH_FAILURE_MS,
   type TargetDeployment,
   type RequestedDeploymentRow,
   type DatabasesRestoreDeps,
@@ -416,6 +418,30 @@ describe('formatSummary', () => {
       "    database 'x' not present in maria-b",
       "    database 'y' not present in maria-b",
     ]);
+  });
+});
+
+describe('isMeantToRun', () => {
+  const NOW = Date.parse('2030-01-01T12:00:00Z');
+  const row = (status: string, ageMs = 0) => ({ status, updatedAt: new Date(NOW - ageMs) });
+  it('an instance on its way up counts, however long ago its status changed', () => {
+    for (const status of ['running', 'pending', 'deploying', 'upgrading']) {
+      expect(isMeantToRun(row(status, 24 * 3600_000), NOW), status).toBe(true);
+    }
+  });
+  it('a fresh failed counts: a DR redeploy reads failed until the new pod runs', () => {
+    expect(isMeantToRun(row('failed', 10_000), NOW)).toBe(true);
+    expect(isMeantToRun(row('failed', FRESH_FAILURE_MS - 1), NOW)).toBe(true);
+  });
+  it('an older failed does not: a restore into a broken instance skips it at once, as it did before', () => {
+    expect(isMeantToRun(row('failed', FRESH_FAILURE_MS), NOW)).toBe(false);
+    expect(isMeantToRun(row('failed', 3600_000), NOW)).toBe(false);
+  });
+  it('an instance put down on purpose, or a missing row, does not', () => {
+    for (const status of ['stopped', 'deleting', 'deleted']) {
+      expect(isMeantToRun(row(status), NOW), status).toBe(false);
+    }
+    expect(isMeantToRun(undefined, NOW)).toBe(false);
   });
 });
 

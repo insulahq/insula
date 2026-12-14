@@ -41,7 +41,7 @@ export interface TenantAdminWaitDeps<Ctx> {
   /** The running pod's context. Throws an error with code POD_NOT_FOUND when no pod runs. */
   readonly buildCtx: () => Promise<Ctx>;
   readonly logsIn: (ctx: Ctx, account: TenantAdminLogin) => Promise<boolean>;
-  /** The instance is meant to run (running, pending or deploying): a missing pod is still starting. */
+  /** The instance is meant to run, so a missing pod is still starting (databases-by-id.ts isMeantToRun). */
   readonly meantToRun: () => Promise<boolean>;
   /** Run the database-admin set-up for this instance now. Must not throw. */
   readonly startSetUp: () => Promise<void>;

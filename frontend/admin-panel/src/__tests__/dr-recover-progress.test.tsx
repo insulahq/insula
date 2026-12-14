@@ -197,8 +197,10 @@ describe('DrRecoverProgressModal', () => {
     expect(await screen.findByTestId('dr-recover-databases-cart-id')).toHaveTextContent('rstr-cart-1');
     expect(screen.getByTestId('dr-recover-step-databases')).toHaveAttribute('data-state', 'done');
     expect(screen.getByText('Restore the databases into the redeployed instances')).toBeInTheDocument();
-    // Its items are listed too, next to the first restore's.
+    // Its items are listed too, next to the first restore's, each under its own heading.
     expect(screen.getAllByTestId('dr-recover-items')).toHaveLength(2);
+    expect(screen.getByText('Restore items — config and files')).toBeInTheDocument();
+    expect(screen.getByText('Restore items — databases')).toBeInTheDocument();
   });
 
   it('renders a failure as an OperatorError, on the step where it stopped', async () => {

@@ -167,8 +167,15 @@ export default function DrRecoverProgressModal({ taskId, onClose, taskStatus, ta
             <ErrorPanel error={details?.error ?? fallbackError(task?.errorMessage)} testId="dr-recover-failed" />
           )}
 
-          {details?.cartId && <RestoreItemsTable cartId={details.cartId} />}
-          {details?.result?.databasesCartId && <RestoreItemsTable cartId={details.result.databasesCartId} />}
+          {details?.cartId && (
+            <RestoreItemsTable
+              cartId={details.cartId}
+              title={details.result?.databasesCartId ? 'Restore items — config and files' : 'Restore items'}
+            />
+          )}
+          {details?.result?.databasesCartId && (
+            <RestoreItemsTable cartId={details.result.databasesCartId} title="Restore items — databases" />
+          )}
 
           {details?.result && <RecoverResultSummary result={details.result} />}
         </div>

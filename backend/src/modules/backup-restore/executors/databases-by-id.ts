@@ -423,6 +423,34 @@ function summarise(outcomes: readonly DeploymentOutcome[]): DatabasesRestoreSumm
 }
 
 /**
+ * Statuses of an instance that was put down on purpose: a restore that finds
+ * no pod for one of them skips it rather than wait. The same rule the DR
+ * reconcile uses for what to redeploy (dr-recover/reconcile.ts).
+ */
+const DOWN_ON_PURPOSE: ReadonlySet<string> = new Set(['stopped', 'deleting', 'deleted']);
+
+/** How long a `failed` status still counts as an instance on its way up. */
+export const FRESH_FAILURE_MS = 5 * 60 * 1000;
+
+/**
+ * Whether an instance without a running pod is on its way up, so a restore
+ * waits for it. A deliberate stop never is. A `failed` status is only while
+ * it is fresh: a DR recovery restores the databases seconds after
+ * redeploying the instances into a namespace it just made, and the status
+ * reconciler reports the new ReplicaSet's FailedCreate (the namespace's
+ * quota not counted yet) as `failed` until the pod runs. An instance that
+ * failed earlier, with no pod, is skipped at once.
+ */
+export function isMeantToRun(
+  row: { readonly status: string; readonly updatedAt: Date } | undefined,
+  nowMs: number,
+): boolean {
+  if (!row || DOWN_ON_PURPOSE.has(row.status)) return false;
+  if (row.status !== 'failed') return true;
+  return nowMs - row.updatedAt.getTime() < FRESH_FAILURE_MS;
+}
+
+/**
  * The item's result, in full, for its progress_message: a totals line, then
  * one line per instance, and under it one line per database that failed or
  * was skipped, with the reason. Nothing is cut — the reasons are what the
@@ -526,8 +554,10 @@ export async function execDatabasesByIdItem(args: {
         buildCtx: () => contextOf(dep),
         logsIn: (ctx, account) => tenantAdminLogsIn(ctx, account),
         meantToRun: async () => {
-          const [row] = await app.db.select({ status: deployments.status }).from(deployments).where(eq(deployments.id, id));
-          return row?.status === 'running' || row?.status === 'pending' || row?.status === 'deploying';
+          const [row] = await app.db
+            .select({ status: deployments.status, updatedAt: deployments.updatedAt })
+            .from(deployments).where(eq(deployments.id, id));
+          return isMeantToRun(row, Date.now());
         },
         startSetUp: async () => {
           const { reconcileDatabaseAdminFor } = await import('../../deployments/db-admin-reconciler.js');

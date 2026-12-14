@@ -63,10 +63,13 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 - **A tenant recovery brings back the tenant's databases, not only its files.** A recovery that
   redeploys the workloads (a re-created tenant, or `reconcile: true` after a lost namespace) ran
-  the databases restore before the redeploy, when no database pod existed. Every instance was
-  skipped as "not running", the recovery reported success, and the databases came back empty.
-  The databases are now restored in a restore of their own, after the redeploy. It shows as the
-  recovery's new last step, "Restore the databases into the redeployed instances", and as
+  the databases restore before the redeploy, when no database pod existed, and the databases
+  came back empty. Since 2026.11.16 the restore failed for want of the instance's
+  administrator account, which failed the recovery before its reconcile, so the applications
+  were not redeployed either; before that, every instance was skipped as "not running" and the
+  recovery reported success. The databases are now restored in a restore of their own, after
+  the redeploy, once each instance runs. It shows as the recovery's new last step, "Restore the
+  databases into the redeployed instances", with its own table of restore items, and as
   `databasesCartId` in its result. If it fails, the recovery fails and lists the manual step. An
   instance it skips is listed as a manual step too. Wrong since the recovery began redeploying
   workloads.
