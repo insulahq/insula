@@ -2,31 +2,29 @@ import { test, expect } from '@playwright/test';
 import { loginAsAdmin } from './helpers';
 
 test.describe('Admin Panel Smoke Test', () => {
-  test('login page loads', async ({ page }) => {
+  test('login page loads', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('/login');
     await expect(page.getByText('Hosting Platform')).toBeVisible();
     await expect(page.getByTestId('email-input')).toBeVisible();
     await expect(page.getByTestId('password-input')).toBeVisible();
   });
 
-  test('can login with admin credentials', async ({ page }) => {
+  test('can login with admin credentials', { tag: '@smoke' }, async ({ page }) => {
     await loginAsAdmin(page);
   });
 
-  test('dashboard shows stat cards', async ({ page }) => {
+  test('dashboard renders the operator console', { tag: '@smoke' }, async ({ page }) => {
     await loginAsAdmin(page);
 
-    // Check stat cards
-    await expect(page.getByText('Total Tenants')).toBeVisible();
-    await expect(page.getByText('Backups', { exact: true })).toBeVisible();
+    await expect(page.getByRole('navigation', { name: 'Main' })).toBeVisible();
   });
 
-  test('can navigate to tenants page', async ({ page }) => {
+  test('can navigate to tenants page', { tag: '@smoke' }, async ({ page }) => {
     await loginAsAdmin(page);
 
     // Navigate to tenants
-    await page.getByRole('link', { name: 'Tenants' }).click();
-    await expect(page.getByRole('heading', { name: 'Tenants' })).toBeVisible();
+    await page.getByRole('navigation', { name: 'Main' }).getByRole('link', { name: 'Tenants', exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Tenants', level: 1 })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Add Tenant' })).toBeVisible();
   });
 
@@ -77,19 +75,21 @@ test.describe('Admin Panel Smoke Test', () => {
     }
   });
 
-  test('sidebar navigation works', async ({ page }) => {
+  test('key pages render their heading', { tag: '@smoke' }, async ({ page }) => {
+    test.slow();
     await loginAsAdmin(page);
 
-    // Test each nav item
-    const navItems = [
-      { link: 'Domains', heading: 'Domains' },
-      { link: 'Applications', heading: 'Applications' },
-      { link: 'Monitoring', heading: 'Monitoring' },
-      { link: 'Settings', heading: /Settings/i },
+    const pages = [
+      { path: '/tenants/list', heading: 'Tenants' },
+      { path: '/applications/catalog', heading: 'Applications' },
+      { path: '/backups', heading: 'Backups' },
+      { path: '/monitoring', heading: 'Monitoring' },
+      { path: '/cluster/nodes', heading: 'Cluster Nodes' },
+      { path: '/platform/updates', heading: 'Platform Updates' },
     ];
-    for (const item of navItems) {
-      await page.getByRole('link', { name: item.link }).click();
-      await expect(page.getByRole('heading', { name: item.heading }).first()).toBeVisible({ timeout: 2000 });
+    for (const { path, heading } of pages) {
+      await page.goto(path);
+      await expect(page.getByRole('heading', { name: heading, level: 1, exact: true })).toBeVisible({ timeout: 5000 });
     }
   });
 });

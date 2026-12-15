@@ -1,4 +1,5 @@
 import { test as setup } from '@playwright/test';
+import { ADMIN_EMAIL, ADMIN_PASSWORD } from './helpers';
 
 // Login once and save the token + user for other tests to inject via localStorage
 setup('authenticate as admin', async ({ page }) => {
@@ -7,8 +8,8 @@ setup('authenticate as admin', async ({ page }) => {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
 
-  await page.getByTestId('email-input').fill('admin@insula.host');
-  await page.getByTestId('password-input').fill('admin');
+  await page.getByTestId('email-input').fill(ADMIN_EMAIL);
+  await page.getByTestId('password-input').fill(ADMIN_PASSWORD);
   await page.getByTestId('login-button').click();
   await page.waitForURL('**/');
   await page.waitForTimeout(1000);
