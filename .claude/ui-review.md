@@ -12,8 +12,9 @@ For agents that screenshot and check changed screens (e.g. `ui-reviewer`). Front
 
 **Lab DEV** (the default backend) is a VM in the local lab (`docs/development/LOCAL_VM_LAB.md`)
 that Flux keeps on the `development` branch. `<lab-apex>` is `LAB_APEX` in
-`~/.config/insula/lab.env`. Start and stop it with
-`VMTEST_CONFIG=scripts/vm-integration-tests/config.env LAB_CONFIG=~/.config/insula/lab.env`:
+`~/.config/insula/lab.env`. Start and stop it with `LAB_CONFIG=~/.config/insula/lab.env` and
+`VMTEST_CONFIG=<main checkout>/scripts/vm-integration-tests/config.env` (git-ignored, so a fresh
+worktree has none; template `config.example.env`):
 
 ```bash
 scripts/vm-integration-tests/lab.sh status        # what runs; another session may be using it
