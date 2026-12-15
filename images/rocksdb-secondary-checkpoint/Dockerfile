@@ -26,7 +26,7 @@
 # rust:1.95-bookworm is the current stable Rust toolchain (released
 # 2026-05-09) on Debian 12 (glibc 2.36). librocksdb-sys 0.17.3+10.4.2
 # requires Rust ≥ 1.85; 1.95 satisfies that.
-FROM rust:1.95-bookworm@sha256:6258907abe69656e41cd992e0b705cdcfabcbbe3db374f92ed2d47121282d4a1 AS build
+FROM rust:1.100-bookworm@sha256:e8e9a26557403bec5a37ba8b0c3f57ec0992f984ade7dee820071ab418a86b85 AS build
 
 # librocksdb-sys compile-time deps. snappy/zlib/lz4/zstd/bz2 are linked in
 # statically by the librocksdb-sys build script; we install the -dev headers.
