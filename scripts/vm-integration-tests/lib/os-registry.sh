@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # scripts/vm-integration-tests/lib/os-registry.sh — the supported-OS → cloud-image map.
 #
-# Mirrors the platform's OS support matrix (CLAUDE.md → "Supported OSes";
+# Mirrors the platform's OS support matrix (scripts/AGENTS.md → "Supported OSes";
 # bootstrap.sh dispatches apt vs dnf via OS_FAMILY and fails fast on EOL). These
 # are the STOCK generic cloud images — bootstrap.sh installs everything itself, so
 # a clean image is exactly what we want to exercise the real OS-dispatch path.

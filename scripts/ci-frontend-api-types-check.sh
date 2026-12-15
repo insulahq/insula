@@ -2,7 +2,7 @@
 # ci-frontend-api-types-check.sh — ratchet on hand-written API request types in
 # frontend hooks.
 #
-# AGENTS.md: "ALL API types MUST live in @insula/api-contracts ... Never define
+# packages/api-contracts/AGENTS.md: "ALL API types MUST live here ... Never define
 # API types locally." A frontend hook that declares its own request interface is
 # internally consistent by construction, so tsc can never see it drift from the
 # backend. It is not a style problem — it is a class of silent breakage:
