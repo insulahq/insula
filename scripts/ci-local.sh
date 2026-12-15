@@ -197,7 +197,8 @@ done
 
 if [[ "$QUIET" == "1" ]]; then
   if [[ "$fail" -gt 0 ]]; then
-    printf 'RED — %d passed, %d FAILED, %d skipped (%s)\n' "$pass" "$fail" "$skipped" "${FAILED_NAMES[*]}"
+    failed_list="$(printf '%s; ' "${FAILED_NAMES[@]}")"
+    printf 'RED — %d passed, %d FAILED, %d skipped (%s)\n' "$pass" "$fail" "$skipped" "${failed_list%; }"
   else
     printf 'GREEN — %d passed, %d skipped\n' "$pass" "$skipped"
   fi

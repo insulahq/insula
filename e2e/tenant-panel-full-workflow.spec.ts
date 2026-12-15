@@ -82,7 +82,7 @@ test.describe('Tenant Panel Full Workflow — End-to-End', () => {
 
     // Return to Dashboard
     await page.getByRole('link', { name: 'Dashboard' }).click();
-    await expect(page.getByTestId('welcome-heading')).toBeVisible({ timeout: 2000 });
+    await expect(page.getByRole('heading', { name: 'Hosting Overview', level: 1 })).toBeVisible({ timeout: 2000 });
   });
 
   test('Domains page shows empty state or table', async ({ page }) => {
@@ -170,7 +170,7 @@ test.describe('Tenant Panel Full Workflow — End-to-End', () => {
 
     // Back to dashboard — session should persist
     await page.getByRole('link', { name: 'Dashboard' }).click();
-    await expect(page.getByTestId('welcome-heading')).toBeVisible({ timeout: 2000 });
+    await expect(page.getByRole('heading', { name: 'Hosting Overview', level: 1 })).toBeVisible({ timeout: 2000 });
   });
 
   test('logout redirects to login page', async ({ page }) => {
