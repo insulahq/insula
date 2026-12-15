@@ -12,7 +12,31 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
-## [2026.12.8-rc.2] - 2026-12-14
+> **Measured on lab staging** (three servers, 2026.12.7 → 2026.12.8-rc.1, applied from the
+> Upgrades API). The run took 4 minutes 1 second.
+> - Every server applied host migration `2026.12.8/0001`: Traefik runs chart 43.1.0 and loaded
+>   its plugins on each node.
+> - The tenant's site and the admin panel answered every probe during the run (580 samples
+>   each, none lost), and so did SMTP on the mail node (376). The API's health check answered
+>   all 580; 35 of those answers were `429`, from the probe's own rate.
+> - After: API smoke 46/0, cluster-network smoke 41/0. From outside the cluster every NodePort,
+>   6443 and 10250 is closed, and the public mail ports answer only on the node that runs
+>   Stalwart.
+>
+> **Then 2026.12.8-rc.1 → 2026.12.8-rc.2** on the same servers, in 3 minutes 31 seconds. The
+> tenant's site and the admin panel answered every probe (524 samples each), and so did the
+> API's health check (36 of its answers `429`) and SMTP (340). API smoke 46/0, cluster-network
+> smoke 41/0, and the outside checks gave the same answers as on rc.1. A tenant recovery that
+> redeploys a database server restored its database (the new suite, 14 checks, all passed).
+> The metrics store's nightly pre-fill of the next day's search index (23:00 to 24:00 UTC, the
+> first on 1.158.0, across this upgrade) peaked at 243 MiB, 63% of its 384 MiB limit, against
+> 211 MiB on 1.157.0.
+>
+> **Fresh install of 2026.12.8-rc.1** from its signed release assets (three Debian 13 servers
+> and a worker). Of the integration suites, 41 passed, 4 were skipped and 10 failed. None of the
+> failures came from this release: they were the database restore that waited on the
+> administrator account (fixed in rc.2, below), test-suite bugs (fixed since), and known lab
+> limits such as the worker's memory and the lab's test certificate authority.
 
 ### Changed
 
