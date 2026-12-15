@@ -21,8 +21,10 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   a lab cluster holding 20,000 active bans: each poll after a pod's first returns only what
   changed, and costs about 1.6 ms of CPU in the CrowdSec API and 1.3 ms in Postgres. With four
   Traefik pods that adds about 1 millicore to the CrowdSec API and 1 to Postgres, and Traefik's
-  own CPU and memory did not change. The plugin reads the interval only when Traefik starts, so a running cluster changes
-  over as each Traefik pod restarts, for example when a host migration upgrades the Traefik chart.
+  own CPU and memory did not change. The plugin reads the interval only when Traefik starts. After
+  the upgrade, the Traefik plugin guard restarts the Traefik pods one at a time, one every 2
+  minutes, so a cluster with four Traefik pods has changed over within about 8 minutes. Each
+  restart stops that server's ingress for a few seconds: about 4 on a lab server.
 - The CrowdSec bouncer settings no longer say the CrowdSec API runs one replica on SQLite. On
   Postgres it runs two, one per server, and a cluster without the database keeps one. They no
   longer offer a `defaultDecision` setting for fail-closed blocking either, here or in ADR-038:

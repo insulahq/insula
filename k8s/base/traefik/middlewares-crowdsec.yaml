@@ -104,9 +104,13 @@ spec:
       # Traefik pod starts.
       #
       # A change here reaches a RUNNING Traefik only when its process
-      # restarts. The plugin keeps the interval of the first instance it
-      # built and never resets the ticker, so editing this Middleware
-      # alone leaves every pod polling at the old interval.
+      # restarts: the plugin keeps the interval of the first instance it
+      # built and never resets the ticker. traefik-plugin-guard
+      # (plugin-guard.yaml) does the restart. Every 2 minutes it recycles
+      # ONE Traefik pod that started before the newest plugin-Middleware
+      # change, so four pods change over within about 8 minutes. Each
+      # recycle stops that node's ingress for a few seconds (about 4 on a
+      # lab node).
       updateIntervalSeconds: 5
       # -1 = NEVER block traffic because the LAPI is unreachable.
       #
