@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.8] - 2026-12-15
+
 > **Measured on lab staging** (three servers, 2026.12.7 → 2026.12.8-rc.1, applied from the
 > Upgrades API). The run took 4 minutes 1 second.
 > - Every server applied host migration `2026.12.8/0001`: Traefik runs chart 43.1.0 and loaded
