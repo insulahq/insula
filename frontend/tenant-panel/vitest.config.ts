@@ -7,7 +7,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: ['./src/vitest-setup.ts'],
+    setupFiles: ['../../packages/ui-shared/src/vitest-setup.ts'],
     css: true,
   },
   resolve: {
@@ -23,6 +23,7 @@ export default defineConfig({
       '@insula/api-contracts': path.resolve(__dirname, '../../packages/api-contracts/src/index.ts'),
       // The shared restore cart likewise (a worktree's node_modules is the main checkout's).
       '@insula/ui-restore-cart': path.resolve(__dirname, '../../packages/ui-restore-cart/src/index.ts'),
+      '@insula/ui-shared': path.resolve(__dirname, '../../packages/ui-shared/src'),
     },
   },
 });

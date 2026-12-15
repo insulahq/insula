@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { ServerCrash, Mail, AlertTriangle } from 'lucide-react';
 import { useOutageImpact } from '@/hooks/use-outage-impact';
 import AffectedTenantsModal from './AffectedTenantsModal';
-import TimeCell from '@/components/ui/TimeCell';
+import TimeCell from '@insula/ui-shared/components/ui/TimeCell';
 import DegradedServiceHelp from './DegradedServiceHelp';
 import NodeList from '@/components/nodes/NodeList';
 

@@ -5,7 +5,7 @@
  * days, so "held until" is always the next full hour or 00:00 UTC.
  */
 import type { MailThrottle } from '@insula/api-contracts';
-import { formatLocalInstant } from '@/lib/format-timestamp';
+import { formatLocalInstant } from '@insula/ui-shared/lib/format-timestamp';
 
 /**
  * When held mail goes out, in the viewer's zone with the offset named — e.g.

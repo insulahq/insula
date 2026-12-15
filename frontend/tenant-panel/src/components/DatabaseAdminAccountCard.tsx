@@ -13,7 +13,7 @@ import type { DatabaseAdminAccount, DeploymentCredentialsResponse } from '@insul
 import { useRotateDatabaseAdminPassword } from '@/hooks/use-deployments';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import { adminAccountScope, type ManagedDbEngine } from '@/lib/database-admin';
-import ErrorPanel from './ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { CopyFieldButton } from './CopyFieldButton';
 
 const MASK = '•'.repeat(12);

@@ -3,7 +3,7 @@ import { X, RefreshCw, Loader2, AlertTriangle, CheckCircle2, Info, Wrench } from
 import type { DnsApexDriftDomain, DnsApexDriftReport } from '@insula/api-contracts';
 import { useFixDnsApexDrift, useScanDnsApexDrift } from '@/hooks/use-dns-apex-drift';
 import { extractOperatorError } from '@/lib/extract-operator-error';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import NodeName from '@/components/nodes/NodeName';
 import { DriftRecordLine, SERVER_STATUS_LABEL } from '@/components/dns-drift/DriftRecordLine';
 

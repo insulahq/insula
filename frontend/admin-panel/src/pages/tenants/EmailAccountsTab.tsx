@@ -7,7 +7,7 @@ import { AdminMailboxLoginPasswordsModal } from '@/components/email/AdminMailbox
 import { useAdminMailboxes } from '@/hooks/use-admin-mailboxes';
 import { useCursorPagination } from '@/hooks/use-cursor-pagination';
 import { useServerSort } from '@/hooks/use-server-sort';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 
 function StatusPill({ status }: { readonly status: string }) {
   const styles: Record<string, string> = {

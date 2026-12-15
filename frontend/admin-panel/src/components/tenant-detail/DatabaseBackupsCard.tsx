@@ -7,8 +7,8 @@
  */
 import { Loader2 } from 'lucide-react';
 import type { AdminDatabaseBackupStatus } from '@insula/api-contracts';
-import TimeCell from '@/components/ui/TimeCell';
-import ErrorPanel from '@/components/ErrorPanel';
+import TimeCell from '@insula/ui-shared/components/ui/TimeCell';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import { formatBytes } from '@/lib/format-bytes';
 import { useTenantDatabaseBackups } from '@/hooks/use-database-backups';

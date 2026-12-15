@@ -3,11 +3,11 @@ import { Link } from 'react-router-dom';
 import { Menu, UserCircle, KeyRound, LogOut, Settings } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
 import NotificationDropdown from '@/components/NotificationDropdown';
-import DarkModeToggle from '@/components/DarkModeToggle';
+import DarkModeToggle from '@insula/ui-shared/components/DarkModeToggle';
 import TaskCenterChip from '@/components/TaskCenterChip';
 import AgentIndicator from '@/components/agents/AgentIndicator';
 import GlobalSearch from '@/components/search/GlobalSearch';
-import { suppressProxySso } from '@/lib/proxy-sso';
+import { suppressProxySso } from '@insula/ui-shared/lib/proxy-sso';
 
 // Lazy on purpose: the password inputs must not be part of the main bundle, or
 // password-manager extensions pick them up on every page load. The chunk is

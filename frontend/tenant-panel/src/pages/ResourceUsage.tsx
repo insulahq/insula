@@ -6,7 +6,7 @@ import { useResourceMetrics, useRefreshMetrics } from '@/hooks/use-resource-metr
 import {
   resourceBarColor, resourcePercent, resourceRatio, resourceStatus,
   formatCpu, formatGiB as formatBytes,
-} from '@/lib/resource-usage';
+} from '@insula/ui-shared/lib/resource-usage';
 import { useMailboxUsage } from '@/hooks/use-email';
 import { useSubscription } from '@/hooks/use-subscription';
 import { useBandwidth, type TenantBandwidthUsage } from '@/hooks/use-bandwidth';
@@ -195,7 +195,7 @@ function ResourceCard({
   readonly limitLabel?: string;
   readonly note?: string;
 }) {
-  // Shared policy — see lib/resource-usage.ts. `available` is the PLAN LIMIT.
+  // Shared policy — see packages/ui-shared/src/lib/resource-usage.ts. `available` is the PLAN LIMIT.
   const ratio = resourceRatio(inUse, available);
   const pct = resourcePercent(inUse, available);
   const reservedPct = reserved === null ? 0 : resourcePercent(reserved, available);

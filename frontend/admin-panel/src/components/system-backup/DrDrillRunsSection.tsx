@@ -7,13 +7,13 @@
  * (the weekly GitHub Actions workflow + any manual triggers).
  */
 
-import LocalTime from '@/components/ui/LocalTime';
-import { localZoneTitle } from '@/lib/format-timestamp';
-import { utcOffsetLabel } from '@/lib/format-traffic';
+import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
+import { localZoneTitle } from '@insula/ui-shared/lib/format-timestamp';
+import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
 import { CheckCircle2, XCircle, Clock, AlertTriangle } from 'lucide-react';
 import type { DrDrillRun } from '@insula/api-contracts';
 import { useDrDrillRuns, useDrDrillSummary } from '@/hooks/use-system-backup';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable } from '@/hooks/use-sortable';
 
 export default function DrDrillRunsSection() {

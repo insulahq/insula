@@ -5,7 +5,7 @@ import { useAuth } from '@/hooks/use-auth';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';
 import { SEARCH_MIN_QUERY_LENGTH, type SearchGroup, type SearchResponse } from '@insula/api-contracts';
 import { ADMIN_SEARCH_REGISTRY } from '@/search/registry';
-import { searchRegistry, type StaticHit } from '@/search/match';
+import { searchRegistry, type StaticHit } from '@insula/ui-shared/search/match';
 
 /**
  * 250 ms. Long enough that a normal typing burst produces one request

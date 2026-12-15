@@ -4,7 +4,7 @@ import { ArrowUpRight, RefreshCw } from 'lucide-react';
 import clsx from 'clsx';
 import type { DashboardAlert, DashboardAlertAction, DashboardSection, ResourceTriad } from '@insula/api-contracts';
 import { CACHE_BAND, triadFigures } from '@/lib/resource-triad';
-import { HOVER_CARD_GAP, computeHoverCardPlacement, visibleArea, type HoverCardPlacement } from './hover-card-position';
+import { HOVER_CARD_GAP, computeHoverCardPlacement, visibleArea, type HoverCardPlacement } from '@insula/ui-shared/components/console/hover-card-position';
 
 /**
  * The console's tile vocabulary.

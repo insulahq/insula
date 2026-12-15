@@ -15,8 +15,8 @@ import { useState } from 'react';
 import { ChevronDown, ChevronRight, Database, Loader2 } from 'lucide-react';
 import type { DatabaseBackupStatus } from '@insula/api-contracts';
 import { useTenantDatabaseBackups } from '@/hooks/use-tenant-backups';
-import TimeCell from '@/components/ui/TimeCell';
-import ErrorPanel from '@/components/ErrorPanel';
+import TimeCell from '@insula/ui-shared/components/ui/TimeCell';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 
 const STATUS: Readonly<Record<DatabaseBackupStatus['lastStatus'], { label: string; cls: string }>> = {

@@ -17,9 +17,9 @@ import {
   type NotificationChannelId,
   type NotificationTemplateResponse,
 } from '@insula/api-contracts';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import TemplateEditor from './TemplateEditor';
 

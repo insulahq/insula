@@ -35,7 +35,7 @@ import { UpdatesPill } from './UpdatesPill';
 import { UpgradeTagModal, suggestedUpgradeImage } from './UpgradeTagModal';
 import AppPreviewModal from '@/components/AppPreviewModal';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 
 /** What the "Image / Services" cell shows: a stack's service count, else the image. */
 function imageOrServices(row: CustomDeploymentRow): string | null {

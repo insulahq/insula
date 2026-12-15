@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import ConfirmToken from '@/components/ui/ConfirmToken';
+import ConfirmToken from '@insula/ui-shared/components/ui/ConfirmToken';
 import {
   ShieldAlert,
   AlertTriangle,

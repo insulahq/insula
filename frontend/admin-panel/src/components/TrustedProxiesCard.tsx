@@ -21,7 +21,7 @@ import {
   useDeleteTrustedProxy,
   useTrustedProxies,
 } from '@/hooks/use-trusted-proxies';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
 
 /** System, then operator — the server's order (then CIDR), kept by the Source column. */

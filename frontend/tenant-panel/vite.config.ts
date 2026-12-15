@@ -23,6 +23,8 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
     alias: [
       { find: '@', replacement: path.resolve(__dirname, './src') },
+      // Shared panel code, consumed as source (packages/ui-shared/AGENTS.md).
+      { find: '@insula/ui-shared', replacement: path.resolve(__dirname, '../../packages/ui-shared/src') },
       { find: /^monaco-editor\/esm\/vs\/(.*)$/, replacement: `${monacoRoot}/esm/vs/$1` },
     ],
   },

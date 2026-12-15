@@ -50,13 +50,13 @@ import LogViewer from './LogViewer';
 import ChangeStoragePathModal from './ChangeStoragePathModal';
 import DatabaseDataModal from './DatabaseDataModal';
 import WebTerminal from './WebTerminal';
-import ErrorPanel from './ErrorPanel';
-import { describeDeploymentError } from '@/lib/describe-deployment-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { describeDeploymentError } from '@insula/ui-shared/lib/describe-deployment-error';
 import { cpuCeilingCores, cpuCores, formatCpuCeiling } from '@/lib/cpu-ceiling';
 import { useResourceMetrics } from '@/hooks/use-resource-metrics';
-import { formatGiB, resourceBarColor, resourcePercent, resourceRatio } from '@/lib/resource-usage';
+import { formatGiB, resourceBarColor, resourcePercent, resourceRatio } from '@insula/ui-shared/lib/resource-usage';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import type { Deployment, CatalogEntry } from '@/types/api';
 
 interface ComponentEntry {

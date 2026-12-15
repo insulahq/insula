@@ -6,7 +6,7 @@
 
 import { Loader2 } from 'lucide-react';
 import type { RestoreItemStatus, RestoreItemType, RestoreJobStatus } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import { isTerminalCartStatus, useLiveRestoreCart } from '@/hooks/use-dr-recover';
 

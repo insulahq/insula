@@ -18,7 +18,7 @@ import clsx from 'clsx';
 import type { MailDomainStatsResponse } from '@insula/api-contracts';
 import { useMailDomainStats } from '@/hooks/use-email';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import MailDailyChart from './MailDailyChart';
 import { COUNTING_EXPLAINED, HOLDING_EXPLAINED, REFUSAL_EXPLAINED, throttleText, windowText } from './mail-throttle';
 

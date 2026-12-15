@@ -9,7 +9,7 @@ import {
   useDeleteOidcProvider,
 } from '@/hooks/use-ingress-auth';
 import ProvidersTable, { type ProviderRow } from '@/components/settings/ProvidersTable';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import type { OidcProviderInput, OidcProviderUpdateInput, OidcProviderResponse } from '@insula/api-contracts';
 

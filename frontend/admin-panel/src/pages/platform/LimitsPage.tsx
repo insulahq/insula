@@ -3,7 +3,7 @@ import { Loader2, Save, CheckCircle, AlertCircle } from 'lucide-react';
 import { useSystemSettings, useUpdateSystemSettings } from '@/hooks/use-system-settings';
 import { formatCurrency } from '@/lib/format-currency';
 import CurrencySelect from '@/components/CurrencySelect';
-import TimezoneSelect from '@/components/TimezoneSelect';
+import TimezoneSelect from '@insula/ui-shared/components/TimezoneSelect';
 import {
   MIN_TRASH_RETENTION_DAYS,
   MAX_TRASH_RETENTION_DAYS,

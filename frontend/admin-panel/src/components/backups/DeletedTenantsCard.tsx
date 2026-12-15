@@ -1,8 +1,8 @@
-import LocalTime from '@/components/ui/LocalTime';
+import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
 import { Link } from 'react-router-dom';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { useRecoverableTenants } from '@/hooks/use-dr-recover';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable } from '@/hooks/use-sortable';
 
 const TH_CLS = 'font-medium';

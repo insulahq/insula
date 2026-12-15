@@ -1,6 +1,6 @@
 import { describe, it, expect } from 'vitest';
 import { render, screen } from '@testing-library/react';
-import { VerificationChecksTable } from '@/components/VerificationChecksTable';
+import { VerificationChecksTable } from '@insula/ui-shared/components/VerificationChecksTable';
 
 describe('VerificationChecksTable', () => {
   it('shows EXPECTED and ACTUAL side by side', () => {

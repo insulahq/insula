@@ -22,7 +22,7 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { useTabParam } from '@/hooks/use-tab-param';
 import type { TabOf } from '@/routes/tabbed-pages';
 import NodeName from '@/components/nodes/NodeName';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
 
 type Tab = TabOf<'/applications'>;

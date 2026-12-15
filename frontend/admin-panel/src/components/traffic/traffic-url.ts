@@ -9,7 +9,7 @@
  */
 
 import { TRAFFIC_METRICS, type TrafficMetric, type TrafficScope } from '@insula/api-contracts';
-import { RANGE_PRESETS } from './TrafficRangePicker';
+import { RANGE_PRESETS } from '@insula/ui-shared/components/traffic/TrafficRangePicker';
 
 /** The scopes the Traffic tab offers (its picker). `backup-class` is not one. */
 export const TAB_SCOPES = ['cluster', 'node', 'tenant', 'pod', 'route'] as const satisfies readonly TrafficScope[];

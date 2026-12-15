@@ -13,21 +13,21 @@
  * passed over), and the chip re-opens it. The page keeps only the preview.
  */
 
-import LocalTime from '@/components/ui/LocalTime';
+import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
 import { useState } from 'react';
 import {
   LifeBuoy, RefreshCw, Play, Loader2, AlertTriangle,
   KeyRound, ShieldAlert, HelpCircle,
 } from 'lucide-react';
 import { useDrRecoverAllPreview, useStartRecoverAll } from '@/hooks/use-dr-recover';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import DrRecoverAllProgressModal from '@/components/DrRecoverAllProgressModal';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import type {
   DrRecoverAllTarget, DrRecoverAllSkipped, DrEncryptionKeyPreflight,
 } from '@insula/api-contracts';
 import { Link } from 'react-router-dom';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
 
 type Scope = 'missing' | 'all';

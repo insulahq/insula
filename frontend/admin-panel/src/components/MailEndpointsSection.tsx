@@ -19,7 +19,7 @@ import type {
 } from '@insula/api-contracts';
 import NodeName from '@/components/nodes/NodeName';
 import NodeText from '@/components/nodes/NodeText';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { sortRows, useSortable, type SortAccessors } from '@/hooks/use-sortable';
 import { useNodeLabel } from '@/hooks/use-node-labels';
 

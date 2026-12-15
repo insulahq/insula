@@ -1,5 +1,5 @@
 import type { OperatorError } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { useClearFailedState } from '@/hooks/use-storage-lifecycle';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 

@@ -1,7 +1,7 @@
-import LocalTime from '@/components/ui/LocalTime';
+import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
 import { useState } from 'react';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useStorageOperations, useTenantStoragePlacement, useFsckCheck, useFsckRepair } from '@/hooks/use-storage-lifecycle';
 import { useTableSearch } from '@/hooks/use-table-search';
 import { Pin } from 'lucide-react';

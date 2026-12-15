@@ -10,7 +10,7 @@ import MailFailoverReadinessBanner from '../outage/MailFailoverReadinessBanner';
 import PlatformStorageHaBanner from '../PlatformStorageHaBanner';
 import { useTokenRefresh } from '@/hooks/use-token-refresh';
 import { useDocumentTitle } from '@/hooks/use-system-info';
-import { usePhoneLayout } from '@/hooks/use-phone-layout';
+import { usePhoneLayout } from '@insula/ui-shared/hooks/use-phone-layout';
 
 export default function Layout() {
   useTokenRefresh();

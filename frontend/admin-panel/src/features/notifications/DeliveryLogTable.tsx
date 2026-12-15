@@ -19,7 +19,7 @@ import {
 } from '@/hooks/use-notification-deliveries';
 import { useCursorPagination } from '@/hooks/use-cursor-pagination';
 import { useServerSort } from '@/hooks/use-server-sort';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import {
   NOTIFICATION_CHANNEL_ID,
   NOTIFICATION_DELIVERY_STATUS,
@@ -27,7 +27,7 @@ import {
   type NotificationDeliveryStatus,
   type NotificationDeliveryResponse,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 
 const STATUS_BADGE: Record<NotificationDeliveryStatus, string> = {

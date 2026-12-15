@@ -5,7 +5,7 @@ import DmarcSection from './DmarcSection';
 import AbuseReportsSection from './AbuseReportsSection';
 import TlsReportsSection from './TlsReportsSection';
 import MailHealthBanner from '@/components/MailHealthBanner';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import TableSearch from '@/components/ui/TableSearch';
 import TablePager from '@/components/ui/TablePager';
 import { useTableView } from '@/hooks/use-table-view';

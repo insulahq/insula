@@ -13,7 +13,7 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle, Loader2, RefreshCw } from 'lucide-react';
 import type { MailDnsCheck, MailDnsRecordStatus } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import { useEmailDomainDnsCheck, useRepairEmailDomainDns } from '@/hooks/use-email';
 

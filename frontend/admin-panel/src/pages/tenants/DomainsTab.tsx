@@ -19,7 +19,7 @@ import {
   type DomainBulkItem,
 } from '@/hooks/use-bulk-domains';
 import { useServerSort } from '@/hooks/use-server-sort';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 
 export default function DomainsTab() {
   const navigate = useNavigate();

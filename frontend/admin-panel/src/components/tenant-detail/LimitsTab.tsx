@@ -28,7 +28,7 @@ import ApplyCpuLimitsPanel from '@/components/ApplyCpuLimitsPanel';
 import NamespaceIntegrityBanner from '@/components/NamespaceIntegrityBanner';
 import OperationProgressModal from '@/components/OperationProgressModal';
 import ReleasedSourceVolumeOffer from '@/components/ReleasedSourceVolumeOffer';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import { formatCurrency } from '@/lib/format-currency';
 import { SubscriptionCard } from './SubscriptionCard';

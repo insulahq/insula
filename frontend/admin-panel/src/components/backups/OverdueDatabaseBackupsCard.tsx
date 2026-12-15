@@ -1,7 +1,7 @@
 import { DatabaseZap } from 'lucide-react';
 import { useOverdueDatabaseBackups } from '@/hooks/use-database-backups';
 import { DatabaseBackupsTable, ShowMore } from '@/components/tenant-detail/DatabaseBackupsCard';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 
 /**

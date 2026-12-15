@@ -5,7 +5,7 @@
  */
 import { useState, type MouseEvent } from 'react';
 import { Loader2 } from 'lucide-react';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import { useAuth } from '@/hooks/use-auth';
 import { useResetUserTotp } from '@/hooks/use-admin-users';

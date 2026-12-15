@@ -1,6 +1,7 @@
 import { useState, useMemo } from 'react';
+import type { SortDirection } from '@insula/ui-shared/components/ui/SortableHeader';
 
-export type SortDirection = 'asc' | 'desc';
+export type { SortDirection };
 
 export interface SortState {
   readonly key: string;
