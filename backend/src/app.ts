@@ -3025,8 +3025,8 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
       // 24h CrowdSec stale-bouncer pruner. The Traefik bouncer plugin
       // doesn't send a stable name; CrowdSec auto-creates a new entry
       // per unique source IP, and pod restarts leave zombies behind.
-      // 24h threshold is safely above updateIntervalSeconds=60s so no
-      // live bouncer ever falls in scope.
+      // 24h threshold is far above the bouncer's updateIntervalSeconds
+      // (5s) so no live bouncer ever falls in scope.
       try {
         const { startCrowdsecBouncerPruneScheduler } = await import(
           './modules/security-hardening/crowdsec-bouncer-prune-scheduler.js'

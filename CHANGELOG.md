@@ -12,6 +12,23 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **A CrowdSec ban reaches every site within 5 seconds, not up to a minute.** Each Traefik pod
+  now asks the CrowdSec API for new decisions every 5 seconds instead of every 60. A scanner
+  that the autoban or the CrowdSec agent bans kept reaching every hosted site for up to a
+  minute, and on a route whose WAF runs in detection mode nothing else stopped it. Measured on
+  a lab cluster holding 20,000 active bans: each poll after a pod's first returns only what
+  changed, and costs about 1.6 ms of CPU in the CrowdSec API and 1.3 ms in Postgres. With four
+  Traefik pods that adds about 1 millicore to the CrowdSec API and 1 to Postgres, and Traefik's
+  own CPU and memory did not change. The plugin reads the interval only when Traefik starts, so a running cluster changes
+  over as each Traefik pod restarts, for example when a host migration upgrades the Traefik chart.
+- The CrowdSec bouncer settings no longer say the CrowdSec API runs one replica on SQLite. On
+  Postgres it runs two, one per server, and a cluster without the database keeps one. They no
+  longer offer a `defaultDecision` setting for fail-closed blocking either, here or in ADR-038:
+  the plugin has no such setting, and the one that does it is `updateMaxFailure`. The autoban panel's empty state
+  now gives the scheduler's real interval, 30 seconds, not 60.
+
 ## [2026.12.8] - 2026-12-15
 
 > **Measured on lab staging** (three servers, 2026.12.7 → 2026.12.8-rc.1, applied from the

@@ -4,7 +4,7 @@
  * Background: the `crowdsec-bouncer-prune-scheduler` deletes any
  * bouncer whose `last_pull` is older than 24h. CrowdSec only updates
  * `last_pull` when a bouncer actually calls the LAPI — for the
- * Traefik DaemonSet bouncers this is automatic (they poll every 60s)
+ * Traefik DaemonSet bouncers this is automatic (they poll every 5s)
  * but the platform-api "bouncer" only calls LAPI when an operator
  * opens the Banned IPs / WAF Settings tab in the admin panel.
  * Quiet clusters where no operator visits those tabs for 24h+ get

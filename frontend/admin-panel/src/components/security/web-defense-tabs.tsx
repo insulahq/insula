@@ -2789,8 +2789,8 @@ function CrowdsecAutobanCard() {
           <div className="text-xs text-red-700 dark:text-red-300">Failed to load runs.</div>
         )}
         {runs.data?.data.runs && runs.data.data.runs.length === 0 && (
-          <div className="text-xs text-gray-500 italic">
-            No decisions yet. The scheduler runs every 60s; enable it above to start auto-banning.
+          <div className="text-xs text-gray-500 dark:text-gray-400 italic">
+            No decisions yet. The scheduler runs every 30s; enable it above to start auto-banning.
           </div>
         )}
         {runs.data?.data.runs && runs.data.data.runs.length > 0 && (

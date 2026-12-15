@@ -15,10 +15,10 @@
  * a prune on-demand via POST /admin/security/crowdsec/bouncers/prune
  * — the manual button on the Banned IPs tab.
  *
- * The 24h threshold is safely above the bouncer's `updateInterval-
- * Seconds: 60s` configured in middlewares-crowdsec.yaml — no live
- * bouncer ever stays >60s between pulls except during a LAPI outage,
- * which is itself an operator-visible alarm.
+ * The 24h threshold is far above the bouncer's `updateInterval-
+ * Seconds: 5` configured in middlewares-crowdsec.yaml — no live
+ * bouncer goes more than a few seconds between pulls except during a
+ * LAPI outage, which is itself an operator-visible alarm.
  */
 
 import { runExclusive } from '../../shared/exclusive-run.js';
