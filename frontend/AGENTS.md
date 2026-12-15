@@ -2,51 +2,52 @@
 
 `A/` = `admin-panel/src/`, `T/` = `tenant-panel/src/`. React 19 + Vite + Tailwind v4 (CSS-first,
 no `tailwind.config`). **No shadcn/ui** (no `components.json`, Radix or `cn()`) and **no form
-library**: components are hand-written Tailwind + `clsx`. Alias `@` → `./src`.
+library**: components are hand-written Tailwind + `clsx`. Alias `@` → `./src`. `S/` =
+`packages/ui-shared/src/` (both panels; import `@insula/ui-shared/<path>`).
 
 ## Rules
 - Every UI element needs a `dark:` variant — raw Tailwind grays in pairs
   (`text-gray-900 dark:text-gray-100`); there are no semantic color tokens.
 - Every operator-facing failure renders an `OperatorError` via `<ErrorPanel>`
-  (`components/ErrorPanel.tsx`, fed by `lib/extract-operator-error.ts`).
+  (`S/components/ErrorPanel.tsx`, fed by `lib/extract-operator-error.ts`).
 - Env-var edit UX must match the resource-edit pattern (spinner, modal close, pending state).
 - Edit **`nginx.conf.template`**, not `nginx.conf` — the entrypoint `envsubst`s the template and
   overwrites `default.conf` at startup. Runtime config comes from `public/config.js`
   (`lib/runtime-config.ts`), never build-time `VITE_` vars.
 - API types come from `@insula/api-contracts` only; `types/api.ts` is a thin re-export
   (`packages/api-contracts/AGENTS.md`).
-- Components in both panels are copies — change both.
+- Code both panels need goes in `S/` (`packages/ui-shared/AGENTS.md`); what is still in both
+  panels is a copy — change both.
 
 ## Components
-Admin `A/components/ui/`:
+`A/components/ui/`; (S) = in `S/components/ui/`:
 - `ActionsMenu` — title-bar "Actions" dropdown; every non-primary page action goes here.
 - `BulkActionBar` (+`SelectCheckbox`) — bottom bar while list rows are selected.
-- `ConfirmToken` — the string to re-type for a destructive confirm.
+- `ConfirmToken` (S) — the string to re-type for a destructive confirm.
 - `Disclosure` — collapsible sub-section in a card, collapsed by default.
-- `GlobalTooltips` — styles every `title=`; mounted once in `main.tsx`.
-- `LocalTime` — absolute instant in the viewer's zone, UTC on hover.
+- `GlobalTooltips` (S) — styles every `title=`; mounted once in `main.tsx`.
+- `LocalTime` (S) — absolute instant in the viewer's zone, UTC on hover.
 - `PaginationBar` — server cursor lists: prev/next + page size.
-- `PhoneSortBar` — sort buttons when a table stacks as cards on a phone.
+- `PhoneSortBar` (S) — sort buttons when a table stacks as cards on a phone.
 - `ResourceBar` — used/total bar with severity colours.
 - `SearchablePicker` / `SearchableTenantSelect` — type-to-filter picker / server-searched tenant.
-- `SortableHeader` — keyboard-sortable `<th>`; use on every sortable column.
+- `SortableHeader` (S) — keyboard-sortable `<th>`; use on every sortable column.
 - `StatCard` — dashboard metric tile, grey when unreadable.
 - `StatusBadge` — status enum → coloured pill.
 - `TablePager` / `TableSearch` — paging and search for browser-side tables (`useTableView`).
-- `TimeCell` — relative age with exact time on hover (backup/snapshot tables).
+- `TimeCell` (S) — relative age with exact time on hover (backup/snapshot tables).
 - `UserLabel` — an actor as a person, not a UUID.
 
-Tenant `T/components/ui/`: copies of `ConfirmToken`, `GlobalTooltips`, `LocalTime`,
-`PhoneSortBar`, `SortableHeader`, `TimeCell`, plus `Tooltip` (info-icon help hint).
+Tenant-only `T/components/ui/`: `Tooltip` (info-icon help hint).
 
-Also: `components/layout/`, `components/ErrorPanel.tsx`, `A/components/DeleteConfirmDialog.tsx`,
+Also: `components/layout/`, `S/components/ErrorPanel.tsx`, `A/components/DeleteConfirmDialog.tsx`,
 `A/components/nodes/NodeName.tsx`, `T/components/LifecycleGate.tsx`, and `packages/ui-restore-cart`
 (restore-cart UI, consumed from its `dist`).
 
 ## Theme
-Tokens in `index.css` `@theme` (brand-50…950, accent-500/600/700, Inter); the two panels' files
-are identical — change both. Dark mode is class-based (`@custom-variant dark`): `useDarkMode`
-(`hooks/use-dark-mode.ts`) sets `.dark` on `<html>` from `localStorage.theme` =
+Tokens in `S/theme.css` `@theme` (brand-50…950, accent-500/600/700, Inter), imported by each
+panel's `index.css`. Dark mode is class-based (`@custom-variant dark`): `useDarkMode`
+(`S/hooks/use-dark-mode.ts`) sets `.dark` on `<html>` from `localStorage.theme` =
 light|dark|system; `DarkModeToggle` in the Header cycles it. Phone tables stack as cards via
 `table[data-stack]` with `data-label` / `data-primary` cells.
 
@@ -82,9 +83,10 @@ react-router 7 `BrowserRouter` with `<Routes>` in `App.tsx`. Every page is `Reac
 per admin route). Icons: `lucide-react` named imports, sized with `size={n}`.
 
 ## Adding a component
-No shadcn CLI. Write it in `components/ui/` with Tailwind + `clsx` and `dark:` pairs, one default
-or named export, a test in `src/__tests__/`. Tests: Vitest + jsdom, each file builds its own
-`createWrapper()` (QueryClient + MemoryRouter) and `vi.mock('@/lib/api-client')`.
+No shadcn CLI. Write it in `components/ui/` (in `S/` if both panels need it) with Tailwind +
+`clsx` and `dark:` pairs, one default or named export, a test in `src/__tests__/`. Tests: Vitest +
+jsdom, each file builds its own `createWrapper()` (QueryClient + MemoryRouter) and
+`vi.mock('@/lib/api-client')`.
 
 ## Commands
 `npm run dev` (admin :5173, tenant :5174; `/api` → `localhost:3000`) · `npm run typecheck | lint |
