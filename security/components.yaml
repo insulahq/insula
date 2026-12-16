@@ -831,7 +831,16 @@ components:
     pin_source: backend/src/modules/mail-admin/haproxy-builder.ts
     pin_check: true
     repos: [haproxy]
-    watch: { type: dockerhub, repo: haproxy, advisories: haproxy/haproxy }
+    watch:
+      type: dockerhub
+      repo: haproxy
+      advisories: haproxy/haproxy
+      hold:
+        below: "3.5"
+        reason: >-
+          Mail stays on an LTS branch. HAProxy's odd minors are short-lived stable branches;
+          3.4 is LTS and keeps getting fixes until 2031-Q2. Lift when 3.6, the next LTS, is
+          out, or if a fix the mail path needs is not backported to 3.4.
     scan: trivy
     owner: platform
     notes: >-
