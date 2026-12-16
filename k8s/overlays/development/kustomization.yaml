@@ -227,7 +227,7 @@ images:
   - name: ghcr.io/insulahq/insula/host-config-reconciler
     newTag: "20261030110505-e0f6dea"
   - name: ghcr.io/insulahq/insula/backup-rclone
-    newTag: "20261211115025-8a5a7f8"
+    newTag: "20261216121627-4fa7755"
   - name: ghcr.io/insulahq/insula/sftp-gateway
     newTag: "20261211122108-8a5a7f8"
   - name: ghcr.io/insulahq/insula/tenant-backup-tools
