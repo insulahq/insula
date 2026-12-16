@@ -23,7 +23,7 @@ import OidcSection from '@/components/OidcSection';
 import { HostnameLink } from '@insula/ui-shared/components/HostnameLink';
 import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import { WafLogSummary } from '@/components/routes/WafLogSummary';
 import { NO_WAF_LOG_FILTERS, WafLogEvents } from '@/components/routes/WafLogEvents';
 import { WafTrustedIpsSection } from '@/components/routes/WafTrustedIps';
@@ -33,8 +33,8 @@ import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
 import MtlsSection from '@/components/MtlsSection';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import RouteActiveToggle from '@/components/routes/RouteActiveToggle';
-import { extractOperatorError } from '@/lib/extract-operator-error';
-import { useUpdateIngressRoute } from '@/hooks/use-ingress-routes';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
+import { useUpdateIngressRoute } from '@insula/ui-shared/hooks/use-ingress-routes';
 import {
   useRouteDetail,
   useUpdateRouteRedirects,

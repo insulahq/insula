@@ -4,7 +4,7 @@ import clsx from 'clsx';
 import { useTenantContext } from '@/hooks/use-tenant-context';
 import { useCanManage } from '@/hooks/use-can-manage';
 import { useSshKeys, useCreateSshKey, useUpdateSshKey, useDeleteSshKey, type SshKey } from '@/hooks/use-ssh-keys';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import ReadOnlyNotice from '@/components/ReadOnlyNotice';
 

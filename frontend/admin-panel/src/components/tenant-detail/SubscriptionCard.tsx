@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { Edit, Loader2, CreditCard, Save } from 'lucide-react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useUpdateSubscription } from '@/hooks/use-subscription';
-import { useSystemInfo } from '@/hooks/use-system-info';
+import { useSystemInfo } from '@insula/ui-shared/hooks/use-system-info';
 import { usePlans } from '@/hooks/use-plans';
 import { formatCurrency } from '@/lib/format-currency';
 

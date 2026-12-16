@@ -7,9 +7,9 @@ import {
   useApplyCpuMigration, useStopCpuMigration,
 } from '@/hooks/use-cpu-migration-actions';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 /**
  * Cluster → CPU scheduling (ADR-062 R1).

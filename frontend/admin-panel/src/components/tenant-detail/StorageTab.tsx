@@ -23,7 +23,7 @@ import { Card, Chip, formatGb } from './ui';
 import TenantPanelLink from './TenantPanelLink';
 import { tenantPanel } from './tenant-panel-paths';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 
 export default function StorageTab({ tenant, tenantId }: { readonly tenant: Tenant; readonly tenantId: string }) {
   const { data: placementRes } = useTenantPlacement(tenantId);

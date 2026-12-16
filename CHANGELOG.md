@@ -14,6 +14,12 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Changed
 
+- **Tenant tables put `app2` before `app10`.** Numbers inside a name now sort by their value in
+  every sortable tenant table, as they already did in the admin panel. The page either panel shows
+  at an address it has no page for now says so ("There is no page at this address."), not "This
+  page is under construction" (admin) or "This page is coming soon" (tenant). Both come with
+  moving 27 more files the two panels kept twice into `packages/ui-shared`: the password,
+  passkey, TOTP, step-up, sign-in status, TLS and certificate pieces now exist once.
 - **A CrowdSec ban reaches every site within 5 seconds, not up to a minute.** Each Traefik pod
   now asks the CrowdSec API for new decisions every 5 seconds instead of every 60. A scanner
   that the autoban or the CrowdSec agent bans kept reaching every hosted site for up to a

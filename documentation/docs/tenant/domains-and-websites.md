@@ -128,7 +128,8 @@ shows a deactivated route as `inactive`.
 
 **Finding a route**
 
-The list is sorted alphabetically by hostname. Click **Hostname**, **Path** or
+The list is sorted alphabetically by hostname (see
+[Sorting tables](index.md#sorting-tables)). Click **Hostname**, **Path** or
 **Deployment** to sort by that column instead, and click again to reverse it.
 Once a domain has more than one route a search box appears above the table; it
 matches the hostname, the path prefix and the name of the app the route points

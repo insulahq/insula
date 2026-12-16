@@ -22,6 +22,7 @@ export default defineConfig({
       // `tsc --build --force`.
       '@insula/api-contracts': path.resolve(__dirname, '../../packages/api-contracts/src/index.ts'),
       '@insula/ui-shared': path.resolve(__dirname, '../../packages/ui-shared/src'),
+      '@insula/panel-api': path.resolve(__dirname, './src/lib/api-client.ts'),
     },
   },
 });

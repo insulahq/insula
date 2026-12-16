@@ -73,7 +73,7 @@ Nested rules: `backend/`, `frontend/`, `k8s/`, `scripts/`, `packages/api-contrac
 ```
 packages/api-contracts/  # Shared Zod schemas + TS types (SINGLE SOURCE OF TRUTH for the API)
 packages/ui-restore-cart/ # Shared restore-cart UI used by both panels
-packages/ui-shared/      # Code both panels share (theme, tooltips, charts, ErrorPanel), as source
+packages/ui-shared/      # Code both panels share (theme, tooltips, charts, ErrorPanel, account), as source
 backend/                 # Node.js/Fastify management API (port 3000), modules/<feature>/
 frontend/admin-panel/    # React 19 + Vite + Tailwind v4 (port 5173) — rules: frontend/AGENTS.md
 frontend/tenant-panel/   # React 19 + Vite + Tailwind v4 (port 5174)

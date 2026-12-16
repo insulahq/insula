@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { Mail, Plus, Trash2, Loader2, AlertCircle, X, ExternalLink, ArrowRight, Edit2, Settings, Copy, CheckCircle, Shield, Key, RefreshCw, Gauge, Download, Inbox, AlertTriangle, HelpCircle, Send, CornerUpRight, AtSign } from 'lucide-react';
 import clsx from 'clsx';
 import { useTenantContext } from '@/hooks/use-tenant-context';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useDomains } from '@/hooks/use-domains';
 

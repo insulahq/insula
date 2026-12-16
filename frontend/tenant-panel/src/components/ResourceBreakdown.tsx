@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { AlertTriangle, Info, Pin } from 'lucide-react';
 import { useResourceBreakdown, type ResourceBreakdown as Breakdown } from '@/hooks/use-deployments';
 import { useResourceAvailability as useTenantCpuModel } from '@/hooks/use-resource-availability';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 
 interface ResourceBreakdownProps {

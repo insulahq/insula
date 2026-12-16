@@ -43,7 +43,7 @@ import { BundleExportModal } from '@/components/BundleExportModal';
 import { BundleImportModal } from '@/components/BundleImportModal';
 import { useBackupConfigs } from '@/hooks/use-backup-config';
 import { useShimAssignments } from '@/hooks/use-backup-rclone-shim';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import TimeCell from '@insula/ui-shared/components/ui/TimeCell';
 import SnapshotDataSize from '@/components/SnapshotDataSize';

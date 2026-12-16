@@ -18,7 +18,7 @@ import { CheckCircle2, Circle, Loader2, MinusCircle, RotateCcw, X, XCircle } fro
 import type { OperatorError, SnapshotRestoreStatus, SnapshotRestoreStep } from '@insula/api-contracts';
 import { useTenantRestoreStatus } from '@/hooks/use-tenant-snapshots';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 
 interface Props {
   readonly operationId: string;

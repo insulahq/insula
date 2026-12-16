@@ -14,7 +14,7 @@ import { CheckCircle2, XCircle, Clock, AlertTriangle } from 'lucide-react';
 import type { DrDrillRun } from '@insula/api-contracts';
 import { useDrDrillRuns, useDrDrillSummary } from '@/hooks/use-system-backup';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 
 export default function DrDrillRunsSection() {
   const runsQ = useDrDrillRuns();

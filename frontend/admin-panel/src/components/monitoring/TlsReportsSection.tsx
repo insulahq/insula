@@ -19,7 +19,7 @@ import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import TableSearch from '@/components/ui/TableSearch';
 import TablePager from '@/components/ui/TablePager';
 import { useTableView } from '@/hooks/use-table-view';
-import type { SortAccessors } from '@/hooks/use-sortable';
+import type { SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 import type { TlsReportsOverview, TlsReport } from '@insula/api-contracts';
 
 /** The most the endpoint returns; the table searches and pages them in the browser. */

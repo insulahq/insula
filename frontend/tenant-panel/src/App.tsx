@@ -31,7 +31,7 @@ const SftpUsers = lazy(() => import('@/pages/SftpUsers'));
 const Monitoring = lazy(() => import('@/pages/Monitoring'));
 const Notifications = lazy(() => import('@/pages/Notifications'));
 const NotificationPreferences = lazy(() => import('@/pages/NotificationPreferences'));
-const Placeholder = lazy(() => import('@/pages/Placeholder'));
+const Placeholder = lazy(() => import('@insula/ui-shared/pages/Placeholder'));
 const OAuthConsent = lazy(() => import('@/pages/OAuthConsent'));
 import LifecycleGate from '@/components/LifecycleGate';
 import ErrorBoundary from '@/components/ErrorBoundary';

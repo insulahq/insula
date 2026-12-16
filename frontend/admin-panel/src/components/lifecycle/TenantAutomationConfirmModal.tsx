@@ -9,7 +9,7 @@ import { useEffect, useState } from 'react';
 import { AlertTriangle, Loader2, X } from 'lucide-react';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import ConfirmToken from '@insula/ui-shared/components/ui/ConfirmToken';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { daysSince, tenantCount, whyNotYet, type DatedCandidate, type NewlyDue } from '@/lib/tenant-automation';
 
 interface Props {

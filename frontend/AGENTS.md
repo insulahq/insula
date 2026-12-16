@@ -9,7 +9,7 @@ library**: components are hand-written Tailwind + `clsx`. Alias `@` → `./src`.
 - Every UI element needs a `dark:` variant — raw Tailwind grays in pairs
   (`text-gray-900 dark:text-gray-100`); there are no semantic color tokens.
 - Every operator-facing failure renders an `OperatorError` via `<ErrorPanel>`
-  (`S/components/ErrorPanel.tsx`, fed by `lib/extract-operator-error.ts`).
+  (`S/components/ErrorPanel.tsx`, fed by `S/lib/extract-operator-error.ts`).
 - Env-var edit UX must match the resource-edit pattern (spinner, modal close, pending state).
 - Edit **`nginx.conf.template`**, not `nginx.conf` — the entrypoint `envsubst`s the template and
   overwrites `default.conf` at startup. Runtime config comes from `public/config.js`
@@ -66,7 +66,8 @@ light|dark|system; `DarkModeToggle` in the Header cycles it. Phone tables stack 
 
 ## Data
 - `apiFetch<T>(path, init)` in `lib/api-client.ts`: Bearer from `localStorage.auth_token`,
-  single-flight refresh on 401, throws `ApiError(status, code, msg, details)`.
+  single-flight refresh on 401, throws `ApiError(status, code, msg, details)`. Code in `S/` imports
+  it as `@insula/panel-api`, which each panel maps to its own client.
 - One hook file per domain, `hooks/use-<domain>.ts`; query keys inline, no factory: resource
   first, then scope/params — `['tenants', params]`, `['tenants', id]`, `['domains', tenantId]`
   (tenant keys put `tenantId` second), `['mail', 'health']`. Shared keys are exported consts

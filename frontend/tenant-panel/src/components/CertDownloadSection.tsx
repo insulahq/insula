@@ -10,9 +10,9 @@ import {
   useRevokeCertToken,
   downloadCertBundle,
   type CreateCertTokenResponse,
-} from '@/hooks/use-cert-download';
+} from '@insula/ui-shared/hooks/use-cert-download';
 import { useCanManageCerts } from '@/hooks/use-can-manage-certs';
-import { useStepUpGate } from '@/hooks/use-step-up-gate';
+import { useStepUpGate } from '@insula/ui-shared/hooks/use-step-up-gate';
 
 /**
  * Certificate download + temporary download links for one domain.

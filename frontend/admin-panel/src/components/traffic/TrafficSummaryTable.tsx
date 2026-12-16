@@ -25,7 +25,7 @@ import { TOTAL_BG, TOTAL_STROKE } from '@insula/ui-shared/components/charts/Time
 import { colourForIndex } from '@insula/ui-shared/components/traffic/TrafficChart';
 import { TOTAL_KEY } from '@insula/ui-shared/components/traffic/combined-line';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 /** The combined row, when the view offers one. */
 export interface SummaryTotal {

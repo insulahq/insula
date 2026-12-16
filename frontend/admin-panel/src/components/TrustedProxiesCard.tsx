@@ -22,7 +22,7 @@ import {
   useTrustedProxies,
 } from '@/hooks/use-trusted-proxies';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 /** System, then operator — the server's order (then CIDR), kept by the Source column. */
 const SOURCE_RANK: Record<TrustedProxySource, number> = { system: 0, operator: 1 };

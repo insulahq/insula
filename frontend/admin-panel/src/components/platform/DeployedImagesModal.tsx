@@ -1,7 +1,7 @@
 import { Loader2, CheckCircle, AlertCircle, Container, X } from 'lucide-react';
 import { usePlatformImages, type ImageInventoryEntry } from '@/hooks/use-platform-images';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 const NO_IMAGES: readonly ImageInventoryEntry[] = [];
 // Ready sorts by the share of desired pods running — least ready first, ascending.

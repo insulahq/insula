@@ -14,7 +14,7 @@ import type {
   TrafficBackupMode, TrafficDirection, TrafficFrame, TrafficMetric, TrafficScope,
 } from '@insula/api-contracts';
 import { useTrafficSeries, useTrafficSubjects } from '@/hooks/use-traffic';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import TrafficChart from '@insula/ui-shared/components/traffic/TrafficChart';
 import {

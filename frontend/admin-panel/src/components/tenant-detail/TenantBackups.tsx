@@ -4,7 +4,7 @@ import { Link } from 'react-router-dom';
 import StatusBadge from '@/components/ui/StatusBadge';
 import { useTenantBundles } from '@/hooks/use-tenant-bundles';
 import type { BundleSummary } from '@insula/api-contracts';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import TimeCell from '@insula/ui-shared/components/ui/TimeCell';
 import { formatBytes } from '@/lib/format-bytes';

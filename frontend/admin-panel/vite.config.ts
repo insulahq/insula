@@ -17,6 +17,8 @@ export default defineConfig({
       '@': path.resolve(__dirname, './src'),
       // Shared panel code, consumed as source (packages/ui-shared/AGENTS.md).
       '@insula/ui-shared': path.resolve(__dirname, '../../packages/ui-shared/src'),
+      // The one panel module the shared code may use: this panel's API client.
+      '@insula/panel-api': path.resolve(__dirname, './src/lib/api-client.ts'),
     },
   },
   server: {

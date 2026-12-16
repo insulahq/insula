@@ -16,7 +16,7 @@ import { VerificationChecksTable } from '@insula/ui-shared/components/Verificati
 import clsx from 'clsx';
 import { useTenantContext } from '@/hooks/use-tenant-context';
 import { useDomains, useVerifyDomain, useDeleteDomain, useDnsProviderGroups, useMigrateDomainDns, useDomainDeletePreview, useIngressBaseDomain, useRefreshRouteDns } from '@/hooks/use-domains';
-import { useIngressRoutes, useCreateIngressRoute, useUpdateIngressRoute, useDeleteIngressRoute } from '@/hooks/use-ingress-routes';
+import { useIngressRoutes, useCreateIngressRoute, useUpdateIngressRoute, useDeleteIngressRoute } from '@insula/ui-shared/hooks/use-ingress-routes';
 import { useEmailDomains } from '@/hooks/use-email';
 import { useDeployments } from '@/hooks/use-deployments';
 import { usePrivateWorkers } from '@/hooks/use-private-workers';
@@ -28,14 +28,14 @@ import {
   useRemoveLocalDnsRecord, useRemoveRemoteDnsRecord,
   type DnsRecordDiffEntry,
 } from '@/hooks/use-dns-records';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSslCert, useUploadSslCert, useDeleteSslCert } from '@/hooks/use-ssl-certs';
+import { useSslCert, useUploadSslCert, useDeleteSslCert } from '@insula/ui-shared/hooks/use-ssl-certs';
 import CertDownloadSection from '@/components/CertDownloadSection';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import RouteOperationStatus, { type RouteOperation, type RouteRemovalResult } from '@/components/routes/RouteOperationStatus';
+import RouteOperationStatus, { type RouteOperation, type RouteRemovalResult } from '@insula/ui-shared/components/routes/RouteOperationStatus';
 import RouteActiveToggle from '@/components/routes/RouteActiveToggle';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import FolderPickerDialog from '@/components/FolderPickerDialog';
 
 /**

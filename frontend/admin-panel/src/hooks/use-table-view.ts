@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { sortRows, type SortAccessors, type SortDirection } from './use-sortable';
+import { sortRows, type SortAccessors, type SortDirection } from '@insula/ui-shared/hooks/use-sortable';
 
 /**
  * Page size that shows every row. A named value, never 0: a page size of 0

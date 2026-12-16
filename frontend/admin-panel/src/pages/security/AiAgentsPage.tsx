@@ -9,7 +9,7 @@ import { Bot, Loader2 } from 'lucide-react';
 import { MCP_CONNECTION_MAX_SECONDS } from '@insula/api-contracts';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import AgentConnectionsTable from '@/components/agents/AgentConnectionsTable';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { usePlatformAgents, useUpdateAgentSettings } from '@/hooks/use-api-tokens';
 
 const card = 'rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800';

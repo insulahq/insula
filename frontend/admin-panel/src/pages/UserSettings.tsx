@@ -1,18 +1,18 @@
 import { useState, useEffect, lazy, Suspense, type FormEvent } from 'react';
 import { User, KeyRound, Save, Loader2, Fingerprint, Trash2, Plus, AlertCircle } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { useUpdateProfile } from '@/hooks/use-profile';
-import { usePasskey } from '@/hooks/use-passkey';
-import { useStepUpGate } from '@/hooks/use-step-up-gate';
+import { useUpdateProfile } from '@insula/ui-shared/hooks/use-profile';
+import { usePasskey } from '@insula/ui-shared/hooks/use-passkey';
+import { useStepUpGate } from '@insula/ui-shared/hooks/use-step-up-gate';
 import { ApiError } from '@/lib/api-client';
 import type { PasskeySummary, PasskeyMode } from '@insula/api-contracts';
 import ApiTokensSection from '@/components/settings/ApiTokensSection';
-import TotpSection from '@/components/settings/TotpSection';
+import TotpSection from '@insula/ui-shared/components/settings/TotpSection';
 
 // Lazy so the password inputs stay OUT of the entry chunk — routes are not
 // code-split in this panel, so an inline form here ships on every page view and
 // password managers latch onto it. Same reason as Header.tsx.
-const ChangePasswordModal = lazy(() => import('@/components/ChangePasswordModal'));
+const ChangePasswordModal = lazy(() => import('@insula/ui-shared/components/ChangePasswordModal'));
 
 const INPUT_CLASS =
   'mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
@@ -74,7 +74,7 @@ function PasswordSection() {
 }
 
 function PasskeySection() {
-  const passkey = usePasskey();
+  const passkey = usePasskey('admin');
   // Adding a passkey adds a way to sign in: the server asks the account
   // holder to confirm it is them first (when they have a password or passkey).
   const stepUp = useStepUpGate('add a passkey to your account');

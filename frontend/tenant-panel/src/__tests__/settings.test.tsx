@@ -17,7 +17,7 @@ vi.mock('../hooks/use-auth', () => ({
   })),
 }));
 
-vi.mock('../hooks/use-password', () => ({
+vi.mock('@insula/ui-shared/hooks/use-password', () => ({
   useChangePassword: vi.fn(() => ({
     mutateAsync: vi.fn().mockResolvedValue({ data: { message: 'Password updated successfully' } }),
     isPending: false,

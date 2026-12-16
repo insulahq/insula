@@ -9,7 +9,7 @@ import {
   authStatusRetryDelayMs,
   AUTH_STATUS_RETRY_MAX_MS,
   AUTH_STATUS_PROBE_TIMEOUT_MS,
-} from '@/hooks/use-auth-status';
+} from '@insula/ui-shared/hooks/use-auth-status';
 
 vi.mock('@/lib/api-client', () => ({
   API_BASE: 'http://localhost:3000',

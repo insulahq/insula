@@ -12,7 +12,7 @@ import {
   useSetCatalogRepoSettings,
 } from '@/hooks/use-catalog-repos';
 import { useAuth } from '@/hooks/use-auth';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 
 const INPUT_CLASS =

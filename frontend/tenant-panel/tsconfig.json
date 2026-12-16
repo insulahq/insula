@@ -23,7 +23,9 @@
       "@insula/api-contracts": ["../../packages/api-contracts/dist/index.d.ts"],
       "@insula/ui-restore-cart": ["../../packages/ui-restore-cart/dist/index.d.ts"],
       // Shared panel code is consumed as source; there is no build step.
-      "@insula/ui-shared/*": ["../../packages/ui-shared/src/*"]
+      "@insula/ui-shared/*": ["../../packages/ui-shared/src/*"],
+      // Shared code reaches the API through this panel's client.
+      "@insula/panel-api": ["./src/lib/api-client.ts"]
     }
   },
   // The shared vitest setup carries the jest-dom matcher types for the tests.

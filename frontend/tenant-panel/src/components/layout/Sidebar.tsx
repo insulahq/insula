@@ -18,7 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { useSystemInfo } from '@/hooks/use-system-info';
+import { useSystemInfo } from '@insula/ui-shared/hooks/use-system-info';
 
 /* The runtime-info block (platform version, build branch, serving node) used
    to render here, mirroring the admin sidebar. Removed by operator decision:

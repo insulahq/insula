@@ -46,7 +46,7 @@ import {
   type BanSortKey,
   type DecisionGroup,
 } from './ban-presentation';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import { useIsPhone } from '@insula/ui-shared/hooks/use-is-phone';
 import {
   RefreshCw,
@@ -74,8 +74,8 @@ import {
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { WafEventsSummaryTable, WafLogRetentionCard } from './WafLogSummary';
-import { extractOperatorError } from '@/lib/extract-operator-error';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
+import { useDebouncedValue } from '@insula/ui-shared/hooks/use-debounced-value';
 import { useRefreshWafScraper, useWafEvents } from '@/hooks/use-waf-events';
 import {
   useCreateWafRuleExclusion,

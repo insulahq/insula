@@ -17,7 +17,7 @@ import {
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
 import { useCreateRouteWafTrustedIp, useDeleteRouteWafTrustedIp, useRouteWafTrustedIps } from '@/hooks/use-route-waf';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { localZoneTitle } from '@insula/ui-shared/lib/format-timestamp';
 import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
 

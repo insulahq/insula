@@ -22,10 +22,10 @@ import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import TableSearch from '@/components/ui/TableSearch';
 import TablePager from '@/components/ui/TablePager';
 import { useTableView } from '@/hooks/use-table-view';
-import type { SortAccessors } from '@/hooks/use-sortable';
+import type { SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 import type { DmarcOverview, DmarcDomainSummary, DmarcSourceSummary } from '@insula/api-contracts';
 import DmarcPolicyActions from '@/components/dmarc/DmarcPolicyActions';
-import { DmarcReverseDns, DmarcSourceBadges } from '@/components/dmarc/DmarcSourceBadges';
+import { DmarcReverseDns, DmarcSourceBadges } from '@insula/ui-shared/components/dmarc/DmarcSourceBadges';
 
 /** The most the sources endpoint returns; the table searches and pages them in the browser. */
 const SOURCES_FETCHED = 500;

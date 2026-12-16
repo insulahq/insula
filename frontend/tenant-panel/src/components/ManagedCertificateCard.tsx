@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { AlertTriangle, CheckCircle2, Loader2, RefreshCw, ShieldCheck, ShieldOff } from 'lucide-react';
-import { useDomainTlsStatus, useReissueCertificate, useClearStuckValidation } from '@/hooks/use-tls-status';
+import { useDomainTlsStatus, useReissueCertificate, useClearStuckValidation } from '@insula/ui-shared/hooks/use-tls-status';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import TlsReissueProgressModal from '@/components/TlsReissueProgressModal';
 import type { CertificateDetail, OperatorError } from '@insula/api-contracts';

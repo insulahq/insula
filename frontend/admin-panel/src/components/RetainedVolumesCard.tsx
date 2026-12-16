@@ -18,7 +18,7 @@ import ConfirmToken from '@insula/ui-shared/components/ui/ConfirmToken';
 import { AlertTriangle, Clock, History, Loader2, RotateCcw, X } from 'lucide-react';
 import type { RetainedVolume } from '@insula/api-contracts';
 import { useRetainedVolumes, useRestoreRetained } from '@/hooks/use-storage-lifecycle';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import OperationProgressModal from '@/components/OperationProgressModal';
 

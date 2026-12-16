@@ -1,7 +1,7 @@
 import { useMutation } from '@tanstack/react-query';
 import type { ImpersonationStartResponseData } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
-import { useSystemInfo } from '@/hooks/use-system-info';
+import { useSystemInfo } from '@insula/ui-shared/hooks/use-system-info';
 import { config } from '@/lib/runtime-config';
 
 export function useImpersonate() {

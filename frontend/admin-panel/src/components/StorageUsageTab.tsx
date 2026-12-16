@@ -4,10 +4,10 @@ import clsx from 'clsx';
 import { useStorageOverview, useImageInventory, usePurgeImages } from '@/hooks/use-storage';
 import type { ImageEntry, StorageOverviewResponse } from '@insula/api-contracts';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { formatVolumeBytes } from '@/lib/format-bytes';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 type TenantUsage = StorageOverviewResponse['tenants'][number];
 const NO_TENANTS: readonly TenantUsage[] = [];

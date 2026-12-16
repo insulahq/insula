@@ -22,9 +22,9 @@ import {
 } from '@/hooks/use-postgres-restore';
 import type { RecurringJobPolicy, SystemPvcSnapshotSummary, SystemSnapshotEntry } from '@insula/api-contracts';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import RestorationWizard, { type RestoreArtifact, type RestorationWizardPrecheck } from '@/components/backups/RestorationWizard';
 import PitrProgressModal from '@/components/backups/PitrProgressModal';
 import { formatBytes, formatVolumeBytes } from '@/lib/format-bytes';

@@ -11,7 +11,7 @@ import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Bot, Loader2, ShieldCheck } from 'lucide-react';
 import { MCP_CONNECTION_MAX_SECONDS, type McpScope } from '@insula/api-contracts';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { useConsentDecision, useConsentRequest } from '@/hooks/use-api-tokens';
 import { useDarkMode } from '@insula/ui-shared/hooks/use-dark-mode';
 
