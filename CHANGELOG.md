@@ -49,14 +49,20 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   - On an existing cluster, host migration 2026.12.9/0001 moves the etcd snapshot CronJob to the
     new image, as 2026.11.9/0002 did for 1.76.0. A host's rclone, installed when the distro had
     none, stays as it is.
+  - On lab DEV, with an S3 target, the migration moved the CronJob and a second run changed
+    nothing. An etcd snapshot uploaded through the shim. A copy of the platform database,
+    restored from a base backup and the WAL archive to a chosen time, held the row written
+    before that time and not the one written after. A tenant's file backup completed, and a
+    single file and a folder came back from it. The speed test ran on the new image.
 - **curl 8.23.0 → 8.24.0** in the init containers of the sign-in proxy (oauth2-proxy), which
   waits for the identity provider, and of Stalwart, which checks the mail volume before the
   server starts. It fixes 19 libcurl CVEs (14 low, 5 medium severity) in TLS, cookie and
   transfer code that these one-request containers do not reach, and drops NTLM and OpenSSL's
   common-name fallback, which they do not use. The new image restarts Stalwart once during the
-  upgrade; it runs one replica, so mail is unavailable while it starts. Traefik's two init
-  containers keep 8.23.0 until the next Traefik chart bump, whose host migration restarts
-  Traefik anyway: this release already restarts it once, for the CrowdSec interval.
+  upgrade; it runs one replica, so mail is unavailable while it starts: 24 seconds on lab DEV.
+  Traefik's two init containers keep 8.23.0 until the next Traefik chart bump, whose host
+  migration restarts Traefik anyway: this release already restarts it once, for the CrowdSec
+  interval.
 - **Valkey 9.2.1 → 9.2.2** in the manifests kept for re-activation. No overlay deploys Valkey,
   so no cluster changes. The release fixes eight CVEs: use-after-free and heap overflows reachable
   through `RESTORE`, `FUNCTION RESTORE`, Lua functions and the script debugger, an integer
