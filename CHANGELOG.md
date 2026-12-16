@@ -36,6 +36,32 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   longer offer a `defaultDecision` setting for fail-closed blocking either, here or in ADR-038:
   the plugin has no such setting, and the one that does it is `updateMaxFailure`. The autoban panel's empty state
   now gives the scheduler's real interval, 30 seconds, not 60.
+- **rclone 1.76.0 → 1.76.1** in the backup shim, the etcd snapshot CronJob, the backup speed test
+  and the Jobs that stream a storage snapshot to an SFTP or SMB target, and for the host binary
+  new installs get. It is built with Go 1.27.5 for that toolchain's CVEs. One upstream advisory is
+  in code the platform runs: through a copy from an empty source bucket, a client of the shim's S3
+  server could read files in its serve root (GHSA-4676-56q3-3xcf). The `local` backend's symlink
+  fixes concern symlinks inside a target's directory, which nothing in the platform writes; the
+  others are in the remote-control server, `serve restic`, `serve webdav`, the cache backend and
+  git-annex, which the platform does not run.
+  - The shim's S3 server now answers a lookup that fails for any reason other than a missing path
+    with that error, where it used to answer "no such bucket" or "no such key".
+  - On an existing cluster, host migration 2026.12.9/0001 moves the etcd snapshot CronJob to the
+    new image, as 2026.11.9/0002 did for 1.76.0. A host's rclone, installed when the distro had
+    none, stays as it is.
+- **curl 8.23.0 → 8.24.0** in the init containers of the sign-in proxy (oauth2-proxy), which
+  waits for the identity provider, and of Stalwart, which checks the mail volume before the
+  server starts. It fixes 19 libcurl CVEs (14 low, 5 medium severity) in TLS, cookie and
+  transfer code that these one-request containers do not reach, and drops NTLM and OpenSSL's
+  common-name fallback, which they do not use. The new image restarts Stalwart once during the
+  upgrade; it runs one replica, so mail is unavailable while it starts. Traefik's two init
+  containers keep 8.23.0 until the next Traefik chart bump, whose host migration restarts
+  Traefik anyway: this release already restarts it once, for the CrowdSec interval.
+- **Valkey 9.2.1 → 9.2.2** in the manifests kept for re-activation. No overlay deploys Valkey,
+  so no cluster changes. The release fixes eight CVEs: use-after-free and heap overflows reachable
+  through `RESTORE`, `FUNCTION RESTORE`, Lua functions and the script debugger, an integer
+  overflow in `HSETEX`, and two in Sentinel (a password disclosed in hello messages, and
+  configuration injection through a hello hostname).
 
 ## [2026.12.8] - 2026-12-15
 

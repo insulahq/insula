@@ -109,7 +109,11 @@ components:
     watch: { type: github_releases, repo: traefik/traefik-helm-chart, advisories: traefik/traefik }
     scan: trivy    # chart/manifest images: scripts/list-chart-images.sh (weekly image scan)
     owner: platform
-    notes: Internet-facing edge. Terminates TLS, hosts the CrowdSec + ModSecurity middleware plugins. TRAEFIK_CHART_VERSION.
+    notes: >-
+      Internet-facing edge. Terminates TLS, hosts the CrowdSec + ModSecurity middleware
+      plugins. TRAEFIK_CHART_VERSION. The next chart bump's host migration also moves the
+      two init containers (TRAEFIKVALUES) from curlimages/curl 8.23.0 to the curl
+      component's pin and drops curl's also_pinned.
 
   - id: cert-manager
     name: cert-manager (ACME / all platform TLS)
@@ -493,13 +497,13 @@ components:
     watch: { type: first_party }
     scan: trivy
     owner: platform
-    notes: First-party (alpine@digest + rclone 1.76.0 SHA-verified). Data egress to backup targets; holds target creds.
+    notes: First-party (alpine@digest + rclone 1.76.1 SHA-verified). Data egress to backup targets; holds target creds.
 
   - id: rclone
     name: rclone (upstream binary/image)
     tier: "1"
     kind: image
-    pinned: "1.76.0"
+    pinned: "1.76.1"
     pin_source: k8s/base/backup/etcd-snap-via-shim-cronjob.yaml
     pin_check: true
     repos: [rclone/rclone]
@@ -512,7 +516,7 @@ components:
     name: rclone (host binary installed by bootstrap.sh)
     tier: "1"
     kind: binary
-    pinned: "v1.76.0"
+    pinned: "v1.76.1"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     repos: [rclone/rclone]
@@ -736,7 +740,7 @@ components:
     name: Valkey (cache)
     tier: "1"
     kind: image
-    pinned: "9.2.1-alpine"
+    pinned: "9.2.2-alpine"
     pin_source: k8s/base/valkey/statefulset.yaml
     pin_check: true
     repos: [valkey/valkey]
@@ -904,7 +908,14 @@ components:
     name: curlimages/curl (probe/init utility)
     tier: "3"
     kind: image
-    pinned: "8.23.0"
+    pinned: "8.24.0"
+    also_pinned: ["8.23.0"]
+    also_pinned_reason: >-
+      Traefik's two init containers (bootstrap.sh TRAEFIKVALUES) keep 8.23.0: moving
+      them needs a helm-values host migration that rolls the Traefik DaemonSet, and
+      the 2026.12.9 release already rolls it once for the CrowdSec interval. They
+      move with the next Traefik chart bump (43.3.0), whose migration rolls
+      Traefik anyway. Their curl only fetches the plugin registry at pod start.
     pin_source: k8s/base
     pin_check: false
     repos: [curlimages/curl]
