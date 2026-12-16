@@ -12,7 +12,7 @@ import {
   type SubUser,
   type SubUserRole,
 } from '@/hooks/use-sub-users';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
 
 /**

@@ -19,7 +19,7 @@ import {
   useDeleteAllNotifications,
   type NotificationEntry,
 } from '@/hooks/use-notifications';
-import { formatRelativeTime } from '@/lib/format-relative-time';
+import { formatRelativeTime } from '@insula/ui-shared/lib/format-relative-time';
 
 /**
  * Notifications — the operator's own history.

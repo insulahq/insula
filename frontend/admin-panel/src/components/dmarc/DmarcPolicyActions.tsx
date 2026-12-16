@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, Loader2, ShieldCheck } from 'lucide-react';
 import type { ApplyDmarcPolicyResponse, DmarcDomainSummary, DmarcPolicyValue } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 
 const ORDER: readonly DmarcPolicyValue[] = ['none', 'quarantine', 'reject'];

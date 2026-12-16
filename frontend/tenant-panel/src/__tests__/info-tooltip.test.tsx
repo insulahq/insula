@@ -1,8 +1,8 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import { Tooltip } from '@/components/ui/Tooltip';
-import { GlobalTooltips } from '@/components/ui/GlobalTooltips';
-import { SHOW_DELAY_MS } from '@/lib/tooltip/tooltip-layer';
+import { GlobalTooltips } from '@insula/ui-shared/components/ui/GlobalTooltips';
+import { SHOW_DELAY_MS } from '@insula/ui-shared/lib/tooltip/tooltip-layer';
 
 beforeEach(() => {
   vi.useFakeTimers();

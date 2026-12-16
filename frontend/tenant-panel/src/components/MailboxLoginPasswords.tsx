@@ -7,9 +7,9 @@ import {
   type CreateLoginPasswordResult,
 } from '@/hooks/use-email';
 import { MAX_LOGIN_PASSWORDS_PER_MAILBOX } from '@insula/api-contracts';
-import { formatTimestamp } from '@/lib/format-timestamp';
+import { formatTimestamp } from '@insula/ui-shared/lib/format-timestamp';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 
 const INPUT =
   'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';

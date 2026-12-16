@@ -18,11 +18,11 @@
 
 import clsx from 'clsx';
 import type { TrafficFrame } from '@insula/api-contracts';
-import { formatTrafficRate, formatTrafficVolume } from '@/lib/format-traffic';
-import { decimateMinMax } from '@/components/charts/chart-scale';
-import { TOTAL_BG, TOTAL_STROKE } from '@/components/charts/TimeSeriesChart';
-import { colourForIndex } from './TrafficChart';
-import { TOTAL_KEY } from './combined-line';
+import { formatTrafficRate, formatTrafficVolume } from '@insula/ui-shared/lib/format-traffic';
+import { decimateMinMax } from '@insula/ui-shared/components/charts/chart-scale';
+import { TOTAL_BG, TOTAL_STROKE } from '@insula/ui-shared/components/charts/TimeSeriesChart';
+import { colourForIndex } from '@insula/ui-shared/components/traffic/TrafficChart';
+import { TOTAL_KEY } from '@insula/ui-shared/components/traffic/combined-line';
 
 /** The combined row, when the view offers one. */
 export interface SummaryTotal {

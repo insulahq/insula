@@ -18,7 +18,7 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { AlertCircle, Check, Copy, EyeOff, Key, KeyRound, Loader2, RefreshCw, ShieldAlert } from 'lucide-react';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import {
   fetchDkimPrivateKey,

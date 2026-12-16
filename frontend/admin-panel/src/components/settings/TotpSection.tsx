@@ -11,7 +11,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { AlertTriangle, Check, Copy, Download, Loader2, ShieldCheck } from 'lucide-react';
 import { generate } from 'lean-qr';
 import { toSvgDataURL } from 'lean-qr/extras/svg';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import {
   useTotpDisable,

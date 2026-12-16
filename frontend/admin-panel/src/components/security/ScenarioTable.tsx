@@ -11,8 +11,8 @@
  */
 import { useMemo, useState } from 'react';
 import { Loader2, Search } from 'lucide-react';
-import SortableHeader from '@/components/ui/SortableHeader';
-import ErrorPanel from '@/components/ErrorPanel';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import { useSortable } from '@/hooks/use-sortable';
 import { useSetScenarioSimulation, useSimulationConfigBusy } from '@/hooks/use-crowdsec';

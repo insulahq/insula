@@ -19,7 +19,7 @@ import {
   useTenantAbuseReports, useTenantDmarc, useTenantMailDomainStats,
   useTenantMailUsage, useTenantSendLimitsLive, useTenantTlsReports,
 } from '@/hooks/use-tenant-insights';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import { Card, Chip, Meter, UsageTile, formatMb, type Tone } from './ui';
 import TenantPanelLink from './TenantPanelLink';
@@ -27,7 +27,7 @@ import { tenantPanel } from './tenant-panel-paths';
 import MailDailyChart from './MailDailyChart';
 import { LIMITS_EXPLAINED, throttleText } from './mail-throttle';
 import { platformNote, splitPlatformMailboxes } from './platform-mailboxes';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
 
 type MailDomainRow = NonNullable<ReturnType<typeof useEmailDomains>['data']>['data'][number];

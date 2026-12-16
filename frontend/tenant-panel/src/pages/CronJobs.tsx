@@ -13,9 +13,9 @@ import CronFailureEmailFields, {
 } from '@/components/CronFailureEmailFields';
 import { useDeployments } from '@/hooks/use-deployments';
 import { useSystemInfo } from '@/hooks/use-system-info';
-import TimezoneSelect from '@/components/TimezoneSelect';
+import TimezoneSelect from '@insula/ui-shared/components/TimezoneSelect';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { CronOutputRow, CronOutputToggle } from '@/components/CronRunOutput';
 
 /** The table's column count, for the output row that spans it. */

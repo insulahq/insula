@@ -18,7 +18,7 @@ import {
   type OperatorError,
   type TaskStatus,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import RecoverStepTimeline, { formatDuration } from '@/components/dr-recover/RecoverStepTimeline';
 import RestoreItemsTable from '@/components/dr-recover/RestoreItemsTable';
 import RecoverResultSummary from '@/components/dr-recover/RecoverResultSummary';

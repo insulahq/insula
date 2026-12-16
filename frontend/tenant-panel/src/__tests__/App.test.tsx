@@ -12,7 +12,7 @@ vi.mock('../hooks/use-auth', () => ({
   })),
 }));
 
-vi.mock('../hooks/use-dark-mode', () => ({
+vi.mock('@insula/ui-shared/hooks/use-dark-mode', () => ({
   useDarkMode: vi.fn(() => ({ theme: 'system', isDark: false, setTheme: vi.fn(), cycle: vi.fn() })),
 }));
 

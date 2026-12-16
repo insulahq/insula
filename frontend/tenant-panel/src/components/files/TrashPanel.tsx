@@ -3,7 +3,7 @@ import { Loader2, RotateCcw, Trash2, AlertTriangle, FolderOpen, File as FileIcon
 import type { TrashEntry } from '@insula/api-contracts';
 import { useTrash, useRestoreFromTrash, usePurgeTrash, daysUntilPurge } from '@/hooks/use-trash';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 
 const DAY_MS = 86_400_000;
 

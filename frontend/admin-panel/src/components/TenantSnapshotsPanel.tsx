@@ -14,8 +14,8 @@
 import { useState } from 'react';
 import { Camera, Loader2, Trash2, Plus, X, Info, Clock, RotateCcw, AlertTriangle, ArrowRight } from 'lucide-react';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
-import TimeCell from '@/components/ui/TimeCell';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import TimeCell from '@insula/ui-shared/components/ui/TimeCell';
 import {
   useTenantSnapshots,
   useCreateTenantSnapshot,

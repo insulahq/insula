@@ -1,6 +1,6 @@
-import LocalTime from '@/components/ui/LocalTime';
-import { localZoneTitle } from '@/lib/format-timestamp';
-import { utcOffsetLabel } from '@/lib/format-traffic';
+import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
+import { localZoneTitle } from '@insula/ui-shared/lib/format-timestamp';
+import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
 import { useState, useEffect, useMemo } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import {
@@ -21,9 +21,9 @@ import {
   useRestoreStatus,
 } from '@/hooks/use-postgres-restore';
 import type { RecurringJobPolicy, SystemPvcSnapshotSummary, SystemSnapshotEntry } from '@insula/api-contracts';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import RestorationWizard, { type RestoreArtifact, type RestorationWizardPrecheck } from '@/components/backups/RestorationWizard';
 import PitrProgressModal from '@/components/backups/PitrProgressModal';

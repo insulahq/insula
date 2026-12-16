@@ -26,10 +26,10 @@ import {
   type DkimSelectorInfo,
 } from '@/hooks/use-email';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { usePlatformUrls, resolveStalwartAdminUrl } from '@/hooks/use-platform-urls';
 import { config } from '@/lib/runtime-config';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 
 const INPUT_CLASS =

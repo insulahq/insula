@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { lazy, Suspense } from 'react';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import { isStaleChunkError, reloadForNewBuild, STALE_CHUNK_RELOAD_GUARD_MS, type ReloadDeps } from '@/lib/stale-chunk';
+import { isStaleChunkError, reloadForNewBuild, STALE_CHUNK_RELOAD_GUARD_MS, type ReloadDeps } from '@insula/ui-shared/lib/stale-chunk';
 
 function memoryStorage(): NonNullable<ReloadDeps['storage']> {
   const m = new Map<string, string>();

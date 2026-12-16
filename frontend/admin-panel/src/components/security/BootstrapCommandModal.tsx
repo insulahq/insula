@@ -23,7 +23,7 @@ import type {
   JoinServerCandidate,
   OperatorError,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { fetchBootstrapCommand } from '@/hooks/use-cluster-network';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 

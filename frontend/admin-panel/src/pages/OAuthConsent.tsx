@@ -10,10 +10,10 @@ import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { AlertTriangle, Bot, Loader2, ShieldCheck } from 'lucide-react';
 import { MCP_CONNECTION_MAX_SECONDS, type McpScope } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import { useConsentDecision, useConsentRequest } from '@/hooks/use-api-tokens';
-import { useDarkMode } from '@/hooks/use-dark-mode';
+import { useDarkMode } from '@insula/ui-shared/hooks/use-dark-mode';
 
 const SCOPE_TEXT: Record<McpScope, string> = {
   read: 'See everything the admin role can see, except passwords and private keys',

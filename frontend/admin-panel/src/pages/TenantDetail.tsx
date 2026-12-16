@@ -12,7 +12,7 @@ import OperationProgressModal from '@/components/OperationProgressModal';
 import ReleasedSourceVolumeOffer from '@/components/ReleasedSourceVolumeOffer';
 import TransitionProgressModal from '@/components/TransitionProgressModal';
 import ProvisioningProgressModal from '@/components/ProvisioningProgressModal';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import ArchiveTenantDialog, { type ArchiveRetention } from '@/components/tenant-detail/ArchiveTenantDialog';
 import ArchivedTenantView from '@/components/tenant-detail/ArchivedTenantView';
 import RestoreArchiveDialog from '@/components/tenant-detail/RestoreArchiveDialog';

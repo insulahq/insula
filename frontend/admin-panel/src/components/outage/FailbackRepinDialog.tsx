@@ -3,7 +3,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { Loader2 } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { useClusterNodes } from '@/hooks/use-cluster-nodes';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import type { FailbackReviewItem } from '@/hooks/use-failback-review';
 import NodeName from '@/components/nodes/NodeName';

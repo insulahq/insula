@@ -1,4 +1,4 @@
-import { formatLocalInstant } from '@/lib/format-timestamp';
+import { formatLocalInstant } from '@insula/ui-shared/lib/format-timestamp';
 import { CheckCircle2, X } from 'lucide-react';
 import { Link, useLocation, useNavigate } from 'react-router-dom';
 import { useRecoverableTenants } from '@/hooks/use-dr-recover';

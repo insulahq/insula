@@ -25,7 +25,7 @@ import { Database, RotateCw, AlertTriangle } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { useCnpgBackupHealth } from '@/hooks/use-cnpg-backup-health';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import BarmanRestoreWizard from '@/components/backups/BarmanRestoreWizard';
 import type { CnpgBackupCatalogueResponse } from '@insula/api-contracts';
 import { formatBytes } from '@/lib/format-bytes';

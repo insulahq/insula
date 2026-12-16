@@ -7,7 +7,7 @@ import LifecycleBanner from '@/components/LifecycleBanner';
 import { useTokenRefresh } from '@/hooks/use-token-refresh';
 import { useDocumentTitle } from '@/hooks/use-system-info';
 import { useFileManagerKeepalive } from '@/hooks/use-file-manager-keepalive';
-import { usePhoneLayout } from '@/hooks/use-phone-layout';
+import { usePhoneLayout } from '@insula/ui-shared/hooks/use-phone-layout';
 
 export default function Layout() {
   useTokenRefresh();

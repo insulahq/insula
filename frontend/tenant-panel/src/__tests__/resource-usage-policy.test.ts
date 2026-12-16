@@ -17,7 +17,7 @@ import {
   formatGiB,
   RESOURCE_WARNING_RATIO,
   RESOURCE_CRITICAL_RATIO,
-} from '@/lib/resource-usage';
+} from '@insula/ui-shared/lib/resource-usage';
 
 describe('resourceStatus thresholds', () => {
   it('treats 60% of plan as normal, not a warning', () => {

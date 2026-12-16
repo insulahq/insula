@@ -1,6 +1,6 @@
 import { render, screen } from '@testing-library/react';
 import { describe, it, expect } from 'vitest';
-import { HostnameLink } from '../components/HostnameLink';
+import { HostnameLink } from '@insula/ui-shared/components/HostnameLink';
 
 describe('HostnameLink', () => {
   it('links a plain hostname to https://<host> in a new tab', () => {

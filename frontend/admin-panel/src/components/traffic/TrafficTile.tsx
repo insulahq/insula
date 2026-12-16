@@ -19,8 +19,8 @@ import { useMemo } from 'react';
 import type { TrafficFrame } from '@insula/api-contracts';
 import { Tile } from '@/components/console/ConsoleTiles';
 import { useTrafficSeries } from '@/hooks/use-traffic';
-import { formatTrafficRate, formatTrafficVolume } from '@/lib/format-traffic';
-import { colourForIndex } from './TrafficChart';
+import { formatTrafficRate, formatTrafficVolume } from '@insula/ui-shared/lib/format-traffic';
+import { colourForIndex } from '@insula/ui-shared/components/traffic/TrafficChart';
 
 const SPARK_W = 260;
 // Tall enough to use the card rather than hug its bottom edge. Out of flow,

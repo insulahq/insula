@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Bell, Info, AlertTriangle, XCircle, CheckCircle, CheckCheck } from 'lucide-react';
 import { useNotifications, useUnreadCount, useMarkAllNotificationsRead, useMarkNotificationsRead } from '@/hooks/use-notifications';
-import { formatRelativeTime } from '@/lib/format-relative-time';
+import { formatRelativeTime } from '@insula/ui-shared/lib/format-relative-time';
 
 const typeIcons = {
   info: Info,

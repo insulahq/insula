@@ -19,7 +19,7 @@ import {
   useUserSessions,
   type ActiveSession,
 } from '@/hooks/use-admin-sessions';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable } from '@/hooks/use-sortable';
 
 const NO_SESSIONS: ReadonlyArray<ActiveSession> = [];

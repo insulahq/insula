@@ -26,6 +26,8 @@ on:
       # filter covering only components/ would have missed exactly that case.
       # pages/** is already listed below for other guards.
       - 'frontend/*/src/components/**'
+      # Code both panels share; the panel-source guards scan it too.
+      - 'packages/ui-shared/**'
       # notification-template-coverage-guard reads the seed + template data.
       # Without this path the guard never fires on the module it protects: the
       # (category x channel) matrix was edited across four PRs and the guard
@@ -107,6 +109,8 @@ on:
       # filter covering only components/ would have missed exactly that case.
       # pages/** is already listed below for other guards.
       - 'frontend/*/src/components/**'
+      # Code both panels share; the panel-source guards scan it too.
+      - 'packages/ui-shared/**'
       # notification-template-coverage-guard reads the seed + template data.
       # Without this path the guard never fires on the module it protects: the
       # (category x channel) matrix was edited across four PRs and the guard

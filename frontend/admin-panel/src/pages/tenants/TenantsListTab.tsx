@@ -15,7 +15,7 @@ import { useTenants } from '@/hooks/use-tenants';
 import { useCursorPagination } from '@/hooks/use-cursor-pagination';
 import { useSelection } from '@/hooks/use-selection';
 import { useLoginAsTenant } from '@/hooks/use-impersonate';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import TenantDeletedBanner from '@/components/tenants/TenantDeletedBanner';
 import TenantListFilter, { NO_TENANT_FILTER, filtersOf, type TenantFilter } from '@/components/tenants/TenantListFilter';
 import type { OperatorError } from '@insula/api-contracts';
@@ -31,7 +31,7 @@ import {
 } from '@/hooks/use-bulk-tenants';
 import { sortRows } from '@/hooks/use-sortable';
 import { useServerSort } from '@/hooks/use-server-sort';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import BulkTenantChangeModal, { type TenantChangeKind } from '@/components/tenants/BulkTenantChangeModal';
 import { useAllTenantMetrics, type ResourceMetrics } from '@/hooks/use-resource-metrics';
 import { useNodeLabel } from '@/hooks/use-node-labels';

@@ -21,9 +21,9 @@
  * Mounted at /security/posture. Super_admin gated at the route level.
  */
 
-import LocalTime from '@/components/ui/LocalTime';
-import { localZoneTitle } from '@/lib/format-timestamp';
-import { utcOffsetLabel } from '@/lib/format-traffic';
+import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
+import { localZoneTitle } from '@insula/ui-shared/lib/format-timestamp';
+import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
 import { useEffect, useMemo, useState } from 'react';
 import { Link } from 'react-router-dom';
 import {
@@ -121,7 +121,7 @@ import type {
   NetworkPolicyTemplateId,
 } from '@insula/api-contracts';
 import { buildHostnameRegexFromEventHost } from '@insula/api-contracts';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors, type SortDirection, type UseSortableResult } from '@/hooks/use-sortable';
 import { useNodeLabel } from '@/hooks/use-node-labels';
 import { useTabParam } from '@/hooks/use-tab-param';

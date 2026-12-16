@@ -9,7 +9,7 @@ import ApiUnavailable from '@/components/ApiUnavailable';
 import { apiFetch, API_BASE, ApiError } from '@/lib/api-client';
 import { sanitizeRedirect } from '@/lib/sanitize-redirect';
 import { useSystemInfo, useDocumentTitle } from '@/hooks/use-system-info';
-import { proxySsoProvider, markProxySsoAttempt, resetProxySso } from '@/lib/proxy-sso';
+import { proxySsoProvider, markProxySsoAttempt, resetProxySso } from '@insula/ui-shared/lib/proxy-sso';
 import { exchangeOidcCode } from '@/lib/sign-in-handoff';
 
 // Apex is the admin panel's hostname with its first label stripped.
@@ -194,7 +194,7 @@ export default function Login() {
   // Behind the OAuth2 Proxy the visitor has just signed in to the proxy's
   // provider; starting that provider here completes on the IdP session it left,
   // so they do not log in twice. Never on the break-glass form, and guarded
-  // against the dead ends a login-page redirect creates — see lib/proxy-sso.ts.
+  // against the dead ends a login-page redirect creates — see packages/ui-shared/src/lib/proxy-sso.ts.
   const [ssoStartingWith, setSsoStartingWith] = useState<string | null>(null);
   useEffect(() => {
     if (!authStatus || isEmergency) return;

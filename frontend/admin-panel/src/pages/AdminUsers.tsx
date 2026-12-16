@@ -6,7 +6,7 @@ import { useAdminUsers, useCreateAdminUser, useDeleteAdminUser } from '@/hooks/u
 import { useSelection } from '@/hooks/use-selection';
 import { useBulkDeleteAdminUsers } from '@/hooks/use-bulk-admin-users';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import TotpResetCell from '@/components/users/TotpResetCell';
 
 const INPUT_CLASS =

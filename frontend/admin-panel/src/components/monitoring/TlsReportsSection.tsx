@@ -15,7 +15,7 @@ import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { Lock, LockOpen, Loader2, ChevronRight, ChevronDown, Info } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import TableSearch from '@/components/ui/TableSearch';
 import TablePager from '@/components/ui/TablePager';
 import { useTableView } from '@/hooks/use-table-view';

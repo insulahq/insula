@@ -5,8 +5,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { useTenantBundles } from '@/hooks/use-tenant-bundles';
 import type { BundleSummary } from '@insula/api-contracts';
 import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
-import TimeCell from '@/components/ui/TimeCell';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import TimeCell from '@insula/ui-shared/components/ui/TimeCell';
 import { formatBytes } from '@/lib/format-bytes';
 
 function TabLoading() {

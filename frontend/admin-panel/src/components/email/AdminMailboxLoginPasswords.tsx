@@ -8,8 +8,8 @@ import {
   type AdminLoginPassword,
 } from '@/hooks/use-email';
 import { MAX_LOGIN_PASSWORDS_PER_MAILBOX } from '@insula/api-contracts';
-import { formatTimestamp } from '@/lib/format-timestamp';
-import SortableHeader from '@/components/ui/SortableHeader';
+import { formatTimestamp } from '@insula/ui-shared/lib/format-timestamp';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
 
 const INPUT =

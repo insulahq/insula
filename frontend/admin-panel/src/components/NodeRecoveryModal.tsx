@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { useStalePodCounts } from '@/hooks/use-node-health';
-import ConfirmToken from '@/components/ui/ConfirmToken';
+import ConfirmToken from '@insula/ui-shared/components/ui/ConfirmToken';
 import { Loader2, AlertTriangle, X } from 'lucide-react';
 import {
   useCleanStalePods,

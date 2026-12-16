@@ -1,5 +1,5 @@
 import { Component, type ReactNode, type ErrorInfo } from 'react';
-import { isStaleChunkError, reloadForNewBuild } from '@/lib/stale-chunk';
+import { isStaleChunkError, reloadForNewBuild } from '@insula/ui-shared/lib/stale-chunk';
 
 interface Props {
   readonly children: ReactNode;

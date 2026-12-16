@@ -24,15 +24,15 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import UserLabel from '@/components/ui/UserLabel';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { WafNotBlockedBadge } from './WafNotBlockedBadge';
-import PhoneSortBar from '@/components/ui/PhoneSortBar';
+import PhoneSortBar from '@insula/ui-shared/components/ui/PhoneSortBar';
 import ScenariosCard from './ScenariosCard';
 import { CommunityBlocklistBanner, CommunityBlocklistCard } from './CommunityBlocklist';
 import Disclosure from '@/components/ui/Disclosure';
-import LocalTime from '@/components/ui/LocalTime';
-import { localZoneTitle } from '@/lib/format-timestamp';
-import { utcOffsetLabel } from '@/lib/format-traffic';
+import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
+import { localZoneTitle } from '@insula/ui-shared/lib/format-timestamp';
+import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
 import {
   addedByMeta,
   addedByTooltip,
@@ -47,7 +47,7 @@ import {
   type DecisionGroup,
 } from './ban-presentation';
 import { useSortable } from '@/hooks/use-sortable';
-import { useIsPhone } from '@/hooks/use-is-phone';
+import { useIsPhone } from '@insula/ui-shared/hooks/use-is-phone';
 import {
   RefreshCw,
   Network,
@@ -72,7 +72,7 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { WafEventsSummaryTable, WafLogRetentionCard } from './WafLogSummary';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import { useDebouncedValue } from '@/hooks/use-debounced-value';

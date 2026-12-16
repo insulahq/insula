@@ -1,6 +1,6 @@
 import { Loader2, CheckCircle, AlertCircle, Container, X } from 'lucide-react';
 import { usePlatformImages, type ImageInventoryEntry } from '@/hooks/use-platform-images';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
 
 const NO_IMAGES: readonly ImageInventoryEntry[] = [];

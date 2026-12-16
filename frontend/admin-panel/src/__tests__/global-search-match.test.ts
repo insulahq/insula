@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { scoreEntry, searchRegistry, type RegistryEntry } from '@/search/match';
+import { scoreEntry, searchRegistry, type RegistryEntry } from '@insula/ui-shared/search/match';
 import { ADMIN_SEARCH_REGISTRY } from '@/search/registry';
 
 /**

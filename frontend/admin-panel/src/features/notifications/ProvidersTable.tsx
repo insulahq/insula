@@ -28,10 +28,10 @@ import {
   type NotificationProviderResponse,
   type NotificationProviderType,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import EmailChromeEditor from './EmailChromeEditor';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
 
 const TEST_STATUS_BADGE: Record<'success' | 'failed', string> = {

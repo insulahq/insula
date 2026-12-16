@@ -19,14 +19,14 @@ import {
 } from 'lucide-react';
 import { useMigrationListTenants, useMigrationImport } from '@/hooks/use-migration';
 import { useBackupConfigs } from '@/hooks/use-backup-config';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@/lib/extract-operator-error';
-import { formatRelativeTime } from '@/lib/format-relative-time';
+import { formatRelativeTime } from '@insula/ui-shared/lib/format-relative-time';
 import type {
   MigrationTenant, MigrationImportResult, MigrationImportRequest,
 } from '@insula/api-contracts';
 import { formatBytes } from '@/lib/format-bytes';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
 
 type Scope = 'selected' | 'all';

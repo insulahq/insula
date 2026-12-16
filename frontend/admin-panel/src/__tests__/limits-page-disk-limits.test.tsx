@@ -33,7 +33,7 @@ vi.mock('@/hooks/use-system-settings', () => ({
   useSystemSettings: () => SETTINGS,
   useUpdateSystemSettings: () => ({ mutate, isPending: false }),
 }));
-vi.mock('@/components/TimezoneSelect', () => ({ default: () => null }));
+vi.mock('@insula/ui-shared/components/TimezoneSelect', () => ({ default: () => null }));
 vi.mock('@/components/CurrencySelect', () => ({ default: () => null }));
 
 describe('LimitsPage — tenant disk limits', () => {

@@ -15,6 +15,8 @@ export default defineConfig({
     dedupe: ['react', 'react-dom'],
     alias: {
       '@': path.resolve(__dirname, './src'),
+      // Shared panel code, consumed as source (packages/ui-shared/AGENTS.md).
+      '@insula/ui-shared': path.resolve(__dirname, '../../packages/ui-shared/src'),
     },
   },
   server: {

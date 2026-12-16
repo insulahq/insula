@@ -67,7 +67,7 @@ const WebDefensePage = lazy(() => import('@/pages/WebDefensePage'));
 const OidcPage = lazy(() => import('@/pages/security/OidcPage'));
 const AiAgentsPage = lazy(() => import('@/pages/security/AiAgentsPage'));
 import ErrorBoundary from '@/components/ErrorBoundary';
-import RouteFallback from '@/components/RouteFallback';
+import RouteFallback from '@insula/ui-shared/components/RouteFallback';
 
 // MutationCache subscriber: refresh the Task Center chip after every
 // successful mutation. Long-running ops register a `tasks` row inside

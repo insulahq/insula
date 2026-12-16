@@ -52,6 +52,7 @@ DATE = re.compile(r'\b20\d{2}-\d{2}(?:-\d{2})?\b')
 TREES = [
     ('backend/src', ('.ts', '.tsx')),
     ('frontend', ('.ts', '.tsx')),
+    ('packages/ui-shared', ('.ts', '.tsx')),
     ('scripts', ('.sh',)),
     ('k8s', ('.yaml', '.yml')),
 ]

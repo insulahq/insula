@@ -8,7 +8,7 @@ import { describe, it, expect, vi, beforeEach } from 'vitest';
 import { render, screen } from '@testing-library/react';
 import { lazy, Suspense } from 'react';
 import ErrorBoundary from '@/components/ErrorBoundary';
-import { isStaleChunkError, reloadForNewBuild, type ReloadDeps } from '@/lib/stale-chunk';
+import { isStaleChunkError, reloadForNewBuild, type ReloadDeps } from '@insula/ui-shared/lib/stale-chunk';
 
 const STALE = 'Failed to fetch dynamically imported module: https://panel.example.test/assets/Dashboard-old.js';
 const missingChunk = () => lazy(() => Promise.reject(new Error(STALE)));

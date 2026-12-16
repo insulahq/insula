@@ -7,7 +7,7 @@
 import { useState } from 'react';
 import { Bot, Loader2 } from 'lucide-react';
 import { MCP_CONNECTION_MAX_SECONDS } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import AgentConnectionsTable from '@/components/agents/AgentConnectionsTable';
 import { extractOperatorError } from '@/lib/extract-operator-error';
 import { usePlatformAgents, useUpdateAgentSettings } from '@/hooks/use-api-tokens';
