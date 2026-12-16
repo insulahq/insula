@@ -71,7 +71,7 @@ for panel in "${PANELS[@]}"; do
       # resolves through the workspace symlink to a dist/ built before the
       # symbol existed, so the panel fails on a export that IS in the source.
       # A plain `npm run build` honours a stale tsbuildinfo and emits 0 files,
-      # which is why the fix is --force. (AGENTS.md, "Build & local-dev gotchas")
+      # which is why the fix is --force. (packages/api-contracts/AGENTS.md)
       if grep -q "is not exported by.*api-contracts" "/tmp/pwguard-$panel.log" 2>/dev/null; then
         cat >&2 <<'HINT'
        ↑ a missing export FROM api-contracts usually means its dist/ is stale,
