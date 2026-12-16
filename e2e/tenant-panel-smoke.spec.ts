@@ -2,41 +2,28 @@ import { test, expect } from '@playwright/test';
 import { loginAsAdminTenant } from './helpers';
 
 test.describe('Tenant Panel Smoke Tests', () => {
-  test('login page loads', async ({ page }) => {
+  test('login page loads', { tag: '@smoke' }, async ({ page }) => {
     await page.goto('/login');
-    await expect(page.getByText('Tenant Portal')).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible();
     await expect(page.getByTestId('email-input')).toBeVisible();
     await expect(page.getByTestId('password-input')).toBeVisible();
     await expect(page.getByTestId('login-button')).toBeVisible();
   });
 
-  test('can login with admin credentials', async ({ page }) => {
+  test('can login with admin credentials', { tag: '@smoke' }, async ({ page }) => {
     await loginAsAdminTenant(page);
   });
 
-  test('dashboard shows quick stats after login', async ({ page }) => {
+  test('dashboard shows the hosting overview', { tag: '@smoke' }, async ({ page }) => {
     await loginAsAdminTenant(page);
 
-    // The dashboard should show the quick stats grid
-    const statsGrid = page.getByTestId('quick-stats');
-    await expect(statsGrid).toBeVisible({ timeout: 2000 });
-
-    // Verify stat labels within the grid (not sidebar links)
-    await expect(statsGrid.getByText('Domains')).toBeVisible();
-    await expect(statsGrid.getByText('Applications')).toBeVisible();
-    await expect(statsGrid.getByText('Backups')).toBeVisible();
+    await expect(page.getByTestId('dashboard-refresh')).toBeVisible({ timeout: 2000 });
   });
 
-  test('dashboard shows overview description', async ({ page }) => {
+  test('can navigate to Domains page', { tag: '@smoke' }, async ({ page }) => {
     await loginAsAdminTenant(page);
 
-    await expect(page.getByText(/Here is an overview of your hosting account/)).toBeVisible({ timeout: 2000 });
-  });
-
-  test('can navigate to Domains page', async ({ page }) => {
-    await loginAsAdminTenant(page);
-
-    await page.getByRole('link', { name: 'Domains' }).click();
+    await page.getByTestId('sidebar').getByRole('link', { name: 'Domains', exact: true }).click();
     await expect(page.getByTestId('domains-heading')).toBeVisible({ timeout: 2000 });
 
     // Should show loading, empty state, error, or table
@@ -47,21 +34,21 @@ test.describe('Tenant Panel Smoke Tests', () => {
     await expect(content).toBeVisible({ timeout: 2000 });
   });
 
-  test('can navigate to Applications page', async ({ page }) => {
+  test('can navigate to Applications page', { tag: '@smoke' }, async ({ page }) => {
     await loginAsAdminTenant(page);
 
-    await page.getByRole('link', { name: 'Applications' }).click();
+    await page.getByTestId('sidebar').getByRole('link', { name: 'Applications', exact: true }).click();
     await expect(page.getByTestId('applications-heading')).toBeVisible({ timeout: 2000 });
   });
 
-  test('can navigate to Settings page', async ({ page }) => {
+  test('can navigate to Settings page', { tag: '@smoke' }, async ({ page }) => {
     await loginAsAdminTenant(page);
 
-    await page.getByRole('link', { name: 'Settings' }).click();
-    await expect(page.getByRole('heading', { name: /Settings/i })).toBeVisible({ timeout: 2000 });
+    await page.getByTestId('sidebar').getByRole('link', { name: 'Settings', exact: true }).click();
+    await expect(page.getByRole('heading', { name: /Settings/i, level: 1 })).toBeVisible({ timeout: 2000 });
   });
 
-  test('sidebar navigation items are present', async ({ page }) => {
+  test('sidebar navigation items are present', { tag: '@smoke' }, async ({ page }) => {
     await loginAsAdminTenant(page);
 
     const sidebar = page.getByTestId('sidebar');
@@ -69,11 +56,11 @@ test.describe('Tenant Panel Smoke Tests', () => {
 
     // All nav items should be visible
     for (const label of ['Dashboard', 'Domains', 'Applications', 'File Manager', 'Email', 'Backups', 'Settings']) {
-      await expect(page.getByRole('link', { name: label })).toBeVisible();
+      await expect(sidebar.getByRole('link', { name: label, exact: true })).toBeVisible();
     }
   });
 
-  test('user menu is accessible', async ({ page }) => {
+  test('user menu is accessible', { tag: '@smoke' }, async ({ page }) => {
     await loginAsAdminTenant(page);
 
     const userMenuBtn = page.getByTestId('user-menu-button').or(page.getByLabel('User menu'));

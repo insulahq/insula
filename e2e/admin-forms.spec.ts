@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { injectAdminAuth } from './helpers';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, injectAdminAuth } from './helpers';
 
 test.describe('Admin Form Interactions', () => {
   test.beforeEach(async ({ page }) => { await injectAdminAuth(page); });
@@ -194,7 +194,7 @@ test.describe('Admin Form Interactions', () => {
       await expect(page.getByRole('heading', { name: 'Change Password' })).toBeVisible();
 
       // Fill password form with mismatched passwords
-      await page.getByTestId('menu-current-password').fill('admin');
+      await page.getByTestId('menu-current-password').fill(ADMIN_PASSWORD);
       await page.getByTestId('menu-new-password').fill('newpassword123');
       await page.getByTestId('menu-confirm-password').fill('differentpassword');
 
@@ -218,7 +218,7 @@ test.describe('Admin Form Interactions', () => {
 
       // Scope to the dropdown — there's also a mailto:admin footer link.
       const dropdown = page.getByTestId('user-menu-dropdown');
-      await expect(dropdown.getByTestId('user-menu-email')).toContainText('admin@insula.host');
+      await expect(dropdown.getByTestId('user-menu-email')).toContainText(ADMIN_EMAIL);
     });
   });
 });

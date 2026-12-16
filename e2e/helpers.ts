@@ -13,6 +13,12 @@ import path from 'path';
 // from the dev ingress into unparseable JSON (2026-08-24).
 const API_BASE = process.env.API_URL ?? 'https://admin.insula.host:2011';
 
+// The admin the suite signs in as. The defaults are the local dev stack's seed;
+// point E2E_ADMIN_EMAIL / E2E_ADMIN_PASSWORD at another cluster's admin (e.g. lab DEV)
+// to run the suite there.
+export const ADMIN_EMAIL = process.env.E2E_ADMIN_EMAIL ?? 'admin@insula.host';
+export const ADMIN_PASSWORD = process.env.E2E_ADMIN_PASSWORD ?? 'admin';
+
 let _apiCtx: APIRequestContext | null = null;
 async function apiCtx(): Promise<APIRequestContext> {
   if (!_apiCtx) {
@@ -37,11 +43,11 @@ export async function loginAsAdmin(page: Page) {
   await page.goto('/login');
   await page.waitForLoadState('networkidle');
 
-  await page.getByTestId('email-input').fill('admin@insula.host');
-  await page.getByTestId('password-input').fill('admin');
+  await page.getByTestId('email-input').fill(ADMIN_EMAIL);
+  await page.getByTestId('password-input').fill(ADMIN_PASSWORD);
   await page.getByTestId('login-button').click();
 
-  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole('heading', { name: 'Operator Console', level: 1 })).toBeVisible({ timeout: 5000 });
 }
 
 export async function injectAdminAuth(page: Page) {
@@ -59,7 +65,7 @@ export async function injectAdminAuth(page: Page) {
     if (data.user) localStorage.setItem('auth_user', data.user);
   }, authData);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole('heading', { name: 'Operator Console', level: 1 })).toBeVisible({ timeout: 5000 });
 }
 
 /**
@@ -84,8 +90,8 @@ async function getTenantAuth(): Promise<{ token: string; user: string }> {
   } else {
     // Login as admin to get token
     const loginData = await apiPost(`${API_BASE}/api/v1/auth/login`, {
-      email: 'admin@insula.host',
-      password: 'admin',
+      email: ADMIN_EMAIL,
+      password: ADMIN_PASSWORD,
     }) as { data: { token: string } };
     adminToken = loginData.data.token;
   }
@@ -185,7 +191,7 @@ export async function loginAsAdminTenant(page: Page) {
   }, auth);
   await page.goto('/');
 
-  await expect(page.getByTestId('welcome-heading')).toBeVisible({ timeout: 5000 });
+  await expect(page.getByRole('heading', { name: 'Hosting Overview', level: 1 })).toBeVisible({ timeout: 5000 });
 }
 
 /**
@@ -201,8 +207,8 @@ export async function ensureSharedEmailDomain(): Promise<{ tenantId: string; dom
   }
   if (!token) {
     const loginData = await apiPost(`${API_BASE}/api/v1/auth/login`, {
-      email: 'admin@insula.host',
-      password: 'admin',
+      email: ADMIN_EMAIL,
+      password: ADMIN_PASSWORD,
     }) as { data: { token: string } };
     token = loginData.data.token;
   }
