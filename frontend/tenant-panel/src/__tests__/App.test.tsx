@@ -16,10 +16,10 @@ vi.mock('@insula/ui-shared/hooks/use-dark-mode', () => ({
   useDarkMode: vi.fn(() => ({ theme: 'system', isDark: false, setTheme: vi.fn(), cycle: vi.fn() })),
 }));
 
-vi.mock('../hooks/use-password', () => ({
+vi.mock('@insula/ui-shared/hooks/use-password', () => ({
   useChangePassword: vi.fn(() => ({ mutateAsync: vi.fn(), isPending: false })),
 }));
-import Placeholder from '../pages/Placeholder';
+import Placeholder from '@insula/ui-shared/pages/Placeholder';
 import Dashboard from '../pages/Dashboard';
 import Login from '../pages/Login';
 import { ApiError } from '../lib/api-client';
@@ -88,7 +88,7 @@ describe('Placeholder', () => {
   it('renders with provided title', () => {
     renderWithProviders(<Placeholder title="Domains" />);
     expect(screen.getByText('Domains')).toBeInTheDocument();
-    expect(screen.getByText('This page is coming soon.')).toBeInTheDocument();
+    expect(screen.getByText('There is no page at this address.')).toBeInTheDocument();
   });
 });
 

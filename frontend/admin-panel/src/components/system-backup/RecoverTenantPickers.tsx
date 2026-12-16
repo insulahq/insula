@@ -6,7 +6,7 @@ import type { DrRecoveryBundle, DrRecoveryInfo } from '@insula/api-contracts';
 import NodeName from '@/components/nodes/NodeName';
 import { formatBytes } from '@/lib/format-bytes';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 
 function age(iso: string, now = Date.now()): string {

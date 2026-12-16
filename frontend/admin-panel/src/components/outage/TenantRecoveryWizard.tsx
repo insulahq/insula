@@ -6,7 +6,7 @@ import type { TenantHealthEntry } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 import { useClusterNodes } from '@/hooks/use-cluster-nodes';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import NodeName from '@/components/nodes/NodeName';
 import { useNodeLabel } from '@/hooks/use-node-labels';
 

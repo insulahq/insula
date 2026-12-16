@@ -5,8 +5,8 @@ import {
   type ReleaseSource, type ReleaseSourceCheck, type ReleaseSourceCheckStatus, type ReleaseSourceOrigin,
 } from '@insula/api-contracts';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
-import { useStepUpGate } from '@/hooks/use-step-up-gate';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
+import { useStepUpGate } from '@insula/ui-shared/hooks/use-step-up-gate';
 import { useCheckReleaseSource, useReleaseSource, useSaveReleaseSource } from '@/hooks/use-platform-updates';
 
 /**

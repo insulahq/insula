@@ -19,7 +19,7 @@
 import { Activity, AlertTriangle, FileText, Loader2 } from 'lucide-react';
 import Disclosure from '@/components/ui/Disclosure';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { useCrowdsecScenarios, useSetTrafficDetection, useSimulationConfigBusy } from '@/hooks/use-crowdsec';
 import type { CrowdsecLogSource, CrowdsecScenariosResponse, OperatorError } from '@insula/api-contracts';
 import ScenarioTable from './ScenarioTable';

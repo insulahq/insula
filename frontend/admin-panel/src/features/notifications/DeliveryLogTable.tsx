@@ -28,7 +28,7 @@ import {
   type NotificationDeliveryResponse,
 } from '@insula/api-contracts';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 
 const STATUS_BADGE: Record<NotificationDeliveryStatus, string> = {
   queued: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',

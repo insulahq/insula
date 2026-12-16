@@ -4,7 +4,7 @@ import { ArrowDown, ArrowUp, ChevronRight, Loader2 } from 'lucide-react';
 import type { TrafficFrame, TrafficSeries } from '@insula/api-contracts';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { useTrafficSeries } from '@/hooks/use-traffic';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { formatTrafficVolume } from '@insula/ui-shared/lib/format-traffic';
 import { trafficTabUrl } from '@/components/traffic/traffic-url';
 

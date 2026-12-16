@@ -2,14 +2,14 @@ import { useState, useCallback } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
-import Footer from './Footer';
+import Footer from '@insula/ui-shared/components/layout/Footer';
 import UpdateBanner from '../UpdateBanner';
 import SystemHealthBanner from '../SystemHealthBanner';
 import NodeOutageBanner from '../outage/NodeOutageBanner';
 import MailFailoverReadinessBanner from '../outage/MailFailoverReadinessBanner';
 import PlatformStorageHaBanner from '../PlatformStorageHaBanner';
 import { useTokenRefresh } from '@/hooks/use-token-refresh';
-import { useDocumentTitle } from '@/hooks/use-system-info';
+import { useDocumentTitle } from '@insula/ui-shared/hooks/use-system-info';
 import { usePhoneLayout } from '@insula/ui-shared/hooks/use-phone-layout';
 
 export default function Layout() {

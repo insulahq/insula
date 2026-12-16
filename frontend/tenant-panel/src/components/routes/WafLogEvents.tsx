@@ -12,7 +12,7 @@ import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
 import PhoneSortBar from '@insula/ui-shared/components/ui/PhoneSortBar';
 import { useIsPhone } from '@insula/ui-shared/hooks/use-is-phone';
 import { useRouteWafLogPages, type RouteWafLogFilters, type RouteWafLogSort } from '@/hooks/use-route-waf';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { localZoneTitle } from '@insula/ui-shared/lib/format-timestamp';
 import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
 import { WafNotBlockedBadge } from './WafNotBlockedBadge';

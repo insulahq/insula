@@ -60,7 +60,7 @@ import {
   useAddOperatorTrust,
 } from '@/hooks/use-security-hardening';
 import { useRefreshWafScraper, useWafEvents } from '@/hooks/use-waf-events';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { useDebouncedValue } from '@insula/ui-shared/hooks/use-debounced-value';
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader';
 import {
   useCreateWafRuleExclusion,
@@ -122,7 +122,7 @@ import type {
 } from '@insula/api-contracts';
 import { buildHostnameRegexFromEventHost } from '@insula/api-contracts';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable, type SortAccessors, type SortDirection, type UseSortableResult } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors, type SortDirection, type UseSortableResult } from '@insula/ui-shared/hooks/use-sortable';
 import { useNodeLabel } from '@/hooks/use-node-labels';
 import { useTabParam } from '@/hooks/use-tab-param';
 import type { TabOf } from '@/routes/tabbed-pages';

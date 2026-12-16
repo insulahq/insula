@@ -23,7 +23,7 @@ import {
   managedDbEngineOf,
   type ManagedDbEngine,
 } from '@/lib/database-admin';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { CopyFieldButton as CopyButton, copyToClipboard } from './CopyFieldButton';
 import DatabaseAdminAccountCard from './DatabaseAdminAccountCard';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';

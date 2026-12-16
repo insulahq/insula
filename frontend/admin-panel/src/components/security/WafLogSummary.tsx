@@ -18,9 +18,9 @@ import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import { usePatchWafLogSettings, useWafEventsSummary, useWafLogSettings } from '@/hooks/use-waf-log-summary';
 
 export function WafEventsSummaryTable({ query, onWhitelist }: {

@@ -5,7 +5,7 @@ import BulkActionBar, { SelectCheckbox } from '@/components/ui/BulkActionBar';
 import { useAdminUsers, useCreateAdminUser, useDeleteAdminUser } from '@/hooks/use-admin-users';
 import { useSelection } from '@/hooks/use-selection';
 import { useBulkDeleteAdminUsers } from '@/hooks/use-bulk-admin-users';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import TotpResetCell from '@/components/users/TotpResetCell';
 

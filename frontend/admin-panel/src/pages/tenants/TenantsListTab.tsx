@@ -29,7 +29,7 @@ import {
   type TenantBulkAction,
   type TenantChangeItem,
 } from '@/hooks/use-bulk-tenants';
-import { sortRows } from '@/hooks/use-sortable';
+import { sortRows } from '@insula/ui-shared/hooks/use-sortable';
 import { useServerSort } from '@/hooks/use-server-sort';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import BulkTenantChangeModal, { type TenantChangeKind } from '@/components/tenants/BulkTenantChangeModal';

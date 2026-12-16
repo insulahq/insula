@@ -15,8 +15,8 @@ import { WAF_LOG_SUMMARY_WINDOWS, type WafLogSummaryRow } from '@insula/api-cont
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable } from '@/hooks/use-sortable';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
 import { localZoneTitle } from '@insula/ui-shared/lib/format-timestamp';
 import { useRouteWafLogSummary } from '@/hooks/use-route-settings';

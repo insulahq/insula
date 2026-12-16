@@ -12,7 +12,7 @@ import { usePods, type PodEntry } from '@/hooks/use-pods';
 import DeadPodPruneBar from '@/components/monitoring/DeadPodPruneBar';
 import { useMonitoringAlerts, firingAlerts, resolvedAlerts, type MonitoringAlert } from '@/hooks/use-monitoring-alerts';
 import { useCursorPagination } from '@/hooks/use-cursor-pagination';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import StorageUsageTab from '@/components/StorageUsageTab';
 import NodeHealthPanel from '@/components/NodeHealthPanel';

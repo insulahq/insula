@@ -1,5 +1,5 @@
 import type { TenantResponse } from '@insula/api-contracts';
-import type { SortAccessors } from '@/hooks/use-sortable';
+import type { SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 import type { ResourceMetrics } from '@/hooks/use-resource-metrics';
 import { isMetricValue } from '@/lib/format-metrics';
 import { autoCurrentNodes } from '@/lib/tenant-placement';

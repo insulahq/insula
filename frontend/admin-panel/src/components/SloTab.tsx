@@ -12,7 +12,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Loader2, AlertTriangle, CheckCircle, Activity, ExternalLink, MinusCircle } from 'lucide-react';
 import clsx from 'clsx';
 import { apiFetch } from '@/lib/api-client';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import type { SloStatusResponse, SloSeriesResponse } from '@insula/api-contracts';
 

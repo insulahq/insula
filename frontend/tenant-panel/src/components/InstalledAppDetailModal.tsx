@@ -55,7 +55,7 @@ import { describeDeploymentError } from '@insula/ui-shared/lib/describe-deployme
 import { cpuCeilingCores, cpuCores, formatCpuCeiling } from '@/lib/cpu-ceiling';
 import { useResourceMetrics } from '@/hooks/use-resource-metrics';
 import { formatGiB, resourceBarColor, resourcePercent, resourceRatio } from '@insula/ui-shared/lib/resource-usage';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import type { Deployment, CatalogEntry } from '@/types/api';
 

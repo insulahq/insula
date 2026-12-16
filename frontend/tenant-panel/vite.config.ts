@@ -25,6 +25,8 @@ export default defineConfig({
       { find: '@', replacement: path.resolve(__dirname, './src') },
       // Shared panel code, consumed as source (packages/ui-shared/AGENTS.md).
       { find: '@insula/ui-shared', replacement: path.resolve(__dirname, '../../packages/ui-shared/src') },
+      // The one panel module the shared code may use: this panel's API client.
+      { find: '@insula/panel-api', replacement: path.resolve(__dirname, './src/lib/api-client.ts') },
       { find: /^monaco-editor\/esm\/vs\/(.*)$/, replacement: `${monacoRoot}/esm/vs/$1` },
     ],
   },

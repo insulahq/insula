@@ -24,7 +24,7 @@
 import { useState } from 'react';
 import { Loader2, Trash2 } from 'lucide-react';
 import { useOrphanedVolumes, useDeleteOrphan } from '@/hooks/use-orphaned-volumes';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 
 function fmtBytes(bytes: number): string {

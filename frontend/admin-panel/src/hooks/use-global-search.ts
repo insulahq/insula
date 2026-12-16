@@ -2,7 +2,7 @@ import { useMemo } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { useAuth } from '@/hooks/use-auth';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { useDebouncedValue } from '@insula/ui-shared/hooks/use-debounced-value';
 import { SEARCH_MIN_QUERY_LENGTH, type SearchGroup, type SearchResponse } from '@insula/api-contracts';
 import { ADMIN_SEARCH_REGISTRY } from '@/search/registry';
 import { searchRegistry, type StaticHit } from '@insula/ui-shared/search/match';

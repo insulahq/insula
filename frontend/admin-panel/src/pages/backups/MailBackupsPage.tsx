@@ -20,7 +20,7 @@
  */
 
 import { useMemo, useState } from 'react';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useNavigate } from 'react-router-dom';
 import { Mail, RotateCw, AlertTriangle, Loader2, RefreshCw, Unlock } from 'lucide-react';

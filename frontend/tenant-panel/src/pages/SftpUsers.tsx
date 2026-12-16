@@ -15,7 +15,7 @@ import {
 } from '@/hooks/use-sftp-users';
 import type { UpdateSftpUserInput } from '@insula/api-contracts';
 import { useSshKeys } from '@/hooks/use-ssh-keys';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import ReadOnlyNotice from '@/components/ReadOnlyNotice';
 

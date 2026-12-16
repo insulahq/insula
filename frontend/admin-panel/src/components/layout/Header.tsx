@@ -12,7 +12,7 @@ import { suppressProxySso } from '@insula/ui-shared/lib/proxy-sso';
 // Lazy on purpose: the password inputs must not be part of the main bundle, or
 // password-manager extensions pick them up on every page load. The chunk is
 // only fetched when the operator opens the dialog.
-const ChangePasswordModal = lazy(() => import('@/components/ChangePasswordModal'));
+const ChangePasswordModal = lazy(() => import('@insula/ui-shared/components/ChangePasswordModal'));
 
 interface HeaderProps {
   readonly onMenuClick: () => void;

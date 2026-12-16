@@ -40,8 +40,8 @@ import {
   Bell,
 } from 'lucide-react';
 import clsx from 'clsx';
-import { useSystemInfo } from '@/hooks/use-system-info';
-import { useRuntimeInfo } from '@/hooks/use-runtime-info';
+import { useSystemInfo } from '@insula/ui-shared/hooks/use-system-info';
+import { useRuntimeInfo } from '@insula/ui-shared/hooks/use-runtime-info';
 import NodeName from '@/components/nodes/NodeName';
 
 /** Compact identity block under the sidebar title — installed version, the

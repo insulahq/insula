@@ -4,7 +4,7 @@ import { Globe, Plus, X, Loader2, Shield, Lock, AlertTriangle } from 'lucide-rea
 import { useTenantContext } from '@/hooks/use-tenant-context';
 import { useCanManage } from '@/hooks/use-can-manage';
 import { useDomains, useCreateDomain } from '@/hooks/use-domains';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import ReadOnlyNotice from '@/components/ReadOnlyNotice';
 

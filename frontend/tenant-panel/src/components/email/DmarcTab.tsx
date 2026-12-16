@@ -20,7 +20,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { ShieldCheck, ShieldAlert, Info, Loader2, ExternalLink, AlertCircle } from 'lucide-react';
 import DmarcPolicyActions from '@/components/dmarc/DmarcPolicyActions';
-import { DmarcReverseDns, DmarcSourceBadges } from '@/components/dmarc/DmarcSourceBadges';
+import { DmarcReverseDns, DmarcSourceBadges } from '@insula/ui-shared/components/dmarc/DmarcSourceBadges';
 import { apiFetch } from '@/lib/api-client';
 import type { DmarcOverview, DmarcDomainSummary, DmarcSourceSummary } from '@insula/api-contracts';
 

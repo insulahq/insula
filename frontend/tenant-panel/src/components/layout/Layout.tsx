@@ -2,10 +2,10 @@ import { useState, useCallback } from 'react';
 import { Outlet } from 'react-router-dom';
 import Sidebar from './Sidebar';
 import Header from './Header';
-import Footer from './Footer';
+import Footer from '@insula/ui-shared/components/layout/Footer';
 import LifecycleBanner from '@/components/LifecycleBanner';
 import { useTokenRefresh } from '@/hooks/use-token-refresh';
-import { useDocumentTitle } from '@/hooks/use-system-info';
+import { useDocumentTitle } from '@insula/ui-shared/hooks/use-system-info';
 import { useFileManagerKeepalive } from '@/hooks/use-file-manager-keepalive';
 import { usePhoneLayout } from '@insula/ui-shared/hooks/use-phone-layout';
 

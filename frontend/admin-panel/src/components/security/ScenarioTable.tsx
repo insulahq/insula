@@ -13,10 +13,10 @@ import { useMemo, useState } from 'react';
 import { Loader2, Search } from 'lucide-react';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
-import { useSortable } from '@/hooks/use-sortable';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import { useSetScenarioSimulation, useSimulationConfigBusy } from '@/hooks/use-crowdsec';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { useDebouncedValue } from '@insula/ui-shared/hooks/use-debounced-value';
 import type { CrowdsecScenario } from '@insula/api-contracts';
 
 interface ScenarioTableProps {

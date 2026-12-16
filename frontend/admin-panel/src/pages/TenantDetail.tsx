@@ -34,7 +34,7 @@ import { useTriggerProvisioning } from '@/hooks/use-provisioning';
 import { usePlans } from '@/hooks/use-plans';
 import { useTenantPlacement } from '@/hooks/use-tenant-placement';
 import { useNodeLabel } from '@/hooks/use-node-labels';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { useTabParam } from '@/hooks/use-tab-param';
 import type { TabOf } from '@/routes/tabbed-pages';
 import type { RestoreArchivedTenantRequest, UpdateTenantInput } from '@insula/api-contracts';

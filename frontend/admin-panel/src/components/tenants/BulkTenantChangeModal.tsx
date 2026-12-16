@@ -3,7 +3,7 @@ import { Loader2 } from 'lucide-react';
 import { useClusterNodes } from '@/hooks/use-cluster-nodes';
 import { useNodeLabel } from '@/hooks/use-node-labels';
 import { usePlans } from '@/hooks/use-plans';
-import { useSystemInfo } from '@/hooks/use-system-info';
+import { useSystemInfo } from '@insula/ui-shared/hooks/use-system-info';
 import { formatCurrency } from '@/lib/format-currency';
 import { plural } from '@/lib/bulk-run';
 import { AUTO_PLACEMENT, type BulkTarget } from '@/hooks/use-bulk-tenants';

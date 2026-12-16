@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { RotateCcw, Trash2 } from 'lucide-react';
 import { useRecoverableTenants } from '@/hooks/use-dr-recover';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 
 const TH_CLS = 'font-medium';
 const TH_PAD = 'py-1.5 pr-4';

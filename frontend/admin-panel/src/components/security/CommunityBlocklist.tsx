@@ -18,9 +18,9 @@ import { useEffect, useMemo, useState } from 'react';
 import { Globe, Search, ShieldAlert, X } from 'lucide-react';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
-import { useSortable } from '@/hooks/use-sortable';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
+import { useDebouncedValue } from '@insula/ui-shared/hooks/use-debounced-value';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import {
   useAddCrowdsecAllowlistEntry,
   useCrowdsecCommunityBlocklist,

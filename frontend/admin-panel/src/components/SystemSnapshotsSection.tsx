@@ -11,7 +11,7 @@ import { useSystemSnapshots } from '@/hooks/use-system-snapshots';
 import SystemSnapshotsModal from '@/components/SystemSnapshotsModal';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import TimeCell from '@insula/ui-shared/components/ui/TimeCell';
-import type { SortDirection } from '@/hooks/use-sortable';
+import type { SortDirection } from '@insula/ui-shared/hooks/use-sortable';
 import type { SystemPvcSnapshotSummary } from '@insula/api-contracts';
 import { formatBytes, formatVolumeBytes } from '@/lib/format-bytes';
 

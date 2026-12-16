@@ -4,7 +4,7 @@ import type { MailServerMemoryPoint, MailServerMemoryResponse } from '@insula/ap
 import MailSectionCard from '@/components/MailSectionCard';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { useMailServerMemory } from '@/hooks/use-mail-server-memory';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { formatVolumeBytes } from '@/lib/format-bytes';
 import { formatLocalInstant, formatTimestamp } from '@insula/ui-shared/lib/format-timestamp';
 

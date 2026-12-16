@@ -12,7 +12,7 @@ import SnapshotCreateProgressModal from '@/components/SnapshotCreateProgressModa
 import SnapshotRestoreProgressModal from '@/components/SnapshotRestoreProgressModal';
 import SnapshotDataSize from '@/components/SnapshotDataSize';
 import { DATA_SIZE_HELP, VOLUME_SIZE_HELP, formatVolumeSize } from '@/lib/format-snapshot-size';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import { useMyLifecycle } from '@/hooks/use-my-lifecycle';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import TimeCell from '@insula/ui-shared/components/ui/TimeCell';

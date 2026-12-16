@@ -8,11 +8,11 @@ import { useState } from 'react';
 import { Loader2, Unplug } from 'lucide-react';
 import type { McpConnection, McpScope } from '@insula/api-contracts';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { formatRelativeTime } from '@insula/ui-shared/lib/format-relative-time';
 import { useRevokeConnection } from '@/hooks/use-api-tokens';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 const CONNECTION_SORT: SortAccessors<McpConnection> = {
   owner: (c) => c.user.fullName,

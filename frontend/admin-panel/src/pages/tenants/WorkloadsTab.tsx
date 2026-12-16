@@ -4,7 +4,7 @@ import { Search, Loader2, Boxes } from 'lucide-react';
 import StatusBadge from '@/components/ui/StatusBadge';
 import PaginationBar from '@/components/ui/PaginationBar';
 import { useAllDeployments } from '@/hooks/use-deployments';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import NodeName from '@/components/nodes/NodeName';
 

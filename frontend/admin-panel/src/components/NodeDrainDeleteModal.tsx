@@ -13,13 +13,13 @@ import {
 import { useWorkerUsageSummary, type WorkerUsage } from '@/hooks/use-worker-usage';
 import type { ClusterNodeResponse, DrainImpact } from '@insula/api-contracts';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import NodeName from '@/components/nodes/NodeName';
 import MailRoleNotice from '@/components/nodes/MailRoleNotice';
 import { useNodeLabel } from '@/hooks/use-node-labels';
 import { nodeTakesTier, pinnedOnlySuffix } from '@/lib/tenant-hosting';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 const NO_PODS: DrainImpact['nonSystemPods'] = [];
 // Pods arrive in node order, so the table opens by tenant (a pod with none shows its namespace).

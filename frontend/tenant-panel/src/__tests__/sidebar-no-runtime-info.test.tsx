@@ -7,7 +7,7 @@ import Sidebar from '../components/layout/Sidebar';
 // hook — so the mock returns a FULLY POPULATED payload on purpose. Asserting
 // absence against a null hook would pass even with the block restored, which
 // is the failure mode this test exists to prevent.
-vi.mock('@/hooks/use-runtime-info', () => ({
+vi.mock('@insula/ui-shared/hooks/use-runtime-info', () => ({
   useRuntimeInfo: () => ({
     version: '2026.9.24',
     branch: 'development',
@@ -16,7 +16,7 @@ vi.mock('@/hooks/use-runtime-info', () => ({
     environment: 'production',
   }),
 }));
-vi.mock('@/hooks/use-system-info', () => ({
+vi.mock('@insula/ui-shared/hooks/use-system-info', () => ({
   useSystemInfo: () => ({ data: { platformName: 'Insula' } }),
 }));
 vi.mock('@/hooks/use-private-workers-access', () => ({

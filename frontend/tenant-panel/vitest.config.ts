@@ -24,6 +24,7 @@ export default defineConfig({
       // The shared restore cart likewise (a worktree's node_modules is the main checkout's).
       '@insula/ui-restore-cart': path.resolve(__dirname, '../../packages/ui-restore-cart/src/index.ts'),
       '@insula/ui-shared': path.resolve(__dirname, '../../packages/ui-shared/src'),
+      '@insula/panel-api': path.resolve(__dirname, './src/lib/api-client.ts'),
     },
   },
 });

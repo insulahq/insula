@@ -11,7 +11,7 @@ const totp = vi.hoisted(() => ({
   disable: { mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null as unknown },
   regenerate: { mutate: vi.fn(), reset: vi.fn(), isPending: false, error: null as unknown },
 }));
-vi.mock('@/hooks/use-totp', () => ({
+vi.mock('@insula/ui-shared/hooks/use-totp', () => ({
   useTotpStatus: () => totp.status,
   useTotpSetup: () => totp.setup,
   useTotpEnable: () => totp.enable,
@@ -24,7 +24,7 @@ vi.mock('@/hooks/use-admin-users', () => ({ useResetUserTotp: () => resetMutatio
 const { ApiError } = await import('@/lib/api-client');
 const { useAuth } = await import('@/hooks/use-auth');
 const { default: TotpStep } = await import('../components/auth/TotpStep');
-const { default: TotpSection } = await import('../components/settings/TotpSection');
+const { default: TotpSection } = await import('@insula/ui-shared/components/settings/TotpSection');
 const { default: TotpResetCell } = await import('../components/users/TotpResetCell');
 
 const user = { id: 'u1', email: 'ada@example.test', fullName: 'Ada', role: 'admin' };

@@ -24,7 +24,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Database, RotateCw, AlertTriangle } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import { useCnpgBackupHealth } from '@/hooks/use-cnpg-backup-health';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import BarmanRestoreWizard from '@/components/backups/BarmanRestoreWizard';
 import type { CnpgBackupCatalogueResponse } from '@insula/api-contracts';

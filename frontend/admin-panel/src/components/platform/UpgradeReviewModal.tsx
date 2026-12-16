@@ -6,7 +6,7 @@ import { useClusterNodes } from '@/hooks/use-cluster-nodes';
 import NodeName from '@/components/nodes/NodeName';
 import ChangelogModal from './ChangelogModal';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { formatVersion } from '@/lib/format-version';
 
 function Gate({ gate }: { gate: UpgradeGate }) {

@@ -10,7 +10,7 @@ import CronFailureEmailFields, {
 } from '@/components/CronFailureEmailFields';
 import { useDeployments } from '@/hooks/use-deployments';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import type { CronJob } from '@/types/api';
 
 interface CronJobModalProps {

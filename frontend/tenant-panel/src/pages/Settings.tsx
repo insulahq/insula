@@ -5,7 +5,7 @@ import { useResourceAvailability as useTenantCpuModel, CPU_TIER_LABEL } from '@/
 import { useSubscription } from '@/hooks/use-subscription';
 import { useApplicationUsage } from '@/hooks/use-application-usage';
 import { formatRenewalDate } from '@/lib/format-renewal-date';
-import { useSystemInfo } from '@/hooks/use-system-info';
+import { useSystemInfo } from '@insula/ui-shared/hooks/use-system-info';
 import { formatCurrency } from '@/lib/format-currency';
 
 export default function Settings() {

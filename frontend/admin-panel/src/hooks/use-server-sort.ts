@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import type { SortDirection } from '@/hooks/use-sortable';
+import type { SortDirection } from '@insula/ui-shared/hooks/use-sortable';
 
 export interface UseServerSortResult {
   readonly sortKey: string;

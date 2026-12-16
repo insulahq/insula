@@ -21,7 +21,7 @@ import {
   utf8ByteLength,
 } from '@insula/api-contracts';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { useEmailChromePreviewSample } from '@/hooks/use-notification-providers';
 
 interface EmailChromeEditorProps {

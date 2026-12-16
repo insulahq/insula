@@ -4,7 +4,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { describe, it, expect, vi, beforeEach } from 'vitest';
 import Login from '../pages/Login';
 import { apiFetch, ApiError } from '@/lib/api-client';
-import { isApiUnreachable, authStatusRetryDelayMs, AUTH_STATUS_RETRY_MAX_MS } from '@/hooks/use-auth-status';
+import { isApiUnreachable, authStatusRetryDelayMs, AUTH_STATUS_RETRY_MAX_MS } from '@insula/ui-shared/hooks/use-auth-status';
 
 vi.mock('@/lib/api-client', () => ({
   API_BASE: 'http://localhost:3000',

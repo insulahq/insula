@@ -18,9 +18,9 @@ import {
   type NotificationTemplateResponse,
 } from '@insula/api-contracts';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import TemplateEditor from './TemplateEditor';
 
 const NO_TEMPLATES: readonly NotificationTemplateResponse[] = [];
