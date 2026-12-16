@@ -77,8 +77,9 @@ config/dex/
 # Test artifacts
 test-artifacts/
 
-# Claude Code IDE config
-.claude/
+# Claude Code IDE config — local state stays ignored; the UI-review brief is shared.
+.claude/*
+!.claude/ui-review.md
 .claire/
 .local.build-state
 shellcheck-v0.10.0/
