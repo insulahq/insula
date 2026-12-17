@@ -12,7 +12,17 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
-## [2026.12.9-rc.1] - 2026-12-17
+> **Measured on lab staging** (three servers, 2026.12.8 → 2026.12.9-rc.1, applied from the
+> Upgrades API). The run took 5 minutes 13 seconds.
+> - Every server applied host migrations `2026.12.9/0001` to `0003`: Traefik runs chart 43.2.0
+>   and loaded its plugins on each, and Flux is at 2.10.2.
+> - Probed on each server separately, ingress stopped for 5 to 6 seconds while that server's
+>   Traefik restarted, and never on two servers at once. The CrowdSec interval then restarts
+>   each Traefik once more, within about 6 minutes of the upgrade. SMTP stopped for 6 seconds
+>   while Stalwart restarted on its new init image.
+> - After: API smoke 46/0, cluster-network smoke 41/0, the browser smoke suite 14/0. The ports
+>   that answer from outside the cluster are the same as on 2026.12.8.
+> - A CrowdSec ban reached all three servers within 1.3 seconds, and lifting it within 5.2.
 
 ### Changed
 
