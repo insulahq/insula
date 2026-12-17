@@ -18,7 +18,7 @@ import {
   type OperatorError,
   type TaskStatus,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { useTaskRow } from '@/hooks/use-task-row';
 
 interface Props {

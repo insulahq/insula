@@ -151,7 +151,7 @@ exactly the signal we want.
 
 ## Multi-OS compatibility (what VMs uniquely unlock)
 
-The platform supports a matrix (CLAUDE.md → *Supported OSes*): **Tier-1** Debian 12/13,
+The platform supports a matrix (`scripts/AGENTS.md` → *Supported OSes*): **Tier-1** Debian 12/13,
 Ubuntu 22.04/24.04 LTS; **Tier-2** RHEL/Rocky/Alma 9, CentOS Stream 9/10, Amazon Linux 2023.
 `bootstrap.sh` dispatches `apt` vs `dnf` by `OS_FAMILY` and fails fast on EOL.
 

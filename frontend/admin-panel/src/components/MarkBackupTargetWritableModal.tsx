@@ -1,5 +1,5 @@
 import { useState, useEffect, useRef, type FormEvent } from 'react';
-import ConfirmToken from '@/components/ui/ConfirmToken';
+import ConfirmToken from '@insula/ui-shared/components/ui/ConfirmToken';
 import { X, Loader2, AlertTriangle, CheckCircle, Snowflake } from 'lucide-react';
 import { useMarkBackupTargetWritable, type MarkWritablePayload } from '@/hooks/use-backup-config';
 

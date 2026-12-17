@@ -5,7 +5,7 @@
  * again; see backend `src/modules/mail-admin/archive-dormant.ts` for what that takes.
  */
 import { useId, useState } from 'react';
-import ConfirmToken from '@/components/ui/ConfirmToken';
+import ConfirmToken from '@insula/ui-shared/components/ui/ConfirmToken';
 import {
   AlertTriangle,
   Archive,

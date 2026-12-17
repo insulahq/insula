@@ -33,7 +33,7 @@
 #   - Works on amd64 + arm64 (multi-arch GitHub Actions build)
 #
 # RCLONE VERSION:
-#   1.76.0 — pinned. SHA256 verified against the official release
+#   1.76.1 — pinned. SHA256 verified against the official release
 #   manifest. A bump reads the changelog for `serve s3` and the S3
 #   client, then runs a tenant backup + restore through the shim on DEV
 #   while watching the shim's memory. (scripts/rclone-shim-eval/ measures
@@ -45,14 +45,14 @@
 FROM --platform=$BUILDPLATFORM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS rclone-fetch
 
 ARG TARGETARCH
-ARG RCLONE_RELEASE=1.76.0
+ARG RCLONE_RELEASE=1.76.1
 
-# Real checksums from https://downloads.rclone.org/v1.76.0/SHA256SUMS
+# Real checksums from https://downloads.rclone.org/v1.76.1/SHA256SUMS
 # DO NOT EDIT without re-pinning to the actual SHA from the upstream
 # SHA256SUMS file. ENFORCED at build time; an unexpected binary aborts
 # the build.
-ARG RCLONE_SHA256_AMD64=b00f00b3266c3764413afe599d3ec316f6f43b3e0ea8a0bc1d186d2133e46df7
-ARG RCLONE_SHA256_ARM64=ee169016675e23a69d77240565133ff7dbc9b33d16fa8f7053d4af39f1eaeb78
+ARG RCLONE_SHA256_AMD64=76e009a1d5d9325eeec3f9e0f6140c48f7b06a8cc66cec4d8ce8f1024ffa6c31
+ARG RCLONE_SHA256_ARM64=3eef4b7ed3f71f9d8c37ab63939caafb35f61441819bb91c53b4ce5c1181c698
 
 RUN apk add --no-cache curl unzip ca-certificates
 
@@ -145,4 +145,4 @@ LABEL org.opencontainers.image.source="https://github.com/insulahq/insula"
 LABEL org.opencontainers.image.licenses="MIT"
 LABEL org.opencontainers.image.vendor="Insula"
 LABEL insula.host/role="backup-rclone-shim"
-LABEL insula.host/rclone-version="1.76.0"
+LABEL insula.host/rclone-version="1.76.1"

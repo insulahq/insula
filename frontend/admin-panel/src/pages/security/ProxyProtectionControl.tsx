@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import type { OidcProvider } from '@/hooks/use-oidc-settings';
-import { useSystemInfo } from '@/hooks/use-system-info';
+import { useSystemInfo } from '@insula/ui-shared/hooks/use-system-info';
 import { proxyCallbackUrl } from '@/lib/oidc-callback-url';
 
 const PANEL_LABEL = { admin: 'admin', tenant: 'tenant' } as const;

@@ -2,11 +2,11 @@ import { useMemo, useState, type MouseEvent } from 'react';
 import { AlertTriangle, Loader2, MemoryStick } from 'lucide-react';
 import type { MailServerMemoryPoint, MailServerMemoryResponse } from '@insula/api-contracts';
 import MailSectionCard from '@/components/MailSectionCard';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { useMailServerMemory } from '@/hooks/use-mail-server-memory';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { formatVolumeBytes } from '@/lib/format-bytes';
-import { formatLocalInstant, formatTimestamp } from '@/lib/format-timestamp';
+import { formatLocalInstant, formatTimestamp } from '@insula/ui-shared/lib/format-timestamp';
 
 /**
  * Email → Settings: Stalwart's process memory against its container limit,

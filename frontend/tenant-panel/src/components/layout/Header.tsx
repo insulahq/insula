@@ -4,18 +4,18 @@ import { Menu, UserCircle, KeyRound, LogOut, Settings, Cpu, HardDrive, MemorySti
 import { useAuth } from '@/hooks/use-auth';
 import { useResourceMetrics } from '@/hooks/use-resource-metrics';
 import NotificationDropdown from '@/components/NotificationDropdown';
-import DarkModeToggle from '@/components/DarkModeToggle';
+import DarkModeToggle from '@insula/ui-shared/components/DarkModeToggle';
 import ErrorBoundary from '@/components/ErrorBoundary';
 import TaskCenterChip from '@/components/TaskCenterChip';
 import AgentIndicator from '@/components/AgentIndicator';
 import GlobalSearch from '@/components/search/GlobalSearch';
 import ResourceMetricsModal, { formatCpuCompact, formatBytesCompact } from '@/components/ResourceMetricsModal';
-import { suppressProxySso } from '@/lib/proxy-sso';
+import { suppressProxySso } from '@insula/ui-shared/lib/proxy-sso';
 
 // Lazy on purpose: the password inputs must not be part of the main bundle, or
 // password-manager extensions pick them up on every page load. The chunk is
 // only fetched when the user opens the dialog.
-const ChangePasswordModal = lazy(() => import('@/components/ChangePasswordModal'));
+const ChangePasswordModal = lazy(() => import('@insula/ui-shared/components/ChangePasswordModal'));
 
 interface HeaderProps {
   readonly onMenuClick: () => void;

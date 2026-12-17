@@ -2,10 +2,12 @@
  * CrowdSec LAPI Postgres provisioner (R35).
  *
  * Moves the CrowdSec LAPI off SQLite and onto the platform's CNPG cluster, so
- * the LAPI can eventually run more than one replica. SQLite is single-writer;
- * two replicas sharing one file is not a supported configuration, which is why
- * the LAPI is `replicas: 1` + `Recreate` and every rollout has a window with no
- * decision-learning.
+ * the LAPI can run more than one replica. SQLite is single-writer; two
+ * replicas sharing one file is not a supported configuration, so a cluster
+ * still on SQLite keeps ONE replica and every rollout there has a window with
+ * no decision-learning. Once the LAPI is confirmed on Postgres this reconciler
+ * scales it to two (k8s/base/crowdsec/deployment.yaml rolls them with
+ * maxUnavailable 0).
  *
  * WHAT THIS DOES, on boot and on a 5-minute tick:
  *

@@ -6,24 +6,24 @@ import {
   ArrowLeft, Loader2, AlertCircle, Plus, Trash2, Globe, X,
   CheckCircle, CheckCircle2, Network, Upload, ShieldCheck,
 } from 'lucide-react';
-import { VerificationChecksTable } from '@/components/VerificationChecksTable';
+import { VerificationChecksTable } from '@insula/ui-shared/components/VerificationChecksTable';
 import clsx from 'clsx';
 import StatusBadge from '@/components/ui/StatusBadge';
-import { HostnameLink } from '@/components/HostnameLink';
+import { HostnameLink } from '@insula/ui-shared/components/HostnameLink';
 import { useDomains, useVerifyDomain } from '@/hooks/use-domains';
 import { useIngressSettings } from '@/hooks/use-ingress-settings';
 import { useDnsRecords, useCreateDnsRecord, useDeleteDnsRecord } from '@/hooks/use-dns-records';
-import { useIngressRoutes, useCreateIngressRoute, useUpdateIngressRoute, useDeleteIngressRoute } from '@/hooks/use-ingress-routes';
+import { useIngressRoutes, useCreateIngressRoute, useUpdateIngressRoute, useDeleteIngressRoute } from '@insula/ui-shared/hooks/use-ingress-routes';
 import { useDeployments, useTenantPrivateWorkers } from '@/hooks/use-deployments';
 import TenantFolderPicker from '@/components/TenantFolderPicker';
 import { useCatalog } from '@/hooks/use-catalog';
-import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSslCert, useUploadSslCert, useDeleteSslCert } from '@/hooks/use-ssl-certs';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSslCert, useUploadSslCert, useDeleteSslCert } from '@insula/ui-shared/hooks/use-ssl-certs';
 import CertDownloadCard from '@/components/CertDownloadCard';
-import ErrorPanel from '@/components/ErrorPanel';
-import RouteOperationStatus, { type RouteOperation, type RouteRemovalResult } from '@/components/routes/RouteOperationStatus';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import RouteOperationStatus, { type RouteOperation, type RouteRemovalResult } from '@insula/ui-shared/components/routes/RouteOperationStatus';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 
 const INPUT_CLASS =
   'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-400 dark:placeholder:text-gray-500 dark:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';

@@ -8,11 +8,11 @@ import {
   type LifecycleHookRunRow,
   type LifecycleTransitionRow,
 } from '@/hooks/use-lifecycle';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import TenantAutomationCard from '@/components/lifecycle/TenantAutomationCard';
-import { extractOperatorError } from '@/lib/extract-operator-error';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable } from '@/hooks/use-sortable';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 
 const STATS_HEAD = { padding: 'px-4 py-2' } as const;
 

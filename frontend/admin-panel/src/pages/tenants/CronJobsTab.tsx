@@ -14,7 +14,7 @@ import { useSelection } from '@/hooks/use-selection';
 import { useBulkRun } from '@/hooks/use-bulk-run';
 import { runCronJobBulkItem, useInvalidateCronJobQueries, type CronJobBulkAction } from '@/hooks/use-bulk-cron-jobs';
 import { useServerSort } from '@/hooks/use-server-sort';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { CronOutputRow, CronOutputToggle } from '@/components/CronRunOutput';
 
 /** The table's column count, for the output row that spans it. */

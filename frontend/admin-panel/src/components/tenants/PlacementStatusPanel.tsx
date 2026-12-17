@@ -8,7 +8,7 @@ import NodeName from '@/components/nodes/NodeName';
 import NodeList from '@/components/nodes/NodeList';
 import NodeText from '@/components/nodes/NodeText';
 import MigrateResultNote from './MigrateResultNote';
-import { formatLocalInstant } from '@/lib/format-timestamp';
+import { formatLocalInstant } from '@insula/ui-shared/lib/format-timestamp';
 
 function local(iso: string | null): string {
   return formatLocalInstant(iso);

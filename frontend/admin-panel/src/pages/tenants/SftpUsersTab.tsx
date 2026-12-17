@@ -19,8 +19,8 @@ import PaginationBar from '@/components/ui/PaginationBar';
 import { useSftpUsers } from '@/hooks/use-sftp-users';
 import { useCursorPagination } from '@/hooks/use-cursor-pagination';
 import { useServerSort } from '@/hooks/use-server-sort';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { formatRelativeTime } from '@/lib/format-relative-time';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { formatRelativeTime } from '@insula/ui-shared/lib/format-relative-time';
 
 export default function SftpUsersTab() {
   const navigate = useNavigate();

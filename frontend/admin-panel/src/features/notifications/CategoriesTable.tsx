@@ -27,13 +27,13 @@ import {
   type OperatorError,
   OPERATOR_ERROR_CODES,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import BulkActionBar, { SelectCheckbox } from '@/components/ui/BulkActionBar';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSelection } from '@/hooks/use-selection';
-import { useSortable } from '@/hooks/use-sortable';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
+import { useDebouncedValue } from '@insula/ui-shared/hooks/use-debounced-value';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 
 const SEVERITY_BADGE: Record<NotificationCategoryResponse['defaultSeverity'], string> = {
   info: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',

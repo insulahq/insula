@@ -358,7 +358,7 @@ cross-origin `API_URL` keep working. `/api/` responses are not the SPA and keep
 only `frame-ancestors`; the app preview carries its own `sandbox` policy.
 
 Zod would probe eval on every page load, so each panel sets it `jitless` first
-thing (`src/zod-jitless.ts`). CI guard `ci-panel-csp-check.sh` keeps index.html
+thing (`packages/ui-shared/src/zod-jitless.ts`). CI guard `ci-panel-csp-check.sh` keeps index.html
 free of inline script and the policy in place.
 
 ## Data Protection

@@ -19,13 +19,13 @@
  *     the page when not needed.
  */
 
-import { formatLocalInstant } from '@/lib/format-timestamp';
+import { formatLocalInstant } from '@insula/ui-shared/lib/format-timestamp';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ShieldCheck, RefreshCw, AlertTriangle, Loader2, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 interface CertInfo {
   subject: string;

@@ -6,7 +6,7 @@ import PaginationBar from '@/components/ui/PaginationBar';
 import { useTenantUsers } from '@/hooks/use-tenant-users';
 import { useCursorPagination } from '@/hooks/use-cursor-pagination';
 import { useServerSort } from '@/hooks/use-server-sort';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import TotpResetCell from '@/components/users/TotpResetCell';
 
 function RoleBadge({ role }: { readonly role: string }) {

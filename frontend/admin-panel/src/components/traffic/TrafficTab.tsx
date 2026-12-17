@@ -14,17 +14,17 @@ import type {
   TrafficBackupMode, TrafficDirection, TrafficFrame, TrafficMetric, TrafficScope,
 } from '@insula/api-contracts';
 import { useTrafficSeries, useTrafficSubjects } from '@/hooks/use-traffic';
-import { extractOperatorError } from '@/lib/extract-operator-error';
-import ErrorPanel from '@/components/ErrorPanel';
-import TrafficChart from './TrafficChart';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import TrafficChart from '@insula/ui-shared/components/traffic/TrafficChart';
 import {
   combinedLine, TOTAL_KEY, totalLabel, totalState, trafficStats,
-} from './combined-line';
-import TrafficStats from './TrafficStats';
+} from '@insula/ui-shared/components/traffic/combined-line';
+import TrafficStats from '@insula/ui-shared/components/traffic/TrafficStats';
 import TrafficSummaryTable from './TrafficSummaryTable';
 import TrafficPicker from '@/components/ui/SearchablePicker';
-import TrafficRangePicker, { presetRange, type RangeValue } from './TrafficRangePicker';
-import { formatInstant, formatTrafficRate, formatTrafficVolume } from '@/lib/format-traffic';
+import TrafficRangePicker, { presetRange, type RangeValue } from '@insula/ui-shared/components/traffic/TrafficRangePicker';
+import { formatInstant, formatTrafficRate, formatTrafficVolume } from '@insula/ui-shared/lib/format-traffic';
 import { parseTrafficUrlState, withSelectedOption } from './traffic-url';
 
 /** "24 hours", "7 days" — what the Total tile is a total OVER. */

@@ -7,8 +7,10 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'jsdom',
-    setupFiles: ['./src/vitest-setup.ts'],
+    setupFiles: ['../../packages/ui-shared/src/vitest-setup.ts'],
     css: true,
+    // The shared package's tests run here, once, rather than in both panels.
+    include: ['src/**/*.test.{ts,tsx}', '../../packages/ui-shared/src/**/*.test.{ts,tsx}'],
   },
   resolve: {
     alias: {
@@ -19,6 +21,8 @@ export default defineConfig({
       // invisible in CI because CI always builds fresh. See CLAUDE.md on
       // `tsc --build --force`.
       '@insula/api-contracts': path.resolve(__dirname, '../../packages/api-contracts/src/index.ts'),
+      '@insula/ui-shared': path.resolve(__dirname, '../../packages/ui-shared/src'),
+      '@insula/panel-api': path.resolve(__dirname, './src/lib/api-client.ts'),
     },
   },
 });

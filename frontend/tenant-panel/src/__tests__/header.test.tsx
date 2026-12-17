@@ -20,14 +20,14 @@ vi.mock('../hooks/use-auth', () => ({
   })),
 }));
 
-vi.mock('../hooks/use-password', () => ({
+vi.mock('@insula/ui-shared/hooks/use-password', () => ({
   useChangePassword: vi.fn(() => ({
     mutateAsync: vi.fn().mockResolvedValue({ data: { message: 'Password updated successfully' } }),
     isPending: false,
   })),
 }));
 
-vi.mock('../hooks/use-dark-mode', () => ({
+vi.mock('@insula/ui-shared/hooks/use-dark-mode', () => ({
   useDarkMode: vi.fn(() => ({ theme: 'system', isDark: false, setTheme: vi.fn(), cycle: vi.fn() })),
 }));
 

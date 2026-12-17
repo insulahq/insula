@@ -10,7 +10,8 @@
   ],
   "scripts": {
     "test:e2e": "playwright test",
-    "test:e2e:headed": "playwright test --headed"
+    "test:e2e:headed": "playwright test --headed",
+    "test:e2e:smoke": "playwright test --grep @smoke"
   },
   "engines": {
     "node": ">=22.0.0"

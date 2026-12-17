@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # description: Moves the etcd-snapshot CronJob to rclone 1.76.0; Flux seeds it once and platform-api may not change its image, so nothing else updates it.
 # idempotent: reads the live `rclone` container image first and exits 0 when it is already rclone/rclone:1.76.0 or the CronJob is absent; the patch sets that one field. Runs on CONTROL-PLANE nodes only (needs the admin kubeconfig); a second server finds the first one's result and skips.
+# superseded-images: rclone/rclone:1.76.0 (2026.12.9/0001 moves the CronJob to rclone/rclone:1.76.1; a node replaying this script runs that one after it)
 # allow-paths: none — operates solely on the cluster via kubectl + the node's admin kubeconfig.
 # blocks-on-failure: no    # ADR-056: the snapshot Job keeps working on its old rclone; nothing later depends on this script.
 # phase: before-services    # ADR-064: a one-field patch of a CronJob that both releases run; works with the release still running.

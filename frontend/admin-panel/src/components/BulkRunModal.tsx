@@ -1,7 +1,7 @@
 import { useEffect, useRef, type KeyboardEvent } from 'react';
 import { X, Loader2, CheckCircle2, XCircle, MinusCircle, Clock, Ban, RotateCw } from 'lucide-react';
 import clsx from 'clsx';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import type { BulkRunController } from '@/hooks/use-bulk-run';
 import {
   countRows,

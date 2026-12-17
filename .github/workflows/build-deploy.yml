@@ -79,10 +79,12 @@ jobs:
               - 'frontend/admin-panel/**'
               - 'packages/api-contracts/**'
               - 'packages/ui-restore-cart/**'
+              - 'packages/ui-shared/**'
             tenant_panel:
               - 'frontend/tenant-panel/**'
               - 'packages/api-contracts/**'
               - 'packages/ui-restore-cart/**'
+              - 'packages/ui-shared/**'
 
   build-backend:
     name: Build Backend

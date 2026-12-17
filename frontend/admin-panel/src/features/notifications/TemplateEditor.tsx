@@ -23,8 +23,8 @@ import type {
   NotificationTemplateVariable,
   PreviewNotificationTemplateResponse,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 
 interface TemplateEditorProps {
   readonly templateId: string;

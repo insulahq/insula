@@ -102,14 +102,18 @@ components:
     name: Traefik (ingress / TLS termination / WAF plugin host)
     tier: "0"
     kind: chart
-    pinned: "43.1.0"
-    app_version: "v3.8.0"
+    pinned: "43.2.0"
+    app_version: "v3.8.1"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     watch: { type: github_releases, repo: traefik/traefik-helm-chart, advisories: traefik/traefik }
     scan: trivy    # chart/manifest images: scripts/list-chart-images.sh (weekly image scan)
     owner: platform
-    notes: Internet-facing edge. Terminates TLS, hosts the CrowdSec + ModSecurity middleware plugins. TRAEFIK_CHART_VERSION.
+    notes: >-
+      Internet-facing edge. Terminates TLS, hosts the CrowdSec + ModSecurity middleware
+      plugins. TRAEFIK_CHART_VERSION. A chart bump's host migration also moves the two
+      init containers (TRAEFIKVALUES) to the curl component's pin, in the same roll
+      (2026.12.9/0002).
 
   - id: cert-manager
     name: cert-manager (ACME / all platform TLS)
@@ -372,7 +376,7 @@ components:
     name: Flux v2 (GitOps reconciler — supply chain)
     tier: "1"
     kind: binary
-    pinned: "2.10.1"
+    pinned: "2.10.2"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     watch: { type: github_releases, repo: fluxcd/flux2, advisories: fluxcd/flux2 }
@@ -493,13 +497,13 @@ components:
     watch: { type: first_party }
     scan: trivy
     owner: platform
-    notes: First-party (alpine@digest + rclone 1.76.0 SHA-verified). Data egress to backup targets; holds target creds.
+    notes: First-party (alpine@digest + rclone 1.76.1 SHA-verified). Data egress to backup targets; holds target creds.
 
   - id: rclone
     name: rclone (upstream binary/image)
     tier: "1"
     kind: image
-    pinned: "1.76.0"
+    pinned: "1.76.1"
     pin_source: k8s/base/backup/etcd-snap-via-shim-cronjob.yaml
     pin_check: true
     repos: [rclone/rclone]
@@ -512,7 +516,7 @@ components:
     name: rclone (host binary installed by bootstrap.sh)
     tier: "1"
     kind: binary
-    pinned: "v1.76.0"
+    pinned: "v1.76.1"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     repos: [rclone/rclone]
@@ -736,7 +740,7 @@ components:
     name: Valkey (cache)
     tier: "1"
     kind: image
-    pinned: "9.2.1-alpine"
+    pinned: "9.2.2-alpine"
     pin_source: k8s/base/valkey/statefulset.yaml
     pin_check: true
     repos: [valkey/valkey]
@@ -827,7 +831,16 @@ components:
     pin_source: backend/src/modules/mail-admin/haproxy-builder.ts
     pin_check: true
     repos: [haproxy]
-    watch: { type: dockerhub, repo: haproxy, advisories: haproxy/haproxy }
+    watch:
+      type: dockerhub
+      repo: haproxy
+      advisories: haproxy/haproxy
+      hold:
+        below: "3.5"
+        reason: >-
+          Mail stays on an LTS branch. HAProxy's odd minors are short-lived stable branches;
+          3.4 is LTS and keeps getting fixes until 2031-Q2. Lift when 3.6, the next LTS, is
+          out, or if a fix the mail path needs is not backported to 3.4.
     scan: trivy
     owner: platform
     notes: >-
@@ -904,7 +917,7 @@ components:
     name: curlimages/curl (probe/init utility)
     tier: "3"
     kind: image
-    pinned: "8.23.0"
+    pinned: "8.24.0"
     pin_source: k8s/base
     pin_check: false
     repos: [curlimages/curl]
@@ -913,7 +926,7 @@ components:
     owner: platform
     notes: >-
       HTTP probe init containers (k8s/base) and Traefik's two init containers
-      (bootstrap.sh TRAEFIKVALUES, 2026.10.23/0004). pin_check off (multiple files) —
+      (bootstrap.sh TRAEFIKVALUES, 2026.12.9/0002). pin_check off (multiple files) —
       covered by the image scan and ci-component-watch-check's literal check.
 
   - id: alpine-util

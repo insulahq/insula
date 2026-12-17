@@ -23,7 +23,7 @@ import {
 import { MANUAL_IMPORT_LABEL } from '@insula/api-contracts';
 
 import { apiFetch, API_BASE } from '@/lib/api-client';
-import { uploadChunked } from '@/lib/chunked-upload';
+import { uploadChunked } from '@insula/ui-shared/lib/chunked-upload';
 
 /** Mirrors `bundleImportPreflightSchema` in @insula/api-contracts. */
 interface ImportPreflight {

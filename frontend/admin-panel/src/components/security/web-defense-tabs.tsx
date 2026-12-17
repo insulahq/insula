@@ -24,15 +24,15 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import UserLabel from '@/components/ui/UserLabel';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { WafNotBlockedBadge } from './WafNotBlockedBadge';
-import PhoneSortBar from '@/components/ui/PhoneSortBar';
+import PhoneSortBar from '@insula/ui-shared/components/ui/PhoneSortBar';
 import ScenariosCard from './ScenariosCard';
 import { CommunityBlocklistBanner, CommunityBlocklistCard } from './CommunityBlocklist';
 import Disclosure from '@/components/ui/Disclosure';
-import LocalTime from '@/components/ui/LocalTime';
-import { localZoneTitle } from '@/lib/format-timestamp';
-import { utcOffsetLabel } from '@/lib/format-traffic';
+import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
+import { localZoneTitle } from '@insula/ui-shared/lib/format-timestamp';
+import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
 import {
   addedByMeta,
   addedByTooltip,
@@ -46,8 +46,8 @@ import {
   type BanSortKey,
   type DecisionGroup,
 } from './ban-presentation';
-import { useSortable } from '@/hooks/use-sortable';
-import { useIsPhone } from '@/hooks/use-is-phone';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
+import { useIsPhone } from '@insula/ui-shared/hooks/use-is-phone';
 import {
   RefreshCw,
   Network,
@@ -72,10 +72,10 @@ import {
   ChevronRight,
 } from 'lucide-react';
 import { SkeletonLoader } from '@/components/ui/SkeletonLoader';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { WafEventsSummaryTable, WafLogRetentionCard } from './WafLogSummary';
-import { extractOperatorError } from '@/lib/extract-operator-error';
-import { useDebouncedValue } from '@/hooks/use-debounced-value';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
+import { useDebouncedValue } from '@insula/ui-shared/hooks/use-debounced-value';
 import { useRefreshWafScraper, useWafEvents } from '@/hooks/use-waf-events';
 import {
   useCreateWafRuleExclusion,
@@ -2789,8 +2789,8 @@ function CrowdsecAutobanCard() {
           <div className="text-xs text-red-700 dark:text-red-300">Failed to load runs.</div>
         )}
         {runs.data?.data.runs && runs.data.data.runs.length === 0 && (
-          <div className="text-xs text-gray-500 italic">
-            No decisions yet. The scheduler runs every 60s; enable it above to start auto-banning.
+          <div className="text-xs text-gray-500 dark:text-gray-400 italic">
+            No decisions yet. The scheduler runs every 30s; enable it above to start auto-banning.
           </div>
         )}
         {runs.data?.data.runs && runs.data.data.runs.length > 0 && (

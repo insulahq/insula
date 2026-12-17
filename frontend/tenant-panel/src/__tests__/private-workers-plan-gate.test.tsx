@@ -30,7 +30,7 @@ vi.mock('@/hooks/use-tenant-context', () => ({
   useTenantContext: () => ({ tenantId: 't1', tenantName: 'Acme', isLoading: false }),
 }));
 vi.mock('@/hooks/use-can-manage', () => ({ useCanManage: () => true }));
-vi.mock('@/hooks/use-system-info', () => ({
+vi.mock('@insula/ui-shared/hooks/use-system-info', () => ({
   useSystemInfo: () => ({ data: { platformName: 'Insula' } }),
 }));
 

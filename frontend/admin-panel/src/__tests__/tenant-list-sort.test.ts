@@ -3,7 +3,7 @@
  * numerically, placement by the node name on screen, dashes last.
  */
 import { describe, it, expect } from 'vitest';
-import { compareSortValues, sortRows } from '@/hooks/use-sortable';
+import { compareSortValues, sortRows } from '@insula/ui-shared/hooks/use-sortable';
 import {
   instantSortValue,
   metricSortValue,

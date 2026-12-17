@@ -41,7 +41,7 @@ import TenantRecoverTab from '@/components/system-backup/TenantRecoverTab';
 import RecoverAllTab from '@/components/system-backup/RecoverAllTab';
 import MigrationTab from '@/components/system-backup/MigrationTab';
 import { useShimAssignments } from '@/hooks/use-backup-rclone-shim';
-import { useRuntimeInfo } from '@/hooks/use-runtime-info';
+import { useRuntimeInfo } from '@insula/ui-shared/hooks/use-runtime-info';
 
 type Section = 'recover' | 'recover-all' | 'migrate' | 'secrets' | 'drill' | 'instructions';
 

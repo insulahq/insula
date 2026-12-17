@@ -1,0 +1,346 @@
+/* The theme both panels share: the dark variant, the design tokens and the
+   base layer. Each panel's src/index.css imports it right after Tailwind. */
+
+@custom-variant dark (&:where(.dark, .dark *));
+
+@theme {
+  --color-brand-50: #e6f0ff;
+  --color-brand-100: #b3d1ff;
+  --color-brand-200: #80b3ff;
+  --color-brand-300: #4d94ff;
+  --color-brand-400: #1a75ff;
+  --color-brand-500: #0066cc;
+  --color-brand-600: #0052a3;
+  --color-brand-700: #003d7a;
+  --color-brand-800: #002952;
+  --color-brand-900: #001429;
+  /* The dark theme's soft brand surface, straight from the traffic mockup
+     (`--brand-soft` under `prefers-color-scheme: dark`). It is not a
+     continuation of the light ramp — #001429 is a deep tone for a WHITE
+     ground and disappears on a dark one — it is the dark counterpart of
+     brand-50. Twelve places already referenced `brand-950` and it was never
+     defined, so every dark-mode active/hover background (dropdown items,
+     calendar days, range presets, stat cards) resolved to nothing. */
+  --color-brand-950: #14243a;
+
+  --color-accent-500: #00663d;
+  --color-accent-600: #005232;
+  --color-accent-700: #003d26;
+
+  --font-sans: 'Inter', system-ui, -apple-system, sans-serif;
+}
+
+@layer base {
+  /* A table heading aligns like its column — left — unless it says otherwise
+     (text-right on a number column wins: utilities outrank this layer). The
+     browser centres a <th> by default, and Tailwind's preflight leaves that as
+     it is, so every heading without a class sat in the middle of a
+     left-aligned column. */
+  th {
+    text-align: left;
+  }
+  body {
+    @apply bg-gray-50 text-gray-900 antialiased;
+    font-family: 'Inter', system-ui, -apple-system, sans-serif;
+  }
+
+  .dark body,
+  html.dark body {
+    @apply bg-gray-900 text-gray-100;
+  }
+
+  /* Tailwind v4 + modern browsers default <button> to cursor:default,
+   * which makes interactive controls feel dead. Restore the pointer
+   * cursor for every clickable element by tag/role/aria signal. The
+   * `:disabled` carve-out keeps the not-allowed cursor on disabled
+   * controls instead of falsely advertising clickability. */
+  button:not(:disabled),
+  [role="button"]:not([aria-disabled="true"]),
+  summary,
+  label[for],
+  select:not(:disabled),
+  input[type="checkbox"]:not(:disabled),
+  input[type="radio"]:not(:disabled),
+  input[type="submit"]:not(:disabled),
+  input[type="button"]:not(:disabled),
+  input[type="reset"]:not(:disabled),
+  a[href] {
+    cursor: pointer;
+  }
+
+  button:disabled,
+  [role="button"][aria-disabled="true"] {
+    cursor: not-allowed;
+  }
+}
+
+@layer components {
+  .badge {
+    @apply inline-flex items-center rounded-full px-2.5 py-0.5 text-xs font-medium;
+  }
+  .badge-active {
+    @apply bg-green-100 text-green-800;
+  }
+  .badge-inactive {
+    @apply bg-red-100 text-red-800;
+  }
+  .badge-pending {
+    @apply bg-amber-100 text-amber-800;
+  }
+  .badge-warning {
+    @apply bg-orange-100 text-orange-800;
+  }
+
+  /* ── capacity-bar bands ───────────────────────────────────────────
+     The COMMITTED band is hatched, not a flat lighter fill. That is the
+     whole point of the triad: solid means "being used right now", hatch
+     means "claimed but idle". Two flat tints of the same hue read as one
+     gradient and the distinction disappears — which is what happened when
+     this was first built from the written spec instead of the mockup.
+
+     Defined here rather than as Tailwind arbitrary values because the
+     gradient needs a light and a dark colour and appears on both the bar
+     segment and its legend swatch; four inline copies of the same
+     repeating-linear-gradient is how they drift apart. The swatch uses a
+     finer 2px/3px pitch so the texture still reads at 8px square. */
+  .seg-committed {
+    background-color: var(--color-teal-100);
+    background-image: repeating-linear-gradient(-45deg, transparent 0 3px, var(--color-teal-700) 3px 4px);
+    opacity: .85;
+  }
+  .seg-committed-warn {
+    background-color: var(--color-amber-100);
+    background-image: repeating-linear-gradient(-45deg, transparent 0 3px, var(--color-amber-700) 3px 4px);
+    opacity: .85;
+  }
+  .seg-committed-crit {
+    background-color: var(--color-red-100);
+    background-image: repeating-linear-gradient(-45deg, transparent 0 3px, var(--color-red-700) 3px 4px);
+    opacity: .85;
+  }
+  .swatch-committed {
+    background-color: var(--color-teal-100);
+    background-image: repeating-linear-gradient(-45deg, transparent 0 2px, var(--color-teal-700) 2px 3px);
+  }
+  .swatch-committed-warn {
+    background-color: var(--color-amber-100);
+    background-image: repeating-linear-gradient(-45deg, transparent 0 2px, var(--color-amber-700) 2px 3px);
+  }
+  .swatch-committed-crit {
+    background-color: var(--color-red-100);
+    background-image: repeating-linear-gradient(-45deg, transparent 0 2px, var(--color-red-700) 2px 3px);
+  }
+  .dark .seg-committed,
+  .dark .swatch-committed {
+    background-color: var(--color-teal-950);
+    background-image: repeating-linear-gradient(-45deg, transparent 0 3px, var(--color-teal-400) 3px 4px);
+  }
+  .dark .swatch-committed {
+    background-image: repeating-linear-gradient(-45deg, transparent 0 2px, var(--color-teal-400) 2px 3px);
+  }
+  .dark .seg-committed-warn,
+  .dark .swatch-committed-warn {
+    background-color: var(--color-amber-950);
+    background-image: repeating-linear-gradient(-45deg, transparent 0 3px, var(--color-amber-400) 3px 4px);
+  }
+  .dark .swatch-committed-warn {
+    background-image: repeating-linear-gradient(-45deg, transparent 0 2px, var(--color-amber-400) 2px 3px);
+  }
+  .dark .seg-committed-crit,
+  .dark .swatch-committed-crit {
+    background-color: var(--color-red-950);
+    background-image: repeating-linear-gradient(-45deg, transparent 0 3px, var(--color-red-400) 3px 4px);
+  }
+  .dark .swatch-committed-crit {
+    background-image: repeating-linear-gradient(-45deg, transparent 0 2px, var(--color-red-400) 2px 3px);
+  }
+}
+
+/* Custom scrollbar — thin, transparent track, NEUTRAL thumb.
+   It was blue-500, which read as an accent: a scrollbar is chrome, and a
+   brand colour on it competes with the controls that are actually
+   interactive. These are the neutral pair from the design tokens, and they
+   flip with the theme — one grey cannot serve a white ground and a dark one. */
+:root {
+  --scrollbar-thumb: #c3ccdb;
+  --scrollbar-thumb-hover: #9aa7bc;
+}
+.dark {
+  --scrollbar-thumb: #31435a;
+  --scrollbar-thumb-hover: #465b76;
+}
+* {
+  scrollbar-width: thin;
+  scrollbar-color: var(--scrollbar-thumb) transparent;
+}
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: transparent;
+}
+*::-webkit-scrollbar-thumb {
+  background-color: var(--scrollbar-thumb);
+  border-radius: 9999px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background-color: var(--scrollbar-thumb-hover);
+}
+*:hover::-webkit-scrollbar {
+  width: 10px;
+}
+
+/* ── Phone layout (lib/phone-layout.ts) ────────────────────────────────
+   Unlayered on purpose: these must win over the utilities on the cells
+   (px-5, whitespace-nowrap, w-40, table-fixed …), which Tailwind puts in a
+   cascade layer, and unlayered rules outrank every layer. They only apply at
+   phone width and only to what the script marked, and a cell or row hidden
+   with `hidden` stays hidden. */
+:root {
+  --stack-label: #6b7280;
+  --stack-rule: #e5e7eb;
+}
+.dark {
+  --stack-label: #9ca3af;
+  --stack-rule: #374151;
+}
+@media (max-width: 639.98px) {
+  table[data-stack] {
+    display: block;
+    width: 100%;
+    min-width: 0;
+    max-width: 100%;
+  }
+  table[data-stack] > colgroup,
+  table[data-stack] > thead > tr:not(:last-child) {
+    display: none;
+  }
+  table[data-stack] > :is(thead, tbody, tfoot) {
+    display: block;
+  }
+  /* The heading row becomes a wrap of the sortable headings, the only ones
+     that still do something: the labels are on the cells. */
+  table[data-stack] > thead:not(:has(th[aria-sort], th button, th input)) {
+    display: none;
+  }
+  table[data-stack] > thead > tr {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 0.25rem;
+    padding: 0.5rem 0.75rem;
+  }
+  table[data-stack] > thead > tr > th {
+    display: none;
+  }
+  table[data-stack] > thead > tr > th:is([aria-sort], :has(button, input)):not(.hidden) {
+    display: block;
+    width: auto;
+    max-width: 100%;
+    padding: 0.125rem 0.375rem;
+    overflow: hidden;
+    border: 1px solid var(--stack-rule);
+    border-radius: 0.375rem;
+    font-size: 0.625rem;
+    line-height: 1.125rem;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+  table[data-stack] > :is(tbody, tfoot) > tr:not(.hidden) {
+    display: block;
+    padding: 0.625rem 0.75rem;
+  }
+  table[data-stack] > :is(tbody, tfoot) > tr + tr {
+    border-top: 1px solid var(--stack-rule);
+  }
+  table[data-stack] > :is(tbody, tfoot) > tr > :is(td, th):not(.hidden) {
+    display: block;
+    width: auto;
+    min-width: 0;
+    max-width: none;
+    padding: 0.1875rem 0;
+    border-width: 0;
+    text-align: left;
+    white-space: normal;
+    overflow-wrap: break-word;
+  }
+  /* A cell's own row of buttons or badges wraps and starts at the left: a
+     right-aligned row wider than the card ran out past its left edge, over the
+     label. */
+  table[data-stack] > :is(tbody, tfoot) > tr > td > .flex {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+  }
+  table[data-stack] > :is(tbody, tfoot) > tr > [data-lead]:not(.hidden) {
+    float: left;
+    margin-right: 0.5rem;
+  }
+  table[data-stack] > :is(tbody, tfoot) > tr > [data-primary] {
+    padding-bottom: 0.375rem;
+    font-weight: 500;
+  }
+  table[data-stack] > :is(tbody, tfoot) > tr > :not([data-lead], [data-primary]) {
+    clear: left;
+  }
+  table[data-stack] > :is(tbody, tfoot) > tr > [data-label]:not([data-primary], .hidden) {
+    position: relative;
+    min-height: 1.625rem;
+    padding-left: calc(min(32%, 7.5rem) + 0.75rem);
+  }
+  table[data-stack] > :is(tbody, tfoot) > tr > [data-label]:not([data-primary])::before {
+    content: attr(data-label);
+    position: absolute;
+    top: 0.1875rem;
+    left: 0;
+    width: min(32%, 7.5rem);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 0.6875rem;
+    font-weight: 500;
+    line-height: 1.25rem;
+    letter-spacing: 0.025em;
+    text-transform: uppercase;
+    color: var(--stack-label);
+  }
+
+  /* A tab strip keeps its tabs on one line and scrolls sideways; wrapped onto
+     three lines, the active underline no longer marked one row of tabs. */
+  [data-tab-strip] {
+    display: flex;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overflow-y: hidden;
+    overscroll-behavior-x: contain;
+    scrollbar-width: none;
+  }
+  [data-tab-strip]::-webkit-scrollbar {
+    display: none;
+  }
+  [data-tab-strip] > * {
+    flex-shrink: 0;
+    white-space: nowrap;
+  }
+
+  /* An icon keeps its size in a crowded row: shrunk to make room for the
+     text beside it, a page-header icon came out a few pixels wide. */
+  svg.lucide {
+    flex-shrink: 0;
+  }
+
+  /* Dialogs. Their overlay centres the dialog with items-center, so one
+     taller than the screen had its top above the screen, where nothing
+     scrolls to: the title and the close button were out of reach. The
+     overlay scrolls instead, and auto margins still centre a short dialog.
+     A few overlays had no padding, putting the dialog against both edges. */
+  .fixed.inset-0.flex.items-center.justify-center {
+    align-items: flex-start;
+    overflow-y: auto;
+    padding: 0.75rem;
+  }
+  .fixed.inset-0.flex.items-center.justify-center > * {
+    margin-top: auto;
+    margin-bottom: auto;
+  }
+}

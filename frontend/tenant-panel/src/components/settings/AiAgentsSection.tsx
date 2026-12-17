@@ -12,12 +12,12 @@ import { Bot, Check, Copy, Loader2, Unplug } from 'lucide-react';
 import {
   MCP_CONNECTION_MAX_SECONDS, MCP_OAUTH_TOKEN_TTL_SECONDS, type McpConnection, type McpScope,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { extractOperatorError } from '@/lib/extract-operator-error';
-import { formatRelativeTime } from '@/lib/format-relative-time';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
+import { formatRelativeTime } from '@insula/ui-shared/lib/format-relative-time';
 import { useRevokeTenantAgent, useTenantAgents } from '@/hooks/use-ai-agents';
-import { useSortable } from '@/hooks/use-sortable';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 
 const card = 'rounded-xl border border-gray-200 bg-white p-6 shadow-sm dark:border-gray-700 dark:bg-gray-800';
 const btn = 'inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium disabled:opacity-50';

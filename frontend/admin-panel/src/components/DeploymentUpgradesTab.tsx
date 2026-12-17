@@ -34,8 +34,8 @@ import {
 } from '@/hooks/use-deployment-upgrades';
 import type { AdminUpgradesGroup, AdminUpgradesDeployment } from '@insula/api-contracts';
 import StatusBadge from './ui/StatusBadge';
-import SortableHeader from './ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 type FilterMode = 'all' | 'upgradeable' | 'stale' | 'strict';
 

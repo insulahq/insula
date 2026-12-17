@@ -10,10 +10,10 @@ import {
   useRegenerateCookieSecret,
   type OidcProvider, type OidcGlobalSettings,
 } from '@/hooks/use-oidc-settings';
-import { useSystemInfo } from '@/hooks/use-system-info';
+import { useSystemInfo } from '@insula/ui-shared/hooks/use-system-info';
 import { oidcCallbackUrl } from '@/lib/oidc-callback-url';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import ProxyProtectionControl from './ProxyProtectionControl';
 import { useAuth } from '@/hooks/use-auth';
 import { oidcProvisionableRoles, type OidcProvisionableRole } from '@insula/api-contracts';

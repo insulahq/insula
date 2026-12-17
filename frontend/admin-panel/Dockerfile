@@ -56,6 +56,9 @@ COPY packages/api-contracts/ packages/api-contracts/
 RUN npx tsc --build --force packages/api-contracts
 COPY packages/ui-restore-cart/ packages/ui-restore-cart/
 RUN npx tsc --build --force packages/ui-restore-cart
+# Code both panels share: plain source behind the @insula/ui-shared alias in
+# vite.config.ts, so there is nothing to build, only to copy.
+COPY packages/ui-shared/ packages/ui-shared/
 COPY frontend/admin-panel/index.html frontend/admin-panel/tsconfig.json frontend/admin-panel/vite.config.ts frontend/admin-panel/postcss.config.js frontend/admin-panel/
 COPY frontend/admin-panel/src/ frontend/admin-panel/src/
 COPY frontend/admin-panel/public/ frontend/admin-panel/public/

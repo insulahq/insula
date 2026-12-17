@@ -11,8 +11,8 @@ import {
 } from 'lucide-react';
 import Editor from '@monaco-editor/react';
 import clsx from 'clsx';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { isMysqlFamily, quoteId, quoteSqlString } from '@/lib/quote-sql-identifier';
 import { statementShape } from '@/lib/sql-statement-shape';
 import { useTenantContext } from '@/hooks/use-tenant-context';

@@ -19,7 +19,10 @@ set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
 BASE_REF="${GITHUB_BASE_REF:-main}"
-git fetch origin "$BASE_REF" --depth=200 >/dev/null 2>&1 || true
+# No --depth: CI checks out full history (fetch-depth: 0), and on a full clone
+# a --depth fetch makes the whole repository shallow, hiding older history
+# from every worktree that shares it.
+git fetch origin "$BASE_REF" >/dev/null 2>&1 || true
 MERGE_BASE=$(git merge-base "origin/$BASE_REF" HEAD 2>/dev/null || echo "")
 [ -z "$MERGE_BASE" ] && { echo "manual-impact: cannot determine merge base — skipping"; exit 0; }
 

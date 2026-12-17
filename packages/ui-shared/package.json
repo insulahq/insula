@@ -1,0 +1,6 @@
+{
+  "name": "@insula/ui-shared",
+  "private": true,
+  "description": "Source shared by the admin and tenant panels; consumed as source through each panel's @insula/ui-shared alias, not installed. See AGENTS.md.",
+  "type": "module"
+}

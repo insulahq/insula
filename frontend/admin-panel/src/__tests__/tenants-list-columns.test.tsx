@@ -79,7 +79,7 @@ vi.mock('@/hooks/use-cluster-nodes', () => ({
 vi.mock('@/hooks/use-plans', () => ({
   usePlans: () => ({ data: { data: [{ id: 'p-pro', name: 'Pro', monthlyPriceUsd: '20.00' }] }, isLoading: false }),
 }));
-vi.mock('@/hooks/use-system-info', () => ({ useSystemInfo: () => ({ data: { currency: 'USD' } }) }));
+vi.mock('@insula/ui-shared/hooks/use-system-info', () => ({ useSystemInfo: () => ({ data: { currency: 'USD' } }) }));
 
 vi.mock('@/components/CreateTenantModal', () => ({ default: () => null }));
 vi.mock('@/components/BulkRunModal', () => ({ default: () => null }));

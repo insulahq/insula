@@ -18,8 +18,8 @@
  */
 import { useEffect, useState, type ReactNode } from 'react';
 import { AlertCircle, Check, Copy, EyeOff, Key, KeyRound, Loader2, RefreshCw, ShieldAlert } from 'lucide-react';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import {
   fetchDkimPrivateKey,
   useDkimKeys,
@@ -31,7 +31,7 @@ import {
   type EmailDomain,
 } from '@/hooks/use-email';
 import { useCanManageCerts } from '@/hooks/use-can-manage-certs';
-import { useStepUpGate } from '@/hooks/use-step-up-gate';
+import { useStepUpGate } from '@insula/ui-shared/hooks/use-step-up-gate';
 
 interface DkimKeysCardProps {
   readonly tenantId: string;

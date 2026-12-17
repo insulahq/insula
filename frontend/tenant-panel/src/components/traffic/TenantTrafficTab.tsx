@@ -16,17 +16,17 @@ import type { TrafficMetric, TrafficScope } from '@insula/api-contracts';
 import { useTenantContext } from '@/hooks/use-tenant-context';
 import { useBandwidth } from '@/hooks/use-bandwidth';
 import { useTrafficSeries, useTrafficSubjects } from '@/hooks/use-traffic';
-import { extractOperatorError } from '@/lib/extract-operator-error';
-import ErrorPanel from '@/components/ErrorPanel';
-import TrafficChart from './TrafficChart';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import TrafficChart from '@insula/ui-shared/components/traffic/TrafficChart';
 import {
   combinedLine, TOTAL_KEY, totalLabel, totalState, trafficStats,
-} from './combined-line';
-import TrafficStats from './TrafficStats';
+} from '@insula/ui-shared/components/traffic/combined-line';
+import TrafficStats from '@insula/ui-shared/components/traffic/TrafficStats';
 import TrafficSummaryTable from './TrafficSummaryTable';
 import TrafficPicker from './TrafficPicker';
-import TrafficRangePicker, { presetRange, type RangeValue } from './TrafficRangePicker';
-import { formatInstant, formatTrafficRate, formatTrafficVolume } from '@/lib/format-traffic';
+import TrafficRangePicker, { presetRange, type RangeValue } from '@insula/ui-shared/components/traffic/TrafficRangePicker';
+import { formatInstant, formatTrafficRate, formatTrafficVolume } from '@insula/ui-shared/lib/format-traffic';
 
 /** "24 hours", "7 days" — what the first tile is a total OVER. */
 function spanLabel(r: { from: Date; to: Date }): string {

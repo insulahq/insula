@@ -19,13 +19,13 @@
 import { useMemo } from 'react';
 import clsx from 'clsx';
 import type { TrafficFrame, TrafficSeries } from '@insula/api-contracts';
-import { formatTrafficRate, formatTrafficVolume } from '@/lib/format-traffic';
-import { decimateMinMax } from '@/components/charts/chart-scale';
-import { TOTAL_BG, TOTAL_STROKE } from '@/components/charts/TimeSeriesChart';
-import { colourForIndex } from './TrafficChart';
-import { TOTAL_KEY } from './combined-line';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { formatTrafficRate, formatTrafficVolume } from '@insula/ui-shared/lib/format-traffic';
+import { decimateMinMax } from '@insula/ui-shared/components/charts/chart-scale';
+import { TOTAL_BG, TOTAL_STROKE } from '@insula/ui-shared/components/charts/TimeSeriesChart';
+import { colourForIndex } from '@insula/ui-shared/components/traffic/TrafficChart';
+import { TOTAL_KEY } from '@insula/ui-shared/components/traffic/combined-line';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 /** The combined row, when the view offers one. */
 export interface SummaryTotal {

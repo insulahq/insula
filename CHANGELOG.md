@@ -12,6 +12,74 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **Tenant tables put `app2` before `app10`.** Numbers inside a name now sort by their value in
+  every sortable tenant table, as they already did in the admin panel. The page either panel shows
+  at an address it has no page for now says so ("There is no page at this address."), not "This
+  page is under construction" (admin) or "This page is coming soon" (tenant). Both come with
+  moving 27 more files the two panels kept twice into `packages/ui-shared`: the password,
+  passkey, TOTP, step-up, sign-in status, TLS and certificate pieces now exist once.
+- **A CrowdSec ban reaches every site within 5 seconds, not up to a minute.** Each Traefik pod
+  now asks the CrowdSec API for new decisions every 5 seconds instead of every 60. A scanner
+  that the autoban or the CrowdSec agent bans kept reaching every hosted site for up to a
+  minute, and on a route whose WAF runs in detection mode nothing else stopped it. Measured on
+  a lab cluster holding 20,000 active bans: each poll after a pod's first returns only what
+  changed, and costs about 1.6 ms of CPU in the CrowdSec API and 1.3 ms in Postgres. With four
+  Traefik pods that adds about 1 millicore to the CrowdSec API and 1 to Postgres, and Traefik's
+  own CPU and memory did not change. The plugin reads the interval only when Traefik starts. After
+  the upgrade, the Traefik plugin guard restarts the Traefik pods one at a time, one every 2
+  minutes, so a cluster with four Traefik pods has changed over within about 8 minutes. Each
+  restart stops that server's ingress for a few seconds: about 4 on a lab server.
+- The CrowdSec bouncer settings no longer say the CrowdSec API runs one replica on SQLite. On
+  Postgres it runs two, one per server, and a cluster without the database keeps one. They no
+  longer offer a `defaultDecision` setting for fail-closed blocking either, here or in ADR-038:
+  the plugin has no such setting, and the one that does it is `updateMaxFailure`. The autoban panel's empty state
+  now gives the scheduler's real interval, 30 seconds, not 60.
+- **rclone 1.76.0 → 1.76.1** in the backup shim, the etcd snapshot CronJob, the backup speed test
+  and the Jobs that stream a storage snapshot to an SFTP or SMB target, and for the host binary
+  new installs get. It is built with Go 1.27.5 for that toolchain's CVEs. One upstream advisory is
+  in code the platform runs: through a copy from an empty source bucket, a client of the shim's S3
+  server could read files in its serve root (GHSA-4676-56q3-3xcf). The `local` backend's symlink
+  fixes concern symlinks inside a target's directory, which nothing in the platform writes; the
+  others are in the remote-control server, `serve restic`, `serve webdav`, the cache backend and
+  git-annex, which the platform does not run.
+  - The shim's S3 server now answers a lookup that fails for any reason other than a missing path
+    with that error, where it used to answer "no such bucket" or "no such key".
+  - On an existing cluster, host migration 2026.12.9/0001 moves the etcd snapshot CronJob to the
+    new image, as 2026.11.9/0002 did for 1.76.0. A host's rclone, installed when the distro had
+    none, stays as it is.
+  - On lab DEV, with an S3 target, the migration moved the CronJob and a second run changed
+    nothing. An etcd snapshot uploaded through the shim. A copy of the platform database,
+    restored from a base backup and the WAL archive to a chosen time, held the row written
+    before that time and not the one written after. A tenant's file backup completed, and a
+    single file and a folder came back from it. The speed test ran on the new image.
+- **curl 8.23.0 → 8.24.0** in the init containers of the sign-in proxy (oauth2-proxy), which
+  waits for the identity provider, and of Stalwart, which checks the mail volume before the
+  server starts. It fixes 19 libcurl CVEs (14 low, 5 medium severity) in TLS, cookie and
+  transfer code that these one-request containers do not reach, and drops NTLM and OpenSSL's
+  common-name fallback, which they do not use. The new image restarts Stalwart once during the
+  upgrade; it runs one replica, so mail is unavailable while it starts: 24 seconds on lab DEV.
+  Traefik's two init containers move to it with the Traefik update below.
+- **Traefik 3.8.0 → 3.8.1, in chart 43.2.0.** The release fixes four security advisories. None is
+  reachable here: they need a file provider, TLS options set on an entry point, a WASM plugin with
+  mounted directories, or an empty `crossProviderNamespaces` list, and the platform configures
+  none of them. With the platform's settings the two charts differ in the version labels and the
+  images. Existing clusters move with host migration `2026.12.9/0002`, which restarts Traefik one
+  server at a time and rolls back if Traefik cannot load its plugins. It now fetches the new images
+  on every server first, while the old Traefik still serves: on lab DEV that cut the gap in a
+  server's ingress from 16.5 seconds to 5.6. The CrowdSec interval change above then restarts
+  Traefik a second time, also one server at a time.
+- **Flux 2.10.1 → 2.10.2**, the CLI on the servers and the four controllers. Flux now checks the
+  digest of every layer of an OCI artifact after unpacking it, so a truncated download of the
+  signed platform manifests is refused instead of applied. Existing clusters move with host
+  migration `2026.12.9/0003`; GitOps pauses for seconds while the controllers restart.
+- **Valkey 9.2.1 → 9.2.2** in the manifests kept for re-activation. No overlay deploys Valkey,
+  so no cluster changes. The release fixes eight CVEs: use-after-free and heap overflows reachable
+  through `RESTORE`, `FUNCTION RESTORE`, Lua functions and the script debugger, an integer
+  overflow in `HSETEX`, and two in Sentinel (a password disclosed in hello messages, and
+  configuration injection through a hello hostname).
+
 ## [2026.12.8] - 2026-12-15
 
 > **Measured on lab staging** (three servers, 2026.12.7 → 2026.12.8-rc.1, applied from the

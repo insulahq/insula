@@ -1,5 +1,5 @@
 import { test, expect } from '@playwright/test';
-import { injectAdminAuth } from './helpers';
+import { ADMIN_PASSWORD, injectAdminAuth } from './helpers';
 
 test.describe('Admin Node Terminal (ADR-041)', () => {
   test.beforeEach(async ({ page }) => {
@@ -25,7 +25,7 @@ test.describe('Admin Node Terminal (ADR-041)', () => {
     // Password field is present (the test admin has password auth).
     const passwordInput = page.getByTestId('node-terminal-step-up-password-input');
     await expect(passwordInput).toBeVisible();
-    await passwordInput.fill('admin');
+    await passwordInput.fill(ADMIN_PASSWORD);
     await page.getByTestId('node-terminal-step-up-password-submit').click();
 
     // After step-up, the terminal renders. The xterm container is opaque

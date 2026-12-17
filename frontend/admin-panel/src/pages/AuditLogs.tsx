@@ -3,7 +3,7 @@ import UserLabel from '@/components/ui/UserLabel';
 import { ScrollText, Search, ChevronDown, ChevronRight, Loader2, X } from 'lucide-react';
 import { useAuditLogs, type AuditLogEntry, type ListAuditLogsParams } from '@/hooks/use-audit-logs';
 import { useServerSort } from '@/hooks/use-server-sort';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 
 /**
  * Phase 7: Audit log viewer page.

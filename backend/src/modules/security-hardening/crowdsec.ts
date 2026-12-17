@@ -947,7 +947,7 @@ export async function deleteDecisionById(
  * Why this exists: the maxlerebourg Traefik bouncer plugin doesn't
  * send a stable name. CrowdSec auto-creates a new bouncer entry
  * `traefik@<pod-ip>` for each unique source IP. Every Traefik pod
- * restart leaves the old entry behind in CrowdSec's SQLite forever —
+ * restart leaves the old entry behind in CrowdSec's database forever —
  * by design, CrowdSec doesn't auto-prune. Without periodic cleanup
  * `cscli bouncers list` accumulates dozens of zombies and the
  * Banned-IPs status panel shows a confusing "8 online / 31 total".
@@ -957,7 +957,7 @@ export async function deleteDecisionById(
  *
  * `--force` is required for unattended use (cscli normally prompts
  * for y/n confirmation). The duration MUST be > the bouncer's
- * `updateIntervalSeconds` (60s in our config); we default to 24h
+ * `updateIntervalSeconds` (5s in our config); we default to 24h
  * which is well above the noise floor.
  */
 export async function pruneStaleBouncers(
@@ -965,10 +965,10 @@ export async function pruneStaleBouncers(
   olderThanSeconds: number = 24 * 60 * 60,
 ): Promise<{ message: string; pruned: number; olderThanSeconds: number }> {
   if (!Number.isInteger(olderThanSeconds) || olderThanSeconds < 60) {
-    // Defence: never prune anything more recent than 60s. The
-    // updateIntervalSeconds for the bouncer plugin is 60s; pruning
-    // anything younger would catch live bouncers that just happened
-    // to be between pulls.
+    // Defence: never prune anything more recent than 60s. That is
+    // twelve of the bouncer plugin's 5s polls, and the plugin's own
+    // default interval; pruning anything younger could catch a live
+    // bouncer that just happened to be between pulls.
     throw new Error('olderThanSeconds must be ≥ 60');
   }
   const kc = createKubeConfig(kubeconfigPath);

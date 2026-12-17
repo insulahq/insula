@@ -2,7 +2,7 @@ import { useEffect, useRef } from 'react';
 import { X, CheckCircle2, XCircle, Loader2, Circle, AlertTriangle, Trash2, RefreshCw } from 'lucide-react';
 import { useProvisioningStatus } from '@/hooks/use-provisioning';
 import type { ProvisioningStep } from '@/hooks/use-provisioning';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import type { OperatorError } from '@insula/api-contracts';
 
 interface ProvisioningProgressModalProps {

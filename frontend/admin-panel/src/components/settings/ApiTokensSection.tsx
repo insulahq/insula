@@ -13,12 +13,12 @@ import {
   MCP_CONNECTION_MAX_SECONDS, MCP_OAUTH_TOKEN_TTL_SECONDS, MCP_PAT_EXPIRY_DAYS, MCP_SCOPES,
   type CreatedMcpPat, type McpScope, type McpToken,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import AgentConnectionsTable, { ScopeChips } from '@/components/agents/AgentConnectionsTable';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { useApiTokens, useCreateApiToken, useRevokeApiToken } from '@/hooks/use-api-tokens';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 const SCOPE_HELP: Record<McpScope, string> = {
   read: 'View anything the admin role can see, except passwords and private keys.',

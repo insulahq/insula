@@ -4,7 +4,7 @@ import { useResourceMetrics, useRefreshMetrics } from '@/hooks/use-resource-metr
 import { useMailboxUsage } from '@/hooks/use-email';
 import { useTenantContext } from '@/hooks/use-tenant-context';
 import { useResourceAvailability as useTenantCpuModel } from '@/hooks/use-resource-availability';
-import { resourceBarColor, resourcePercent, resourceRatio } from '@/lib/resource-usage';
+import { resourceBarColor, resourcePercent, resourceRatio } from '@insula/ui-shared/lib/resource-usage';
 
 interface ResourceMetricsModalProps {
   readonly open: boolean;
@@ -142,7 +142,7 @@ function ResourceSection({
   readonly reservedLabel: string;
   readonly availableLabel: string;
 }) {
-  // Shared policy — see lib/resource-usage.ts. This used to warn at 50% and go
+  // Shared policy — see packages/ui-shared/src/lib/resource-usage.ts. This used to warn at 50% and go
   // red at 80%, so a tenant at 60% of plan saw an alarming orange bar here and
   // a normal one on the Resource Usage page, for the same number.
   const inUseRatio = resourceRatio(inUse, available);

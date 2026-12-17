@@ -14,7 +14,7 @@
 import { useState } from 'react';
 import { BellOff, Bell, Loader2, ShieldAlert } from 'lucide-react';
 import { useSystemSettings, useUpdateSystemSettings } from '@/hooks/use-system-settings';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import type { OperatorError } from '@insula/api-contracts';
 
 const TOGGLE_FAILED: OperatorError = {

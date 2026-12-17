@@ -42,8 +42,8 @@ import TrustedProxiesCard from '@/components/TrustedProxiesCard';
 import BootstrapCommandModal from '@/components/security/BootstrapCommandModal';
 import { useTabParam } from '@/hooks/use-tab-param';
 import type { TabOf } from '@/routes/tabbed-pages';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors, type SortDirection } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors, type SortDirection } from '@insula/ui-shared/hooks/use-sortable';
 
 type TabId = TabOf<'/security/network-trust'>;
 

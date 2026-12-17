@@ -2,13 +2,13 @@ import { useState, useEffect, useRef, type FormEvent } from 'react';
 import { useNavigate, useLocation, useSearchParams } from 'react-router-dom';
 import { Loader2, Shield, Fingerprint } from 'lucide-react';
 import { useAuth } from '@/hooks/use-auth';
-import { usePasskey } from '@/hooks/use-passkey';
+import { usePasskey } from '@insula/ui-shared/hooks/use-passkey';
 import TotpStep from '@/components/auth/TotpStep';
-import { useAuthStatus } from '@/hooks/use-auth-status';
-import ApiUnavailable from '@/components/ApiUnavailable';
+import { useAuthStatus } from '@insula/ui-shared/hooks/use-auth-status';
+import ApiUnavailable from '@insula/ui-shared/components/ApiUnavailable';
 import { API_BASE, ApiError } from '@/lib/api-client';
-import { useSystemInfo, useDocumentTitle } from '@/hooks/use-system-info';
-import { proxySsoProvider, markProxySsoAttempt, resetProxySso } from '@/lib/proxy-sso';
+import { useSystemInfo, useDocumentTitle } from '@insula/ui-shared/hooks/use-system-info';
+import { proxySsoProvider, markProxySsoAttempt, resetProxySso } from '@insula/ui-shared/lib/proxy-sso';
 import { keepReturnPath, safeNextPath, takeReturnPath } from '@/lib/safe-next-path';
 import { exchangeOidcCode, exchangeImpersonationCode } from '@/lib/sign-in-handoff';
 
@@ -31,7 +31,7 @@ export default function Login() {
   const authStatus = authState.kind === 'ready' ? authState.status : null;
 
   const { login, error, setTokenAndUser, setSession, totpChallenge, clearTotpChallenge } = useAuth();
-  const passkey = usePasskey();
+  const passkey = usePasskey('tenant');
   const [passkeyError, setPasskeyError] = useState<string | null>(null);
   const navigate = useNavigate();
   const location = useLocation();
@@ -123,7 +123,7 @@ export default function Login() {
   // Behind the OAuth2 Proxy the visitor has just signed in to the proxy's
   // provider; starting that provider here completes on the IdP session it left,
   // so they do not log in twice. Guarded against every dead end the rule above
-  // exists for — see lib/proxy-sso.ts.
+  // exists for — see packages/ui-shared/src/lib/proxy-sso.ts.
   const [ssoStartingWith, setSsoStartingWith] = useState<string | null>(null);
   useEffect(() => {
     if (!authStatus) return;
