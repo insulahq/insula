@@ -53,7 +53,7 @@ prefix and stays bash; the value of this plan is the ~25 operator-facing scripts
 | Group | Count | Examples | Why it stays bash |
 |---|---|---|---|
 | Bootstrap / build / release | ~5 | `bootstrap.sh`, `build-platform-ops.sh`, `cut-release.sh`, `new-host-migration.sh`, `install-git-hooks.sh` | **Chicken-and-egg:** `bootstrap.sh` *installs + cosign-verifies* the CLI, so it can't be a subcommand. Build/release run in CI, not on-node. |
-| Dev / local | ~4 | `local.sh`, `setup-local-test.sh`, `local-private-worker-sample.sh` | Developer surface; never touches a production node. |
+| Dev / local | 0 | ~~`local.sh`, `setup-local-test.sh`, `local-private-worker-sample.sh`~~ (deleted with the local k3s stack) | — |
 | CI guards | ~45 | every `ci-*.sh` | CI-only invariants over the repo. Not an operator surface at all. |
 | Test / integration / smoke / bench / spike | ~75 | `integration-*.sh`, `test-*.sh`, `smoke-test*.sh`, `*-e2e.sh`, `failover-test.sh`, `bench-*`, `spike-*`, `tests/*` | Dev/test harnesses. (A future `platform-ops selftest` umbrella is possible but explicitly out of scope.) |
 | Shared libs / initdb | ~6 | `lib/*.sh`, `postgres-initdb/*.sh` | Support the above; not invoked directly by operators. |

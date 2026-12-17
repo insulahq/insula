@@ -190,8 +190,6 @@ jobs:
       - run: |
           echo "Building base..."
           kubectl kustomize k8s/base
-          echo "Building dev overlay..."
-          kubectl kustomize k8s/overlays/dind
           echo "Building development overlay..."
           kubectl kustomize k8s/overlays/development
           echo "Building production overlay..."
@@ -757,7 +755,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
-      - name: Verify no required env var is unset or dind-only
+      - name: Verify no required env var is unset
         run: ./scripts/ci-required-env-wired-check.sh
 
   waf-scope-coverage-guard:

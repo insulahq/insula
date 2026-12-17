@@ -38,7 +38,6 @@ e2e
 .env
 .env.*
 !.env.example
-!.env.local.example
 
 # Docs & misc that don't belong in any image
 docs

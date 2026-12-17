@@ -10,10 +10,9 @@ the broader fork on-ramp are documented separately (`CONTRIBUTING.md`,
 
 ## 1. Local development — nothing to do
 
-`./scripts/local.sh up` **builds every image locally** and imports it into the
-embedded k3s containerd under the canonical tag (`ghcr.io/insulahq/insula/*`).
-It never pulls from GHCR, so a fork's local stack works unchanged — no repoint,
-no registry login, no overlay edits.
+Unit tests, CI guards and the panels' dev servers pull no images (see the
+README's Quickstart), so a fork develops unchanged — no repoint, no registry
+login, no overlay edits.
 
 ## 2. CI — automatic
 

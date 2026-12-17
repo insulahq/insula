@@ -108,7 +108,6 @@ npm run test:e2e:smoke       # @smoke Playwright subset (~20 s) — targets: .cl
 npm run dev | build | lint | typecheck | test
 npm run test:unit | test:integration     # backend; integration needs a DB
 npm run db:migrate | db:generate         # backend
-./scripts/local.sh ...       # local stack — never raw docker compose
 ./scripts/smoke-test.sh      # API compatibility, after every deploy
 make smoke                   # cluster networking, after infra/k3s/Calico/netpol changes
 ```

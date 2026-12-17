@@ -885,7 +885,7 @@ fi
 #      verify the response redirects to /?_task=mail (authenticated)
 #
 # Enable with:  WEBMAIL_E2E=1 ./scripts/smoke-test.sh
-# Requires:  Stalwart + Roundcube running (see local.sh mail-up + webmail-up).
+# Requires:  Stalwart + Roundcube running on the target cluster.
 
 WEBMAIL_E2E="${WEBMAIL_E2E:-0}"
 # Default is the local DinD webmail NodePort. Against a remote cluster that

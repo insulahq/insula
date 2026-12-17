@@ -5,11 +5,8 @@ kind: Kustomization
 # cert-manager Certificate CRs for customer domains, webmail, and the
 # platform itself.
 #
-# Environment overlays (dev, staging, production) pick the subset that
-# applies:
+# Environment overlays pick the subset that applies:
 #
-#   - dev overlay uses `local-ca-issuer` for a self-signed local CA
-#     (see k8s/overlays/dind/cert-manager/)
 #   - staging overlay uses `letsencrypt-staging-http01`
 #   - production overlay uses `letsencrypt-prod-http01`
 #

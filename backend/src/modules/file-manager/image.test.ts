@@ -21,8 +21,7 @@ describe('getFileManagerImage', () => {
   });
 
   it('returns the env var verbatim — does not validate the form (defense lives at deploy time)', () => {
-    // This is the local-dev case: scripts/local.sh imports the bare-tagged
-    // image into containerd, so the env var can be the bare name too.
+    // A locally imported image can carry a bare name, so the env var can too.
     process.env.FILE_MANAGER_IMAGE = 'file-manager:dev-abc123';
     expect(getFileManagerImage()).toBe('file-manager:dev-abc123');
   });

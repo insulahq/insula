@@ -369,27 +369,6 @@ Adding workers or going HA → see `HA_MIGRATION_RUNBOOK.md`.
 
 ---
 
-## Real-server gotchas (differences from DinD local dev)
-
-Behaviors that differ from `./scripts/local.sh`:
-
-| Area | DinD | Real staging |
-|---|---|---|
-| StorageClass | `local-path` (default) | `longhorn` (default), `local-path` fallback |
-| Snapshot storage | PVC-local on node | Longhorn volume snapshots (real RWX) |
-| Mail TCP ports | Usually refuse (mail pod off) — smoke 33/37 OK | Must respond — smoke 37/37 |
-| TLS certs | Self-signed via mkcert, trusted locally | LE-staging (non-trusted) by default, LE-prod after flip |
-| DNS | `/etc/hosts` entries like `admin.k8s-platform.test` | Real DNS must resolve from public internet |
-| Ingress ports | Mapped to host ports `:2010`/`:2011` | Standard `:80`/`:443` |
-| k3s API access | `dind:6443` inside DinD, proxied to host `:2016` | Direct `:6443` on server IP |
-| iSCSI / NFS kernel modules | Host provides them, DinD inherits via privileged | Native — ensure `open-iscsi` and `nfs-common` packages installed |
-| `DOCKER_HOST` | Relevant (integration tests use it; published ports: `scripts/lib/docker-ports.sh`) | Not relevant — standard docker socket |
-| `--skip-longhorn` flag | Often used for fast local iteration | Do **not** use on staging — Longhorn is the whole point |
-
-If you find a script that assumes one environment over the other, fix it to branch on `$PLATFORM_ENV` rather than inferring from context.
-
----
-
 ## Rollback procedure
 
 If the bootstrap misbehaves and you need to reset:

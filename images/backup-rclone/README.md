@@ -64,7 +64,7 @@ the production-config image against the round-5 eval baseline to confirm
 2. Get the SHA256 from https://downloads.rclone.org/v\<version\>/SHA256SUMS
 3. Update `RCLONE_VERSION`, `RCLONE_SHA256_AMD64`, `RCLONE_SHA256_ARM64`
    in the Dockerfile
-4. Re-build locally + smoke test the shim against local DinD
+4. Re-build + smoke test the shim against the lab DEV cluster
 5. Re-run `./scripts/rclone-shim-eval/evaluate-rclone-s3-shim.sh` to
    confirm no perf regression
 6. Open a PR — CI build pushes the new image with a new tag/digest

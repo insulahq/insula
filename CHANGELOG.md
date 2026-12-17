@@ -12,6 +12,26 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Removed
+
+- **The local k3s-in-Docker development stack.** `scripts/local.sh`, `docker-compose.local.yml`,
+  `.env.local.example`, the `k8s/overlays/dind` overlay and its dev fixtures under `k8s/dev/` are
+  gone, along with `setup-local-test.sh` (k3d) and `local-private-worker-sample.sh`. The stack
+  needed a Docker daemon that allows privileged containers, and the project tests on a multi-VM
+  lab instead (`docs/development/LOCAL_VM_LAB.md`). The README's Quickstart now shows the local
+  loop: unit tests and CI guards, the backend integration suites on a throwaway Postgres, and the
+  panels' dev servers against a running Insula. Installs are not affected.
+- **Four Stalwart scripts from the move to Stalwart 0.16:** the 0.15 → 0.16 cutover, the 0.16
+  spike, the local 0.16 JMAP smoke test and a kustomize test of manifests that no longer exist.
+
+### Fixed
+
+- **`scripts/test-bootstrap-os-matrix.sh` passes again.** The Debian, Ubuntu and Amazon Linux
+  images now get the `curl` and `openssl` that `bootstrap.sh`'s preflight requires, as the install
+  instructions have an operator add them, and the images that must be rejected run without `--allow-source`, whose validation
+  needed `python3` and failed before the OS check. The test copies the repository into each
+  container instead of mounting it.
+
 ## [2026.12.9] - 2026-12-17
 
 > **Measured on lab staging** (three servers, 2026.12.8 → 2026.12.9-rc.1, applied from the

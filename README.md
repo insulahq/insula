@@ -133,19 +133,26 @@ the deployment we run and test against.
 
 ### Local development
 
-Requires **Node.js 22+** and **Docker**. The local stack runs a full k3s
-cluster in Docker (DinD) — not standalone DB containers.
+Requires **Node.js 22+**, and Docker for the backend integration suites.
 
 ```bash
 git clone https://github.com/insulahq/insula.git
 cd insula
 npm install
-./scripts/local.sh up        # build images + bring up the in-Docker k3s stack
+npm run build -w @insula/api-contracts -- --force
+scripts/ci-local.sh --quiet                          # typecheck, lint, unit tests, CI guards
+npm run test:integration:docker -w @insula/backend   # integration suites on a throwaway Postgres
 ```
 
-Admin panel: `https://admin.k8s-platform.test:2011` · login `admin@k8s-platform.test` / `admin`.
-`./scripts/local.sh down` to stop, `reset` to wipe. See
-[docs/](docs/) for the full local topology.
+To work on the panels, run their dev servers against a running Insula: a test
+server installed as below, or the multi-VM lab in
+[docs/development/LOCAL_VM_LAB.md](docs/development/LOCAL_VM_LAB.md). Vite
+proxies `/api` to `localhost:3000`, so forward the API there first:
+
+```bash
+kubectl -n platform port-forward svc/platform-api 3000:3000
+npm run dev -w @insula/admin-panel      # http://localhost:5173 (tenant panel: 5174)
+```
 
 ### Deploy to a server
 
@@ -198,7 +205,7 @@ frontend/admin-panel/     # React admin UI (port 5173)
 frontend/tenant-panel/    # React tenant UI (port 5174)
 k8s/{base,overlays}/      # Kustomize manifests (development / staging / production)
 platform/                 # Signed-release material: host migrations, VERSION, cosign.pub
-scripts/                  # bootstrap.sh, local.sh, CI guards, integration harnesses
+scripts/                  # bootstrap.sh, CI guards, integration harnesses
 docs/                     # Architecture, ADRs, operator runbooks
 documentation/            # User manual (MkDocs) → insulahq.github.io
 ```

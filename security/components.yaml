@@ -510,7 +510,7 @@ components:
     watch: { type: github_releases, repo: rclone/rclone, advisories: rclone/rclone }
     scan: trivy
     owner: platform
-    notes: rclone/rclone image (etcd-snapshot-via-shim CronJob, the speedtest + streaming-store Jobs) + the SHA-verified binary baked into backup-rclone. Backup data path. The dev S3 fixture's bucket Job (k8s/dev/s3/s3.yaml) and the VM lab (lib/lab-svc.sh LAB_RCLONE_IMAGE, net-services.sh, start.sh) use the same tag — bump them with it.
+    notes: rclone/rclone image (etcd-snapshot-via-shim CronJob, the speedtest + streaming-store Jobs) + the SHA-verified binary baked into backup-rclone. Backup data path. The VM lab (lib/lab-svc.sh LAB_RCLONE_IMAGE, net-services.sh, start.sh) use the same tag — bump them with it.
 
   - id: rclone-binary
     name: rclone (host binary installed by bootstrap.sh)
@@ -1103,7 +1103,7 @@ components:
     tier: "X"
     kind: external
     pinned: "v2.46.1"
-    pin_source: k8s/overlays/dind/dex/deployment.yaml
+    pin_source: k8s/overlays/development/dex/deployment.yaml
     pin_check: true
     repos: [dexidp/dex]
     watch: { type: github_releases, repo: dexidp/dex, advisories: dexidp/dex }
@@ -1138,11 +1138,11 @@ components:
 
   # ───────────────────────────── Dev-only fixtures (not in production installs) ─────────────────────────────
   - id: dev-versitygw
-    name: versitygw (dev and lab S3 fixture)
+    name: versitygw (lab S3 fixture)
     tier: "3"
     kind: image
     pinned: "v1.12.0"
-    pin_source: k8s/dev/s3/s3.yaml
+    pin_source: scripts/vm-integration-tests/lib/lab-svc.sh
     pin_check: true
     repos: [versity/versitygw]
     watch: { type: github_releases, repo: versity/versitygw, advisories: versity/versitygw }
@@ -1151,50 +1151,35 @@ components:
     dev_only: true
     notes: >-
       S3 endpoint for backup-target testing (posix backend: buckets are directories,
-      objects are files). Never deployed to real clusters. The same pin is copied into the
-      VM lab, which nothing else drift-checks — bump them together:
-      scripts/vm-integration-tests/lib/lab-svc.sh (LAB_S3_IMAGE; the lab replaces its
-      container on the next `lab.sh up svc`), net-services.sh and start.sh. Replaced MinIO,
+      objects are files). Never deployed to real clusters. The pin is LAB_S3_IMAGE in
+      lib/lab-svc.sh (the lab replaces its container on the next `lab.sh up svc`);
+      net-services.sh and start.sh carry copies — bump them together. Replaced MinIO,
       whose minio/minio and minio/mc images stopped pulling without credentials.
 
   - id: dev-samba
-    name: dperson/samba (dev CIFS fixture)
+    name: dperson/samba (lab CIFS fixture)
     tier: "3"
     kind: image
     pinned: "latest"
-    pin_source: k8s/dev/samba/samba.yaml
+    pin_source: scripts/vm-integration-tests/lib/lab-svc.sh
     pin_check: false
     repos: [dperson/samba]
     watch: { type: dockerhub, repo: dperson/samba, advisories: samba-team/samba }
     scan: trivy
     owner: platform
     dev_only: true
-    notes: Dev-only CIFS endpoint for blob-store/backup testing. Floating :latest (dev acceptable).
+    notes: Lab-only CIFS endpoint for backup testing (LAB_SMB_IMAGE). Floating :latest (lab acceptable).
 
   - id: dev-atmoz-sftp
-    name: atmoz/sftp (dev SFTP fixture)
+    name: atmoz/sftp (lab SFTP fixture)
     tier: "3"
     kind: image
     pinned: "debian"
-    pin_source: k8s/dev/sftp/sftp.yaml
+    pin_source: scripts/vm-integration-tests/lib/lab-svc.sh
     pin_check: false
     repos: [atmoz/sftp]
     watch: { type: dockerhub, repo: atmoz/sftp, advisories: openssh/openssh-portable }
     scan: trivy
     owner: platform
     dev_only: true
-    notes: Dev-only SFTP endpoint; the lab's SFTP backup target runs the same image. Production SFTP is the first-party sftp-gateway. Floating :debian, the tag atmoz rebuilds (dev acceptable); not alpine, whose musl OpenSSH without PAM is the build CVE-2026-123158 affects.
-
-  - id: dev-socat
-    name: alpine/socat (dev oauth patch fixture)
-    tier: "3"
-    kind: image
-    pinned: "1.8.1.3"
-    pin_source: k8s/overlays/dind/bulwark/oauth-patch.yaml
-    pin_check: true
-    repos: [alpine/socat]
-    watch: { type: dockerhub, repo: alpine/socat, advisories: alpine/socat }
-    scan: trivy
-    owner: platform
-    dev_only: true
-    notes: Dev-only socat shim for the Bulwark oauth patch.
+    notes: The lab's SFTP backup target (LAB_SFTP_IMAGE). Production SFTP is the first-party sftp-gateway. Floating :debian, the tag atmoz rebuilds (lab acceptable); not alpine, whose musl OpenSSH without PAM is the build CVE-2026-123158 affects.

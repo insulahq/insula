@@ -126,7 +126,7 @@ layer for forks.
       `GITHUB_REPOSITORY_OWNER` (CI) > explicit env > `git remote get-url
       origin` parse > `insulahq` fallback. If the resolved org differs
       from what's in the three overlay `kustomization.yaml` files, rewrites
-      in place. Auto-invoked at the top of `local.sh up` and `bootstrap.sh`.
+      in place. Auto-invoked at the top of `bootstrap.sh`.
 - [ ] **Why a script, not Flux postBuild**: kustomize processes the
       `images:` block BEFORE Flux's envsubst runs, so `${VAR}` in
       `images.newName` doesn't substitute. Script is the only working path

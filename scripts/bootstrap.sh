@@ -4645,8 +4645,8 @@ select_cluster_issuer() {
   fi
   # 2. dev/local — ONLY when that ClusterIssuer actually exists on the cluster.
   #
-  # `local-ca-issuer` is shipped by the DIND overlay alone (k8s/overlays/dind/
-  # cert-manager/); k8s/base/cert-manager ships only the Let's Encrypt issuers,
+  # `local-ca-issuer` was shipped by the local DinD overlay alone (since
+  # removed); k8s/base/cert-manager ships only the Let's Encrypt issuers,
   # and the development overlay adds none. So returning it unconditionally for
   # `--env dev` pinned every Certificate on a real DEV cluster to an issuer that
   # does not exist, and none of them could ever be issued.
@@ -8272,8 +8272,8 @@ generate_platform_secrets() {
   log "OAuth2 Proxy config secret applied (env=${PLATFORM_ENV}, issuer=${issuer_url})."
 
   # sftp-gateway needs an ed25519 host key mounted as `sftp-host-keys`
-  # in the platform-system namespace. Only local.sh generated this
-  # historically; add it here so real-server bootstraps don't leave
+  # in the platform-system namespace. Only the local DinD stack generated
+  # this historically; add it here so real-server bootstraps don't leave
   # sftp-gateway stuck in ContainerCreating waiting for the secret.
   kctl create namespace platform-system 2>/dev/null || true
   if kctl get secret -n platform-system sftp-host-keys &>/dev/null 2>&1; then
@@ -10815,8 +10815,7 @@ apply_platform_manifests() {
   # env, so the imperative install and Flux never diverge. Mirror the
   # env→overlay mapping from install_flux exactly:
   #   dev        → overlays/development  (the cloud DEV-cluster overlay the
-  #                                       development branch feeds; overlays/dind
-  #                                       is the local-DinD overlay, NOT this)
+  #                                       development branch feeds)
   #   staging    → overlays/staging      (the production mirror that release
   #                                       tags feed)
   #   production → overlays/production

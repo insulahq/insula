@@ -27,9 +27,7 @@ kind: Kustomization
 # existing restic CronJob — no Job orchestration, no SSH, no ConfigMap.
 #
 # This top-level kustomization is intentionally NOT included in
-# k8s/base/kustomization.yaml yet — it will be uncommented in M10
-# once all manifests are validated end-to-end on local DinD k3s.
-# Dev overlay wires it directly: k8s/overlays/dind/stalwart-mail/.
+# k8s/base/kustomization.yaml: the cluster overlays wire it directly.
 
 resources:
   - stalwart/

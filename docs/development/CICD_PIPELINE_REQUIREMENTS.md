@@ -109,9 +109,8 @@ for the development build. Details: [ADR-045](../architecture/adr/ADR-045-versio
    pull the new images + ConfigMap, roll the Deployments. **CI does not touch
    the cluster.**
 
-Local dev is separate and does **not** use this pipeline: `./scripts/local.sh up`
-builds images locally and imports them into an in-Docker k3s (no GHCR pull, no
-MariaDB/Redis containers).
+Local dev is separate and does **not** use this pipeline: unit tests, CI guards
+and the panels' dev servers run on the workstation (see the README's Quickstart).
 
 ## 6. Release flow (production-bound)
 

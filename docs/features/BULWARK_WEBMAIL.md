@@ -225,32 +225,6 @@ impersonator's stdout — the platform's log aggregator captures them.
 Audit-relevant fields on accept: `jti`, `mailbox`, `tenant_id`,
 `actor_user_id`, `bulwark_set_cookie_count`.
 
-## Local DinD operations
-
-```bash
-./scripts/local.sh bulwark-up      # apply dev overlay (base/bulwark + base/bulwark-impersonator + stalwart-url-rewriter)
-./scripts/local.sh bulwark-status  # pod state + endpoints
-./scripts/local.sh bulwark-logs    # tail Bulwark logs
-./scripts/local.sh bulwark-down    # remove
-
-# Run full E2E harness (~15s):
-./scripts/integration-bulwark-e2e.sh
-./scripts/integration-bulwark-e2e.sh --failover     # adds Phase E
-./scripts/integration-bulwark-e2e.sh --skip-cors    # quick path
-```
-
-Browser endpoints (need `*.k8s-platform.test` resolving to the DinD
-host):
-
-- `https://bulwark.k8s-platform.test:2011/` — webmail login
-- `https://stalwart.k8s-platform.test:2011/admin/` — Stalwart WebAdmin
-  (admin password from `stalwart-admin-creds.adminPassword`)
-- Bulwark admin dashboard at `/admin/` — password from
-  `bulwark-secrets.ADMIN_PASSWORD`
-
-Default eval mailbox provisioned by the spike:
-`eval@k8s-platform.test` / `Bulwark-Eval-2026-Pass!`
-
 ## Bulwark version pinning + bump procedure
 
 The image digest is pinned in `k8s/base/bulwark/deployment.yaml`. To
@@ -333,6 +307,4 @@ E2E: `./scripts/integration-webmail-feature-toggle.sh`.
 - `scripts/ci-stalwart-hostname-check.sh` — post-deploy guard
 - `k8s/base/bulwark/` — production manifest
 - `k8s/base/bulwark-impersonator/` — JWT-signed handoff sidecar
-- `k8s/overlays/dind/bulwark/` + `k8s/overlays/dind/bulwark-impersonator/` —
-  DinD-specific overrides (rewriter, NodePort, dev secrets)
 - `memory/project_bulwark_eval_2026_05_15.md` — eval findings (14 items)

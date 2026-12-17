@@ -3,7 +3,6 @@
 #
 # Sourced by:
 #   scripts/integration-private-worker.sh   (full staging E2E)
-#   scripts/local-private-worker-sample.sh  (Unraid+DinD dev iteration)
 #
 # Conventions match scripts/integration-staging.sh:
 #   - log/ok/fail color helpers + PASSED/FAILED counters
