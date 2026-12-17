@@ -524,10 +524,10 @@ LONGHORN_VERSION="v1.13.0"               # V1 engine only (no V2/SPDK). 1.13 add
 # fluxcd.io/install.sh shipped that day, so two nodes bootstrapped a
 # week apart could run different reconciler behaviour (R15 lesson —
 # unpinned drift is how the ssa-policy surprise class happens).
-# Existing clusters: host-migration 2026.11.16/0002.
-FLUX_VERSION="2.10.1"
-# Existing clusters: host-migration 2026.12.8/0001.
-TRAEFIK_CHART_VERSION="43.1.0"          # app v3.8.0; verify: helm search repo traefik/traefik
+# Existing clusters: host-migration 2026.12.9/0003.
+FLUX_VERSION="2.10.2"
+# Existing clusters: host-migration 2026.12.9/0002.
+TRAEFIK_CHART_VERSION="43.2.0"          # app v3.8.1; verify: helm search repo traefik/traefik
 
 # ─── Remote installer script integrity ──────────
 # k3s, Helm and Flux are installed by piping an upstream shell script into a
@@ -722,7 +722,7 @@ SKIP_CNPG=false                          # --skip-cnpg flag sets this
 # published; fetch_pinned_chart refuses them. Bump a chart pin and its digest
 # together (CI: ci-chart-digest-check.sh).
 declare -A CHART_SHA256=(
-  [traefik-43.1.0]="301a57a778c4ad7130dfe6bd13a5ed6c546551b9a22df45cc90a3fb206acf53f"
+  [traefik-43.2.0]="986772bf983897d8caef5bbe0e1b0672d14ab3fcf5ab74ff5c21be69307ada71"
   [cert-manager-1.21.3]="9ec67938b2981d8b333af61b3fcf53e26b4f6f5deb7ccda3de4ea116bb373a17"
   [sealed-secrets-2.22.0]="1ed23bb224652aa6c8477979d4bddccd207205b27b12b120f62f360890c80606"
   [longhorn-1.13.0]="e57f010d2a8bcf0da5b8b03ffecf49c5bc35ddc2663588ce8f22b7567b6133ed"
@@ -6453,7 +6453,7 @@ deployment:
     # they need — not alpine/k8s, whose kubectl/helm/eksctl/aws-cli/Python
     # brought critical CVEs to two shell lines. Same image as the platform's
     # HTTP-probe init containers (security/components.yaml `curl`). Existing
-    # clusters: host-migration 2026.10.23/0004.
+    # clusters: host-migration 2026.12.9/0002.
     #
     # The mount alone is NOT enough, verified on a live node.
     #
@@ -6470,7 +6470,7 @@ deployment:
     # ownership per pod, which means every node gets it — including nodes added
     # to the cluster later, which a host-side mkdir in this script would miss.
     - name: prepare-access-log
-      image: curlimages/curl:8.23.0
+      image: curlimages/curl:8.24.0
       imagePullPolicy: IfNotPresent
       securityContext:
         # Root is required to chown a root-owned directory, and nothing less
@@ -6503,7 +6503,7 @@ deployment:
           mkdir -p /var/log/traefik
           chown 65532:65532 /var/log/traefik
     - name: wait-for-plugin-registry
-      image: curlimages/curl:8.23.0
+      image: curlimages/curl:8.24.0
       imagePullPolicy: IfNotPresent
       securityContext:
         runAsNonRoot: true

@@ -60,9 +60,20 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   transfer code that these one-request containers do not reach, and drops NTLM and OpenSSL's
   common-name fallback, which they do not use. The new image restarts Stalwart once during the
   upgrade; it runs one replica, so mail is unavailable while it starts: 24 seconds on lab DEV.
-  Traefik's two init containers keep 8.23.0 until the next Traefik chart bump, whose host
-  migration restarts Traefik anyway: this release already restarts it once, for the CrowdSec
-  interval.
+  Traefik's two init containers move to it with the Traefik update below.
+- **Traefik 3.8.0 → 3.8.1, in chart 43.2.0.** The release fixes four security advisories. None is
+  reachable here: they need a file provider, TLS options set on an entry point, a WASM plugin with
+  mounted directories, or an empty `crossProviderNamespaces` list, and the platform configures
+  none of them. With the platform's settings the two charts differ in the version labels and the
+  images. Existing clusters move with host migration `2026.12.9/0002`, which restarts Traefik one
+  server at a time and rolls back if Traefik cannot load its plugins. It now fetches the new images
+  on every server first, while the old Traefik still serves: on lab DEV that cut the gap in a
+  server's ingress from 16.5 seconds to 5.6. The CrowdSec interval change above then restarts
+  Traefik a second time, also one server at a time.
+- **Flux 2.10.1 → 2.10.2**, the CLI on the servers and the four controllers. Flux now checks the
+  digest of every layer of an OCI artifact after unpacking it, so a truncated download of the
+  signed platform manifests is refused instead of applied. Existing clusters move with host
+  migration `2026.12.9/0003`; GitOps pauses for seconds while the controllers restart.
 - **Valkey 9.2.1 → 9.2.2** in the manifests kept for re-activation. No overlay deploys Valkey,
   so no cluster changes. The release fixes eight CVEs: use-after-free and heap overflows reachable
   through `RESTORE`, `FUNCTION RESTORE`, Lua functions and the script debugger, an integer

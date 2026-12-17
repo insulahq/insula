@@ -102,8 +102,8 @@ components:
     name: Traefik (ingress / TLS termination / WAF plugin host)
     tier: "0"
     kind: chart
-    pinned: "43.1.0"
-    app_version: "v3.8.0"
+    pinned: "43.2.0"
+    app_version: "v3.8.1"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     watch: { type: github_releases, repo: traefik/traefik-helm-chart, advisories: traefik/traefik }
@@ -111,9 +111,9 @@ components:
     owner: platform
     notes: >-
       Internet-facing edge. Terminates TLS, hosts the CrowdSec + ModSecurity middleware
-      plugins. TRAEFIK_CHART_VERSION. The next chart bump's host migration also moves the
-      two init containers (TRAEFIKVALUES) from curlimages/curl 8.23.0 to the curl
-      component's pin and drops curl's also_pinned.
+      plugins. TRAEFIK_CHART_VERSION. A chart bump's host migration also moves the two
+      init containers (TRAEFIKVALUES) to the curl component's pin, in the same roll
+      (2026.12.9/0002).
 
   - id: cert-manager
     name: cert-manager (ACME / all platform TLS)
@@ -376,7 +376,7 @@ components:
     name: Flux v2 (GitOps reconciler — supply chain)
     tier: "1"
     kind: binary
-    pinned: "2.10.1"
+    pinned: "2.10.2"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     watch: { type: github_releases, repo: fluxcd/flux2, advisories: fluxcd/flux2 }
@@ -918,13 +918,6 @@ components:
     tier: "3"
     kind: image
     pinned: "8.24.0"
-    also_pinned: ["8.23.0"]
-    also_pinned_reason: >-
-      Traefik's two init containers (bootstrap.sh TRAEFIKVALUES) keep 8.23.0: moving
-      them needs a helm-values host migration that rolls the Traefik DaemonSet, and
-      the 2026.12.9 release already rolls it once for the CrowdSec interval. They
-      move with the next Traefik chart bump (43.3.0), whose migration rolls
-      Traefik anyway. Their curl only fetches the plugin registry at pod start.
     pin_source: k8s/base
     pin_check: false
     repos: [curlimages/curl]
@@ -933,7 +926,7 @@ components:
     owner: platform
     notes: >-
       HTTP probe init containers (k8s/base) and Traefik's two init containers
-      (bootstrap.sh TRAEFIKVALUES, 2026.10.23/0004). pin_check off (multiple files) —
+      (bootstrap.sh TRAEFIKVALUES, 2026.12.9/0002). pin_check off (multiple files) —
       covered by the image scan and ci-component-watch-check's literal check.
 
   - id: alpine-util
