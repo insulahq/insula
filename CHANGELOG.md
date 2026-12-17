@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.9-rc.1] - 2026-12-17
+
 ### Changed
 
 - **Tenant tables put `app2` before `app10`.** Numbers inside a name now sort by their value in
