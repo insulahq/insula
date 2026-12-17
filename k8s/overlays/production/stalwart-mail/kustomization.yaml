@@ -1,9 +1,4 @@
-# Cut 3: production overlay for Stalwart 0.16.
-#
-# Production cutover from v015 to v016 follows the same path staging
-# took (scripts/cutover-stalwart-v015-to-v016.sh). When operator is
-# ready to cut over production, run the script with --force after
-# uncommenting this overlay in the production kustomization.yaml.
+# Production overlay for Stalwart 0.16.
 #
 # Differences from base:
 #   1. No externalIPs patch — production runs on multi-node clusters

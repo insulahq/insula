@@ -20,10 +20,7 @@ resources:
   # oauth2-proxy ships with Dex (moved out of base — see base/kustomization.yaml).
   # Its wait-for-dex-discovery init needs a reachable OIDC issuer, patched below.
   - ../../base/oauth2-proxy
-  # Stalwart 0.16 mail server. Replaces the
-  # 0.15 StatefulSet that lived under stalwart/. The cutover script
-  # scripts/cutover-stalwart-v015-to-v016.sh removes the 0.15 resources
-  # before this overlay applies.
+  # Stalwart 0.16 mail server.
   #
   # Requires a one-time operator step to generate stalwart-admin-creds
   # (the bcrypt-hashed admin password Secret consumed by the Deployment).

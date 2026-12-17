@@ -8518,7 +8518,7 @@ STALWART016_EOF
   # 8 keys consumed by k8s/base/roundcube/deployment.yaml + platform-api:
   #   JWT_AUTH_SECRET            — must equal platform-api WEBMAIL_JWT_SECRET
   #   STALWART_MASTER_USER       — Stalwart master-auth user (created later
-  #                                via JMAP by cutover-stalwart script)
+  #                                via JMAP)
   #   STALWART_MASTER_PASSWORD   — Stalwart master-auth cleartext password
   #   ROUNDCUBEMAIL_DES_KEY      — symmetric key for cred-at-rest in PG
   #   ROUNDCUBEMAIL_DB_HOST/PORT/NAME/USER/PASSWORD — platform CNPG

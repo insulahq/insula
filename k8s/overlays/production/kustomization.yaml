@@ -30,9 +30,7 @@ resources:
   # Included in production + staging only — dev DinD has no real etcd and
   # backups-against-local-path would be noise.
   - ../../base/backup
-  # Cut 3: Stalwart 0.16 mail server. Cutover from v015
-  # is operator-driven via scripts/cutover-stalwart-v015-to-v016.sh
-  # — when production cuts over, leave this entry uncommented.
+  # Stalwart 0.16 mail server.
   - stalwart-mail/
   # Roundcube webmail — always deployed alongside Stalwart on
   # staging+production. Operator-bootstrap step creates the
