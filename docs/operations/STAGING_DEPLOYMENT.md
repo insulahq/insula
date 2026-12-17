@@ -383,7 +383,7 @@ Behaviors that differ from `./scripts/local.sh`:
 | Ingress ports | Mapped to host ports `:2010`/`:2011` | Standard `:80`/`:443` |
 | k3s API access | `dind:6443` inside DinD, proxied to host `:2016` | Direct `:6443` on server IP |
 | iSCSI / NFS kernel modules | Host provides them, DinD inherits via privileged | Native — ensure `open-iscsi` and `nfs-common` packages installed |
-| `DOCKER_HOST=tcp://dind:2375` | Relevant (integration tests use it) | Not relevant — standard docker socket |
+| `DOCKER_HOST` | Relevant (integration tests use it; published ports: `scripts/lib/docker-ports.sh`) | Not relevant — standard docker socket |
 | `--skip-longhorn` flag | Often used for fast local iteration | Do **not** use on staging — Longhorn is the whole point |
 
 If you find a script that assumes one environment over the other, fix it to branch on `$PLATFORM_ENV` rather than inferring from context.

@@ -71,25 +71,23 @@ DRY_ARGS=(
 # auth complexity. Skipped for now.)
 
 run_dry() {
-  local img=$1
-  # --rm: ephemeral container.
-  # -v REPO:/repo:ro: bootstrap.sh + helpers read-only mount.
-  # Pull silently on first use; subsequent runs hit the local cache.
-  #
+  local img=$1 sh=bash cmd cid rc=0
+  cmd="/repo/scripts/bootstrap.sh ${DRY_ARGS[*]}"
   # Alpine has no bash by default — install it via apk so bootstrap.sh
   # can actually launch and reach check_os. Without this the docker run
   # itself fails with "bash: not found" and we can't tell whether the
   # test caught the unsupported-OS case or just exec'd the wrong shell.
   case "$img" in
-    alpine:*)
-      docker run --rm -v "$REPO:/repo:ro" "$img" \
-        sh -c "apk add --no-cache bash >/dev/null 2>&1 && /repo/scripts/bootstrap.sh ${DRY_ARGS[*]}" 2>&1
-      ;;
-    *)
-      docker run --rm -v "$REPO:/repo:ro" "$img" \
-        bash -c "/repo/scripts/bootstrap.sh ${DRY_ARGS[*]}" 2>&1
-      ;;
+    alpine:*) sh="sh"; cmd="apk add --no-cache bash >/dev/null 2>&1 && $cmd" ;;
   esac
+  # Copied in, not bind-mounted: `-v` resolves on the DAEMON's filesystem, and a
+  # remote or DinD daemon does not have this checkout. scripts/ + platform/ +
+  # k8s/ is everything bootstrap.sh reads next to itself.
+  cid=$(docker create "$img" "$sh" -c "$cmd") || return 1
+  tar -C "$REPO" --transform 's,^,repo/,' -cf - scripts platform k8s | docker cp - "$cid:/" || rc=$?
+  if (( rc == 0 )); then docker start -a "$cid" 2>&1 || rc=$?; fi
+  docker rm -f "$cid" >/dev/null 2>&1 || true
+  return "$rc"
 }
 
 PASS=0

@@ -35,19 +35,21 @@
 #     MtaConnectionStrategy per node (available since 0.16.1).
 #
 # Usage:
-#   DOCKER_HOST=tcp://dind:2375 bash scripts/stalwart-016-spike.sh up
-#   DOCKER_HOST=tcp://dind:2375 bash scripts/stalwart-016-spike.sh up-pg
-#   DOCKER_HOST=tcp://dind:2375 bash scripts/stalwart-016-spike.sh logs
-#   DOCKER_HOST=tcp://dind:2375 bash scripts/stalwart-016-spike.sh shell
-#   DOCKER_HOST=tcp://dind:2375 bash scripts/stalwart-016-spike.sh apply <plan.json>
-#   DOCKER_HOST=tcp://dind:2375 bash scripts/stalwart-016-spike.sh snapshot <type> [outfile]
-#   DOCKER_HOST=tcp://dind:2375 bash scripts/stalwart-016-spike.sh cli <args...>
-#   DOCKER_HOST=tcp://dind:2375 bash scripts/stalwart-016-spike.sh down
+#   bash scripts/stalwart-016-spike.sh up
+#   bash scripts/stalwart-016-spike.sh up-pg
+#   bash scripts/stalwart-016-spike.sh logs
+#   bash scripts/stalwart-016-spike.sh shell
+#   bash scripts/stalwart-016-spike.sh apply <plan.json>
+#   bash scripts/stalwart-016-spike.sh snapshot <type> [outfile]
+#   bash scripts/stalwart-016-spike.sh cli <args...>
+#   bash scripts/stalwart-016-spike.sh down
 
 set -euo pipefail
 
-DOCKER_HOST="${DOCKER_HOST:-tcp://dind:2375}"
-export DOCKER_HOST
+# shellcheck source=scripts/lib/docker-ports.sh
+source "$(dirname "${BASH_SOURCE[0]}")/lib/docker-ports.sh"
+# Only the HTTP port has to be reachable; everything else runs in `docker exec`.
+HTTP_PORT="${SPIKE_HTTP_PORT:-$(docker_publish_port 8081)}"
 
 CONTAINER="stalwart-spike"
 PG_CONTAINER="stalwart-spike-pg"
@@ -174,7 +176,7 @@ print_urls() {
   local backend="${1:-RocksDB}"
   echo ""
   echo "Stalwart 0.16 spike running (${backend} backend)."
-  echo "  JMAP API:       http://dind.local:8081/jmap/session"
+  echo "  JMAP API:       http://$(docker_published_host):${HTTP_PORT}/jmap/session"
   echo "  Admin user:     ${ADMIN_USER}"
   echo "  Admin password: ${ADMIN_PASS}"
   echo ""
@@ -205,7 +207,7 @@ case "$cmd" in
       --name "${CONTAINER}" \
       --restart unless-stopped \
       -e "STALWART_RECOVERY_ADMIN=${ADMIN_USER}:${ADMIN_PASS}" \
-      -p 8081:8080 \
+      -p "${HTTP_PORT}:8080" \
       -p 3025:25 -p 3465:465 -p 3587:587 \
       -p 3143:143 -p 3993:993 \
       -v stalwart-spike-etc:/etc/stalwart \
@@ -270,7 +272,7 @@ case "$cmd" in
       --network "${PG_NETWORK}" \
       --restart unless-stopped \
       -e "STALWART_RECOVERY_ADMIN=${ADMIN_USER}:${ADMIN_PASS}" \
-      -p 8081:8080 \
+      -p "${HTTP_PORT}:8080" \
       -p 3025:25 -p 3465:465 -p 3587:587 \
       -p 3143:143 -p 3993:993 \
       -v stalwart-spike-etc:/etc/stalwart \

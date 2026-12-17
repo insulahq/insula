@@ -152,8 +152,11 @@ if [[ "$STALWART_PINNED" != "$TRACK_VERIFIED" ]]; then
     - set verified_against: "$STALWART_PINNED"
     - if upstream's $TRACK_CRATE changed, set crate_version to the new value AND
       update the '=' pin in $CARGO_TOML, then regenerate the lockfile:
-        docker run --rm -v "\$PWD/images/rocksdb-secondary-checkpoint:/b" -w /b \\
-          rust:1.95-bookworm cargo generate-lockfile
+        docker create --name rocksdb-lock -w /b rust:1.95-bookworm cargo generate-lockfile
+        docker cp images/rocksdb-secondary-checkpoint/. rocksdb-lock:/b
+        docker start -a rocksdb-lock
+        docker cp rocksdb-lock:/b/Cargo.lock images/rocksdb-secondary-checkpoint/
+        docker rm rocksdb-lock
 EOF
   fail=1
 fi

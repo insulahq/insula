@@ -11,10 +11,10 @@
 #   - stalwart-mail overlay applied (kubectl apply -k k8s/overlays/dind/stalwart-mail/)
 #   - Stalwart data PVC bound (Stalwart RocksDB store)
 #   - stalwart-admin-creds Secret in namespace mail (bootstrap.sh creates it)
-#   - DOCKER_HOST=tcp://dind:2375 set (or DinD accessible)
+#   - A Docker daemon that runs the k3s container (DOCKER_HOST, if not the local one)
 #
 # Usage:
-#   DOCKER_HOST=tcp://dind:2375 bash scripts/integration-stalwart-local.sh
+#   bash scripts/integration-stalwart-local.sh
 #
 set -euo pipefail
 

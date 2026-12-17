@@ -47,7 +47,7 @@
 #   it) — see the SKIP guard below, which says so rather than failing.
 #
 # USAGE
-#   DOCKER_HOST=tcp://dind:2375 bash scripts/integration-mail-imapsync-e2e.sh
+#   bash scripts/integration-mail-imapsync-e2e.sh
 #
 # Cleans up after itself: throwaway tenant deleted, helper pod deleted,
 # temp dir trapped.
