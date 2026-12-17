@@ -27,10 +27,10 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 ### Fixed
 
 - **`scripts/test-bootstrap-os-matrix.sh` passes again.** The Debian, Ubuntu and Amazon Linux
-  images now get the `curl` and `openssl` that `bootstrap.sh`'s preflight requires, as the install
-  instructions have an operator add them, and the images that must be rejected run without `--allow-source`, whose validation
-  needed `python3` and failed before the OS check. The test copies the repository into each
-  container instead of mounting it.
+  container images now get the `curl` and `openssl` that `bootstrap.sh`'s preflight requires and
+  the README's install steps expect on a host. The images that must be rejected run without
+  `--allow-source`, whose validation needs `python3` and failed before the OS check. The test copies
+  the repository into each container instead of mounting it, and removes its logs on exit.
 
 ## [2026.12.9] - 2026-12-17
 
