@@ -11,9 +11,9 @@ let runtimeInfo: {
   environment: string | null;
 } | null = null;
 
-vi.mock('../hooks/use-runtime-info', () => ({ useRuntimeInfo: () => runtimeInfo }));
+vi.mock('@insula/ui-shared/hooks/use-runtime-info', () => ({ useRuntimeInfo: () => runtimeInfo }));
 vi.mock('../hooks/use-auth', () => ({ useAuth: () => ({ user: { id: 'sa', role: 'super_admin' } }) }));
-vi.mock('../hooks/use-system-info', () => ({ useSystemInfo: () => ({ data: { platformName: 'Insula' } }) }));
+vi.mock('@insula/ui-shared/hooks/use-system-info', () => ({ useSystemInfo: () => ({ data: { platformName: 'Insula' } }) }));
 
 function renderSidebar() {
   return render(

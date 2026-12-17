@@ -20,8 +20,8 @@ import {
   useTriggerSecretsBundleExport,
 } from '@/hooks/use-system-backup';
 import SecretsCoverageSection from './SecretsCoverageSection';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 
 export default function SecretsBundleTab() {
   const manifestQ = useSecretsBundleManifest();

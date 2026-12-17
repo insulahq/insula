@@ -24,9 +24,9 @@ import {
   type TenantAutomationSettingsUpdate,
   type TenantAutomationStatus,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
-import TimeCell from '@/components/ui/TimeCell';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import TimeCell from '@insula/ui-shared/components/ui/TimeCell';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import {
   changedSettings,
   daysSince,

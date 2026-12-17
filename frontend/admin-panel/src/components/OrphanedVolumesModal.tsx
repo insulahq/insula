@@ -9,11 +9,11 @@ import {
   usePurgeAllOrphans,
 } from '@/hooks/use-orphaned-volumes';
 import type { OrphanedVolumeEntry, OrphanReason } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import NodeList from '@/components/nodes/NodeList';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 import { useNodeLabel } from '@/hooks/use-node-labels';
 
 interface OrphanedVolumesModalProps {

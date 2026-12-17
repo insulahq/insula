@@ -164,7 +164,7 @@ test.describe('Admin Full Workflow — End-to-End', () => {
 
     // Navigate back to Dashboard
     await page.getByRole('link', { name: 'Dashboard' }).click();
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Operator Console', level: 1 })).toBeVisible({ timeout: 5000 });
     await expect(page.getByText('Total Tenants')).toBeVisible({ timeout: 5000 });
   });
 
@@ -188,7 +188,7 @@ test.describe('Admin Full Workflow — End-to-End', () => {
 
     // Back to dashboard — should still be logged in
     await page.getByRole('link', { name: 'Dashboard' }).click();
-    await expect(page.getByRole('heading', { name: 'Dashboard' })).toBeVisible({ timeout: 2000 });
+    await expect(page.getByRole('heading', { name: 'Operator Console', level: 1 })).toBeVisible({ timeout: 2000 });
   });
 
   test('Cron Jobs page accessible via direct URL', async ({ page }) => {

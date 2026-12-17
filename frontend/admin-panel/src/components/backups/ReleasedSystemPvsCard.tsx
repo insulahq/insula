@@ -14,7 +14,7 @@
  * pin lives on the latter).
  */
 import { useState } from 'react';
-import ConfirmToken from '@/components/ui/ConfirmToken';
+import ConfirmToken from '@insula/ui-shared/components/ui/ConfirmToken';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, HardDrive, Loader2, Trash2, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';

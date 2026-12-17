@@ -168,6 +168,12 @@ The **menu on the left** is how you move around. Here is what each item is for:
 | **Notifications** | Your full message history and preferences. | [Account & security](account-and-security.md) |
 | **Settings** | Subscription details and account-wide settings. | [Account & security](account-and-security.md) |
 
+### Sorting tables
+
+Click a column heading to sort a table by it, and click again to reverse the
+order. Names are compared the way you would read them: capitals don't matter,
+and numbers inside a name sort by their value, so `app2` comes before `app10`.
+
 
 ## Monitoring
 

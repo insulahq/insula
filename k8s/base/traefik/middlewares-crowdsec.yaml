@@ -19,10 +19,10 @@
 # Behaviour:
 #   * Default-on for every route, no per-tenant opt-out.
 #   * On each request, the bouncer checks the source IP against its
-#     local decision cache (refreshed every 60s from LAPI).
+#     local decision cache (refreshed every 5s from LAPI).
 #   * Known-bad IPs get a 403; unknown IPs pass through unchanged.
-#   * The bouncer caches decisions in-process so the 60s refresh
-#     interval keeps the LAPI call cost off the hot path.
+#   * The bouncer caches decisions in-process, so no request ever waits
+#     on a LAPI call; the refresh runs on a background ticker.
 #   * Operators can tune the captcha/ban response, allowlist, etc.
 #     via overlay patches — base ships sensible defaults.
 apiVersion: traefik.io/v1alpha1
@@ -80,9 +80,38 @@ spec:
       # updates every `updateIntervalSeconds`, which is what the
       # Banned-IPs UI uses as a freshness signal.
       crowdsecMode: stream
-      # Refresh decision cache every 60s. Lower = faster reaction to
-      # new bans, higher = less LAPI traffic. 60s is the plugin default.
-      updateIntervalSeconds: 60
+      # How long a new ban takes to reach the edge. The autoban scheduler
+      # and the crowdsec-agent write a ban to the LAPI; every Traefik pod
+      # learns it on its next poll. At the plugin default of 60s an address
+      # banned for scanning kept reaching every site for up to a minute,
+      # and on a WAF route in detection mode nothing else stops it.
+      #
+      # 5s costs little because of how the plugin polls:
+      #   * ONE poller per Traefik pod, not one per route: the ticker and
+      #     the cache are package-level, shared by every Middleware
+      #     instance in the process.
+      #   * Each poll after the first asks only for what changed since the
+      #     bouncer's last pull (startup=false), so an idle poll returns an
+      #     empty delta no matter how many bans are active. It stays that
+      #     way through a LAPI outage only because updateMaxFailure is -1:
+      #     with 0 or more, the plugin pulls the full list again whenever
+      #     the LAPI comes back.
+      # Measured on a lab cluster holding 20,000 active bans: one delta poll
+      # costs ~1.6 ms of LAPI CPU and ~1.3 ms of Postgres CPU. Four Traefik
+      # pods at 5s are 0.8 polls/s: about 1 millicore on the LAPI and 1 on
+      # Postgres. Traefik's own CPU and heap did not change (the cache is
+      # the same size at any interval). The full list is pulled only when a
+      # Traefik pod starts.
+      #
+      # A change here reaches a RUNNING Traefik only when its process
+      # restarts: the plugin keeps the interval of the first instance it
+      # built and never resets the ticker. traefik-plugin-guard
+      # (plugin-guard.yaml) does the restart. Every 2 minutes it recycles
+      # ONE Traefik pod that started before the newest plugin-Middleware
+      # change, so four pods change over within about 8 minutes. Each
+      # recycle stops that node's ingress for a few seconds (about 4 on a
+      # lab node).
+      updateIntervalSeconds: 5
       # -1 = NEVER block traffic because the LAPI is unreachable.
       #
       # THIS COMMENT USED TO SAY THE OPPOSITE AND IT WAS WRONG. It claimed the
@@ -92,8 +121,9 @@ spec:
       #   UpdateMaxFailure — "the maximum number of time we can not reach
       #   Crowdsec before blocking traffic (set -1 to never block)"
       #
-      # So at 3, with updateIntervalSeconds 60, a LAPI unreachable for three
-      # minutes blocked EVERYTHING with HTTP 403. the LAPI failed
+      # So at 3, with the interval then at 60s, a LAPI unreachable for three
+      # minutes blocked EVERYTHING with HTTP 403 (at today's 5s the same 3
+      # would allow 15 seconds). the LAPI failed
       # to start after an upgrade and every hosted website went down — while the
       # block below described the design as fail-open. The stated posture was
       # never the implemented one.
@@ -110,19 +140,20 @@ spec:
       # This makes LAPI failure SILENT, which is why it ships with the
       # `crowdsec-lapi-down` SLO rule. Do not keep this and drop that rule.
       updateMaxFailure: -1
-      # ACCEPTED TRADE-OFF — Fail-open semantics + single-replica LAPI:
-      # If the CrowdSec LAPI is unreachable (pod drain, PVC fault,
-      # api.crowdsec.net blocked at egress), the plugin allows traffic
-      # rather than 503'ing every request. The compounded-failure
-      # window matters because:
-      #   * CrowdSec runs as a single replica with Recreate strategy, so a
-      #     node drain or pod restart leaves a brief window in which no NEW
-      #     decisions are learned. The reason is SQLite single-writer, and
-      # that is accurate — a revision of this comment claimed
-      #     the LAPI runs storage_type=postgres and was WRONG. Read off the
-      #     running pod: db_config.type=sqlite, DB_TYPE unset, crowdsec.db a
-      #     live 8MB file. The RWO `crowdsec-data` PVC is a second, weaker
-      #     constraint. See ROADMAP R35 for what lifting it would take.
+      # ACCEPTED TRADE-OFF — Fail-open semantics:
+      # If the CrowdSec LAPI is unreachable, the plugin keeps serving
+      # traffic from its last decision cache rather than 403'ing every
+      # request. How often that window opens depends on the LAPI's storage
+      # (k8s/base/crowdsec/deployment.yaml, ROADMAP R35):
+      #   * On Postgres (the `crowdsec` database on system-db), the
+      #     crowdsec-db reconciler scales the LAPI to 2 replicas, one per
+      #     server, rolled with maxUnavailable 0. A node drain or a pod
+      #     restart leaves the other replica answering; the window opens
+      #     only when both are down, or when system-db is.
+      #   * A cluster without the database Secret stays on SQLite, which
+      #     allows a single writer, so it keeps ONE replica: there every
+      #     LAPI restart is a short window in which no NEW decisions are
+      #     learned.
       #   * DISABLE_AGENT=true means THIS pod runs no log-acquisition parser;
       #     the crowdsec-agent DaemonSet does that and posts its alerts here.
       #     A LAPI outage therefore means neither those detections nor the
@@ -132,12 +163,13 @@ spec:
       # Other Middlewares (oauth2-proxy ForwardAuth, basic-auth,
       # ModSec when enabled, rate-limit, ipAllowList) still apply
       # during a CrowdSec outage. Operators wanting fail-closed
-      # semantics can flip the plugin config's defaultDecision to
-      # `ban` in an overlay — at the cost of full site outage during
-      # LAPI pod restarts. We chose latency-over-strictness for the
-      # IP-reputation layer because false positives there are louder
-      # than false negatives (the WAF + auth gate catches what
-      # IP-reputation misses).
+      # semantics can set updateMaxFailure to 0 or more in an overlay
+      # (block everything after that many failed polls, N x 5s), at the cost of
+      # a full site outage whenever the LAPI is unreachable, which is
+      # exactly the incident described above. We chose
+      # latency-over-strictness for the IP-reputation layer because false
+      # positives there are louder than false negatives (the WAF + auth
+      # gate catches what IP-reputation misses).
       # Operator runbook: monitor `crowdsec` Deployment availability +
       # the LAPI's /metrics endpoint; alert on >5min unavailability.
       forwardedHeadersTrustedIPs:

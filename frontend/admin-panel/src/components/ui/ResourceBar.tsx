@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { resourceBarColor, resourcePercent, resourceRatio } from '@/lib/resource-usage';
+import { resourceBarColor, resourcePercent, resourceRatio } from '@insula/ui-shared/lib/resource-usage';
 
 interface ResourceBarProps {
   readonly used: number;
@@ -9,7 +9,7 @@ interface ResourceBarProps {
 }
 
 export default function ResourceBar({ used, total, label, unit = '' }: ResourceBarProps) {
-  // Shared policy — see lib/resource-usage.ts. Was 70/90 here, 80/100 on the
+  // Shared policy — see packages/ui-shared/src/lib/resource-usage.ts. Was 70/90 here, 80/100 on the
   // tenant Resource Usage page and 50/80 in the metrics modal, so the same
   // utilisation rendered as three different severities depending on the screen.
   const percentage = resourcePercent(used, total);

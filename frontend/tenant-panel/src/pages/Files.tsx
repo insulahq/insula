@@ -36,7 +36,7 @@ import { PermanentDeleteToggle, DeleteConsequence } from '@/components/files/Per
 import UndoBar, { type UndoState } from '@/components/files/UndoBar';
 import { useRestoreFromTrash } from '@/hooks/use-trash';
 import { useResourceAvailability } from '@/hooks/use-resource-availability';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { ApiError } from '@/lib/api-client';
 import { useFileManagerError, clearFileManagerError } from '@/hooks/use-file-manager-errors';
 import FolderPickerDialog, { joinPath } from '@/components/FolderPickerDialog';
@@ -44,7 +44,7 @@ import { placeMenu, type MenuAnchor, type MenuPlacement } from '@/lib/menu-place
 import { KEPT_DATABASES_ROOT, isUnderDatabaseRoot, type OperatorError } from '@insula/api-contracts';
 import { config } from '@/lib/runtime-config';
 import CloneSiteModal from '@/components/CloneSiteModal';
-import { resourceBarColor } from '@/lib/resource-usage';
+import { resourceBarColor } from '@insula/ui-shared/lib/resource-usage';
 import { sortFileEntries, nextFileSort, ariaSort, type FileSort, type FileSortColumn } from '@/lib/sort-file-entries';
 
 // ─── Constants ───────────────────────────────────────────────────────────────

@@ -34,7 +34,7 @@ const EmailSettingsPage = lazy(() => import('@/pages/email/EmailSettingsPage'));
 const EmailOperationsPage = lazy(() => import('@/pages/email/EmailOperationsPage'));
 const EmailDriftPage = lazy(() => import('@/pages/email/EmailDriftPage'));
 const AuditLogs = lazy(() => import('@/pages/AuditLogs'));
-const Placeholder = lazy(() => import('@/pages/Placeholder'));
+const Placeholder = lazy(() => import('@insula/ui-shared/pages/Placeholder'));
 // Cluster group (operations / infrastructure)
 const NodesPage = lazy(() => import('@/pages/cluster/NodesPage'));
 const StoragePage = lazy(() => import('@/pages/cluster/StoragePage'));
@@ -67,7 +67,7 @@ const WebDefensePage = lazy(() => import('@/pages/WebDefensePage'));
 const OidcPage = lazy(() => import('@/pages/security/OidcPage'));
 const AiAgentsPage = lazy(() => import('@/pages/security/AiAgentsPage'));
 import ErrorBoundary from '@/components/ErrorBoundary';
-import RouteFallback from '@/components/RouteFallback';
+import RouteFallback from '@insula/ui-shared/components/RouteFallback';
 
 // MutationCache subscriber: refresh the Task Center chip after every
 // successful mutation. Long-running ops register a `tasks` row inside

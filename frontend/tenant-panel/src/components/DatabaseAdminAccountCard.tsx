@@ -11,9 +11,9 @@ import { useCallback, useState, type ReactNode } from 'react';
 import { Eye, EyeOff, Loader2, RefreshCw, ShieldCheck } from 'lucide-react';
 import type { DatabaseAdminAccount, DeploymentCredentialsResponse } from '@insula/api-contracts';
 import { useRotateDatabaseAdminPassword } from '@/hooks/use-deployments';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { adminAccountScope, type ManagedDbEngine } from '@/lib/database-admin';
-import ErrorPanel from './ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { CopyFieldButton } from './CopyFieldButton';
 
 const MASK = '•'.repeat(12);

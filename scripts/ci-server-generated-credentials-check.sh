@@ -24,7 +24,7 @@ fail=0
 
 # 1. No local password/secret generator in the database screens.
 offenders=$(grep -rnE "function generate(Random)?(Password|Secret|Credential)" \
-  frontend/tenant-panel/src frontend/admin-panel/src 2>/dev/null \
+  frontend/tenant-panel/src frontend/admin-panel/src packages/ui-shared/src 2>/dev/null \
   | grep -viE "rndc|__tests__|\.test\." || true)
 if [ -n "$offenders" ]; then
   echo "ci-server-generated-credentials: panel generates a credential locally:" >&2

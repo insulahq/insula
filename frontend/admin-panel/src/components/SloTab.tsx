@@ -7,13 +7,13 @@
  * admin-gated VMUI (admin.<apex>/metrics/vmui/) — deliberately not here.
  */
 import { useMemo } from 'react';
-import TimeSeriesChart from '@/components/charts/TimeSeriesChart';
+import TimeSeriesChart from '@insula/ui-shared/components/charts/TimeSeriesChart';
 import { useQuery } from '@tanstack/react-query';
 import { Loader2, AlertTriangle, CheckCircle, Activity, ExternalLink, MinusCircle } from 'lucide-react';
 import clsx from 'clsx';
 import { apiFetch } from '@/lib/api-client';
-import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import type { SloStatusResponse, SloSeriesResponse } from '@insula/api-contracts';
 
 const REFRESH_MS = 30_000;

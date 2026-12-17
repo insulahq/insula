@@ -12,8 +12,8 @@
 import { HardDrive, Loader2 } from 'lucide-react';
 import { Link } from 'react-router-dom';
 import { classStoredTotal, type BackupUsageClass } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { formatBytes } from '@/lib/format-bytes';
 import { useBackupTargetUsage } from '@/hooks/use-backup-config';
 import { timeAgo } from './TargetStorage';

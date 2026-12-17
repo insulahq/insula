@@ -17,7 +17,7 @@
  * runbooks in the sibling tabs.
  */
 
-import { formatLocalInstant } from '@/lib/format-timestamp';
+import { formatLocalInstant } from '@insula/ui-shared/lib/format-timestamp';
 import { useEffect, useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { LifeBuoy, Loader2, RotateCcw, ShieldAlert } from 'lucide-react';
@@ -26,9 +26,9 @@ import type {
   DrRecoverRequest,
   MailboxRestoreMode,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import DrRecoverProgressModal from '@/components/DrRecoverProgressModal';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import {
   useRecoverableTenants,
   useRecoveryInfo,

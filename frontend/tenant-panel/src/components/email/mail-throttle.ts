@@ -6,7 +6,7 @@
  * UTC hours and days: held mail goes out at the next full hour or 00:00 UTC.
  */
 import type { MailThrottle } from '@insula/api-contracts';
-import { formatLocalInstant } from '@/lib/format-timestamp';
+import { formatLocalInstant } from '@insula/ui-shared/lib/format-timestamp';
 
 /** Email → Statistics with this domain picked; without a pick for a domain that only relays. */
 export function statisticsPath(emailDomainId: string | null): string {

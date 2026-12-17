@@ -14,12 +14,12 @@
  * docs/roadmap/RETAINED_VOLUME_RESTORE.md.
  */
 import { useState } from 'react';
-import ConfirmToken from '@/components/ui/ConfirmToken';
+import ConfirmToken from '@insula/ui-shared/components/ui/ConfirmToken';
 import { AlertTriangle, Clock, History, Loader2, RotateCcw, X } from 'lucide-react';
 import type { RetainedVolume } from '@insula/api-contracts';
 import { useRetainedVolumes, useRestoreRetained } from '@/hooks/use-storage-lifecycle';
-import { extractOperatorError } from '@/lib/extract-operator-error';
-import ErrorPanel from '@/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import OperationProgressModal from '@/components/OperationProgressModal';
 
 function fmtBytes(bytes: number): string {

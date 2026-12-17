@@ -15,8 +15,8 @@ import { Trash2, RefreshCw, Terminal } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import NodeName from '@/components/nodes/NodeName';
 import { useNodeLabel } from '@/hooks/use-node-labels';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 interface NodeTerminalSession {
   readonly sessionId: string;

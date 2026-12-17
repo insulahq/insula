@@ -2,7 +2,7 @@ import { useState, useMemo, useCallback } from 'react';
 import { API_BASE } from '@/lib/api-client';
 import { useNavigate } from 'react-router-dom';
 import { AppWindow, Search, Loader2, AlertCircle, AlertTriangle, X, Globe, HardDrive, Cpu, Heart, Settings2, Network, Box, ExternalLink, Star, Flame, ChevronDown, RotateCcw, History, LayoutGrid, Tag, Play, Square, RefreshCw, Trash2, CheckSquare, ChevronLeft, ChevronRight, Eye, EyeOff, Archive } from 'lucide-react';
-import AppPreviewModal from '@/components/AppPreviewModal';
+import AppPreviewModal from '@insula/ui-shared/components/AppPreviewModal';
 import clsx from 'clsx';
 import CatalogRepoSettings from '@/components/CatalogRepoSettings';
 import DeploymentUpgradesTab from '@/components/DeploymentUpgradesTab';
@@ -22,8 +22,8 @@ import StatusBadge from '@/components/ui/StatusBadge';
 import { useTabParam } from '@/hooks/use-tab-param';
 import type { TabOf } from '@/routes/tabbed-pages';
 import NodeName from '@/components/nodes/NodeName';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 type Tab = TabOf<'/applications'>;
 

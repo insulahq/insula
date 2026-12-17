@@ -17,10 +17,10 @@ import {
   type NotificationChannelId,
   type NotificationTemplateResponse,
 } from '@insula/api-contracts';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import TemplateEditor from './TemplateEditor';
 
 const NO_TEMPLATES: readonly NotificationTemplateResponse[] = [];

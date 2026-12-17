@@ -12,8 +12,8 @@ import {
   type SubUser,
   type SubUserRole,
 } from '@/hooks/use-sub-users';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 /**
  * Phase 5: admin panel per-tenant user management. Lives inside the

@@ -28,11 +28,11 @@ import {
   type NotificationProviderResponse,
   type NotificationProviderType,
 } from '@insula/api-contracts';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import EmailChromeEditor from './EmailChromeEditor';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 const TEST_STATUS_BADGE: Record<'success' | 'failed', string> = {
   success: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',

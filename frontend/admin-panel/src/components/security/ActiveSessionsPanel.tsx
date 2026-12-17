@@ -19,8 +19,8 @@ import {
   useUserSessions,
   type ActiveSession,
 } from '@/hooks/use-admin-sessions';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 
 const NO_SESSIONS: ReadonlyArray<ActiveSession> = [];
 const TH_PAD = 'py-2 pr-3';

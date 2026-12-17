@@ -1,4 +1,4 @@
-import type { RegistryEntry } from './match';
+import type { RegistryEntry } from '@insula/ui-shared/search/match';
 
 /**
  * Every destination in the tenant panel that global search can reach.

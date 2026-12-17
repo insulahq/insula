@@ -8,7 +8,7 @@ import {
   useMarkNotificationsRead,
   type NotificationEntry,
 } from '@/hooks/use-notifications';
-import { formatRelativeTime } from '@/lib/format-relative-time';
+import { formatRelativeTime } from '@insula/ui-shared/lib/format-relative-time';
 
 const typeIcons = {
   info: Info,

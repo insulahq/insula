@@ -20,7 +20,8 @@
 # THE RULE
 # --------
 # Every *.tsx under frontend/*/src/components/ must be named by at least one
-# other source file in the same panel. Test files are entry points, so they are
+# other source file in the same panel; one under packages/ui-shared/src/components/
+# (code both panels share) by a file in either panel or in the shared package. Test files are entry points, so they are
 # subjects of the rule, not references for it — a component whose only mention
 # is its own test is still unreachable from the product.
 set -euo pipefail
@@ -66,11 +67,18 @@ if stale:
         print(f"  - {line}")
     raise SystemExit(1)
 
-for panel in sorted(glob.glob('frontend/*/src')):
+def sources(*roots):
+    return [p for r in roots for ext in ('ts', 'tsx')
+            for p in glob.glob(os.path.join(r, '**', f'*.{ext}'), recursive=True)]
+
+SHARED = 'packages/ui-shared/src'
+# (where the components live, the trees that may reference them)
+scopes = [(panel, [panel]) for panel in sorted(glob.glob('frontend/*/src'))]
+scopes.append((SHARED, sorted(glob.glob('frontend/*/src')) + [SHARED]))
+for panel, roots in scopes:
     comps = [p for p in glob.glob(os.path.join(panel, 'components', '**', '*.tsx'), recursive=True)
              if not p.endswith('.test.tsx')]
-    srcs = (glob.glob(os.path.join(panel, '**', '*.ts'), recursive=True)
-            + glob.glob(os.path.join(panel, '**', '*.tsx'), recursive=True))
+    srcs = sources(*roots)
     # Read once: this runs over ~450 files per panel.
     blob = {p: open(p, encoding='utf-8', errors='replace').read() for p in srcs}
     for c in comps:

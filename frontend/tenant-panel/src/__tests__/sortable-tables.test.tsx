@@ -39,7 +39,7 @@ vi.mock('@/components/custom-deployments/ComposeEditor', () => ({ ComposeEditor:
 vi.mock('@/components/custom-deployments/PrivateRegistryPanel', () => ({ PrivateRegistryPanel: () => null }));
 vi.mock('@/components/custom-deployments/UpdatesPill', () => ({ UpdatesPill: () => null }));
 vi.mock('@/components/custom-deployments/UpgradeTagModal', () => ({ UpgradeTagModal: () => null, suggestedUpgradeImage: () => null }));
-vi.mock('@/components/AppPreviewModal', () => ({ default: () => null }));
+vi.mock('@insula/ui-shared/components/AppPreviewModal', () => ({ default: () => null }));
 
 vi.mock('@/hooks/use-trash', async (importOriginal) => ({
   ...(await importOriginal<typeof import('@/hooks/use-trash')>()),

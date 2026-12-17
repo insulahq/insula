@@ -18,8 +18,8 @@ import { useEffect, useState } from 'react';
 import { CheckCircle2, Circle, Loader2, MinusCircle, RotateCcw, X, XCircle } from 'lucide-react';
 import type { OperatorError, SnapshotRestoreStatus, SnapshotRestoreStep } from '@insula/api-contracts';
 import { useRestoreStatus } from '@/hooks/use-snapshots';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 
 interface Props {
   readonly operationId: string;

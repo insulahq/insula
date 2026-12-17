@@ -1,7 +1,7 @@
 import { ReactNode } from 'react';
 import { Loader2, Pencil, Trash2, Plus } from 'lucide-react';
-import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 
 const NO_ROWS: readonly never[] = [];
 

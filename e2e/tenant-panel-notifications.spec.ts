@@ -154,7 +154,7 @@ test.describe('Tenant Panel — Notifications Center', () => {
     await loginAsAdminTenant(page);
 
     // Start on dashboard
-    await expect(page.getByTestId('welcome-heading')).toBeVisible({ timeout: 5000 });
+    await expect(page.getByRole('heading', { name: 'Hosting Overview', level: 1 })).toBeVisible({ timeout: 5000 });
 
     // Click the notification bell in the header
     const bell = page.getByTestId('notification-bell');

@@ -24,8 +24,8 @@ import {
 } from 'lucide-react';
 import type { BackupHealthSummary } from '@insula/api-contracts';
 import BackupHealthBanner from '@/components/BackupHealthBanner';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { useBackupHealth } from '@/hooks/use-backup-health';
 import { useBackupConfigs, useBackupTargetUsage, useRefreshTargetUsage } from '@/hooks/use-backup-config';
 import { TargetStorageTile } from '@/components/backups/TargetStorage';

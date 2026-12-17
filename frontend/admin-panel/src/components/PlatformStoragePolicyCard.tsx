@@ -6,8 +6,8 @@ import {
 } from '@/hooks/use-platform-storage-policy';
 import ApplyHaProgressModal from './ApplyHaProgressModal';
 import NodeList from '@/components/nodes/NodeList';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 import { useNodeLabel } from '@/hooks/use-node-labels';
 import type { GetPlatformStoragePolicyResponse } from '@insula/api-contracts';
 

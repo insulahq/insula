@@ -272,9 +272,11 @@ export const SLO_RULES: ReadonlyArray<SloRule> = [
   // container is running and 1 when it is not, so the rule is falsifiable in
   // both directions rather than merely plausible.
   //
-  // forSeconds 300 rides out an ordinary restart: the Deployment is
-  // Recreate/replicas=1, so every rollout has a short zero-container gap that
-  // is not worth paging for.
+  // forSeconds 300 rides out an ordinary restart. A cluster still on SQLite
+  // runs ONE LAPI replica, so every rollout there has a short zero-container
+  // gap that is not worth paging for. On Postgres the crowdsec-db reconciler
+  // runs two, rolled with maxUnavailable 0, and `absent` fires only when both
+  // are gone.
   {
     id: 'crowdsec-lapi-down',
     name: 'CrowdSec LAPI is not running',

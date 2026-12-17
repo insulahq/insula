@@ -45,7 +45,10 @@ for panel in admin-panel tenant-panel; do
   grep -q 'add_header Content-Security-Policy' "$dir/nginx.conf.template" \
     && fail "$panel: nginx.conf.template adds its own Content-Security-Policy; set \$insula_csp instead"
   grep -q 'COPY frontend/spa-csp.conf /etc/nginx/spa-csp.conf' "$dir/Dockerfile" || fail "$panel: Dockerfile must copy spa-csp.conf"
-  # Zod would otherwise probe eval on every page load (zod-jitless.ts).
-  head -5 "$dir/src/main.tsx" | grep -q "^import './zod-jitless';" || fail "$panel: main.tsx must import './zod-jitless' first"
+  # Zod would otherwise probe eval on every page load (packages/ui-shared/src/zod-jitless.ts).
+  head -5 "$dir/src/main.tsx" | grep -q "^import '@insula/ui-shared/zod-jitless';" \
+    || fail "$panel: main.tsx must import '@insula/ui-shared/zod-jitless' first"
 done
+grep -qx 'config({ jitless: true });' "$ROOT/packages/ui-shared/src/zod-jitless.ts" \
+  || fail "packages/ui-shared/src/zod-jitless.ts must set Zod jitless"
 echo "[ci-panel-csp-check] OK — the panels serve a script policy their code can live with."

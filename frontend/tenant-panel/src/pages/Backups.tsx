@@ -12,9 +12,9 @@ import { BundleProgressModal } from '@/components/BundleProgressModal';
 import { BundleExportModal } from '@/components/BundleExportModal';
 import { BundleImportModal } from '@/components/BundleImportModal';
 import { useTenantContext } from '@/hooks/use-tenant-context';
-import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
-import TimeCell from '@/components/ui/TimeCell';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import TimeCell from '@insula/ui-shared/components/ui/TimeCell';
 import DatabaseBackupsCard from '@/components/DatabaseBackupsCard';
 
 function formatBytes(bytes: number | null): string {

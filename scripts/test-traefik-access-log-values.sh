@@ -39,16 +39,21 @@ jq -S --slurpfile mig "$WORK/mig.json" \
   && ok "bootstrap writes the file the CrowdSec agent tails" || no "unexpected accessLog.filePath"
 # The init containers' IMAGE is the one field a later migration moves: 0002 is
 # shipped (its body is frozen) and says so in its `# superseded-images:`
-# header; 2026.10.23/0004 sets the image fresh installs get. So the chain is what
-# must equal bootstrap: 0002's values with 0004's image.
-SUP="$HERE/platform/host-migrations/2026.10.23/0004-traefik-init-images-crowdsec-plugin.sh"
+# header; 2026.10.23/0004 replaced it, and 2026.12.9/0002 sets the image fresh
+# installs get. So the chain is what must equal bootstrap: 0002's values with
+# the last migration's image.
+MID="$HERE/platform/host-migrations/2026.10.23/0004-traefik-init-images-crowdsec-plugin.sh"
+SUP="$HERE/platform/host-migrations/2026.12.9/0002-traefik-chart-43-2-0-bump.sh"
 sup_img=$(sed -n 's/^INIT_IMAGE="\(.*\)"$/\1/p' "$SUP")
 grep -q "^# superseded-images: .*(2026.10.23/0004" "$MIG" \
   && ok "0002 names 2026.10.23/0004 as the migration that replaces its init image" \
   || no "0002 has no '# superseded-images:' header pointing at 2026.10.23/0004"
+grep -q "^# superseded-images: .*(2026.12.9/0002" "$MID" \
+  && ok "2026.10.23/0004 names 2026.12.9/0002 as the migration that replaces its init image" \
+  || no "2026.10.23/0004 has no '# superseded-images:' header pointing at 2026.12.9/0002"
 jq -S --arg img "$sup_img" '.deployment.initContainers |= map(.image = $img)' "$WORK/mig.json" > "$WORK/mig.chain.json"
 if diff -u "$WORK/boot.json" "$WORK/mig.chain.json" > "$WORK/diff.txt"; then
-  ok "migration DESIRED values (+ 0004's init image ${sup_img}) == bootstrap's fresh-install values"
+  ok "migration DESIRED values (+ the last init image, ${sup_img}) == bootstrap's fresh-install values"
 else
   no "migration chain and bootstrap disagree:"; sed 's/^/      /' "$WORK/diff.txt"
 fi

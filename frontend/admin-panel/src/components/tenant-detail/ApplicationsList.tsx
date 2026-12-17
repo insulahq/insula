@@ -12,7 +12,7 @@
 import { useState } from 'react';
 import { Loader2, Wrench } from 'lucide-react';
 import StatusBadge from '@/components/ui/StatusBadge';
-import ErrorPanel from '@/components/ErrorPanel';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import NodeName from '@/components/nodes/NodeName';
 import {
   useAllDeployments,
@@ -21,7 +21,7 @@ import {
   type Deployment,
 } from '@/hooks/use-deployments';
 import { useAuth } from '@/hooks/use-auth';
-import { describeDeploymentError } from '@/lib/describe-deployment-error';
+import { describeDeploymentError } from '@insula/ui-shared/lib/describe-deployment-error';
 import TenantPanelLink from './TenantPanelLink';
 import RepairDatabaseAccessDialog from './RepairDatabaseAccessDialog';
 import { tenantPanel } from './tenant-panel-paths';

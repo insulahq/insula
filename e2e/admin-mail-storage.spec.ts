@@ -24,7 +24,7 @@ async function injectAdminAuthSlow(page: import('@playwright/test').Page) {
     if (data.user) localStorage.setItem('auth_user', data.user);
   }, authData);
   await page.goto('/');
-  await expect(page.getByRole('heading', { name: 'Dashboard', level: 1 })).toBeVisible({
+  await expect(page.getByRole('heading', { name: 'Operator Console', level: 1 })).toBeVisible({
     timeout: 30_000,
   });
 }

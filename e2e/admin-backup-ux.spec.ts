@@ -1,5 +1,5 @@
 import { test, expect, request as pwRequest } from '@playwright/test';
-import { injectAdminAuth } from './helpers';
+import { ADMIN_EMAIL, ADMIN_PASSWORD, injectAdminAuth } from './helpers';
 
 /**
  * Backup-UX regression pack (2026-08-24):
@@ -17,7 +17,7 @@ const API = process.env.API_URL ?? 'https://admin.insula.host:2011';
 async function adminToken(): Promise<string> {
   const ctx = await pwRequest.newContext({ ignoreHTTPSErrors: true });
   const resp = await ctx.post(`${API}/api/v1/auth/login`, {
-    data: { email: 'admin@insula.host', password: 'admin' },
+    data: { email: ADMIN_EMAIL, password: ADMIN_PASSWORD },
   });
   const body = (await resp.json()) as { data?: { token?: string } };
   await ctx.dispose();

@@ -1,8 +1,8 @@
 import { useState, type FormEvent } from 'react';
-import ConfirmToken from '@/components/ui/ConfirmToken';
+import ConfirmToken from '@insula/ui-shared/components/ui/ConfirmToken';
 import { dnsRecordFieldsFor } from '@insula/api-contracts';
 import ManagedCertificateCard from '@/components/ManagedCertificateCard';
-import { HostnameLink } from '@/components/HostnameLink';
+import { HostnameLink } from '@insula/ui-shared/components/HostnameLink';
 import { useCanManage } from '@/hooks/use-can-manage';
 import { useParams, Link, useNavigate } from 'react-router-dom';
 import {
@@ -12,11 +12,11 @@ import {
   Search, HelpCircle,
 } from 'lucide-react';
 import { MultihostRootsHelpModal, ClearDocumentRootConfirm } from '@/components/MultihostRootsHelp';
-import { VerificationChecksTable } from '@/components/VerificationChecksTable';
+import { VerificationChecksTable } from '@insula/ui-shared/components/VerificationChecksTable';
 import clsx from 'clsx';
 import { useTenantContext } from '@/hooks/use-tenant-context';
 import { useDomains, useVerifyDomain, useDeleteDomain, useDnsProviderGroups, useMigrateDomainDns, useDomainDeletePreview, useIngressBaseDomain, useRefreshRouteDns } from '@/hooks/use-domains';
-import { useIngressRoutes, useCreateIngressRoute, useUpdateIngressRoute, useDeleteIngressRoute } from '@/hooks/use-ingress-routes';
+import { useIngressRoutes, useCreateIngressRoute, useUpdateIngressRoute, useDeleteIngressRoute } from '@insula/ui-shared/hooks/use-ingress-routes';
 import { useEmailDomains } from '@/hooks/use-email';
 import { useDeployments } from '@/hooks/use-deployments';
 import { usePrivateWorkers } from '@/hooks/use-private-workers';
@@ -28,14 +28,14 @@ import {
   useRemoveLocalDnsRecord, useRemoveRemoteDnsRecord,
   type DnsRecordDiffEntry,
 } from '@/hooks/use-dns-records';
-import { useSortable } from '@/hooks/use-sortable';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSslCert, useUploadSslCert, useDeleteSslCert } from '@/hooks/use-ssl-certs';
+import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSslCert, useUploadSslCert, useDeleteSslCert } from '@insula/ui-shared/hooks/use-ssl-certs';
 import CertDownloadSection from '@/components/CertDownloadSection';
-import ErrorPanel from '@/components/ErrorPanel';
-import RouteOperationStatus, { type RouteOperation, type RouteRemovalResult } from '@/components/routes/RouteOperationStatus';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import RouteOperationStatus, { type RouteOperation, type RouteRemovalResult } from '@insula/ui-shared/components/routes/RouteOperationStatus';
 import RouteActiveToggle from '@/components/routes/RouteActiveToggle';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import FolderPickerDialog from '@/components/FolderPickerDialog';
 
 /**

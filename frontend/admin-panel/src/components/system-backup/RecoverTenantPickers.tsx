@@ -1,12 +1,12 @@
-import LocalTime from '@/components/ui/LocalTime';
-import { formatLocalInstant, localZoneTitle } from '@/lib/format-timestamp';
-import { utcOffsetLabel } from '@/lib/format-traffic';
+import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
+import { formatLocalInstant, localZoneTitle } from '@insula/ui-shared/lib/format-timestamp';
+import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
 import { AlertTriangle, CheckCircle2, Loader2, XCircle } from 'lucide-react';
 import type { DrRecoveryBundle, DrRecoveryInfo } from '@insula/api-contracts';
 import NodeName from '@/components/nodes/NodeName';
 import { formatBytes } from '@/lib/format-bytes';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 
 function age(iso: string, now = Date.now()): string {

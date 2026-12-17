@@ -3,8 +3,8 @@ import { Loader2, Server, CheckCircle, AlertCircle, Plus, X } from 'lucide-react
 import clsx from 'clsx';
 import { MAX_DNS_RESOLVER_SERVERS, type DnsResolverMode } from '@insula/api-contracts';
 import { useDnsResolver, useUpdateDnsResolver, useProbeDnsResolver } from '@/hooks/use-dns-resolver';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 
 /**
  * Upstream DNS for every platform-initiated lookup (domain verification, mail

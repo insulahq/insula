@@ -1,11 +1,11 @@
-// First: before any schema module is evaluated (see zod-jitless.ts).
-import './zod-jitless';
+// First: before any schema module is evaluated (see packages/ui-shared/src/zod-jitless.ts).
+import '@insula/ui-shared/zod-jitless';
 import React from 'react';
 import ReactDOM from 'react-dom/client';
 import App from './App';
-import { GlobalTooltips } from './components/ui/GlobalTooltips';
+import { GlobalTooltips } from '@insula/ui-shared/components/ui/GlobalTooltips';
 import './index.css';
-import { reloadForNewBuild } from './lib/stale-chunk';
+import { reloadForNewBuild } from '@insula/ui-shared/lib/stale-chunk';
 
 // A file of the previous build that fails to load outside a render (an event
 // handler's import, a preload) never reaches the error boundary; Vite reports

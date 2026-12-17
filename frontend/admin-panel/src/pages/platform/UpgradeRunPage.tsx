@@ -2,8 +2,8 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft } from 'lucide-react';
 import UpgradeProgressView from '@/components/platform/UpgradeProgressView';
 import { useUpgradeRunById } from '@/hooks/use-platform-upgrade';
-import ErrorPanel from '@/components/ErrorPanel';
-import { extractOperatorError } from '@/lib/extract-operator-error';
+import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
+import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 
 /**
  * One upgrade run (ADR-064 §6): the live progress while it runs, and the record

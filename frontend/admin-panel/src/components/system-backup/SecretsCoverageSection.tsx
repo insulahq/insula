@@ -14,13 +14,13 @@
  *     with a "Remove" button.
  */
 
-import LocalTime from '@/components/ui/LocalTime';
-import { localZoneTitle } from '@/lib/format-timestamp';
-import { utcOffsetLabel } from '@/lib/format-traffic';
+import LocalTime from '@insula/ui-shared/components/ui/LocalTime';
+import { localZoneTitle } from '@insula/ui-shared/lib/format-timestamp';
+import { utcOffsetLabel } from '@insula/ui-shared/lib/format-traffic';
 import { useMemo, useState } from 'react';
 import UserLabel, { formatUserLabel } from '@/components/ui/UserLabel';
-import SortableHeader from '@/components/ui/SortableHeader';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 import { useAdminUsers } from '@/hooks/use-admin-users';
 import { useTenantUsers } from '@/hooks/use-tenant-users';
 import { Info, RefreshCw, Shield, Plus, Trash2 } from 'lucide-react';

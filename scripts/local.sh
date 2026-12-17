@@ -178,6 +178,7 @@ _image_input_hash() {
     admin-panel|tenant-panel)
       local panel="$name"
       find "${PROJECT_DIR}/frontend/${panel}" "${PROJECT_DIR}/packages/api-contracts/src" \
+           "${PROJECT_DIR}/packages/ui-shared" "${PROJECT_DIR}/packages/ui-restore-cart/src" \
            "${PROJECT_DIR}/packages/api-contracts/package.json" \
            "${PROJECT_DIR}/packages/api-contracts/tsconfig.json" \
            "${PROJECT_DIR}/frontend/docker-entrypoint.sh" \

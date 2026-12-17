@@ -45,9 +45,9 @@ import MailEndpointsSection from './MailEndpointsSection';
 import NodeName from '@/components/nodes/NodeName';
 import { useNodeLabel, useNodeText } from '@/hooks/use-node-labels';
 import { formatVolumeBytes } from '@/lib/format-bytes';
-import SortableHeader from '@/components/ui/SortableHeader';
+import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import OutboundMailPorts from '@/components/nodes/OutboundMailPorts';
-import { useSortable, type SortAccessors } from '@/hooks/use-sortable';
+import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 import type {
   DeliverabilityProbeSeverity,
   MailHealthBlocklistProbe,
