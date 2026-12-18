@@ -54,6 +54,7 @@ function makeK8sMock() {
 function baseInput(overrides: Partial<DeployCatalogEntryInput> = {}): DeployCatalogEntryInput {
   return {
     diskLimits: { appMb: 2048, databaseMb: 8192 },
+    cpuScheduling: 'legacy',
     deploymentName: 'my-wp',
     namespace: 'tenant-test-abcd',
     storagePath: 'applications/wordpress/my-wp',
@@ -594,6 +595,36 @@ describe('deployCatalogEntry: asymmetric QoS resource block (ADR-037)', () => {
     // Sum must equal the deployment-level budget exactly.
     expect(sumCpu).toBe(1000);
     expect(sumMem).toBe(1024);
+  });
+
+  it('on CPU shares: an app whose CPU floors exceed the tier value renders, split inside it', async () => {
+    // Refused with INSUFFICIENT_RESOURCE_BUDGET before: 150m of reservation-era
+    // floors against the Highest tier's 100m, which the tenant cannot raise.
+    const { k8s, calls } = makeK8sMock();
+    await deployCatalogEntry(k8s, baseInput({
+      cpuScheduling: 'tiered',
+      cpuRequest: '100m',
+      memoryRequest: '1Gi',
+      components: [
+        makeComponent('deployment', { name: 'app', resourceShare: { weight: 2, minCpu: '50m', minMemory: '256Mi' } }),
+        makeComponent('deployment', { name: 'db', resourceShare: { weight: 1, minCpu: '100m', minMemory: '256Mi' } }),
+      ],
+    }));
+    const rendered = calls.createDeployment.mock.calls.map((c) => getContainerResources(c[0]).requests.cpu);
+    expect(rendered).toEqual(['34m', '66m']);
+  });
+
+  it('on the reservation model the same app is still refused', async () => {
+    const { k8s } = makeK8sMock();
+    await expect(deployCatalogEntry(k8s, baseInput({
+      cpuScheduling: 'legacy',
+      cpuRequest: '100m',
+      memoryRequest: '1Gi',
+      components: [
+        makeComponent('deployment', { name: 'app', resourceShare: { weight: 2, minCpu: '50m', minMemory: '256Mi' } }),
+        makeComponent('deployment', { name: 'db', resourceShare: { weight: 1, minCpu: '100m', minMemory: '256Mi' } }),
+      ],
+    }))).rejects.toThrow(/Raise the deployment's CPU\./);
   });
 
   it('multi-component (weighted shares): split respects ratios above per-component minimums', async () => {

@@ -286,6 +286,9 @@ export async function startTenantCpuMigration(
       // restore, whereas storing it after a successful change would lose the
       // original on a crash between the two.
       await fx.storePriorRequest(db, deploymentId, from);
+      // Renders as a tiered workload although the tenant is not marked tiered
+      // until the last step: the prior request stored just above is what
+      // marks the deployment as re-tiered (deployments/service.ts cpuSchedulingOf).
       await deploymentService.updateDeploymentResources(db, tenantId, deploymentId, { cpu_request: to }, k8s);
     },
     recreatePods: async (deploymentId) => {

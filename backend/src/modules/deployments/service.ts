@@ -9,7 +9,7 @@ import { deployments, catalogEntries, catalogEntryVersions, tenants, clusterNode
 import { ApiError } from '../../shared/errors.js';
 import { DATABASE_ROOT, canonicalDatabasePath, isUnderDatabaseRoot, normalizeMountPath } from '@insula/api-contracts';
 import { adoptFolderForNewDatabase, refuseDetachedData, releaseDatabaseFolderOnDelete, type InstanceControl } from './database-data.js';
-import { InsufficientResourceBudgetError } from './resource-allocator.js';
+import { InsufficientResourceBudgetError, budgetShortfallAdvice } from './resource-allocator.js';
 import { findAdminPasswordEnvVar } from './password-reset.js';
 import { capabilityOf, deleteDeploymentSites, multihostMountsFor, loadSiteFoldersFor } from '../multihost/reconciler.js';
 import { DETACHED_ROUTE_TARGET } from '../ingress-routes/detach.js';
@@ -39,8 +39,9 @@ function rethrowAsApiErrorIfBudget(err: unknown): never {
         required: err.required,
         assigned: err.assigned,
         perComponentMinimums: err.perComponentMinimums,
+        shortOn: err.shortOn,
       },
-      "Raise the deployment's CPU or memory, or shrink a component's minimum.",
+      budgetShortfallAdvice(err.shortOn),
     );
   }
   throw err;
@@ -48,6 +49,7 @@ function rethrowAsApiErrorIfBudget(err: unknown): never {
 import { encodeCursor, decodeCursor } from '../../shared/pagination.js';
 import { getTenantById } from '../tenants/service.js';
 import { newWorkloadCpuFor } from '../cpu-migration/new-workload.js';
+import type { CpuSchedulingMode } from '../cpu-migration/resolve.js';
 import { ensureTieredQuotaRoom } from '../cpu-migration/effects.js';
 import { cpuRequestToMillis } from '../cpu-migration/plan.js';
 import { assertTenantActive } from '../tenants/guards.js';
@@ -751,6 +753,7 @@ export async function createDeployment(
 
       await deployCatalogEntry(k8s, {
         diskLimits: await getTenantDiskLimits(db),
+        cpuScheduling: cpuSchedulingOf(tenant),
         deploymentName: input.name,
         storagePath,
         namespace,
@@ -1741,6 +1744,9 @@ export async function updateDeploymentResources(
 
       await deployCatalogEntry(k8s, {
         diskLimits: await getTenantDiskLimits(db),
+        // The share migration stores the prior request before it calls this,
+        // so `deployment` (read above) already marks a re-tiered deployment.
+        cpuScheduling: cpuSchedulingOf(tenant, deployment),
         // The pin rides along on every redeploy — see TenantPlacement.
         ...(await loadTenantPlacement(db, tenantId)),
         deploymentName: deployment.name,
@@ -1893,8 +1899,11 @@ export async function getResourceBreakdown(
   const resolved = await resolveVersionAwareDeploymentConfig(db, entry, deployment.installedVersion);
   const totalCpu = deployment.cpuRequest ?? '250m';
   const totalMem = deployment.memoryRequest ?? '256Mi';
+  // The same CPU model the deployer renders with, or this breakdown would
+  // refuse (or split) a deployment differently from what actually runs.
+  const cpuScheduling = await loadCpuScheduling(db, tenantId, deployment);
 
-  const { allocateResources, InsufficientResourceBudgetError } = await import('./resource-allocator.js');
+  const { allocateResources, InsufficientResourceBudgetError, DEFAULT_MIN_CPU } = await import('./resource-allocator.js');
 
   let allocations: Map<string, { cpu: string; memory: string }>;
   try {
@@ -1906,6 +1915,7 @@ export async function getResourceBreakdown(
         resources: c.resources,
         resourceShare: c.resourceShare,
       })),
+      { cpuScheduling },
     );
   } catch (err) {
     if (err instanceof InsufficientResourceBudgetError) {
@@ -1922,8 +1932,9 @@ export async function getResourceBreakdown(
     && budgetBearing.every((c) => c.resourceShare !== undefined);
   if (budgetBearing.length > 1 && !allDeclared) {
     warnings.push(
-      'No resourceShare declared in the catalog manifest — using even split with default 50m/64Mi minimums. ' +
-      'The catalog author can declare per-component weights for a better fit.',
+      'No resourceShare declared in the catalog manifest — using even split with default '
+      + `${DEFAULT_MIN_CPU}/64Mi minimums. `
+      + 'The catalog author can declare per-component weights for a better fit.',
     );
   }
 
@@ -2060,6 +2071,7 @@ export async function redeployWithCurrentConfig(
 
   await deployCatalogEntry(k8s, {
     diskLimits: await getTenantDiskLimits(db),
+    cpuScheduling: await loadCpuScheduling(db, deployment.tenantId, deployment),
     // The pin rides along on every redeploy — see TenantPlacement.
     ...(await loadTenantPlacement(db, deployment.tenantId)),
     deploymentName: deployment.name,
@@ -2136,6 +2148,41 @@ export async function loadTenantPlacement(db: Database, tenantId: string): Promi
     .where(eq(tenants.id, tenantId));
   if (!tenant) throw new ApiError('TENANT_NOT_FOUND', `Tenant '${tenantId}' not found`, 404, { tenant_id: tenantId });
   return tenantPlacementOf(tenant);
+}
+
+/**
+ * The CPU model every `deployCatalogEntry` call and resource breakdown must
+ * carry (`DeployCatalogEntryInput.cpuScheduling`). Anything but `tiered` is the
+ * reservation model, as in `newWorkloadCpuFor`.
+ *
+ * ★ Per deployment, not only per tenant. The share migration records a
+ * deployment's prior request (`cpuRequestPreMigration`) and then re-tiers it,
+ * and marks the TENANT tiered only as its last step. A migration that stopped
+ * or failed halfway leaves re-tiered deployments holding a tier value under a
+ * tenant still marked legacy, and its own re-tier renders in that state too:
+ * read by the tenant flag alone, each of those renders would meet the
+ * reservation-era component floors and refuse every multi-component app.
+ * A new deployment (no row yet) follows the tenant.
+ */
+export function cpuSchedulingOf(
+  tenant: { readonly cpuSchedulingMode: string | null },
+  deployment?: { readonly cpuRequestPreMigration: string | null },
+): CpuSchedulingMode {
+  if (tenant.cpuSchedulingMode === 'tiered') return 'tiered';
+  return deployment?.cpuRequestPreMigration != null ? 'tiered' : 'legacy';
+}
+
+export async function loadCpuScheduling(
+  db: Database,
+  tenantId: string,
+  deployment: { readonly cpuRequestPreMigration: string | null },
+): Promise<CpuSchedulingMode> {
+  const [tenant] = await db
+    .select({ cpuSchedulingMode: tenants.cpuSchedulingMode })
+    .from(tenants)
+    .where(eq(tenants.id, tenantId));
+  if (!tenant) throw new ApiError('TENANT_NOT_FOUND', `Tenant '${tenantId}' not found`, 404, { tenant_id: tenantId });
+  return cpuSchedulingOf(tenant, deployment);
 }
 
 export async function getTenantNamespace(

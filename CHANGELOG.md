@@ -50,6 +50,14 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **Applications made of several containers deploy again on CPU shares.** WordPress, Nextcloud,
+  Gitea, n8n and every other multi-container app in the community catalog were refused with
+  `INSUFFICIENT_RESOURCE_BUDGET` on every tier: their per-container CPU minimums (written for
+  reserved cores) were checked against the tenant's tier value (5m, 30m or 100m), and the advice
+  to "raise the CPU" was impossible on shares. The minimums now scale to fit the tier value;
+  memory minimums are still enforced. The same applies when such an app is resized, redeployed,
+  upgraded or rolled back, in the resource breakdown, and when an install still on reserved
+  cores moves its tenants to shares (also after such a move stopped halfway). A refusal now names only what is short (CPU or memory).
 - **`scripts/test-bootstrap-os-matrix.sh` passes again.** The Debian, Ubuntu and Amazon Linux
   container images now get the `curl` and `openssl` that `bootstrap.sh`'s preflight requires and
   the README's install steps expect on a host. The images that must be rejected run without
