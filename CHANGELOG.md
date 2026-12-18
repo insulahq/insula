@@ -58,6 +58,14 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   memory minimums are still enforced. The same applies when such an app is resized, redeployed,
   upgraded or rolled back, in the resource breakdown, and when an install still on reserved
   cores moves its tenants to shares (also after such a move stopped halfway). A refusal now names only what is short (CPU or memory).
+- **`platform-ops cluster gc-namespaces` works on a cluster, and can no longer delete a live
+  tenant's namespace.** It ran `docker exec` on the old local k3s container, so on a node it never
+  worked. It also took the tenant list from one API page of 100 and read an API failure as "no
+  tenants", which with `--yes` would have deleted live tenants' namespaces. It now reads every
+  row of the tenants table through kubectl, treats only namespaces labelled `tenant=<id>` with no
+  matching row as orphaned, stops when the database cannot be read or the table is empty, and
+  keeps namespaces that are younger than 15 minutes, already terminating, or still hold volumes
+  (`--with-volumes` deletes those too).
 - **`scripts/test-bootstrap-os-matrix.sh` passes again.** The Debian, Ubuntu and Amazon Linux
   container images now get the `curl` and `openssl` that `bootstrap.sh`'s preflight requires and
   the README's install steps expect on a host. The images that must be rejected run without

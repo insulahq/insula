@@ -166,35 +166,17 @@ plan_id_with_user_slots() {
     'first(.data | sort_by(-(.maxSubUsers // 0))[] | select((.maxSubUsers // 0) >= $n) | .id) // empty'
 }
 
-# IMAP Phase 5: orphan-namespace startup warning. If there are many
-# tenant-smoke-test-* namespaces in k3s with no matching DB row,
-# alert the operator before adding more.
-K3S_CONTAINER="${K3S_CONTAINER:-}"
-if [[ -z "$K3S_CONTAINER" ]]; then
-  # Auto-detect: try both naming patterns (docker-compose project prefix varies)
-  for _candidate in hosting-platform-k3s-server-1 k8s-hosting-platform-k3s-server-1; do
-    if docker inspect "$_candidate" >/dev/null 2>&1; then
-      K3S_CONTAINER="$_candidate"
-      break
-    fi
-  done
-fi
+# Leftover smoke-test namespaces: many tenant-smoke-test-* namespaces mean
+# earlier runs leaked tenants. Warn before adding more. Counted through
+# $KUBECTL (default kubectl; scripts/lib/kubectl-remote.sh over SSH); a
+# cluster kubectl cannot reach skips the warning, not the smoke test.
 ORPHAN_COUNT=0
-if [[ -n "$K3S_CONTAINER" ]]; then
-  # NOTE: no `|| echo 0` here. Under `set -o pipefail` a failing first stage
-  # fails the whole pipeline EVEN THOUGH the counting stage already printed a
-  # number — so the fallback appends a SECOND line and the variable becomes
-  # $'0\n0', which blows up the arithmetic below with
-  #   ((: 0\n0: syntax error in expression (error token is "0")
-  # The counting stage always emits exactly one number, so the guard below is
-  # what handles the genuinely-empty case.
-  ORPHAN_COUNT=$(docker exec "$K3S_CONTAINER" kubectl get ns --no-headers 2>/dev/null \
-    | awk '/tenant-smoke-test/ {n++} END {print n+0}') || true
-  [[ "$ORPHAN_COUNT" =~ ^[0-9]+$ ]] || ORPHAN_COUNT=0
+if _smoke_ns=$(${KUBECTL:-kubectl} --request-timeout=10s get namespaces -o name 2>/dev/null); then
+  ORPHAN_COUNT=$(grep -c '^namespace/tenant-smoke-test' <<<"$_smoke_ns" || true)
 fi
 if (( ORPHAN_COUNT > 10 )); then
-  echo "  ⚠ WARNING: $ORPHAN_COUNT orphaned tenant-smoke-test-* namespaces found in k3s."
-  echo "    Run ./scripts/cleanup-orphaned-namespaces.sh to reclaim pod capacity."
+  echo "  ⚠ WARNING: $ORPHAN_COUNT tenant-smoke-test-* namespaces in the cluster."
+  echo "    On a server node, 'platform-ops cluster gc-namespaces' deletes those whose tenant is gone."
   echo ""
 fi
 

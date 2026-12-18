@@ -70,7 +70,7 @@ Each imports the existing backend module (no logic re-implementation) and gets a
 | `backup-target-key-rotate.sh` (251) + `make backup-target-key-status` | `backup rotate-key` / `backup key-status` | backup-target key module | DESTRUCTIVE → explicit `--confirm` gate. |
 | `generate-stalwart-secret.sh` (201) | `mail init-secrets` | `mail-admin/*` | Also runs at bootstrap-time; CLI re-run for rotation. |
 | `component-watch.sh` (160) | `component-watch` | component CVE/version-watch module (ADR-050) | Operator helper; runbook-referenced. |
-| `cleanup-orphaned-namespaces.sh` (141) | `cluster gc-namespaces` | tenant-namespace reconciler | |
+| `cleanup-orphaned-namespaces.sh` (141) | `cluster gc-namespaces` | tenant-namespace reconciler | Rewritten for nodes: kubectl + the tenants table, label-based, keeps namespaces with volumes unless `--with-volumes`. |
 | `restore-{etcd,mail,postgres}-from-shim.sh` (155/159/218) | `dr restore --component <etcd\|mail\|postgres>` | DR restore module | R-X11 component restores fold under the existing `dr restore`. |
 | `upgrade-cnpg.sh` (153) | `cluster upgrade-cnpg` (or fold into `cluster upgrade`) | upgrade module | |
 | `node-terminal-cleanup-stale-artifacts.sh` (97) | `node-terminal gc` | node-terminal module | Confirm it isn't already a CronJob first. |
