@@ -2,7 +2,7 @@
 # integration-cluster-trusted-proxies.sh — end-to-end harness for the
 # operator-managed trusted upstream-proxy CIDR feature.
 #
-# Asserts (against a deployed stack — local DinD by default):
+# Asserts (against a deployed cluster):
 #
 #   Phase 1 — Auth
 #   Phase 2 — GET trusted-proxies returns ≥4 system rows + maybe bootstrap
@@ -19,11 +19,11 @@
 #   Phase 10— DELETE a bootstrap-source row → 404 NOT_DELETABLE
 #   Phase 11— RBAC: non-super_admin POST → 403
 #
-# Env overrides (same convention as other integration scripts):
-#   ADMIN_HOST      default: http://admin.k8s-platform.test:2010
-#   ADMIN_EMAIL     default: admin@k8s-platform.test
-#   ADMIN_PASSWORD  default: admin
-#   K3S_CONTAINER   default: hosting-platform-k3s-server-1
+# Env (same convention as other integration scripts):
+#   ADMIN_HOST      https://admin.<apex>                      (required)
+#   ADMIN_EMAIL / ADMIN_PASSWORD                              (required)
+#   SSH_HOST        root@<node-ip> — kubectl over SSH to a control-plane node
+#                   (unset: the local kubectl)
 #   TEST_CIDR       default: 203.0.113.0/24 (RFC 5737 documentation range)
 #   TEST_DESC       default: "integration test (Cloudflare-like edge)"
 
@@ -31,10 +31,12 @@ set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-ADMIN_HOST="${ADMIN_HOST:-http://admin.k8s-platform.test:2010}"
-ADMIN_EMAIL="${ADMIN_EMAIL:-admin@k8s-platform.test}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin}"
-K3S_CONTAINER="${K3S_CONTAINER:-hosting-platform-k3s-server-1}"
+for _required in ADMIN_HOST ADMIN_EMAIL ADMIN_PASSWORD; do
+  if [[ -z "${!_required:-}" ]]; then
+    echo "$(basename "$0"): ${_required} is required — the cluster's admin URL and an admin login" >&2
+    exit 2
+  fi
+done
 TEST_CIDR="${TEST_CIDR:-203.0.113.0/24}"
 TEST_DESC="${TEST_DESC:-integration test (Cloudflare-like edge)}"
 # Against a real cluster (staging/testing) the harness host has no
@@ -53,9 +55,7 @@ log()  { echo -e "\033[36m[$(date +%H:%M:%S)]\033[0m $*"; }
 phase() { echo -e "\n\033[1;35m── $* ──\033[0m"; }
 
 kctl() {
-  if [[ "$ADMIN_HOST" == *"k8s-platform.test"* ]]; then
-    docker exec "$K3S_CONTAINER" kubectl "$@"
-  elif [[ -n "$SSH_HOST" ]]; then
+  if [[ -n "$SSH_HOST" ]]; then
     # Real cluster: tunnel kubectl to a control-plane node over SSH.
     # Re-quote every arg with %q so the remote shell re-parses the exact
     # tokens we got locally — critical for jsonpath args like
@@ -79,7 +79,7 @@ TOKEN=""
 API_BASE="$ADMIN_HOST"
 # #130: reuse the shared cache-backed token first (429-resilient), so running
 # alongside other suites doesn't trip the auth rate limit. Falls through to the
-# direct + in-cluster logins below if the cache is cold and minting fails.
+# direct login below if the cache is cold and minting fails.
 if [[ -f "$(dirname "${BASH_SOURCE[0]}")/integration-token.sh" ]]; then
   # shellcheck source=integration-token.sh
   source "$(dirname "${BASH_SOURCE[0]}")/integration-token.sh"
@@ -91,12 +91,6 @@ if [[ -z "${TOKEN:-}" ]]; then
     -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" || true)
   TOKEN=$(echo "$TOKEN_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['token'])" 2>/dev/null || true)
 fi
-if [[ -z "${TOKEN:-}" && "$ADMIN_HOST" == *"k8s-platform.test"* ]]; then
-  log "Direct login failed; falling back to in-cluster API via ephemeral curl pod"
-  TOKEN_RESP=$(docker exec "$K3S_CONTAINER" sh -c "kubectl run -n default --rm -i --restart=Never --image=curlimages/curl:latest sh-login -- sh -c \"curl -sk -X POST http://platform-api.platform.svc.cluster.local:3000/api/v1/auth/login -H Content-Type:application/json -d '{\\\"email\\\":\\\"$ADMIN_EMAIL\\\",\\\"password\\\":\\\"$ADMIN_PASSWORD\\\"}'\"" 2>&1)
-  TOKEN=$(echo "$TOKEN_RESP" | python3 -c "import sys,re,json; m=re.search(r'(\{.*\})', sys.stdin.read()); print(json.loads(m.group(1))['data']['token'])" 2>/dev/null || true)
-  API_BASE="http://platform-api.platform.svc.cluster.local:3000"
-fi
 if [[ -z "${TOKEN:-}" ]]; then
   echo "ERROR: login failed" >&2
   exit 2
@@ -105,26 +99,15 @@ ok "Authenticated"
 
 api() {
   local method="$1" path="$2" body="${3:-}"
-  if [[ "$ADMIN_HOST" == *"k8s-platform.test"* && "$API_BASE" == *"svc.cluster.local"* ]]; then
-    local pod_name="sh-api-$$-$RANDOM"
-    if [[ -n "$body" ]]; then
-      printf '%s' "$body" | docker exec -i "$K3S_CONTAINER" sh -c \
-        "kubectl run -n default --rm -i --restart=Never --image=curlimages/curl:latest $pod_name -- sh -c 'curl -sk -X $method -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data-binary @- -w \"\nHTTP_STATUS=%{http_code}\" $API_BASE$path'" 2>&1
-    else
-      docker exec "$K3S_CONTAINER" sh -c \
-        "kubectl run -n default --rm -i --restart=Never --image=curlimages/curl:latest $pod_name -- curl -sk -X $method -H 'Authorization: Bearer $TOKEN' -w '\nHTTP_STATUS=%{http_code}' $API_BASE$path" 2>&1
-    fi
+  # --retry absorbs the brief TLS/connection outage when a trusted-proxy
+  # change rolls the Traefik DaemonSet. On a single-node cluster there's
+  # one Traefik pod, so the roll is a short full outage (curl 35) rather
+  # than the rolling-with-quorum behaviour on multi-node — retry rides it out.
+  local retry=(--retry 6 --retry-all-errors --retry-delay 3 --retry-connrefused --connect-timeout 10 --max-time 60)
+  if [[ -n "$body" ]]; then
+    curl -s "${retry[@]}" -X "$method" "$API_BASE$path" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body" -w '\nHTTP_STATUS=%{http_code}'
   else
-    # --retry absorbs the brief TLS/connection outage when a trusted-proxy
-    # change rolls the Traefik DaemonSet. On a single-node cluster there's
-    # one Traefik pod, so the roll is a short full outage (curl 35) rather
-    # than the rolling-with-quorum behaviour on multi-node — retry rides it out.
-    local retry=(--retry 6 --retry-all-errors --retry-delay 3 --retry-connrefused --connect-timeout 10 --max-time 60)
-    if [[ -n "$body" ]]; then
-      curl -s "${retry[@]}" -X "$method" "$API_BASE$path" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body" -w '\nHTTP_STATUS=%{http_code}'
-    else
-      curl -s "${retry[@]}" -X "$method" "$API_BASE$path" -H "Authorization: Bearer $TOKEN" -w '\nHTTP_STATUS=%{http_code}'
-    fi
+    curl -s "${retry[@]}" -X "$method" "$API_BASE$path" -H "Authorization: Bearer $TOKEN" -w '\nHTTP_STATUS=%{http_code}'
   fi
 }
 

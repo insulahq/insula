@@ -21,9 +21,8 @@
 #     [--force] [--quiet]
 #
 # Environment overrides:
-#   KUBECTL   — kubectl command (default "kubectl"). Callers running against
-#               a sibling DinD-hosted k3s set this to something like
-#               "docker exec -i hosting-platform-k3s-server-1 kubectl".
+#   KUBECTL   — kubectl command (default "kubectl"); scripts/lib/kubectl-remote.sh
+#               runs it on a server node over SSH (SSH_HOST, SSH_KEY).
 #
 # Hashing requires either htpasswd (apache2-utils) on PATH, or Docker
 # available to run httpd:2.4-alpine.

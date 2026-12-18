@@ -157,7 +157,8 @@ the lab's credentials are generated once and kept in the operator's lab state fi
   server, the lab CA as the CA bundle, and an empty `INTEGRATION_ENV`, so no stale profile can
   retarget the run.
 - **Post-deploy checks:** `lab.sh smoke dev|stg` runs the API smoke (`scripts/smoke-test.sh`) from
-  `lab-svc` — lab names, lab CA — and the cluster-network smoke (`make smoke`) on the first server.
+  `lab-svc` — lab names, lab CA, with its mail lifecycle and webmail checks on — and the
+  cluster-network smoke (`make smoke`) on the first server.
 
 ## Certificates
 

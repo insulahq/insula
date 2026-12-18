@@ -485,9 +485,8 @@ if [[ $NEG_ONLY -eq 0 && -n "${SESSION_ID:-}" ]]; then
   # createSession returns 403 STEP_UP_REQUIRED. Best-effort: age them back
   # afterward so subsequent runs are clean.
   # D7 needs a way to mutate auth_step_ups directly.
-  # KUBECTL must be set to a command that reaches the cluster — for
-  # DinD that's `docker exec hosting-platform-k3s-server-1 kubectl`;
-  # for staging it's just `kubectl` with the right context.
+  # KUBECTL must be set to a command that reaches the cluster: `kubectl`
+  # with the right context, or scripts/lib/kubectl-remote.sh over SSH.
   KUBECTL_CMD="${KUBECTL:-kubectl}"
   # The user whose step-up we stale MUST be the admin we authenticate as,
   # otherwise the NULL UPDATE hits a different (or non-existent) row and the
@@ -509,7 +508,7 @@ if [[ $NEG_ONLY -eq 0 && -n "${SESSION_ID:-}" ]]; then
     # the harness doesn't immediately demand a step-up.
     $KUBECTL_CMD --namespace="$NAMESPACE" exec system-db-1 -c postgres -- psql -U postgres -d platform -t -A -c "UPDATE auth_step_ups SET stepped_up_at = stepped_up_at + interval '2 hours' WHERE user_id = (SELECT id FROM users WHERE email='$EMAIL')" >/dev/null 2>&1
   else
-    warn "D7 skipped — set KUBECTL='docker exec <dind-container> kubectl' (DinD) or ensure kubectl is on PATH"
+    warn "D7 skipped — kubectl cannot reach the cluster; set KUBECTL (e.g. scripts/lib/kubectl-remote.sh with SSH_HOST)"
   fi
 
   curl_status DELETE "/api/v1/admin/nodes/$NODE_NAME/terminal/sessions/$SESSION_ID_D" >/dev/null
@@ -763,7 +762,7 @@ if [[ $NEG_ONLY -eq 0 && -n "${NODE_NAME:-}" ]]; then
   if $KUBECTL_CMD_H --namespace="$NAMESPACE" exec system-db-1 -c postgres -- psql -U postgres -d platform -t -A -c "SELECT 1" >/dev/null 2>&1; then
     H_HAS_DB=1
   else
-    warn "H skipped DB checks — set KUBECTL='docker exec <dind-container> kubectl' (DinD)"
+    warn "H skipped DB checks — kubectl cannot reach the cluster; set KUBECTL (e.g. scripts/lib/kubectl-remote.sh with SSH_HOST)"
   fi
 
   # H1. Create + drive WS, then UNCLEAN close (no terminate frame).

@@ -288,9 +288,9 @@ flux get kustomizations -A
 flux get sources git -A
 
 # 5. Smoke test against the deployed API
+export API_URL=https://admin.staging.example.com ADMIN_EMAIL=admin@staging.example.com
+read -rsp 'Admin password: ' ADMIN_PASSWORD && export ADMIN_PASSWORD
 ./scripts/smoke-test.sh
-# Set API_URL=https://admin.staging.example.com to point at staging
-API_URL=https://admin.staging.example.com ./scripts/smoke-test.sh
 ```
 
 Expected smoke result for real staging (mail server running): **all 37 pass**. If mail TCP tests fail, check the Stalwart mail pod logs — unlike DinD where mail is optional, on real staging mail should be reachable on the configured NodePorts.

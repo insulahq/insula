@@ -1,58 +1,47 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
-# smoke-test.sh — Integration smoke tests against the running local stack.
-# Run after ./scripts/local.sh rebuild to verify frontend ↔ backend compatibility.
+# smoke-test.sh — API compatibility smoke test against a running cluster. Run it after every
+# deploy.
 #
 # Usage:
-#   ./scripts/smoke-test.sh                        # uses .env.local defaults
-#   API_URL=http://localhost:3000 ./scripts/smoke-test.sh   # custom URL
+#   API_URL=https://admin.<apex> ADMIN_EMAIL=admin@<apex> ADMIN_PASSWORD=… ./scripts/smoke-test.sh
+#
+# Required: API_URL, ADMIN_EMAIL, ADMIN_PASSWORD.
+# Optional:
+#   MAIL_TESTS_ENABLED=0          skip every mail check
+#   MAIL_HOST                     mail server name or address (default mail.<apex>, from API_URL;
+#                                 on a cluster that exposes mail on the active mail node only,
+#                                 that node's address)
+#   MAIL_PORT_SMTP / _SUBMISSION / _SMTPS / _IMAP / _IMAPS   default 25 / 587 / 465 / 143 / 993
+#   MAIL_E2E_USER + MAIL_E2E_PASS an existing mailbox: send it a message and find it in INBOX
+#   MAIL_LIFECYCLE_E2E=1          make a tenant, domain and mailbox; send and find a message, refuse
+#                                 an unknown recipient, refuse login while the tenant is suspended
+#                                 and accept it again once it is active
+#   WEBMAIL_E2E=1                 webmail single sign-on: token, JWT claims, the webmail.<domain>
+#                                 redirect and, on Roundcube, the login flow
+#   WEBMAIL_HOST                  platform webmail origin (default https://webmail.<apex>)
+#   KUBECTL                       kubectl for the leftover-namespace warning (default kubectl)
+#   CURL_CA_BUNDLE                CA bundle for a cluster whose certificates no public CA signed
+#
+# Every check runs from where this script runs, over the network: the API through API_URL, mail
+# through MAIL_HOST, as an operator's browser and a mail client reach them.
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 readonly SCRIPT_DIR
-ENV_FILE="${SCRIPT_DIR}/../.env.local"
 
 # Fail-fast dependency preflight — every test path needs curl + jq.
 # shellcheck source=lib/require-tools.sh
 source "${SCRIPT_DIR}/lib/require-tools.sh"
 require_cmds curl jq
 
-# .env.local holds LOCAL-DinD defaults. When this script is invoked against a
-# REMOTE cluster (integration-all.sh exports ADMIN_PASSWORD / API_URL / ADMIN_EMAIL,
-# or an operator sets them), those caller-provided values MUST win — otherwise a
-# stray .env.local silently clobbers them and the smoke gate 401s against the
-# remote cluster with local-dev creds(observed on the staging rebuild).
-# Capture what the caller passed, source the file, then restore the caller's values.
-_CALLER_API_URL="${API_URL:-}"
-_CALLER_ADMIN_EMAIL="${ADMIN_EMAIL:-}"
-_CALLER_ADMIN_PASSWORD="${ADMIN_PASSWORD:-}"
-# Same reasoning for MAIL_HOST. Captured separately because the remote
-# fallback below needs to tell "the caller pinned a mail host" apart from
-# "nobody said, so we defaulted to the local apex".
-_CALLER_MAIL_HOST="${MAIL_HOST:-}"
-# Mail PORT pins, captured for the same reason as the host below: .env.local
-# sets PORT_MAIL_* to the local DinD published ports, and the remote-mode block
-# read those instead of the caller's pins — so a remote run probed :2020-:2023
-# and reported seven failures against a cluster serving mail perfectly on the
-# standard ports.
-_CALLER_MAIL_PORT_SMTP="${MAIL_PORT_SMTP:-}"
-_CALLER_MAIL_PORT_SUBMISSION="${MAIL_PORT_SUBMISSION:-}"
-_CALLER_MAIL_PORT_IMAP="${MAIL_PORT_IMAP:-}"
-_CALLER_MAIL_PORT_IMAPS="${MAIL_PORT_IMAPS:-}"
-if [[ -f "$ENV_FILE" ]]; then
-  set -a
-  # shellcheck source=/dev/null
-  source "$ENV_FILE"
-  set +a
-fi
-[[ -n "$_CALLER_API_URL" ]] && API_URL="$_CALLER_API_URL"
-[[ -n "$_CALLER_ADMIN_EMAIL" ]] && ADMIN_EMAIL="$_CALLER_ADMIN_EMAIL"
-[[ -n "$_CALLER_ADMIN_PASSWORD" ]] && ADMIN_PASSWORD="$_CALLER_ADMIN_PASSWORD"
-[[ -n "$_CALLER_MAIL_HOST" ]] && MAIL_HOST="$_CALLER_MAIL_HOST"
-
-API_URL="${API_URL:-http://admin.k8s-platform.test:${PORT_INGRESS_HTTP:-2010}}"
-ADMIN_EMAIL="${ADMIN_EMAIL:-admin@k8s-platform.test}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin}"
+for _required in API_URL ADMIN_EMAIL ADMIN_PASSWORD; do
+  if [[ -z "${!_required:-}" ]]; then
+    echo "smoke-test: ${_required} is required — the cluster's admin URL and an admin login (see the header of $0)" >&2
+    exit 2
+  fi
+done
+API_URL="${API_URL%/}"
 
 # Derive the mail hostname from API_URL: strip the scheme, any credentials,
 # the path and the port, then swap a leading panel label (admin./tenant./api.)
@@ -74,13 +63,34 @@ mail_host_from_api_url() {
   printf 'mail.%s' "$apex"
 }
 
-# Mail server endpoints (Phase 1, dev overlay via docker-compose NodePort mapping)
-MAIL_HOST="${MAIL_HOST:-mail.${PLATFORM_BASE_DOMAIN:-k8s-platform.test}}"
-MAIL_PORT_SMTP="${MAIL_PORT_SMTP:-${PORT_MAIL_SMTP:-2025}}"
-MAIL_PORT_SUBMISSION="${MAIL_PORT_SUBMISSION:-${PORT_MAIL_SUBMISSION:-2587}}"
-MAIL_PORT_IMAP="${MAIL_PORT_IMAP:-${PORT_MAIL_IMAP:-2143}}"
-MAIL_PORT_IMAPS="${MAIL_PORT_IMAPS:-${PORT_MAIL_IMAPS:-2993}}"
+# The host of API_URL, without scheme, credentials, port or path (an IPv6 address without its
+# brackets).
+api_host() {
+  local host="${API_URL#*://}"
+  host="${host%%/*}"; host="${host##*@}"
+  if [[ "$host" == \[* ]]; then host="${host#\[}"; printf '%s' "${host%%\]*}"; return; fi
+  printf '%s' "${host%%:*}"
+}
+
+# A host as it goes into a URL: an IPv6 address in brackets.
+url_host() { if [[ "$1" == *:* ]]; then printf '[%s]' "$1"; else printf '%s' "$1"; fi; }
+
+API_IS_LOOPBACK=0
+[[ "$API_URL" =~ ^https?://(localhost|127\.0\.0\.1|\[::1\])([:/]|$) ]] && API_IS_LOOPBACK=1
+
 MAIL_TESTS_ENABLED="${MAIL_TESTS_ENABLED:-1}"
+if [[ -z "${MAIL_HOST:-}" && "$API_IS_LOOPBACK" == 0 ]]; then
+  MAIL_HOST="$(mail_host_from_api_url "$API_URL")"
+fi
+MAIL_HOST="${MAIL_HOST:-}"
+MAIL_PORT_SMTP="${MAIL_PORT_SMTP:-25}"
+MAIL_PORT_SUBMISSION="${MAIL_PORT_SUBMISSION:-587}"
+MAIL_PORT_SMTPS="${MAIL_PORT_SMTPS:-465}"
+MAIL_PORT_IMAP="${MAIL_PORT_IMAP:-143}"
+MAIL_PORT_IMAPS="${MAIL_PORT_IMAPS:-993}"
+
+# Scratch files (webmail cookies) live here and go with the EXIT trap below.
+SMOKE_TMP="$(mktemp -d)"
 
 PASS=0
 FAIL=0
@@ -105,6 +115,7 @@ check_status() {
 CREATED_TENANT_IDS=()
 
 cleanup_smoke_tenants() {
+  rm -rf "$SMOKE_TMP"
   if [[ ${#CREATED_TENANT_IDS[@]} -eq 0 ]]; then return; fi
   echo ""
   echo "  [cleanup] Deleting ${#CREATED_TENANT_IDS[@]} smoke-test tenant(s)..."
@@ -190,7 +201,7 @@ echo ""
 log "── Auth ──"
 LOGIN_RESPONSE=$(curl -s -w "\n%{http_code}" -X POST \
   -H "Content-Type: application/json" \
-  -d "{\"email\":\"${ADMIN_EMAIL}\",\"password\":\"${ADMIN_PASSWORD}\"}" \
+  -d "$(jq -nc --arg e "$ADMIN_EMAIL" --arg p "$ADMIN_PASSWORD" '{email:$e,password:$p}')" \
   "${API_URL}/api/v1/auth/login")
 LOGIN_CODE=$(echo "$LOGIN_RESPONSE" | tail -1)
 LOGIN_BODY=$(echo "$LOGIN_RESPONSE" | head -n -1)
@@ -421,61 +432,10 @@ check_status "GET /tenants without auth → 401" "401" "$STATUS"
 STATUS=$(curl -s -o /dev/null -w "%{http_code}" "${API_URL}/api/v1/admin/dashboard")
 check_status "GET /admin/dashboard without auth → 401" "401" "$STATUS"
 
-# ─── Mail Server (Phase 1: Stalwart) ──────────────────────────────────────────
+# ─── Mail Server (Stalwart) ───────────────────────────────────────────────────
 #
-# Mail ports are served by k3s as NodePorts (30025..30995) inside the
-# k3s-server container. Docker-compose maps host 2025..2995 → these node
-# ports, but on remote/DinD setups the host→container network path is not
-# always reachable from the CI/agent that runs this script. To keep the
-# probes deterministic we execute them from inside the k3s-server container
-# itself, which is the same host that terminates production mail traffic.
-#
-# Override with MAIL_TESTS_ENABLED=0 to skip entirely, or with
-# MAIL_PROBE_MODE=host to probe via the docker-compose-published ports
-# instead of the in-container loopback.
-#
-
-K3S_CONTAINER="${K3S_CONTAINER:-hosting-platform-k3s-server-1}"
-MAIL_PROBE_MODE="${MAIL_PROBE_MODE:-k3s}"
-
-probe_tcp_inside_k3s() {
-  local port="$1" name="$2"
-  local output
-  output=$(docker exec "$K3S_CONTAINER" sh -c "
-    (echo '' | busybox telnet 127.0.0.1 $port 2>&1 | head -1)
-  " 2>&1 || true)
-  if [[ "$output" == *"Connected"* ]]; then
-    pass "TCP ${name} (k3s nodeport $port)"
-  else
-    fail "TCP ${name} (k3s nodeport $port)" "${output:0:120}"
-  fi
-}
-
-probe_banner_inside_k3s() {
-  local port="$1" name="$2" expected="$3" cmd="$4"
-  local banner
-  banner=$(docker exec "$K3S_CONTAINER" sh -c "
-    (printf '%s\r\n' '$cmd'; sleep 1) | busybox telnet 127.0.0.1 $port 2>&1 | grep -E '^(220|\\* OK)' | head -1
-  " 2>&1 || true)
-  if [[ "$banner" == *"$expected"* ]]; then
-    pass "Banner ${name} on node port $port matches '${expected}'"
-  else
-    # Phase 3 T4.2: Stalwart's built-in fail2ban accumulates block list
-    # state in RocksDB. Repeated banner probes from the same IP over
-    # multiple smoke test runs eventually get blocked, producing empty
-    # banners. The TCP probe above is the real liveness check — this
-    # banner grab is nice-to-have.
-    #
-    # Treat as a warning instead of a hard fail so dev work doesn't
-    # get stuck on smoke test flakiness. Set STRICT_BANNER_CHECK=1 to
-    # restore the hard-fail behaviour (useful in CI with a fresh PVC).
-    if [[ "${STRICT_BANNER_CHECK:-0}" == "1" ]]; then
-      fail "Banner ${name} on node port $port" "expected '${expected}' got '${banner:0:120}'"
-    else
-      echo "  ⊘ Banner ${name} on node port $port — empty (Stalwart block list, non-fatal; wipe the Stalwart PVC to reset, or set STRICT_BANNER_CHECK=1)"
-    fi
-  fi
-}
+# From here, over the network, to MAIL_HOST: the ports a mail client uses, then
+# a message sent and found again. MAIL_TESTS_ENABLED=0 skips all of it.
 
 probe_tcp_host() {
   local host="$1" port="$2" name="$3"
@@ -497,360 +457,218 @@ probe_banner_host() {
   fi
 }
 
+# Both helpers use curl -k: MAIL_HOST is often a node's address, which no mail
+# certificate names. They check that mail flows, not the certificate.
+
+# mail_submit <user> <password> <recipient> <subject> — one message, submitted
+# over SMTPS as <user>. Prints "<curl exit code>|<curl output>": a 4xx/5xx reply
+# at any step (AUTH, RCPT, DATA) is a non-zero exit.
+mail_submit() {
+  local user="$1" pass="$2" rcpt="$3" subject="$4" out rc=0
+  out=$(printf 'From: %s\r\nTo: %s\r\nSubject: %s\r\n\r\nsmoke test\r\n' "$user" "$rcpt" "$subject" \
+    | curl -sS -k --max-time 25 --url "smtps://$(url_host "$MAIL_HOST"):${MAIL_PORT_SMTPS}" \
+        --mail-from "$user" --mail-rcpt "$rcpt" --user "${user}:${pass}" --upload-file - 2>&1) || rc=$?
+  printf '%s|%s' "$rc" "${out//$'\n'/ }"
+}
+
+# mail_find <user> <password> <subject> — 0 once <user>'s INBOX holds a message
+# with <subject> (an IMAPS SEARCH). Delivery is asynchronous, so it asks again
+# for up to 30 s — but only while the login works: every refused login is a
+# strike towards Stalwart banning this address. On failure prints why.
+mail_find() {
+  local user="$1" pass="$2" subject="$3" out="" rc i
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    rc=0
+    out=$(curl -sS -k --max-time 25 --user "${user}:${pass}" \
+      --url "imaps://$(url_host "$MAIL_HOST"):${MAIL_PORT_IMAPS}/INBOX?SUBJECT%20${subject}" 2>&1) || rc=$?
+    if (( rc != 0 )); then printf 'IMAPS login or search failed (curl exit %s): %s' "$rc" "${out:0:240}"; return 1; fi
+    [[ "$out" =~ \*\ SEARCH\ [0-9] ]] && return 0
+    (( i < 10 )) && sleep 3
+  done
+  printf 'no message with subject %s in INBOX after 30 s (last answer: %s)' "$subject" "${out:0:160}"
+  return 1
+}
+
+# refused_by_server <mail_submit result> <login|rcpt|either> — 0 when the mail
+# server itself said no: curl exit 67 for a refused login, 55 with a 5xx reply
+# for a refused sender or recipient. A timeout, a TLS error or a dropped
+# connection (a ban, a wrong port) is not a refusal and must not pass for one.
+refused_by_server() {
+  local rc="${1%%|*}" out="${1#*|}" want="$2"
+  case "$want" in
+    login)  [[ "$rc" == 67 ]] ;;
+    rcpt)   [[ "$rc" == 55 && "$out" =~ RCPT\ failed:\ 5[0-9][0-9] ]] ;;
+    either) [[ "$rc" == 67 || ( "$rc" == 55 && "$out" =~ failed:\ 5[0-9][0-9] ) ]] ;;
+  esac
+}
+
+# A subject token SEARCH can match exactly: letters, digits and hyphens only.
+mail_subject() { printf 'smoke-%s-%s-%s' "$1" "$(date +%s)" "$RANDOM"; }
+
+if [[ "$MAIL_TESTS_ENABLED" == "1" && -z "$MAIL_HOST" ]]; then
+  # A loopback API_URL (a port-forward) says nothing about where mail is served.
+  log "── Mail Server (Stalwart) ──"
+  echo "  ⊘ Mail checks skipped — API_URL is a loopback address; set MAIL_HOST to the mail server."
+  MAIL_TESTS_ENABLED=0
+fi
+
 if [[ "$MAIL_TESTS_ENABLED" == "1" ]]; then
-  log "── Mail Server (Stalwart) — probe mode: $MAIL_PROBE_MODE ──"
-  # The k3s probe mode docker-execs into the local-dev DinD container.
-  # Against a remote cluster (API_URL=https://…) that container doesn't
-  # exist — skip instead of failing 4 probes with "No such container"
-  # (run with MAIL_PROBE_MODE=host MAIL_HOST=<node> to probe remotely).
-  # A REMOTE cluster must never be probed through the local DinD container.
-  #
-  # The k3s mode `docker exec`s into $K3S_CONTAINER and probes 127.0.0.1 inside
-  # it. The guard below only skipped when that container was ABSENT — so on a
-  # workstation that also runs the local dev stack, pointing API_URL at a remote
-  # cluster probed the LOCAL one instead and reported its mail ports as the
-  # remote cluster's. against a freshly bootstrapped DEV
-  # host: four NodePort probes failed "connection refused" while the DEV node
-  # was serving mail perfectly on 25/587/143 — the smoke gate is a hard gate, so
-  # it aborted the entire integration suite before a single test ran.
-  #
-  # Decide from the TARGET, not from what happens to exist locally: anything but
-  # a loopback API_URL means remote, so fall through to host-mode probes
-  # (MAIL_HOST defaults to the API host below).
-  # Ports too: the host-mode defaults (2025/2587/2143/2993) are the
-  # docker-compose published ports for the local stack. A real cluster serves
-  # mail on the standard ports via hostPort, so switch those as well unless the
-  # caller pinned them.
-  #
-  # And the HOST. This block used to switch the mode and the ports but leave
-  # MAIL_HOST at its line-44 default — `mail.k8s-platform.test`, the LOCAL
-  # apex — so a remote run probed a hostname that only exists on a dev
-  # workstation and reported four "connection refused" failures plus three
-  # empty banners while the remote cluster served mail perfectly. The comment
-  # above already claimed the host came from API_URL; now it actually does.
-  if [[ "$MAIL_PROBE_MODE" == "k3s" ]] && [[ ! "$API_URL" =~ ^https?://(localhost|127\.0\.0\.1|\[?::1\]?)([:/]|$) ]]; then
-    MAIL_PROBE_MODE=host
-    # The CALLER's pin, then the standard port — never PORT_MAIL_*, which is
-    # .env.local's local-DinD publish mapping and means nothing on a remote
-    # cluster. Reading it here is what made the "unless the caller pinned them"
-    # promise above untrue.
-    MAIL_PORT_SMTP="${_CALLER_MAIL_PORT_SMTP:-25}"
-    MAIL_PORT_SUBMISSION="${_CALLER_MAIL_PORT_SUBMISSION:-587}"
-    MAIL_PORT_IMAP="${_CALLER_MAIL_PORT_IMAP:-143}"
-    MAIL_PORT_IMAPS="${_CALLER_MAIL_PORT_IMAPS:-993}"
-    if [[ -z "$_CALLER_MAIL_HOST" ]]; then
-      MAIL_HOST="$(mail_host_from_api_url "$API_URL")"
-    fi
-    echo "  ⊘ k3s probe mode targets the local DinD stack; API_URL is remote — probing mail on ${MAIL_HOST} :${MAIL_PORT_SMTP}/:${MAIL_PORT_SUBMISSION}/:${MAIL_PORT_IMAP}/:${MAIL_PORT_IMAPS} instead."
-  fi
-  if [[ "$MAIL_PROBE_MODE" == "k3s" ]] && ! docker inspect "$K3S_CONTAINER" >/dev/null 2>&1; then
-    echo "  ⊘ Mail probes skipped — DinD container '$K3S_CONTAINER' not found (remote cluster?). Use MAIL_PROBE_MODE=host MAIL_HOST=<node-ip> to probe remote mail ports."
-  elif [[ "$MAIL_PROBE_MODE" == "k3s" ]]; then
-    probe_tcp_inside_k3s 30025 "SMTP"
-    probe_tcp_inside_k3s 30587 "Submission"
-    probe_tcp_inside_k3s 30143 "IMAP"
-    probe_tcp_inside_k3s 30993 "IMAPS"
+  log "── Mail Server (Stalwart) on ${MAIL_HOST} ──"
+  probe_tcp_host "$MAIL_HOST" "$MAIL_PORT_SMTP"        "SMTP"
+  probe_tcp_host "$MAIL_HOST" "$MAIL_PORT_SUBMISSION"  "Submission"
+  probe_tcp_host "$MAIL_HOST" "$MAIL_PORT_SMTPS"       "SMTPS"
+  probe_tcp_host "$MAIL_HOST" "$MAIL_PORT_IMAP"        "IMAP"
+  probe_tcp_host "$MAIL_HOST" "$MAIL_PORT_IMAPS"       "IMAPS"
 
-    probe_banner_inside_k3s 30025 "SMTP"       "220"    "QUIT"
-    probe_banner_inside_k3s 30587 "Submission" "220"    "QUIT"
-    probe_banner_inside_k3s 30143 "IMAP"       "* OK"   "A001 LOGOUT"
-  else
-    probe_tcp_host "$MAIL_HOST" "$MAIL_PORT_SMTP"        "SMTP"
-    probe_tcp_host "$MAIL_HOST" "$MAIL_PORT_SUBMISSION"  "Submission"
-    probe_tcp_host "$MAIL_HOST" "$MAIL_PORT_IMAP"        "IMAP"
-    probe_tcp_host "$MAIL_HOST" "$MAIL_PORT_IMAPS"       "IMAPS"
+  probe_banner_host "$MAIL_HOST" "$MAIL_PORT_SMTP"       "SMTP"       "220"
+  probe_banner_host "$MAIL_HOST" "$MAIL_PORT_SUBMISSION" "Submission" "220"
+  probe_banner_host "$MAIL_HOST" "$MAIL_PORT_IMAP"       "IMAP"       "* OK"
 
-    probe_banner_host "$MAIL_HOST" "$MAIL_PORT_SMTP"       "SMTP"       "220"
-    probe_banner_host "$MAIL_HOST" "$MAIL_PORT_SUBMISSION" "Submission" "220"
-    probe_banner_host "$MAIL_HOST" "$MAIL_PORT_IMAP"       "IMAP"       "* OK"
-  fi
-
-  # ─── Mail DELIVERY gate (real cluster) ──────────────────────────────────
-  # CRITICAL: the banner/TCP probes above are LIVENESS only — a
-  # listener answering "220" passes them even when the server REJECTS the
-  # message at DATA with "452 4.3.1 Mail system full". That exact regression
-  # (Stalwart v0.16.9) shipped in v2026.6.14 undetected because nothing in
-  # CI / release / this smoke checked actual delivery — only port liveness.
-  # This probe does an authenticated SMTPS send to self + IMAPS retrieve and
-  # FAILS on a 4xx/5xx delivery reject, so a mail-delivery regression turns
-  # the post-deploy smoke red. Runs when an operator-provided test mailbox is
-  # available (MAIL_E2E_USER + MAIL_E2E_PASS); skips with a loud notice
-  # otherwise so the gate's absence is never silent.
+  # ─── Mail DELIVERY gate ─────────────────────────────────────────────────
+  # The probes above are LIVENESS only — a listener answering "220" passes them
+  # even when the server REJECTS the message at DATA with "452 4.3.1 Mail system
+  # full". That exact regression (Stalwart v0.16.9) shipped in v2026.6.14
+  # undetected because nothing checked actual delivery. This sends a message to
+  # the operator's test mailbox and finds it in INBOX, so a rejected or lost
+  # message turns the post-deploy smoke red. integration-all.sh provisions a
+  # throwaway mailbox for it; without one it skips, loudly.
   if [[ -n "${MAIL_E2E_USER:-}" && -n "${MAIL_E2E_PASS:-}" ]]; then
-    DELIV=$(MAIL_HOST="$MAIL_HOST" U="$MAIL_E2E_USER" P="$MAIL_E2E_PASS" bash -c '
-      tmp=$(mktemp); trap "rm -f $tmp" EXIT
-      printf "From: %s\r\nTo: %s\r\nSubject: smoke-delivery %s\r\n\r\nbody\r\n" "$U" "$U" "$(date +%s)" > "$tmp"
-      send=$(curl -sS -k --max-time 25 --url "smtps://${MAIL_HOST}:465" \
-        --mail-from "$U" --mail-rcpt "$U" --user "$U:$P" --upload-file "$tmp" 2>&1); rc=$?
-      if [ $rc -ne 0 ]; then echo "SEND_REJECT rc=$rc ${send}"; exit 0; fi
-      sleep 2
-      box=$(curl -sS -k --max-time 25 --url "imaps://${MAIL_HOST}:993/INBOX" --user "$U:$P" 2>&1)
-      echo "$box" | grep -qiE "EXISTS|LIST .*INBOX" && echo "DELIVER_OK" || echo "RECV_FAIL ${box}"
-    ' 2>&1)
-    if [[ "$DELIV" == DELIVER_OK* ]]; then
-      pass "Mail DELIVERY E2E (SMTPS send + IMAPS receive, user: $MAIL_E2E_USER)"
+    DELIV_SUBJECT="$(mail_subject delivery)"
+    DELIV_SEND="$(mail_submit "$MAIL_E2E_USER" "$MAIL_E2E_PASS" "$MAIL_E2E_USER" "$DELIV_SUBJECT")"
+    if [[ "${DELIV_SEND%%|*}" != "0" ]]; then
+      fail "Mail DELIVERY E2E (SMTPS submit as $MAIL_E2E_USER)" "curl exit ${DELIV_SEND%%|*}: ${DELIV_SEND#*|}"
+    elif DELIV_WHY="$(mail_find "$MAIL_E2E_USER" "$MAIL_E2E_PASS" "$DELIV_SUBJECT")"; then
+      pass "Mail DELIVERY E2E (SMTPS submit, found in INBOX over IMAPS, user: $MAIL_E2E_USER)"
     else
-      fail "Mail DELIVERY E2E (SMTPS send + IMAPS receive)" "${DELIV:0:300}"
+      fail "Mail DELIVERY E2E (find in INBOX)" "$DELIV_WHY"
     fi
   else
-    echo "  ⊘ Mail DELIVERY gate skipped — set MAIL_E2E_USER + MAIL_E2E_PASS (a real test mailbox) to assert actual send/receive. Banner probes above are LIVENESS only and do NOT catch a 452 'mail system full' delivery reject."
+    echo "  ⊘ Mail DELIVERY gate skipped — set MAIL_E2E_USER + MAIL_E2E_PASS (a real test mailbox) to assert actual send/receive, or MAIL_LIFECYCLE_E2E=1 to make one. Banner probes above are LIVENESS only and do NOT catch a 452 'mail system full' delivery reject."
   fi
 fi
 
-# ─── Mail Server E2E (opt-in via MAIL_E2E=1 / MAIL_E2E_SQL=1) ────────────────
+# ─── Mail lifecycle E2E (opt-in: MAIL_LIFECYCLE_E2E=1) ───────────────────────
 #
-# Two independent E2E modes:
-#
-#   MAIL_E2E=1
-#     Uses Stalwart's internal directory with a bootstrapped test principal
-#     created directly via the Stalwart admin API. Exercises protocol
-#     functionality only. No platform DB involvement.
-#     NOTE: automatically skipped if MAIL_E2E_SQL=1 is also set, because
-#     Stalwart's directory is read from the platform DB in that mode and
-#     the admin-API principal creation does not flow to the SQL backend.
-#
-#   MAIL_E2E_SQL=1  (Phase 2a — canonical)
-#     Uses the backend's real APIs to provision a tenant → domain → email
-#     domain → mailbox, then authenticates to Stalwart using those
-#     credentials. Proves the SQL directory sees platform-provisioned users.
-#
-MAIL_E2E="${MAIL_E2E:-0}"
-MAIL_E2E_SQL="${MAIL_E2E_SQL:-0}"
-MAIL_E2E_DOMAIN="${MAIL_E2E_DOMAIN:-mail.${PLATFORM_BASE_DOMAIN:-k8s-platform.test}}"
-MAIL_E2E_USER="${MAIL_E2E_USER:-alice@${MAIL_E2E_DOMAIN}}"
-MAIL_E2E_PASS="${MAIL_E2E_PASS:-alicepassword}"
-MAIL_ADMIN_AUTH="${MAIL_ADMIN_AUTH:-admin:stalwart-dev-admin}"
+# Provisions a tenant, a domain, an email domain and a mailbox through the
+# platform API, then uses the mailbox as a mail client would: a message to
+# itself arrives, an unknown recipient on its domain is refused at SMTP time,
+# login is refused while the tenant is suspended and accepted again once it is
+# active. Everything it makes is deleted at the end (and by the EXIT trap).
+MAIL_LIFECYCLE_E2E="${MAIL_LIFECYCLE_E2E:-0}"
 
-if [[ "$MAIL_E2E" == "1" && "$MAIL_TESTS_ENABLED" == "1" && "$MAIL_E2E_SQL" != "1" ]]; then
-  log "── Mail Server E2E (send + retrieve) ──"
+if [[ "$MAIL_LIFECYCLE_E2E" == "1" && "$MAIL_TESTS_ENABLED" == "1" ]]; then
+  log "── Mail lifecycle E2E (platform-provisioned mailbox) ──"
 
-  # Bootstrap: ensure domain and alice principal exist (idempotent; ignore 'already exists')
-  docker exec "$K3S_CONTAINER" kubectl -n mail run mail-e2e-bootstrap --rm -i \
-    --image=curlimages/curl:latest --restart=Never --quiet --command -- \
-    /bin/sh -c "
-      curl -sS -u '$MAIL_ADMIN_AUTH' -X POST -H 'Content-Type: application/json' \
-        -d '{\"name\":\"$MAIL_E2E_DOMAIN\",\"type\":\"domain\"}' \
-        http://stalwart-mail-mgmt.mail.svc.cluster.local:8080/api/principal >/dev/null
-      curl -sS -u '$MAIL_ADMIN_AUTH' -X POST -H 'Content-Type: application/json' \
-        -d '{\"name\":\"$MAIL_E2E_USER\",\"type\":\"individual\",\"secrets\":[\"$MAIL_E2E_PASS\"],\"quota\":104857600,\"emails\":[\"$MAIL_E2E_USER\"],\"roles\":[\"user\"]}' \
-        http://stalwart-mail-mgmt.mail.svc.cluster.local:8080/api/principal >/dev/null
-      # Ensure role is set even if principal already existed
-      curl -sS -u '$MAIL_ADMIN_AUTH' -X PATCH -H 'Content-Type: application/json' \
-        -d '[{\"action\":\"set\",\"field\":\"roles\",\"value\":[\"user\"]}]' \
-        http://stalwart-mail-mgmt.mail.svc.cluster.local:8080/api/principal/$MAIL_E2E_USER >/dev/null
-    " >/dev/null 2>&1 || true
+  ML_SUFFIX="$(date +%s)"
+  ML_DOMAIN_NAME="mailcheck${ML_SUFFIX}.test"
+  ML_PLAN_ID=$(curl -sS "${API_URL}/api/v1/plans" | jq -r '.data[0].id // empty') || true
+  ML_REGION_ID=$(curl -sS "${API_URL}/api/v1/regions" | jq -r '.data[0].id // empty') || true
+  ML_TENANT_ID="" ML_DOMAIN_ID="" ML_EMAIL_DOMAIN_ID="" ML_ADDR="" ML_PASS=""
 
-  # Send + retrieve
-  E2E_OUTPUT=$(docker exec "$K3S_CONTAINER" kubectl -n mail run mail-e2e --rm -i \
-    --image=curlimages/curl:latest --restart=Never --quiet --command -- \
-    /bin/sh -c "
-      printf 'From: $MAIL_E2E_USER\r\nTo: $MAIL_E2E_USER\r\nSubject: Smoke test $(date +%s)\r\n\r\nE2E body\r\n' > /tmp/msg.txt
-      curl -sS -k --url smtps://stalwart-mail.mail.svc.cluster.local:465 \
-        --mail-from '$MAIL_E2E_USER' --mail-rcpt '$MAIL_E2E_USER' \
-        --user '$MAIL_E2E_USER:$MAIL_E2E_PASS' --upload-file /tmp/msg.txt 2>&1 >/dev/null
-      SEND_EXIT=\$?
-      if [ \$SEND_EXIT -ne 0 ]; then echo \"SEND_FAILED_\$SEND_EXIT\"; exit 1; fi
-      echo 'SEND_OK'
-      # Small delay for delivery
-      sleep 1
-      # Fetch inbox
-      curl -sS -k --url imaps://stalwart-mail.mail.svc.cluster.local:993/INBOX \
-        --user '$MAIL_E2E_USER:$MAIL_E2E_PASS' 2>&1
-    " 2>&1)
-
-  # Pass condition: IMAP LIST returned "* LIST ... INBOX" — this only happens
-  # after a successful IMAPS login, which in turn only succeeds if the test
-  # user exists AND the submission actually delivered. The `kubectl run -i`
-  # buffering swallows early stdout so we don't reliably see `SEND_OK`.
-  if [[ "$E2E_OUTPUT" == *'LIST ()'*'INBOX'* ]]; then
-    pass "E2E SMTPS send + IMAPS retrieve (user: $MAIL_E2E_USER)"
+  if [[ -z "$ML_PLAN_ID" || -z "$ML_REGION_ID" ]]; then
+    fail "Mail lifecycle prereqs" "no plan or region seeded"
   else
-    fail "E2E SMTPS send + IMAPS retrieve" "${E2E_OUTPUT:0:400}"
-  fi
-fi
+    ML_TENANT_RESP=$(curl -sS -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" \
+      -d "{\"name\":\"mail-smoke-test-${ML_SUFFIX}\",\"primary_email\":\"mail-smoke@example.test\",\"plan_id\":\"${ML_PLAN_ID}\",\"region_id\":\"${ML_REGION_ID}\"}" \
+      "${API_URL}/api/v1/tenants") || true
+    ML_TENANT_ID=$(jq -r '.data.id // empty' <<<"$ML_TENANT_RESP" 2>/dev/null || true)
+    [[ -n "$ML_TENANT_ID" ]] && CREATED_TENANT_IDS+=("$ML_TENANT_ID")
 
-# ─── Mail Server E2E — SQL directory (Phase 2a) ──────────────────────────────
-if [[ "$MAIL_E2E_SQL" == "1" && "$MAIL_TESTS_ENABLED" == "1" ]]; then
-  log "── Mail Server E2E — SQL Directory (Phase 2a) ──"
-
-  # We reuse $TOKEN from the Auth section at the top of this script.
-  if [[ -z "${TOKEN:-}" ]]; then
-    fail "SQL E2E bootstrap" "no admin token — cannot provision test data"
-  else
-    # Unique suffix so re-runs don't conflict. Capture once so the domain,
-    # tenant, and password all share the same epoch.
-    SQL_E2E_SUFFIX="$(date +%s)"
-    SQL_E2E_CLIENT_NAME="sql-e2e-${SQL_E2E_SUFFIX}"
-    SQL_E2E_DOMAIN_NAME="sqltest${SQL_E2E_SUFFIX}.mail.local"
-    SQL_E2E_LOCAL_PART="bob"
-    SQL_E2E_FULL_ADDR="${SQL_E2E_LOCAL_PART}@${SQL_E2E_DOMAIN_NAME}"
-    # No shell-special chars in the password — curl/kubectl run doesn't
-    # deal well with `!` (history expansion) or `$` (variable expansion).
-    SQL_E2E_PASSWORD="SqlTest-${SQL_E2E_SUFFIX}"
-
-    # Discover plan + region (already present in smoke test above)
-    SQL_PLAN_ID=$(curl -sS "${API_URL}/api/v1/plans" | jq -r '.data[0].id // empty')
-    SQL_REGION_ID=$(curl -sS "${API_URL}/api/v1/regions" | jq -r '.data[0].id // empty')
-
-    if [[ -z "$SQL_PLAN_ID" || -z "$SQL_REGION_ID" ]]; then
-      fail "SQL E2E prereqs" "no plan or region seeded"
+    if [[ -z "$ML_TENANT_ID" ]]; then
+      fail "Mail lifecycle: create tenant" "${ML_TENANT_RESP:0:200}"
+    elif ! ML_PROV_ERR=$(provision_tenant_and_wait "$ML_TENANT_ID" 2>&1); then
+      # A freshly created tenant is `pending`; the domain create below would
+      # 409 TENANT_NOT_ACTIVE.
+      fail "Mail lifecycle: provision tenant" "$ML_PROV_ERR"
     else
-      # 1) Create tenant
-      CLIENT_RESP=$(curl -sS -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" \
-        -d "{\"name\":\"${SQL_E2E_CLIENT_NAME}\",\"primary_email\":\"sqltest@test.local\",\"plan_id\":\"${SQL_PLAN_ID}\",\"region_id\":\"${SQL_REGION_ID}\"}" \
-        "${API_URL}/api/v1/tenants")
-      SQL_E2E_TENANT_ID=$(echo "$CLIENT_RESP" | jq -r '.data.id // empty')
-      # IMAP Phase 5: register for trap cleanup
-      [[ -n "$SQL_E2E_TENANT_ID" ]] && CREATED_TENANT_IDS+=("$SQL_E2E_TENANT_ID")
+      ML_DOMAIN_RESP=$(curl -sS -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" \
+        -d "{\"domain_name\":\"${ML_DOMAIN_NAME}\",\"dns_mode\":\"cname\"}" \
+        "${API_URL}/api/v1/tenants/${ML_TENANT_ID}/domains") || true
+      ML_DOMAIN_ID=$(jq -r '.data.id // empty' <<<"$ML_DOMAIN_RESP" 2>/dev/null || true)
+      if [[ -n "$ML_DOMAIN_ID" ]]; then
+        ML_ED_RESP=$(curl -sS -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" -d '{}' \
+          "${API_URL}/api/v1/tenants/${ML_TENANT_ID}/email/domains/${ML_DOMAIN_ID}/enable") || true
+        ML_EMAIL_DOMAIN_ID=$(jq -r '.data.id // empty' <<<"$ML_ED_RESP" 2>/dev/null || true)
+      fi
+      if [[ -n "$ML_EMAIL_DOMAIN_ID" ]]; then
+        # The platform issues the mailbox's first login password and returns it
+        # once, in initialLoginPassword (null when the mail server was not
+        # reachable to take it).
+        ML_MB_RESP=$(curl -sS -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" \
+          -d '{"local_part":"bob","display_name":"Smoke Bob","mailbox_type":"mailbox"}' \
+          "${API_URL}/api/v1/tenants/${ML_TENANT_ID}/email/domains/${ML_EMAIL_DOMAIN_ID}/mailboxes") || true
+        ML_ADDR=$(jq -r '.data.fullAddress // empty' <<<"$ML_MB_RESP" 2>/dev/null || true)
+        ML_PASS=$(jq -r '.data.initialLoginPassword.secret // empty' <<<"$ML_MB_RESP" 2>/dev/null || true)
+      fi
 
-      if [[ -z "$SQL_E2E_TENANT_ID" ]]; then
-        fail "SQL E2E create tenant" "${CLIENT_RESP:0:200}"
-      elif ! SQL_E2E_PROV_ERR=$(provision_tenant_and_wait "$SQL_E2E_TENANT_ID" 2>&1); then
-        # Same trap as the webmail block: a freshly created tenant is
-        # `pending`, so the domain create below 409s TENANT_NOT_ACTIVE.
-        fail "SQL E2E provision tenant" "$SQL_E2E_PROV_ERR"
+      if [[ -z "$ML_DOMAIN_ID" ]]; then
+        fail "Mail lifecycle: create domain" "${ML_DOMAIN_RESP:0:200}"
+      elif [[ -z "$ML_EMAIL_DOMAIN_ID" ]]; then
+        fail "Mail lifecycle: enable email on the domain" "${ML_ED_RESP:0:200}"
+      elif [[ -z "$ML_ADDR" || -z "$ML_PASS" ]]; then
+        fail "Mail lifecycle: create mailbox (address + first login password)" "${ML_MB_RESP:0:200}"
       else
-        # 2) Create domain under that tenant
-        DOMAIN_RESP=$(curl -sS -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" \
-          -d "{\"domain_name\":\"${SQL_E2E_DOMAIN_NAME}\"}" \
-          "${API_URL}/api/v1/tenants/${SQL_E2E_TENANT_ID}/domains")
-        SQL_E2E_DOMAIN_ID=$(echo "$DOMAIN_RESP" | jq -r '.data.id // empty')
+        pass "Mail lifecycle: platform provisioning ($ML_ADDR)"
 
-        if [[ -z "$SQL_E2E_DOMAIN_ID" ]]; then
-          fail "SQL E2E create domain" "${DOMAIN_RESP:0:200}"
+        ML_SUBJECT="$(mail_subject lifecycle)"
+        ML_SEND="$(mail_submit "$ML_ADDR" "$ML_PASS" "$ML_ADDR" "$ML_SUBJECT")"
+        if [[ "${ML_SEND%%|*}" != "0" ]]; then
+          fail "Mail lifecycle: SMTPS submit" "curl exit ${ML_SEND%%|*}: ${ML_SEND#*|}"
+        elif ML_WHY="$(mail_find "$ML_ADDR" "$ML_PASS" "$ML_SUBJECT")"; then
+          pass "Mail lifecycle: SMTPS submit, found in INBOX over IMAPS"
         else
-          # 3) Enable email on the domain
-          ED_RESP=$(curl -sS -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" \
-            -d '{}' \
-            "${API_URL}/api/v1/tenants/${SQL_E2E_TENANT_ID}/email/domains/${SQL_E2E_DOMAIN_ID}/enable")
-          SQL_E2E_EMAIL_DOMAIN_ID=$(echo "$ED_RESP" | jq -r '.data.id // empty')
-
-          if [[ -z "$SQL_E2E_EMAIL_DOMAIN_ID" ]]; then
-            fail "SQL E2E enable email" "${ED_RESP:0:200}"
-          else
-            # 4) Create a mailbox with a known password
-            MB_RESP=$(curl -sS -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" \
-              -d "{\"local_part\":\"${SQL_E2E_LOCAL_PART}\",\"password\":\"${SQL_E2E_PASSWORD}\",\"display_name\":\"SQL E2E Bob\",\"quota_mb\":100}" \
-              "${API_URL}/api/v1/tenants/${SQL_E2E_TENANT_ID}/email/domains/${SQL_E2E_EMAIL_DOMAIN_ID}/mailboxes")
-            SQL_E2E_MAILBOX_ID=$(echo "$MB_RESP" | jq -r '.data.id // empty')
-
-            if [[ -z "$SQL_E2E_MAILBOX_ID" ]]; then
-              fail "SQL E2E create mailbox" "${MB_RESP:0:200}"
-            else
-              pass "SQL E2E platform provisioning ($SQL_E2E_FULL_ADDR)"
-
-              # 5) Exercise Stalwart with the real credentials
-              SQL_E2E_OUTPUT=$(docker exec "$K3S_CONTAINER" kubectl -n mail run sql-e2e --rm -i \
-                --image=curlimages/curl:latest --restart=Never --quiet --command -- \
-                /bin/sh -c "
-                  printf 'From: ${SQL_E2E_FULL_ADDR}\r\nTo: ${SQL_E2E_FULL_ADDR}\r\nSubject: SQL directory E2E\r\n\r\nPhase 2a test\r\n' > /tmp/msg.txt
-                  curl -sS -k --url smtps://stalwart-mail.mail.svc.cluster.local:465 \
-                    --mail-from '${SQL_E2E_FULL_ADDR}' --mail-rcpt '${SQL_E2E_FULL_ADDR}' \
-                    --user '${SQL_E2E_FULL_ADDR}:${SQL_E2E_PASSWORD}' \
-                    --upload-file /tmp/msg.txt >/dev/null 2>&1
-                  SEND=\$?
-                  sleep 1
-                  curl -sS -k --url imaps://stalwart-mail.mail.svc.cluster.local:993/INBOX \
-                    --user '${SQL_E2E_FULL_ADDR}:${SQL_E2E_PASSWORD}' 2>&1
-                  echo
-                  echo SEND_EXIT=\$SEND
-                " 2>&1)
-
-              if [[ "$SQL_E2E_OUTPUT" == *'LIST ()'*'INBOX'* && "$SQL_E2E_OUTPUT" == *'SEND_EXIT=0'* ]]; then
-                pass "SQL E2E SMTPS submit + IMAPS retrieve (platform-provisioned user)"
-              else
-                fail "SQL E2E SMTPS+IMAPS" "${SQL_E2E_OUTPUT:0:500}"
-              fi
-
-              # ─── G2 — Bounce test: submission to a nonexistent local
-              # recipient must fail at SMTP time. Stalwart returns
-              # 550 5.1.1 "Mailbox does not exist" via the SQL
-              # directory's `recipients` query (which returns no rows).
-              # curl maps any 5xx response to exit code 67 ("login
-              # denied" or similar) — capture it BEFORE any subsequent
-              # command clobbers $?.
-              BOUNCE_OUTPUT=$(docker exec "$K3S_CONTAINER" kubectl -n mail run sql-e2e-bounce --rm -i \
-                --image=curlimages/curl:latest --restart=Never --quiet --command -- \
-                /bin/sh -c "
-                  printf 'From: ${SQL_E2E_FULL_ADDR}\r\nTo: ghost@${SQL_E2E_DOMAIN_NAME}\r\nSubject: bounce test\r\n\r\n' > /tmp/bounce.txt
-                  curl -sS -k --url smtps://stalwart-mail.mail.svc.cluster.local:465 \
-                    --mail-from '${SQL_E2E_FULL_ADDR}' --mail-rcpt 'ghost@${SQL_E2E_DOMAIN_NAME}' \
-                    --user '${SQL_E2E_FULL_ADDR}:${SQL_E2E_PASSWORD}' \
-                    --upload-file /tmp/bounce.txt 2>&1
-                  RC=\$?
-                  echo BOUNCE_EXIT=\$RC
-                " 2>&1)
-              if [[ "$BOUNCE_OUTPUT" == *'BOUNCE_EXIT=0'* ]]; then
-                fail "SQL E2E bounce" "expected non-zero exit; got: ${BOUNCE_OUTPUT:0:500}"
-              else
-                pass "SQL E2E bounce: 5xx for nonexistent local recipient (G2)"
-              fi
-
-              # ─── G7 — Suspend lifecycle: suspending the tenant via the
-              # admin API must immediately block SMTP AUTH. The
-              # `stalwart.principals` view filters mailboxes whose
-              # owning tenant is suspended (migration 0009 +
-              # subsequent enforcement work).
-              curl -sS -X PATCH -H "$AUTH_HEADER" -H "Content-Type: application/json" \
-                -d '{"status":"suspended"}' \
-                "${API_URL}/api/v1/tenants/${SQL_E2E_TENANT_ID}" >/dev/null 2>&1 || true
-              # Stalwart caches the principal lookup briefly (≤1s); a
-              # tiny sleep prevents a flaky pass on a stale cache.
-              sleep 2
-              SUSPENDED_OUTPUT=$(docker exec "$K3S_CONTAINER" kubectl -n mail run sql-e2e-suspend --rm -i \
-                --image=curlimages/curl:latest --restart=Never --quiet --command -- \
-                /bin/sh -c "
-                  printf 'From: ${SQL_E2E_FULL_ADDR}\r\nTo: ${SQL_E2E_FULL_ADDR}\r\nSubject: suspended\r\n\r\n' > /tmp/sus.txt
-                  curl -sS -k --url smtps://stalwart-mail.mail.svc.cluster.local:465 \
-                    --mail-from '${SQL_E2E_FULL_ADDR}' --mail-rcpt '${SQL_E2E_FULL_ADDR}' \
-                    --user '${SQL_E2E_FULL_ADDR}:${SQL_E2E_PASSWORD}' \
-                    --upload-file /tmp/sus.txt 2>&1
-                  RC=\$?
-                  echo SUS_EXIT=\$RC
-                " 2>&1)
-              if [[ "$SUSPENDED_OUTPUT" == *'SUS_EXIT=0'* ]]; then
-                fail "SQL E2E suspend" "expected AUTH failure; got: ${SUSPENDED_OUTPUT:0:500}"
-              else
-                pass "SQL E2E suspend: AUTH blocked while tenant suspended (G7)"
-              fi
-
-              # Reactivate and prove AUTH works again.
-              curl -sS -X PATCH -H "$AUTH_HEADER" -H "Content-Type: application/json" \
-                -d '{"status":"active"}' \
-                "${API_URL}/api/v1/tenants/${SQL_E2E_TENANT_ID}" >/dev/null 2>&1 || true
-              sleep 2
-              REACT_OUTPUT=$(docker exec "$K3S_CONTAINER" kubectl -n mail run sql-e2e-reactivate --rm -i \
-                --image=curlimages/curl:latest --restart=Never --quiet --command -- \
-                /bin/sh -c "
-                  printf 'From: ${SQL_E2E_FULL_ADDR}\r\nTo: ${SQL_E2E_FULL_ADDR}\r\nSubject: reactivated\r\n\r\n' > /tmp/react.txt
-                  curl -sS -k --url smtps://stalwart-mail.mail.svc.cluster.local:465 \
-                    --mail-from '${SQL_E2E_FULL_ADDR}' --mail-rcpt '${SQL_E2E_FULL_ADDR}' \
-                    --user '${SQL_E2E_FULL_ADDR}:${SQL_E2E_PASSWORD}' \
-                    --upload-file /tmp/react.txt 2>&1
-                  RC=\$?
-                  echo REACT_EXIT=\$RC
-                " 2>&1)
-              if [[ "$REACT_OUTPUT" == *'REACT_EXIT=0'* ]]; then
-                pass "SQL E2E reactivate: AUTH succeeds after reactivation (G7)"
-              else
-                fail "SQL E2E reactivate" "expected AUTH success; got: ${REACT_OUTPUT:0:500}"
-              fi
-            fi
-          fi
-
-          # Cleanup in reverse order (best effort, ignore failures).
-          # Mailbox first (child of email_domain), then disable email on
-          # the domain (removes email_domains), then the domain itself.
-          if [[ -n "${SQL_E2E_MAILBOX_ID:-}" ]]; then
-            curl -sS -X DELETE -H "$AUTH_HEADER" \
-              "${API_URL}/api/v1/tenants/${SQL_E2E_TENANT_ID}/mailboxes/${SQL_E2E_MAILBOX_ID}" >/dev/null 2>&1 || true
-          fi
-          curl -sS -X DELETE -H "$AUTH_HEADER" "${API_URL}/api/v1/tenants/${SQL_E2E_TENANT_ID}/email/domains/${SQL_E2E_DOMAIN_ID}/disable" >/dev/null 2>&1 || true
-          curl -sS -X DELETE -H "$AUTH_HEADER" "${API_URL}/api/v1/tenants/${SQL_E2E_TENANT_ID}/domains/${SQL_E2E_DOMAIN_ID}" >/dev/null 2>&1 || true
+          fail "Mail lifecycle: find in INBOX" "$ML_WHY"
         fi
 
-        curl -sS -X DELETE -H "$AUTH_HEADER" "${API_URL}/api/v1/tenants/${SQL_E2E_TENANT_ID}" >/dev/null 2>&1 || true
+        # An unknown recipient on the mailbox's own domain is refused at RCPT
+        # (550 5.1.1): curl exits non-zero.
+        ML_BOUNCE="$(mail_submit "$ML_ADDR" "$ML_PASS" "ghost@${ML_DOMAIN_NAME}" "$(mail_subject bounce)")"
+        if refused_by_server "$ML_BOUNCE" rcpt; then
+          pass "Mail lifecycle: unknown local recipient refused at RCPT"
+        else
+          fail "Mail lifecycle: unknown recipient" "expected a 5xx at RCPT, got curl exit ${ML_BOUNCE%%|*}: ${ML_BOUNCE#*|}"
+        fi
+
+        # Suspend: the tenant's mailboxes stop taking logins as the call
+        # answers. One refused login is expected here; it is a ban strike, so
+        # this asks once rather than polling.
+        ML_SUS_CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X PATCH -H "$AUTH_HEADER" \
+          -H "Content-Type: application/json" -d '{"status":"suspended"}' \
+          "${API_URL}/api/v1/tenants/${ML_TENANT_ID}" || true)
+        if [[ "$ML_SUS_CODE" != "200" ]]; then
+          fail "Mail lifecycle: suspend tenant" "PATCH status=suspended answered HTTP ${ML_SUS_CODE}"
+        else
+          sleep 2
+          ML_SUS="$(mail_submit "$ML_ADDR" "$ML_PASS" "$ML_ADDR" "$(mail_subject suspended)")"
+          if refused_by_server "$ML_SUS" either; then
+            pass "Mail lifecycle: submission refused while the tenant is suspended (curl exit ${ML_SUS%%|*})"
+          else
+            fail "Mail lifecycle: suspended tenant" "expected the server to refuse, got curl exit ${ML_SUS%%|*}: ${ML_SUS#*|}"
+          fi
+        fi
+
+        ML_ACT_CODE=$(curl -sS -o /dev/null -w '%{http_code}' -X PATCH -H "$AUTH_HEADER" \
+          -H "Content-Type: application/json" -d '{"status":"active"}' \
+          "${API_URL}/api/v1/tenants/${ML_TENANT_ID}" || true)
+        if [[ "$ML_ACT_CODE" != "200" ]]; then
+          fail "Mail lifecycle: reactivate tenant" "PATCH status=active answered HTTP ${ML_ACT_CODE}"
+        else
+          sleep 2
+          ML_REACT_SUBJECT="$(mail_subject reactivated)"
+          ML_REACT="$(mail_submit "$ML_ADDR" "$ML_PASS" "$ML_ADDR" "$ML_REACT_SUBJECT")"
+          if [[ "${ML_REACT%%|*}" != "0" ]]; then
+            fail "Mail lifecycle: reactivated tenant" "curl exit ${ML_REACT%%|*}: ${ML_REACT#*|}"
+          elif ML_WHY="$(mail_find "$ML_ADDR" "$ML_PASS" "$ML_REACT_SUBJECT")"; then
+            pass "Mail lifecycle: mail flows again after reactivation"
+          else
+            fail "Mail lifecycle: reactivated tenant (find in INBOX)" "$ML_WHY"
+          fi
+        fi
       fi
+    fi
+    # The tenant delete takes its domains and mailboxes with it.
+    if [[ -n "$ML_TENANT_ID" ]]; then
+      curl -sS -o /dev/null -X DELETE -H "$AUTH_HEADER" "${API_URL}/api/v1/tenants/${ML_TENANT_ID}" 2>/dev/null || true
     fi
   fi
 fi
@@ -870,16 +688,11 @@ fi
 # Requires:  Stalwart + Roundcube running on the target cluster.
 
 WEBMAIL_E2E="${WEBMAIL_E2E:-0}"
-# Default is the local DinD webmail NodePort. Against a remote cluster that
-# hostname resolves nowhere, so derive it from API_URL — same reasoning as
-# MAIL_HOST above. Caller-supplied values still win.
-if [[ -n "${WEBMAIL_HOST:-}" ]]; then
-  WEBMAIL_HOST="$WEBMAIL_HOST"
-elif [[ ! "$API_URL" =~ ^https?://(localhost|127\.0\.0\.1|\[?::1\]?)([:/]|$) ]]; then
+# The platform webmail origin, for the Roundcube login flow. Derived from
+# API_URL like MAIL_HOST; a caller-supplied value wins.
+if [[ -z "${WEBMAIL_HOST:-}" ]]; then
   _WM_APEX="$(mail_host_from_api_url "$API_URL")"; _WM_APEX="${_WM_APEX#mail.}"
   WEBMAIL_HOST="https://webmail.${_WM_APEX}"
-else
-  WEBMAIL_HOST="https://webmail.${PLATFORM_BASE_DOMAIN:-k8s-platform.test}:2011"
 fi
 
 if [[ "$WEBMAIL_E2E" == "1" && -n "${TOKEN:-}" ]]; then
@@ -924,11 +737,14 @@ if [[ "$WEBMAIL_E2E" == "1" && -n "${TOKEN:-}" ]]; then
         -d "{\"domain_name\":\"${WM_DOMAIN_NAME}\"}" \
         "${API_URL}/api/v1/tenants/${WM_TENANT_ID}/domains" | jq -r '.data.id // empty')
 
-      WM_EDOMAIN_ID=$(curl -sS -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" -d '{}' \
+      # webmail_enabled: the opt-in per-domain address webmail.<domain>, off by
+      # default. On, so the redirect check below has a route to ask, and so
+      # Roundcube issues its SSO URL on that address.
+      WM_EDOMAIN_ID=$(curl -sS -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" -d '{"webmail_enabled":true}' \
         "${API_URL}/api/v1/tenants/${WM_TENANT_ID}/email/domains/${WM_DOMAIN_ID}/enable" | jq -r '.data.id // empty')
 
       WM_MB_ID=$(curl -sS -X POST -H "$AUTH_HEADER" -H "Content-Type: application/json" \
-        -d "{\"local_part\":\"alice\",\"password\":\"WmE2E-${WM_SFX}\",\"quota_mb\":50}" \
+        -d '{"local_part":"alice","mailbox_type":"mailbox"}' \
         "${API_URL}/api/v1/tenants/${WM_TENANT_ID}/email/domains/${WM_EDOMAIN_ID}/mailboxes" | jq -r '.data.id // empty')
 
       # Sub-user passwords are server-generated and returned once, in
@@ -1018,40 +834,28 @@ if [[ "$WEBMAIL_E2E" == "1" && -n "${TOKEN:-}" ]]; then
               ;;
           esac
 
-          # Phase 2c.5: verify the webmail Ingress was created in the
-          # tenant's namespace (the backend calls ensureWebmailIngress
-          # from enableEmailForDomain). Poll for up to 5 seconds because
-          # the Ingress is created in the same HTTP handler as the email
-          # domain — normally it's ready when the POST returns, but k3s
-          # can lag a moment on busy dev boxes.
-          # Roundcube only: the per-domain webmail Ingress exists because
-          # Roundcube serves each customer from webmail.<their-domain>.
-          # Bulwark is one platform-wide Deployment behind a single host, so
-          # there is no per-tenant Ingress to look for and reporting MISSING
-          # would read as a failure of something that was never created.
-          if [[ "$WM_ENGINE" != "roundcube" ]]; then
-            echo "  ⊘ per-tenant webmail Ingress check skipped — not applicable to the ${WM_ENGINE} engine."
-          elif [[ -n "${K3S_CONTAINER:-}" ]]; then
-            WM_NS=$(curl -sS -H "$AUTH_HEADER" "${API_URL}/api/v1/tenants/${WM_TENANT_ID}" | jq -r '.data.kubernetesNamespace // empty')
-            if [[ -n "$WM_NS" ]]; then
-              # Mirror backend logic: email-domains/service.ts uses
-              #   hostname.replace(/[^a-z0-9-]/gi, '-').toLowerCase().slice(0, 50)
-              # The backend does NOT strip trailing hyphens, so don't
-              # double-strip here either.
-              WM_SAFE_NAME=$(echo "webmail.${WM_DOMAIN_NAME}" | tr '[:upper:]' '[:lower:]' | sed 's/[^a-z0-9-]/-/g' | cut -c1-50)
-              WM_ING_NAME="${WM_SAFE_NAME}-ingress"
-              WM_ING_CHECK="MISSING"
-              for _ in 1 2 3 4 5; do
-                WM_ING_CHECK=$(docker exec "$K3S_CONTAINER" kubectl get ingress "${WM_ING_NAME}" -n "${WM_NS}" -o jsonpath='{.spec.rules[0].host}' 2>/dev/null || echo "MISSING")
-                if [[ "$WM_ING_CHECK" == "webmail.${WM_DOMAIN_NAME}" ]]; then break; fi
-                sleep 1
-              done
-              if [[ "$WM_ING_CHECK" == "webmail.${WM_DOMAIN_NAME}" ]]; then
-                pass "webmail Ingress created in tenant namespace ${WM_NS}"
-              else
-                # Non-fatal — k8s may not be reachable in all smoke test envs
-                echo "  ⊘ webmail Ingress check skipped (result: ${WM_ING_CHECK:0:80})"
-              fi
+          # webmail.<customer domain> answers with a 302 to the platform webmail,
+          # on every engine: turning webmail on for the domain publishes that
+          # redirect in the tenant's namespace (email-domains/service.ts
+          # ensureWebmailIngress).
+          # Asked over plain HTTP at the cluster's ingress (the API host), by
+          # the customer's hostname — the test domain has no DNS record and no
+          # certificate, so its https side cannot be asked.
+          if [[ -z "$WM_DEFAULT_URL" ]]; then
+            echo "  ⊘ webmail.<domain> redirect check skipped — no default webmail URL to compare with."
+          else
+            WM_REDIRECT=""
+            for _ in 1 2 3 4 5 6; do
+              WM_REDIRECT=$(curl -sS -o /dev/null --max-time 10 -w '%{http_code} %{redirect_url}' \
+                --connect-to "webmail.${WM_DOMAIN_NAME}:80:$(url_host "$(api_host)"):80" \
+                "http://webmail.${WM_DOMAIN_NAME}/" 2>&1) || true
+              [[ "$WM_REDIRECT" == "302 ${WM_DEFAULT_URL%/}"* ]] && break
+              sleep 5
+            done
+            if [[ "$WM_REDIRECT" == "302 ${WM_DEFAULT_URL%/}"* ]]; then
+              pass "webmail.${WM_DOMAIN_NAME} redirects to the platform webmail (302)"
+            else
+              fail "webmail.<domain> redirect" "expected 302 to ${WM_DEFAULT_URL}, got: ${WM_REDIRECT:0:200}"
             fi
           fi
 
@@ -1090,8 +894,8 @@ print(p.get('mailbox','') + '|' + str(p.get('exp',0) - p.get('iat',0)))
             # ENTIRE run — no RESULTS block, and the SFTP section below never
             # executed. The "000 → skip" branch this block already had was
             # unreachable for exactly that reason.
-            WM_FLOW=$(curl -sS -c /tmp/wm-cookies.txt -b /tmp/wm-cookies.txt -L \
-              -o /tmp/wm-body.html -w "%{http_code}|%{url_effective}" "$WM_TEST_URL" 2>&1) || WM_FLOW="000|"
+            WM_FLOW=$(curl -sS -c "$SMOKE_TMP/wm-cookies.txt" -b "$SMOKE_TMP/wm-cookies.txt" -L \
+              -o "$SMOKE_TMP/wm-body.html" -w "%{http_code}|%{url_effective}" "$WM_TEST_URL" 2>&1) || WM_FLOW="000|"
 
             WM_CODE="${WM_FLOW%%|*}"
             WM_FINAL_URL="${WM_FLOW##*|}"
@@ -1104,7 +908,7 @@ print(p.get('mailbox','') + '|' + str(p.get('exp',0) - p.get('iat',0)))
             else
               fail "Roundcube SSO flow" "code=$WM_CODE final=$WM_FINAL_URL"
             fi
-            rm -f /tmp/wm-cookies.txt /tmp/wm-body.html
+            rm -f "$SMOKE_TMP/wm-cookies.txt" "$SMOKE_TMP/wm-body.html"
           fi
         fi
       fi

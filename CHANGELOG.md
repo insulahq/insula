@@ -35,6 +35,27 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - **`lab.sh itest dev|stg <script>`** runs one integration harness from the workstation against a
   lab cluster, with the cluster's admin login, kubectl over SSH and the lab CA set, and an empty
   profile so a stale `integration.env` cannot point the run at another cluster.
+- **`scripts/smoke-test.sh` runs every check against a real cluster.** Its mail, mail lifecycle
+  and webmail checks only worked inside the removed local stack (they ran `docker exec` into its
+  k3s container) and skipped without saying so anywhere else. Now:
+  - `API_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` are required. The script no longer reads
+    `.env.local` or falls back to the local stack's address and password.
+  - Mail is checked over the network on `MAIL_HOST` (default `mail.<apex>`), SMTPS on 465
+    included. The delivery check finds the message it sent in INBOX; before, any successful
+    IMAP login passed it.
+  - `MAIL_LIFECYCLE_E2E=1` (was `MAIL_E2E_SQL=1`) provisions a mailbox through the API and checks
+    delivery, a refused unknown recipient, a refused login while the tenant is suspended and a
+    working one after reactivation. It uses the login password the platform issues; the old
+    block set its own, which the API ignores. The `MAIL_E2E=1` mode, which created mail accounts
+    directly with the local stack's admin password, is gone.
+  - `WEBMAIL_E2E=1` turns webmail on for its test domain and checks that `webmail.<domain>`
+    redirects to the platform webmail, on both engines. The old check looked for a Kubernetes
+    Ingress the platform no longer creates.
+  - `lab.sh smoke` turns the mail lifecycle and webmail checks on.
+- **The trusted-proxies and platform-upgrade harnesses lost their local-stack branches.** Both
+  already ran on real clusters; the code paths for the removed k3s container are gone, and both
+  now require `ADMIN_HOST`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` instead of falling back to the
+  local stack's address and password.
 
 ### Removed
 
