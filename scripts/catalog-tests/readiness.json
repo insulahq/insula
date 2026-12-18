@@ -72,8 +72,11 @@
     },
     "dolibarr": { "path": "/install/" },
     "coturn": {
-      "kind": "skip",
-      "$comment": "DinD docker-compose.local.yml does not publish hostPort 3478. The pod boots fine in-cluster but external STUN probe is unreachable. Verify in real staging via integration-staging.sh, not local DinD."
+      "kind": "stun_probe",
+      "ports_tcp": [3478],
+      "ports_udp": [3478],
+      "timeout_seconds": 300,
+      "$comment": "STUN/TURN — no ingress component. Probe the host port on the node directly."
     },
     "jitsi": {
       "ingress_component": "web",

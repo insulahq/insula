@@ -12,6 +12,30 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **Six integration harnesses that only ran on the local DinD stack now run against any
+  cluster.** Notifications, SYSTEM tenant, secrets bundle, mailbox migration, file-manager bulk
+  operations and the catalog check reach the cluster through `$KUBECTL` (`kubectl`, or
+  `scripts/lib/kubectl-remote.sh` over SSH) and the admin URL and login from the environment or
+  the integration profile. The first five run in `integration-all.sh`, serially; the catalog
+  check stays a manual run. Each was proved on the lab DEV cluster. On the way:
+  - The SYSTEM tenant suite calls the current bulk-delete route (`DELETE /admin/tenants/bulk`).
+  - The notifications suite puts back the category default and the preferences it changes, and
+    tests the categories the caller's panel actually receives; the check for a seeded
+    `stalwart-internal` relay is gone, since nothing creates one.
+  - The secrets-bundle suite removes the DR drill record it posts, which would otherwise count as
+    a successful drill in the admin banner.
+  - The file-manager suite works on a tenant it creates and deletes, not the first active one.
+  - The catalog check probes coturn again (the skip was for the DinD port mapping), records an
+    entry the cluster's catalog lacks, or one that needs host ports the cluster does not allow,
+    as skipped instead of failed, waits for deleted test
+    tenants to free the node's disk before the next create, and keeps the tenants `--keep` asks
+    it to keep (its exit trap deleted them).
+- **`lab.sh itest dev|stg <script>`** runs one integration harness from the workstation against a
+  lab cluster, with the cluster's admin login, kubectl over SSH and the lab CA set, and an empty
+  profile so a stale `integration.env` cannot point the run at another cluster.
+
 ### Removed
 
 - **The local k3s-in-Docker development stack.** `scripts/local.sh`, `docker-compose.local.yml`,

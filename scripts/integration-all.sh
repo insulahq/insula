@@ -440,6 +440,24 @@ SERIAL_POST=(
   #   dr-protocols: offline etcd break-glass READ path over S3/SFTP/CIFS
   #     (never restores etcd). Non-destructive; self-skips without node creds.
   "dr-protocols:integration-dr-protocols.sh"
+  # ─── Ported from the retired local DinD stack; each was proved on lab DEV.
+  # Serial so their brief global changes (restored by each suite) and the
+  # file-manager suite's platform-wide 429 count never overlap a sibling.
+  #   notifications: categories/templates/providers + the preference gate;
+  #     PATCHes one category default and its own preferences, then restores.
+  "notifications:integration-notifications.sh"
+  #   system-tenant: SYSTEM tenant protections + reserved hostnames, on a
+  #     throwaway customer tenant.
+  "system-tenant:integration-system-tenant-e2e.sh"
+  #   secrets-bundle: secrets audit + allowlist round-trip on a planted Secret,
+  #     a real bundle export, and the DR drill webhook (its record removed).
+  "secrets-bundle:integration-secrets-bundle.sh"
+  #   mail-imapsync: a real mailbox migration between two mailboxes of a
+  #     throwaway tenant; asserts the messages arrive over IMAP.
+  "mail-imapsync:integration-mail-imapsync-e2e.sh"
+  #   file-manager-bulk: 120-file bulk move as ONE request (no 429s), partial
+  #     failures, copy/chmod/chown, the WAF argument ceiling; own tenant.
+  "file-manager-bulk:integration-file-manager-bulk-e2e.sh"
   # ─── Destructive to system-db — deletes + recreates it (reclaimPolicy=Retain
   # so data survives) via native WAL-archive PITR. Runs LAST.
   "postgres-pitr:integration-postgres-pitr.sh"
@@ -638,6 +656,8 @@ declare -A SUITE_ISOLATION=(
   [firewall-blacklist]=exclusive         # cluster firewall nft drop sets
   [custom-deployments-phase2]=exclusive  # the 6 customDeployments* kill-switches
   [mail-external-reachability]=exclusive # mail port-exposure mode (HAProxy DS)
+  [notifications]=exclusive              # a global category default (restored)
+  [secrets-bundle]=exclusive             # secrets-audit allowlist + a system bundle export
   [mail-mobility]=exclusive              # mail port-exposure + mail-stack migration
   [master-user-rotation]=exclusive       # mail-secrets master cred + platform-api roll
   [migration-cifs]=exclusive             # switches backup class (rolls the shim DS)

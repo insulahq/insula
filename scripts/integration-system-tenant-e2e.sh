@@ -2,10 +2,12 @@
 #
 # ADR-040 SYSTEM tenant E2E harness.
 #
-# Prerequisites:
-#   - DinD cluster running (./scripts/local.sh up)
-#   - platform-api healthy on admin.<dev-apex>:2011
-#   - default admin login available
+# Runs against any installed cluster:
+#   ADMIN_HOST=https://admin.<apex> ADMIN_EMAIL=… ADMIN_PASSWORD=… KUBECTL=… \
+#     scripts/integration-system-tenant-e2e.sh
+#   scripts/vm-integration-tests/lab.sh itest dev scripts/integration-system-tenant-e2e.sh
+# (or set them in the integration profile, see scripts/integration.env.example).
+# KUBECTL defaults to kubectl; scripts/lib/kubectl-remote.sh reaches a cluster over SSH.
 #
 # What this exercises:
 #   A. SYSTEM tenant exists and is_system=TRUE in the DB
@@ -29,13 +31,12 @@
 
 set -euo pipefail
 
-readonly SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
-readonly PROJECT_DIR="$(cd "${SCRIPT_DIR}/.." && pwd)"
-
-API_BASE="${API_BASE:-${ADMIN_HOST:-https://dind.local:2011}}"
-ADMIN_HOST="${ADMIN_HOST:-admin.k8s-platform.test}"
-ADMIN_EMAIL="${ADMIN_EMAIL:-admin@k8s-platform.test}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin}"
+SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
+# shellcheck source=scripts/lib/integration-env.sh
+source "${SCRIPT_DIR}/lib/integration-env.sh"
+load_integration_env
+require_env ADMIN_HOST ADMIN_EMAIL ADMIN_PASSWORD
+API_BASE="${ADMIN_HOST%/}"
 
 FIXTURE_PREFIX="e2e-system-tenant"
 CUSTOMER_TENANT_ID=""
@@ -57,7 +58,7 @@ step() { echo; echo "$(c_bold "▸ $*")"; }
 
 JWT=""
 acquire_jwt() {
-  JWT=$(curl -sk --max-time 5 -H "Host: $ADMIN_HOST" -X POST "$API_BASE/api/v1/auth/login" \
+  JWT=$(curl -sk --max-time 15 -X POST "$API_BASE/api/v1/auth/login" \
     -H "Content-Type: application/json" \
     -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" \
     | grep -oE '"token":"[^"]+"' | sed 's/"token":"//;s/"$//')
@@ -69,10 +70,10 @@ api_with_status() {
   local path="$1"; shift
   local body="${1:-}"
   if [ -n "$body" ]; then
-    curl -sk --max-time 30 -w "\n%{http_code}" -H "Host: $ADMIN_HOST" -H "Authorization: Bearer $JWT" \
+    curl -sk --max-time 30 -w "\n%{http_code}" -H "Authorization: Bearer $JWT" \
       -X "$method" "$API_BASE$path" -H "Content-Type: application/json" -d "$body"
   else
-    curl -sk --max-time 30 -w "\n%{http_code}" -H "Host: $ADMIN_HOST" -H "Authorization: Bearer $JWT" \
+    curl -sk --max-time 30 -w "\n%{http_code}" -H "Authorization: Bearer $JWT" \
       -X "$method" "$API_BASE$path"
   fi
 }
@@ -91,7 +92,7 @@ status_of() {
 # is an explicit step that flips status -> active on completion; until active,
 # tenant-scoped ops 409 TENANT_NOT_ACTIVE. This shim mirrors the shared
 # integration-env.sh provision_tenant but uses this harness's full-path `api`
-# helper (JWT + Host header) rather than the relative-path one.
+# helper rather than the relative-path one.
 provision_tenant() {
   local cid="$1" timeout="${2:-180}" i=0
   api POST "/api/v1/admin/tenants/${cid}/provision" "{}" >/dev/null 2>&1 || true
@@ -105,10 +106,7 @@ provision_tenant() {
   return 1
 }
 
-psql_exec() {
-  docker exec -i hosting-platform-k3s-server-1 kubectl exec -n platform system-db-1 -c postgres -- \
-    psql -U postgres -d platform -tA -c "$1"
-}
+psql_exec() { platform_psql "$1"; }
 
 cleanup() {
   step "Cleanup"
@@ -195,7 +193,8 @@ bulk_body=$(cat <<EOF
 {"tenant_ids":["$SYSTEM_TENANT_ID","$CUSTOMER_TENANT_ID"]}
 EOF
 )
-bulk_resp=$(api POST "/api/v1/tenants/bulk/delete" "$bulk_body")
+# The route the admin panel's bulk delete calls.
+bulk_resp=$(api DELETE "/api/v1/admin/tenants/bulk" "$bulk_body")
 if echo "$bulk_resp" | grep -q "platform-protected"; then
   pass "F bulk delete: SYSTEM lands in failed[] with platform-protected reason"
 else
@@ -238,7 +237,7 @@ fi
 
 step "H. Idempotency of bootstrap endpoint"
 if [ -n "${PLATFORM_INTERNAL_TOKEN:-}" ]; then
-  ensure_resp=$(curl -sk --max-time 10 -H "Host: $ADMIN_HOST" \
+  ensure_resp=$(curl -sk --max-time 10 \
     -H "Authorization: Bearer $PLATFORM_INTERNAL_TOKEN" \
     -X POST "$API_BASE/api/v1/internal/system-tenant/ensure")
   if echo "$ensure_resp" | grep -q '"alreadyExisted":true'; then

@@ -10,6 +10,7 @@
 #   lab.sh down svc          stop the services VM (refused while a lab cluster runs) — idle = all off
 #   lab.sh worker join|leave staging's worker, through the platform's join / node-removal flows
 #   lab.sh smoke dev|stg [api|network]   post-deploy checks against a running cluster
+#   lab.sh itest dev|stg <script> [args]  one integration harness, targeted at that cluster
 #   lab.sh status            VMs, addresses, services, caches, host headroom
 #   lab.sh ca-root           print the lab CA root certificate (import it once on your devices)
 #
@@ -26,7 +27,7 @@ LAB_CONFIG="${LAB_CONFIG:-$HERE/lab.env}"
 # shellcheck source=/dev/null
 source "$LAB_CONFIG"
 for _lib in os-registry driver waitfor log-gate join-invariance mirrors lab-net lab-state lab-svc lab-cluster lab-install \
-            lab-api lab-worker lab-smoke; do
+            lab-api lab-worker lab-smoke lab-itest; do
   # shellcheck source=/dev/null
   source "$HERE/lib/${_lib}.sh"
 done
@@ -37,7 +38,7 @@ export VMTEST_TMP_DIR
 trap 'rm -rf "$VMTEST_TMP_DIR"' EXIT
 [[ -f "$VMTEST_SSH_KEY" ]] || ssh-keygen -t ed25519 -N '' -f "$VMTEST_SSH_KEY" -q
 
-usage() { sed -n '3,17p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 # lab_svc_check — prove each service answers on the services VM (not just "container up").
 lab_svc_check() {
@@ -88,6 +89,7 @@ case "${1:-} ${2:-}" in
   "worker join") lab_worker_join ;;
   "worker leave") lab_worker_leave ;;
   "smoke dev"|"smoke stg") lab_smoke "$2" "${3:-all}" ;;
+  "itest dev"|"itest stg") lab_itest "$2" "${@:3}" ;;
   "down svc")
     # Capture, then match: `virsh … | grep -q` races under pipefail.
     _running="$(VIRSH list --name 2>/dev/null || true)"

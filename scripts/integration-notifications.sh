@@ -7,9 +7,6 @@
 #     A1. notification_categories table populated (≥22 rows seeded)
 #     A2. notification_templates table populated for every (category,
 #         channel) pair the seed declares
-#     A3. notifications module advertises Stalwart-internal SMTP relay
-#         (smtp_relay_configs row with provider_type='stalwart-internal'
-#         and from_address='notifications@<apex>')
 #
 #   B — Admin API
 #     B1. GET /api/v1/admin/notifications/categories returns ≥22
@@ -24,7 +21,8 @@
 #         (every active category × every channel) with isMandatory flag
 #     C2. PATCH /api/v1/notifications/preferences accepts toggle for a
 #         non-mandatory category and rejects implicit changes on
-#         mandatory categories (return preserved as 'enabled=true')
+#         mandatory categories (return preserved as 'enabled=true'); both
+#         are taken from the caller's own matrix
 #     C3. GET + PATCH /api/v1/notifications/settings round-trips
 #
 #   D — Dispatcher integration
@@ -45,27 +43,32 @@
 #     F1. DELETE /api/v1/admin/users/:id removes the user's notifications
 #         AND notification_deliveries rows atomically
 #
+# Changes it makes are put back: B4's category default and C's own
+# preferences and settings are restored to what they were before the run.
+#
 # Usage:
 #   ./scripts/integration-notifications.sh                # all phases
-#   ./scripts/integration-notifications.sh --phase A,B    # subset
+#   PHASES=A,B ./scripts/integration-notifications.sh     # subset
+#   scripts/vm-integration-tests/lab.sh itest dev scripts/integration-notifications.sh
 #
-# Environment:
-#   API_BASE          — platform-api root URL (default: http://platform-api.platform.svc:3000)
-#   ADMIN_TOKEN       — super_admin JWT (auto-acquired if ADMIN_EMAIL + ADMIN_PASSWORD set)
-#   ADMIN_EMAIL       — default: admin@k8s-platform.test
-#   ADMIN_PASSWORD    — default: admin
-#   K3S_CONTAINER     — Docker container name running k3s (default: hosting-platform-k3s-server-1)
+# Environment (or the integration profile, see scripts/integration.env.example):
+#   ADMIN_EMAIL, ADMIN_PASSWORD — a super_admin login (or ADMIN_TOKEN, a JWT)
+#   KUBECTL                     — kubectl for the cluster (default: kubectl;
+#                                 scripts/lib/kubectl-remote.sh reaches it over SSH)
 
 set -euo pipefail
 
-K3S_CONTAINER="${K3S_CONTAINER:-hosting-platform-k3s-server-1}"
-ADMIN_EMAIL="${ADMIN_EMAIL:-admin@k8s-platform.test}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin}"
+# shellcheck source=scripts/lib/integration-env.sh
+source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/integration-env.sh"
+load_integration_env
+[[ -n "${ADMIN_TOKEN:-}" ]] || require_env ADMIN_EMAIL ADMIN_PASSWORD
+KUBECTL="${KUBECTL:-kubectl}"
 PHASES="${PHASES:-A,B,C,D,E,F,G,H,I,J,K}"
 
-# Use kubectl-via-docker to talk to the API service inside k3s.
-kx() { docker exec "$K3S_CONTAINER" kubectl -n platform "$@"; }
-psql_ro() { kx exec system-db-1 -c postgres -- psql -U postgres -d platform -t -A -c "$@"; }
+# The API calls run inside the platform-api pod (Node is there, curl is not),
+# so they need no route or TLS trust from this machine — only kubectl.
+kx() { $KUBECTL -n platform "$@"; }
+psql_ro() { platform_psql "$1"; }
 
 pass_count=0
 fail_count=0
@@ -137,13 +140,10 @@ phase_a() {
     fail "A2 notification_templates has only $tpl_count active rows"
   fi
 
-  local relay_count
-  relay_count=$(psql_ro "SELECT count(*) FROM smtp_relay_configs WHERE \"providerType\" = 'stalwart-internal' AND from_address LIKE 'notifications@%';" | tr -d ' \r')
-  if [[ "$relay_count" -ge 1 ]]; then
-    pass "A3 stalwart-internal SMTP relay provisioned (from=notifications@<apex>)"
-  else
-    fail "A3 stalwart-internal SMTP relay missing"
-  fi
+  # No A3 for a stalwart-internal relay row: nothing creates one. Seeding it
+  # from the master account was dropped when Stalwart proved it refuses a
+  # sender other than the authenticated account; an operator registers the
+  # sender mailbox as a provider (Phase F covers provider create/delete).
 }
 
 # ─── Phase B: Admin API ──
@@ -183,7 +183,9 @@ phase_b() {
     fail "B3 no tenant.suspended/in_app template available to preview"
   fi
 
-  local before_count
+  # The category default is global: read it first and put it back afterwards.
+  local before_count orig_channels
+  orig_channels=$(api GET /api/v1/admin/notifications/categories | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const c=JSON.parse(s).data.find(x=>x.id=="tasks.scheduled_failure");console.log(c?JSON.stringify(c.defaultChannels):"")}catch{console.log("")}})')
   before_count=$(psql_ro "SELECT count(*) FROM audit_logs WHERE resource_type='notification_category';" | tr -d ' \r')
   api PATCH /api/v1/admin/notifications/categories/tasks.scheduled_failure '{"defaultChannels":["in_app","email"]}' >/dev/null
   local after_count
@@ -193,6 +195,11 @@ phase_b() {
   else
     fail "B4 PATCH /categories/:id did not write audit_logs ($before_count → $after_count)"
   fi
+  if [[ -n "$orig_channels" ]]; then
+    api PATCH /api/v1/admin/notifications/categories/tasks.scheduled_failure "{\"defaultChannels\":${orig_channels}}" >/dev/null
+  else
+    fail "B4 could not read the original defaultChannels of tasks.scheduled_failure, so it was not restored"
+  fi
 }
 
 # ─── Phase C: Tenant/user API ──
@@ -200,37 +207,55 @@ phase_c() {
   section "Phase C — Tenant/user API"
   acquire_admin_token || return 1
 
-  local raw n
+  local raw n pick orig_settings opt_cat opt_ch opt_orig man_cat man_ch
   raw=$(api GET /api/v1/notifications/preferences)
+  # The matrix holds only the categories this user's panel receives (an admin
+  # sees the admin.* ones), so the test categories come from it: one optional,
+  # one mandatory. Both are snapshotted here and restored below.
+  pick=$(printf %s "$raw" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const p=JSON.parse(s).data.preferences;const o=p.find(x=>!x.isMandatory&&x.channel=="email")||p.find(x=>!x.isMandatory);const m=p.find(x=>x.isMandatory&&x.channel=="email")||p.find(x=>x.isMandatory);console.log([o?o.categoryId:"-",o?o.channel:"-",o?String(o.enabled):"-",m?m.categoryId:"-",m?m.channel:"-"].join(" "))}catch{console.log("- - - - -")}})')
+  read -r opt_cat opt_ch opt_orig man_cat man_ch <<<"$pick"
+  orig_settings=$(api GET /api/v1/notifications/settings | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const d=JSON.parse(s).data;console.log(JSON.stringify({quietHoursStart:d.quietHoursStart??null,quietHoursEnd:d.quietHoursEnd??null,digestMode:d.digestMode}))}catch{console.log("")}})')
   n=$(printf %s "$raw" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const d=JSON.parse(s).data;console.log(d.preferences.length+":"+d.preferences.filter(p=>p.isMandatory).length)}catch{console.log("0:0")}})')
   local total mandatory
   total="${n%:*}"; mandatory="${n##*:}"
-  if [[ "$total" -ge 30 && "$mandatory" -ge 4 ]]; then
+  if [[ "$total" -ge 30 && "$mandatory" -ge 1 ]]; then
     pass "C1 preferences matrix has $total entries ($mandatory mandatory)"
   else
     fail "C1 preferences matrix: total=$total mandatory=$mandatory"
   fi
 
-  # Toggle a non-mandatory category. tasks.scheduled_failure is non-mandatory.
-  api PATCH /api/v1/notifications/preferences '{"updates":[{"categoryId":"tasks.scheduled_failure","channel":"email","enabled":false}]}' >/dev/null
-  local stored
-  stored=$(psql_ro "SELECT enabled FROM user_notification_preferences WHERE category_id='tasks.scheduled_failure' AND channel='email' LIMIT 1;" | tr -d ' \r')
-  if [[ "$stored" == "f" ]]; then
-    pass "C2 non-mandatory category opt-out persisted (enabled=false)"
+  # Flip the optional entry and read the stored row back from the database.
+  if [[ "$opt_cat" != "-" ]]; then
+    local want stored
+    if [[ "$opt_orig" == "true" ]]; then want=false; else want=true; fi
+    api PATCH /api/v1/notifications/preferences "{\"updates\":[{\"categoryId\":\"${opt_cat}\",\"channel\":\"${opt_ch}\",\"enabled\":${want}}]}" >/dev/null
+    stored=$(psql_ro "SELECT p.enabled FROM user_notification_preferences p JOIN users u ON u.id = p.user_id WHERE u.email = '${ADMIN_EMAIL}' AND p.category_id = '${opt_cat}' AND p.channel = '${opt_ch}';" | tr -d ' \r')
+    if [[ "$stored" == "${want:0:1}" ]]; then
+      pass "C2 optional ${opt_cat}/${opt_ch} change persisted (enabled=${want})"
+    else
+      fail "C2 ${opt_cat}/${opt_ch}: expected stored=${want:0:1}, got stored=${stored}"
+    fi
+    api PATCH /api/v1/notifications/preferences "{\"updates\":[{\"categoryId\":\"${opt_cat}\",\"channel\":\"${opt_ch}\",\"enabled\":${opt_orig}}]}" >/dev/null
   else
-    fail "C2 expected stored=false, got stored=$stored"
+    fail "C2 no optional category in this user's matrix"
   fi
 
   # PATCH on a mandatory category SHOULD still persist a row but the
   # GET response keeps enabled=true (gate enforces). Verify GET semantics.
-  api PATCH /api/v1/notifications/preferences '{"updates":[{"categoryId":"security.password_changed","channel":"email","enabled":false}]}' >/dev/null
-  raw=$(api GET /api/v1/notifications/preferences)
-  local mandatory_check
-  mandatory_check=$(printf %s "$raw" | node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const p=JSON.parse(s).data.preferences.find(x=>x.categoryId=="security.password_changed"&&x.channel=="email");console.log(p?p.enabled:"missing")}catch{console.log("error")}})')
-  if [[ "$mandatory_check" == "true" ]]; then
-    pass "C2 mandatory category still reports enabled=true via GET (gate active)"
+  if [[ "$man_cat" != "-" ]]; then
+    api PATCH /api/v1/notifications/preferences "{\"updates\":[{\"categoryId\":\"${man_cat}\",\"channel\":\"${man_ch}\",\"enabled\":false}]}" >/dev/null
+    raw=$(api GET /api/v1/notifications/preferences)
+    local mandatory_check
+    mandatory_check=$(printf %s "$raw" | MC="$man_cat" MH="$man_ch" node -e 'let s="";process.stdin.on("data",c=>s+=c);process.stdin.on("end",()=>{try{const p=JSON.parse(s).data.preferences.find(x=>x.categoryId==process.env.MC&&x.channel==process.env.MH);console.log(p?p.enabled:"missing")}catch{console.log("error")}})')
+    if [[ "$mandatory_check" == "true" ]]; then
+      pass "C2 mandatory ${man_cat}/${man_ch} still reports enabled=true via GET (gate active)"
+    else
+      fail "C2 mandatory ${man_cat}/${man_ch} enabled mis-reported: $mandatory_check"
+    fi
+    # The gate ignores the stored row; put it back anyway so nothing is left behind.
+    api PATCH /api/v1/notifications/preferences "{\"updates\":[{\"categoryId\":\"${man_cat}\",\"channel\":\"${man_ch}\",\"enabled\":true}]}" >/dev/null
   else
-    fail "C2 mandatory category enabled mis-reported: $mandatory_check"
+    fail "C2 no mandatory category in this user's matrix"
   fi
 
   # Settings round-trip
@@ -240,6 +265,11 @@ phase_c() {
     pass "C3 settings round-trip preserves quiet hours"
   else
     fail "C3 settings round-trip failed: $raw"
+  fi
+
+  # Put this user's settings back.
+  if [[ -n "$orig_settings" ]]; then
+    api PATCH /api/v1/notifications/settings "$orig_settings" >/dev/null
   fi
 }
 
