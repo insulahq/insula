@@ -30,6 +30,13 @@ The tier lists include entries from the opt-in community catalog
 those entries are reported as skipped. So is coturn while the cluster does not
 allow custom host ports on its nodes (System Settings).
 
+Each deployment gets a test value for every required parameter that has no
+default, the ones the deploy form makes a customer fill in (an admin email, a
+password, the site's domain): `lib/test-configuration.py`. An entry passes when
+its readiness probe passes and every Job it runs (an install Job such as
+wordpress's wp-install) has completed; the readiness waits leave Job pods out,
+as those never become Ready.
+
 Failure evidence lands at `/tmp/catalog-test-evidence/<entry>/` and the
 markdown summary at `/tmp/catalog-test-report.md`.
 
@@ -41,7 +48,8 @@ markdown summary at `/tmp/catalog-test-report.md`.
 | `scripts/catalog-tests/readiness.json` | Per-type defaults + per-entry overrides for readiness probes |
 | `scripts/catalog-tests/fixtures/tier-filter.json` | Resource-aware tier classification (small / medium / large) |
 | `scripts/catalog-tests/lib/api.sh` | Login + `api()` + `wait_for()` + `kctl()` |
-| `scripts/catalog-tests/lib/probe.sh` | The five probe kinds — pod_ready_only, http_ingress, db_protocol, service_protocol, stun_probe |
+| `scripts/catalog-tests/lib/probe.sh` | The five probe kinds — pod_ready_only, http_ingress, db_protocol, service_protocol, stun_probe — and the Job check |
+| `scripts/catalog-tests/lib/test-configuration.py` | The deployment body, with a test value for each required parameter that has no default |
 | `scripts/catalog-tests/lib/cleanup.sh` | Tenant teardown + failure-evidence capture |
 
 ## Readiness contract
