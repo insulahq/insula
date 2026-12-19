@@ -228,4 +228,4 @@ images:
   - name: ghcr.io/insulahq/insula/sftp-gateway
     newTag: "20261211122108-8a5a7f8"
   - name: ghcr.io/insulahq/insula/tenant-backup-tools
-    newTag: "20261210110954-e4d2c10"
+    newTag: "20261219121050-5277d50"
