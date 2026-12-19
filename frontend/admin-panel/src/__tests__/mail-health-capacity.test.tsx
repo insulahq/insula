@@ -63,6 +63,24 @@ describe('MailHealthDetailsModal — capacity', () => {
     expect(screen.getByText('node-2: copy 60 min old (last sync took 15 min)')).toBeInTheDocument();
     expect(screen.getByText(/1 standby node has no copy younger than 30 min/)).toBeInTheDocument();
     expect(screen.getByText(/kubectl -n mail logs ds\/mail-stack-standby-replicate/)).toBeInTheDocument();
+    // No failure reported: a long sync is the likely cause.
+    expect(screen.getByText(/A sync is probably still running/)).toBeInTheDocument();
+  });
+
+  it('says why a stale copy is not refreshed, as its copier reported it, and what to do about that', async () => {
+    const since = new Date(Date.now() - 55 * 60_000).toISOString();
+    const reason = 'rsync exit 23: send_files failed to open "bulwark/admin/plugin-signing.key" (in mail-stack): Permission denied (13)';
+    const standby = BASE.components.standby!;
+    mockApiFetch.mockResolvedValue({ data: { ...BASE, components: { ...BASE.components, standby: {
+      ...standby,
+      nodes: [{ ...standby.nodes[0], lastFailure: { reason, at: new Date().toISOString(), since, passes: 11 } }],
+    } } } });
+    renderModal();
+    expect(await screen.findByText(
+      `node-2: copy 60 min old (last sync took 15 min) — 11 passes failed in a row (the first 55 min ago), the last: ${reason}`,
+    )).toBeInTheDocument();
+    expect(screen.getByText(/The copier's passes fail, so the copy is not refreshed: the reason is under Actual/)).toBeInTheDocument();
+    expect(screen.queryByText(/A sync is probably still running/)).toBeNull();
   });
 
   it('shows free space against mail data per node', async () => {

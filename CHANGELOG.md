@@ -71,6 +71,15 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **The standby mail alert now says why the copy is ageing.** The copier on a standby node
+  reported only its successful passes, so the alert and the panels could say a copy was
+  59 minutes old but not that every pass since had failed, nor why; the reason was in a
+  pod log. A pass that leaves the copy as it was now reports its reason — rsync's error
+  naming the file it could not open, the rsync sidecar refusing the connection, too
+  little disk — and the alert, the **Standby copies** card and the standby rows on the
+  Email page show it with how many passes failed since when. The next successful pass
+  clears it.
+
 - **The standby mail copy no longer stops when an app keeps a file owner-only.** Bulwark
   writes its plugin-signing key readable by its own user only. The rsync publisher that
   feeds the standby copy ran as `nobody`, could not open it, and failed every pass from

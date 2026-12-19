@@ -22,6 +22,11 @@
 #   - one writer at a time; the bandwidth limit is validated before use;
 #   - a first copy (DaemonSet mode, no current copy) posts its progress, and
 #     still fails when its pull fails; later passes run exactly as before;
+#   - a pass that leaves the copy as it was posts why (DaemonSet mode, with a
+#     token): rsync's first error naming the file, the daemon's @ERROR, the
+#     disk, or an unexpected stop; as valid JSON. A one-shot run prints the
+#     same reason in its FAILED line. (The copier used to report successes
+#     only, so the alert gave the copy's age but never the cause.)
 #   - a pass never takes the disk under STANDBY_MIN_FREE_PERCENT: when a
 #     second copy does not fit, the current one is given up first and rebuilt
 #     in place (deletions first, unchanged files kept); when even one copy
@@ -48,11 +53,16 @@ mkdir -p "$WORK/bin"
 cat > "$WORK/bin/rsync" <<STUB
 #!/bin/sh
 echo "\$*" >> "\${RSYNC_ARGS_LOG:-/dev/null}"
+# FAKE_DRY_RC: the dry run (pull_stats) fails with FAKE_DRY_OUT on stderr.
+if [ -n "\${FAKE_DRY_RC:-}" ]; then
+  for a in "\$@"; do [ "\$a" = --dry-run ] && { printf '%s\\n' "\$FAKE_DRY_OUT" >&2; exit "\$FAKE_DRY_RC"; }; done
+fi
 for a in "\$@"; do case "\$a" in --list-only|--dry-run) exec "$REAL_RSYNC" "\$@" ;; esac; done
 if [ -n "\${FAKE_TRAILING_BLANK:-}" ]; then "$REAL_RSYNC" "\$@"; rc=\$?; echo; echo; exit \$rc; fi
 if [ "\${FAKE_PULL_RC:-0}" != 0 ]; then
   eval dest=\\\${\$#}
   mkdir -p "\$dest" && echo partial > "\$dest/partial-file"
+  [ -z "\${FAKE_PULL_OUT:-}" ] || printf '%s\\n' "\$FAKE_PULL_OUT"
   exit "\$FAKE_PULL_RC"
 fi
 exec "$REAL_RSYNC" "\$@"
@@ -222,18 +232,21 @@ check "no settings → no limit" "0" "$(pass_once "$B" "$S" RSYNC_ARGS_LOG="$WOR
 truthy "…no --bwlimit" '! grep -q -- "--bwlimit" "$WORK/args3"'
 
 echo "── a first copy reports its progress ──"
-# curl stub: records each POST's URL and body.
+# curl stub: records each POST's URL and body; answers FAKE_HTTP_CODE (200).
 cat > "$WORK/bin/curl" <<'STUB'
 #!/bin/sh
-url=""; body=""
+url=""; body=""; w=""
 while [ $# -gt 0 ]; do
   case "$1" in
     -d) body="$2"; shift ;;
+    -w) w=1; shift ;;
     http*) url="$1" ;;
   esac
   shift
 done
-echo "$url $body" >> "${CURL_LOG:-/dev/null}"
+# printf, not echo: sh's echo would turn the JSON's \\ into one backslash.
+printf '%s %s\n' "$url" "$body" >> "${CURL_LOG:-/dev/null}"
+[ -z "$w" ] || printf '%s' "${FAKE_HTTP_CODE:-200}"
 STUB
 chmod +x "$WORK/bin/curl"
 # loop_pass <dir> [env...] — one DaemonSet-mode pass with an API token (killed while it sleeps).
@@ -298,6 +311,7 @@ check "a rebuild in place whose pull fails exits 1" "1" "$(pass_once "$SD" "$SP"
 truthy "…leaves no current copy and no marker" '[ ! -e "$SD/current" ] && [ ! -e "$SD/.standby-complete" ]'
 truthy "…keeps the old files in gen/next as the base, and the rebuild flag" '[ -f "$SD/gen/next/stalwart/000001.blob" ] && [ -e "$SD/.rebuilding" ]'
 truthy "…and says there is no standby copy" 'grep -q "still no standby copy" "$SD.log"'
+truthy "…and keeps that in the reason it would post" 'grep -qx "rsync exit 23 — there is no standby copy until a rebuild succeeds" "$SD/.pass-failure"'
 check "…so a restore does not use the half-built copy" "none" "$(STANDBY_DIR="$SD" sh "$REPO_ROOT/images/tenant-backup-tools/standby-restore-pick.sh" stalwart CURRENT 2>/dev/null)"
 : > "$SD.curl"
 loop_pass "$SD" PUBLISHER_RSYNC_URL="$SP/" FAKE_DF_SIZE=1000000 FAKE_DF_AVAIL=350000 CURL_LOG="$SD.curl"
@@ -327,6 +341,85 @@ check "an unreadable free-space figure stops the pass (exit 1)" "1" "$(pass_once
 truthy "…says why, pulls nothing" 'grep -q "could not read this disk.s free space" "$U.log" && [ -z "$(pulls "$WORK/sp-args4")" ]'
 V="$WORK/space-bad-percent"; mkdir -p "$V"
 check "an invalid STANDBY_MIN_FREE_PERCENT (150) falls back to 20" "0" "$(pass_once "$V" "$SP" FAKE_DF_SIZE=1000000 FAKE_DF_AVAIL=700000 STANDBY_MIN_FREE_PERCENT=150)"
+
+echo "── a failed pass says why ──"
+# body <curl-log> — the JSON body of the failure post, or nothing.
+body() { grep "^http://api.test/api/v1/internal/mail/standby-replicate-failure " "$1" | head -n 1 | cut -d' ' -f2-; }
+# field <json> <key> — one field, parsed as JSON (a body that is not JSON fails).
+field() { python3 -c 'import json,sys; print(json.loads(sys.argv[1])[sys.argv[2]])' "$1" "$2" 2>/dev/null; }
+RS="$WORK/reason-src"; make_source "$RS"
+if [ "$(id -u)" != 0 ]; then
+  # A real rsync on a file its reader may not open: the case that failed every pass.
+  echo key > "$RS/bulwark/admin/plugin-signing.key"; chmod 000 "$RS/bulwark/admin/plugin-signing.key"
+  R1="$WORK/reason-perm"; mkdir -p "$R1"; loop_pass "$R1" PUBLISHER_RSYNC_URL="$RS/"
+  b=$(body "$R1.curl")
+  check "an unreadable file: the failure post is JSON for this node" "n1" "$(field "$b" node)"
+  r=$(field "$b" reason)
+  truthy "…its reason is rsync's exit and the file it could not open: [$r]" '[[ "$r" == "rsync exit 23: send_files failed to open \"$RS/bulwark/admin/plugin-signing.key\": Permission denied (13)" ]]'
+  truthy "…the log's FAILED line says the same" 'grep -q "rsync FAILED (exit 23: send_files failed to open" "$R1.loop.log"'
+  truthy "…no report of a copy was posted" '! grep -q "standby-replicate-report" "$R1.curl"'
+  chmod 600 "$RS/bulwark/admin/plugin-signing.key"; : > "$R1.curl"
+  loop_pass "$R1" PUBLISHER_RSYNC_URL="$RS/"
+  truthy "once the file is readable the next pass reports its copy and no failure" 'grep -q "standby-replicate-report" "$R1.curl" && [ -z "$(body "$R1.curl")" ]'
+else
+  echo "  SKIP the unreadable-file case: root reads every file"
+fi
+R2="$WORK/reason-refused"; mkdir -p "$R2"; loop_pass "$R2" PUBLISHER_RSYNC_URL="$WORK/no-such-publisher/"
+r=$(field "$(body "$R2.curl")" reason)
+truthy "a publisher that does not answer: the reason says so, with rsync's error: [$r]" '[[ "$r" == "the publisher (the rsync sidecar of the mail pod) did not answer: rsync exit 23: change_dir \"$WORK/no-such-publisher\" failed: No such file or directory (2)" ]]'
+R3="$WORK/reason-daemon"; mkdir -p "$R3"
+loop_pass "$R3" PUBLISHER_RSYNC_URL="$RS/" FAKE_PULL_RC=5 FAKE_PULL_OUT='@ERROR: setgroups failed
+rsync error: error starting client-server protocol (code 5) at main.c(1954) [Receiver=3.5.0]'
+check "a daemon @ERROR is the reason, not rsync's summary line" "rsync exit 5: @ERROR: setgroups failed" "$(field "$(body "$R3.curl")" reason)"
+check "…the first failed pass in a row" "1" "$(field "$(body "$R3.curl")" passes)"
+since1=$(field "$(body "$R3.curl")" since)
+truthy "…since when, as an ISO time a moment ago: [$since1]" '[ $(( $(date +%s) - $(date -d "$since1" +%s) )) -lt 60 ] && [[ "$since1" =~ ^[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z$ ]]'
+: > "$R3.curl"; sleep 1
+loop_pass "$R3" PUBLISHER_RSYNC_URL="$RS/" FAKE_PULL_RC=5 FAKE_PULL_OUT='@ERROR: setgroups failed'
+check "the next failed pass counts on: 2" "2" "$(field "$(body "$R3.curl")" passes)"
+check "…and keeps when the run began" "$since1" "$(field "$(body "$R3.curl")" since)"
+: > "$R3.curl"; loop_pass "$R3" PUBLISHER_RSYNC_URL="$RS/"
+truthy "a pass that refreshes the copy ends the run" 'grep -q "standby-replicate-report" "$R3.curl" && [ ! -e "$R3/.failed-passes" ]'
+: > "$R3.curl"; loop_pass "$R3" PUBLISHER_RSYNC_URL="$RS/" FAKE_PULL_RC=5 FAKE_PULL_OUT='@ERROR: setgroups failed'
+check "…so the next failure starts again at 1" "1" "$(field "$(body "$R3.curl")" passes)"
+RH="$WORK/reason-refused-post"; mkdir -p "$RH"
+loop_pass "$RH" PUBLISHER_RSYNC_URL="$RS/" FAKE_PULL_RC=5 FAKE_PULL_OUT='@ERROR: setgroups failed' FAKE_HTTP_CODE=404
+truthy "platform-api refusing the post (an older one: 404) is logged, not fatal" 'grep -q "failure report to platform-api failed (HTTP 404, non-fatal)" "$RH.loop.log"'
+loop_pass "$RH" PUBLISHER_RSYNC_URL="$RS/" FAKE_HTTP_CODE=401
+truthy "…as is a refused report of a copy" 'grep -q "report to platform-api failed (HTTP 401, non-fatal)" "$RH.loop.log" && [ -L "$RH/current" ]'
+RD="$WORK/reason-dry-run"; mkdir -p "$RD"
+loop_pass "$RD" PUBLISHER_RSYNC_URL="$RS/" FAKE_DRY_RC=10 FAKE_DRY_OUT='rsync: [Receiver] failed to connect to publisher (10.0.0.1): Connection refused (111)
+rsync error: error in socket IO (code 10) at clientserver.c(139) [Receiver=3.5.0]'
+check "a dry run that gives no totals says why, with rsync's error" \
+  "the dry run of the pull gave no totals, so no pass was started: rsync failed to connect to publisher (10.0.0.1): Connection refused (111)" \
+  "$(field "$(body "$RD.curl")" reason)"
+R4="$WORK/reason-summary"; mkdir -p "$R4"
+loop_pass "$R4" PUBLISHER_RSYNC_URL="$RS/" FAKE_PULL_RC=30 FAKE_PULL_OUT='rsync error: timeout in data send/receive (code 30) at io.c(201) [Receiver=3.5.0]'
+check "with only rsync's summary line, that line without its source location" "rsync exit 30: error: timeout in data send/receive (code 30)" "$(field "$(body "$R4.curl")" reason)"
+R5="$WORK/reason-many"; mkdir -p "$R5"
+loop_pass "$R5" PUBLISHER_RSYNC_URL="$RS/" FAKE_PULL_RC=23 FAKE_PULL_OUT='rsync: [sender] send_files failed to open "a\b" (in mail-stack): Permission denied (13)
+rsync: [sender] send_files failed to open "c" (in mail-stack): Permission denied (13)
+rsync: [sender] send_files failed to open "d" (in mail-stack): Permission denied (13)
+rsync error: some files/attrs were not transferred (see previous errors) (code 23) at main.c(1956) [generator=3.5.0]'
+check "several files: the first, a count of the rest, and a backslash and quotes kept as JSON" \
+  'rsync exit 23: send_files failed to open "a\b" (in mail-stack): Permission denied (13) (and 2 more)' \
+  "$(field "$(body "$R5.curl")" reason)"
+R6="$WORK/reason-disk"; mkdir -p "$R6"
+loop_pass "$R6" PUBLISHER_RSYNC_URL="$RS/" FAKE_DF_SIZE=1000 FAKE_DF_AVAIL=100
+truthy "too little disk: the reason says so" '[[ "$(field "$(body "$R6.curl")" reason)" == "not enough disk: the mail store is "*"; grow this node'"'"'s disk" ]]'
+R7="$WORK/reason-unexpected"; mkdir -p "$R7"
+env PATH="$WORK/stub-ln:$WORK/bin:$PATH" STANDBY_DIR="$R7" PUBLISHER_RSYNC_URL="$RS/" LOOP_INTERVAL_SECONDS=100 \
+  NODE_NAME=n1 STANDBY_SETTINGS_DIR="$WORK/no-settings" PLATFORM_API_TOKEN=t PLATFORM_API_URL=http://api.test \
+  CURL_LOG="$R7.curl" timeout 6 sh "$SCRIPT" > "$R7.loop.log" 2>&1
+check "a step failing with nothing recorded (errexit) is still reported" \
+  "the pass stopped at an unexpected error (exit 1); the copier log on this node has it" "$(field "$(body "$R7.curl")" reason)"
+R8="$WORK/reason-no-token"; mkdir -p "$R8"
+env PATH="$WORK/bin:$PATH" STANDBY_DIR="$R8" PUBLISHER_RSYNC_URL="$WORK/no-such-publisher/" LOOP_INTERVAL_SECONDS=100 \
+  NODE_NAME=n1 STANDBY_SETTINGS_DIR="$WORK/no-settings" CURL_LOG="$R8.curl" timeout 4 sh "$SCRIPT" > "$R8.loop.log" 2>&1
+truthy "without a token nothing is posted" '[ ! -s "$R8.curl" ] && grep -q "iteration failed" "$R8.loop.log"'
+R9="$WORK/reason-one-shot"; mkdir -p "$R9"
+check "a one-shot pass that fails exits 1" "1" "$(pass_once "$R9" "$RS" PLATFORM_API_TOKEN=t PLATFORM_API_URL=http://api.test CURL_LOG="$R9.curl" FAKE_PULL_RC=5 FAKE_PULL_OUT='@ERROR: setgroups failed')"
+truthy "…its FAILED line carries the reason (the final sync shows that line), and it posts nothing" 'grep -q "rsync FAILED (exit 5: @ERROR: setgroups failed)" "$R9.log" && [ ! -s "$R9.curl" ]'
 
 echo "── report + defaults ──"
 truthy "the OK line reports the current generation's size and name" 'grep -E "OK \([0-9]+s, [0-9]+ bytes, [0-9]+ files, generation [0-9]+" "$D.log" >/dev/null'

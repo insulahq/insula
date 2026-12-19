@@ -43,6 +43,7 @@ import { useMailHealth, useRefreshMailHealth } from '@/hooks/use-mail-health';
 import { timeAgo } from './MailHealthBanner';
 import MailEndpointsSection from './MailEndpointsSection';
 import NodeName from '@/components/nodes/NodeName';
+import { standbyFailureText } from './email/standby-failure-text';
 import { useNodeLabel, useNodeText } from '@/hooks/use-node-labels';
 import { formatVolumeBytes } from '@/lib/format-bytes';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
@@ -442,17 +443,25 @@ function StandbyCard({ data }: { readonly data: MailHealthStandbyComponent | und
             // A node that just became a standby (a standby move) makes its first copy.
             ? firstCopyText(n.firstCopy ?? 'preparing', Math.max(0, Math.round((Date.now() - Date.parse(n.firstCopySince)) / 1000)))
             : n.ageSeconds === null ? 'no complete copy yet' : `copy ${ageText(n.ageSeconds)} old`)
-          + (n.durationSeconds !== null ? ` (last sync took ${ageText(Math.round(n.durationSeconds))})` : '')).join(' • ')
+          + (n.durationSeconds !== null ? ` (last sync took ${ageText(Math.round(n.durationSeconds))})` : '')
+          // Why it is not refreshed, as the copier reported it.
+          + (n.lastFailure ? ` — ${standbyFailureText(n.lastFailure)}` : '')).join(' • ')
         : 'no standby nodes'}
       expected={`a copy younger than ${limit} min on every standby node`}
       error={data.error === null ? null : nodeText(data.error)}
       remediation={data.healthy
         ? null
-        : 'A sync is probably still running: a large import, or the mail store rewriting its files, makes one '
-          + 'long. The standby keeps its previous complete copy meanwhile, and a failover would restore that. '
-          + 'If the copy keeps ageing, read the standby pod logs (`kubectl -n mail logs ds/mail-stack-standby-replicate`) '
-          + 'and check that the active mail pod answers on its rsync sidecar; a slow link may need the sync speed limit '
-          + 'raised or removed (ConfigMap mail-standby-settings).'}
+        : data.nodes.some((n) => !n.fresh && n.lastFailure)
+          ? 'The copier\'s passes fail, so the copy is not refreshed: the reason is under Actual. Fix that cause and '
+            + 'the next pass (within 5 minutes) catches up. The usual ones: a file the rsync sidecar of the mail pod cannot '
+            + 'open, a sidecar that refuses the connection, too little disk on the standby. The standby keeps its previous '
+            + 'complete copy meanwhile, and a failover would restore that. More in the standby pod logs '
+            + '(`kubectl -n mail logs ds/mail-stack-standby-replicate`).'
+          : 'A sync is probably still running: a large import, or the mail store rewriting its files, makes one '
+            + 'long. The standby keeps its previous complete copy meanwhile, and a failover would restore that. '
+            + 'If the copy keeps ageing, read the standby pod logs (`kubectl -n mail logs ds/mail-stack-standby-replicate`) '
+            + 'and check that the active mail pod answers on its rsync sidecar; a slow link may need the sync speed limit '
+            + 'raised or removed (ConfigMap mail-standby-settings).'}
     />
   );
 }

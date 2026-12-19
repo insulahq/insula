@@ -4,6 +4,7 @@ import {
   capacityItems,
   evaluateStandby,
   evaluateStorage,
+  failureText,
   probeCapacity,
   readStandbyMaxAgeSeconds,
   rekeyReports,
@@ -222,6 +223,60 @@ describe('capacityItems — one alert line per node', () => {
       node('b', { isStandby: true }),
     ] });
     expect(capacityItems('storage', c)).toEqual(['a: 4.0 GiB free for 40.0 GiB of mail']);
+  });
+
+  // The copier reported only successes, so this alert said "44 min old" while
+  // every pass failed on a file it could not read; the cause was in a pod log.
+  describe('says why the copy is ageing when the copier reported its failed passes', () => {
+    const ago = (s: number) => new Date(Date.now() - s * 1000).toISOString();
+    const reason = 'rsync exit 23: send_files failed to open "bulwark/admin/plugin-signing.key" (in mail-stack): Permission denied (13)';
+    const withFailures = (base: MailCapacityInput, failures: Record<string, { at: number; since: number; passes: number }>): MailCapacityInput => ({
+      ...base,
+      failures: new Map(Object.entries(failures).map(([n, f]) => [n, { reason, at: ago(f.at), since: ago(f.since), passes: f.passes }])),
+    });
+
+    it('a stale copy whose passes fail: its age, how many failed since when, and the last reason', () => {
+      const c = evaluateStandby(withFailures(input([node('b', { isStandby: true })], [report('b', 3540)]), { b: { at: 60, since: 3300, passes: 11 } }));
+      expect(c.nodes[0].lastFailure).toMatchObject({ reason, passes: 11 });
+      expect(capacityItems('standby', c)).toEqual([`b: newest complete copy 59 min old; 11 passes failed in a row (the first 55 min ago), the last with: ${reason}`]);
+    });
+
+    it('one failed pass is said as one', () => {
+      expect(failureText({ reason: 'rsync exit 5: @ERROR: setgroups failed', at: ago(0), since: ago(0), passes: 1 }))
+        .toBe('; its last pass failed: rsync exit 5: @ERROR: setgroups failed');
+    });
+
+    it('a node that never finished a copy, and a first copy overdue, say it too', () => {
+      const never = evaluateStandby(withFailures(input([node('c', { isStandby: true })]), { c: { at: 30, since: 30, passes: 1 } }));
+      expect(capacityItems('standby', never)).toEqual([`c: has never finished a copy; its last pass failed: ${reason}`]);
+      const overdue = evaluateStandby(withFailures(
+        input([node('d', { isStandby: true, standbySince: ago(6 * 3600 + 60) })]),
+        { d: { at: 30, since: 3600, passes: 12 } },
+      ));
+      expect(capacityItems('standby', overdue)[0]).toMatch(/^d: first copy not finished 361 min after it became a standby; 12 passes failed/);
+    });
+
+    it('a failure older than the copy is not its reason, and a fresh copy with a failed pass does not fail the check', () => {
+      const older = evaluateStandby(withFailures(input([node('b', { isStandby: true })], [report('b', 3000)]), { b: { at: 3600, since: 3600, passes: 1 } }));
+      expect(older.nodes[0].lastFailure).toBeNull();
+      expect(capacityItems('standby', older)).toEqual(['b: newest complete copy 50 min old']);
+      const fresh = evaluateStandby(withFailures(input([node('b', { isStandby: true })], [report('b', 400)]), { b: { at: 60, since: 60, passes: 1 } }));
+      expect(fresh).toMatchObject({ status: 'ok', healthy: true });
+      expect(fresh.nodes[0].lastFailure).toMatchObject({ passes: 1 });
+    });
+
+    it('a first copy whose copier has stopped says so, and what it said last in this stint', () => {
+      const c = evaluateStandby(withFailures(
+        input([node('b', { isStandby: true, standbySince: ago(15 * 60), copierRunning: false })]),
+        { b: { at: 600, since: 600, passes: 1 } },
+      ));
+      expect(capacityItems('standby', c)).toEqual([`b: became a standby 15 min ago, and its copier is not running; its last pass failed: ${reason}`]);
+      const earlier = evaluateStandby(withFailures(
+        input([node('b', { isStandby: true, standbySince: ago(15 * 60), copierRunning: false })]),
+        { b: { at: 3600, since: 3600, passes: 1 } },
+      ));
+      expect(capacityItems('standby', earlier)).toEqual(['b: became a standby 15 min ago, and its copier is not running']);
+    });
   });
 
   it('lists nothing for a healthy component or another key', () => {

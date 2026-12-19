@@ -424,16 +424,40 @@ standby-restore-pick: standby copy dates from 1791348152 (7268s ago) — OLDER t
 complete copy is older than the target. It reads the target from the Deployment's
 `FAST_PATH_MAX_AGE_SECONDS`, so an override is judged correctly.
 
-**Every pass fails.** The alert says how old the copy is, not why. The reason is in
-the copier's log on the standby node:
+**Every pass fails.** A pass that leaves the copy as it was posts why
+(`POST /internal/mail/standby-replicate-failure`), and the alert, the **Standby
+copies** card and the standby rows on the Email page show it beside the copy's age:
+how many passes failed in a row, since when, and the last one's reason, e.g.
+
+```
+standby-1: newest complete copy 59 min old; 11 passes failed in a row (the first 55 min ago),
+the last with: rsync exit 23: send_files failed to open "bulwark/admin/plugin-signing.key"
+(in mail-stack): Permission denied (13)
+```
+
+The copier counts the run on the node (`.failed-passes` in its standby directory):
+the next successful pass ends it and clears the alert's text, and a node that stops
+being a standby has that directory set aside, so a later stint starts again at one.
+A copier that cannot post logs `failure report to platform-api failed (HTTP <code> | no
+answer, non-fatal)`. The reasons, from `standby-replicate.sh`:
+
+| Reason | Cause |
+|---|---|
+| `rsync exit 23: send_files failed to open "<file>" … Permission denied` | a file the publisher (the rsyncd sidecar on the Stalwart pod) cannot read — below |
+| `the publisher … did not answer: rsync exit 5: @ERROR: …` | the sidecar refuses the connection (`setgroups failed`: it lacks `SETGID`) |
+| `the publisher … did not answer: rsync exit 10: …` | no route to the sidecar: the Stalwart pod is down or moving, or a NetworkPolicy blocks 873 |
+| `rsync exit 30: … timeout …` | a transfer hung for 60 s: the link between the nodes |
+| `the dry run of the pull gave no totals …: rsync …` | the size check before a pass could not list the publisher: as the rows above |
+| `not enough disk: …` | the standby's disk cannot hold the store with 20 % free — grow it |
+| `the pass stopped at an unexpected error (exit N)` | a step with no message failed: read the log |
+
+The full output is in the copier's log on the standby node:
 
 ```bash
 kubectl -n mail logs -l app=mail-stack-standby-replicate --since=1h | grep -B2 FAILED
 ```
 
-`rsync FAILED (exit 23)` after `send_files failed to open "<file>" … Permission
-denied` names a file the publisher (the rsyncd sidecar on the Stalwart pod) cannot
-read. The sidecar runs as root with `DAC_OVERRIDE` so it reads every file of the mail
+`Permission denied` names a file the publisher cannot read. The sidecar runs as root with `DAC_OVERRIDE` so it reads every file of the mail
 stack, also those an app keeps owner-only (Bulwark writes its `plugin-signing.key`
 0600). Releases before that ran it as `nobody`; there, make the named file readable
 as its owner, e.g. `kubectl -n mail exec deploy/bulwark -- chmod 0644

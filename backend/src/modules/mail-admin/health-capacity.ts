@@ -27,11 +27,12 @@ import type {
   MailHealthStandbyNode,
   MailHealthStorageComponent,
   MailHealthStorageNode,
+  StandbyCopierFailure,
 } from '@insula/api-contracts';
 import type { Database } from '../../db/index.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 import { getMailNodeStorage, type MailNodeStorage } from './mail-node-storage.js';
-import { getStandbyReports, type NodeStandbyReport } from './standby-reports.js';
+import { failureSince, getStandbyFailures, getStandbyReports, type NodeStandbyReport } from './standby-reports.js';
 import { getMailPlacement } from './placement.js';
 import { firstCopyState, onFirstCopy } from './standby-since.js';
 
@@ -53,6 +54,8 @@ const READ_TIMEOUT_MS = 20_000;
 export interface MailCapacityInput {
   readonly nodes: ReadonlyArray<MailNodeStorage>;
   readonly reports: ReadonlyArray<NodeStandbyReport>;
+  /** Each node's run of failed copier passes, keyed like `reports`. Absent = none known. */
+  readonly failures?: ReadonlyMap<string, StandbyCopierFailure>;
   readonly maxAgeSeconds: number;
 }
 
@@ -96,6 +99,11 @@ export function evaluateStandby(input: MailCapacityInput, now: number = Date.now
     const firstCopy = onFirstCopy(since, reported?.reportedAt);
     const report = firstCopy ? undefined : reported;
     const ageSeconds = report ? report.ageSeconds + Math.round(report.durationSeconds) : null;
+    // Why the copy is not being refreshed: passes failed after the copy it holds.
+    const lastFailure = failureSince(input.failures?.get(n.nodeName), {
+      reportedAt: report?.reportedAt,
+      standbySince: firstCopy ? since : null,
+    });
     return {
       node: n.nodeName,
       ageSeconds,
@@ -106,6 +114,7 @@ export function evaluateStandby(input: MailCapacityInput, now: number = Date.now
       firstCopy: firstCopy && since
         ? firstCopyState({ since, now, copierRunning: n.copierRunning ?? null })
         : null,
+      lastFailure,
     };
   });
   const stale = nodes.filter((n) => !n.fresh && n.firstCopy !== 'preparing').length;
@@ -161,6 +170,18 @@ export function evaluateStorage(input: Pick<MailCapacityInput, 'nodes'>): MailHe
 }
 
 /**
+ * Why a copy is ageing, from the copier's own report: "; 8 passes failed
+ * (the first 40 min ago), the last with: rsync exit 23: …". Empty when its
+ * latest pass did not fail.
+ */
+export function failureText(failure: StandbyCopierFailure | null | undefined, now: number = Date.now()): string {
+  if (!failure) return '';
+  if (failure.passes <= 1) return `; its last pass failed: ${failure.reason}`;
+  const first = Math.max(0, (now - Date.parse(failure.since)) / 1000);
+  return `; ${failure.passes} passes failed in a row (the first ${minutes(first)} ago), the last with: ${failure.reason}`;
+}
+
+/**
  * One line per node behind a failing standby / storage component — the
  * alert's list items (a notification about several things lists each).
  */
@@ -179,7 +200,9 @@ export function capacityItems(key: string, component: unknown): string[] {
           ? `${n.node}: first copy not finished ${since(n)} after it became a standby`
           : n.ageSeconds === null
             ? `${n.node}: has never finished a copy`
-            : `${n.node}: newest complete copy ${minutes(n.ageSeconds)} old`));
+            : `${n.node}: newest complete copy ${minutes(n.ageSeconds)} old`)
+        // What its copier last said; a stopped copier's last word still counts.
+        + failureText(n.lastFailure, now));
   }
   if (key === 'storage') {
     return (c.nodes as MailHealthStorageNode[])
@@ -292,7 +315,7 @@ export function mailCapacityReader(deps: MailCapacityReaderDeps): () => Promise<
 async function readCapacity(deps: MailCapacityReaderDeps): Promise<MailCapacityInput> {
   const kc = deps.k8s.kubeConfig ?? loadKubeConfig(deps.kubeconfigPath);
   const placement = await getMailPlacement(deps.db, { kubeconfigPath: deps.kubeconfigPath });
-  const [nodes, reports, maxAgeSeconds] = await Promise.all([
+  const [nodes, reports, failures, maxAgeSeconds] = await Promise.all([
     getMailNodeStorage({
       core: deps.k8s.core,
       exec: new k8sClient.Exec(kc),
@@ -306,12 +329,23 @@ async function readCapacity(deps: MailCapacityReaderDeps): Promise<MailCapacityI
       logger: deps.log,
     }),
     getStandbyReports(deps.db),
+    // The reason is extra: an unreadable one leaves the check as it was.
+    getStandbyFailures(deps.db).catch((err: unknown) => {
+      deps.log?.warn('mail-health: could not read the standby copiers\' failed passes:', err);
+      return new Map<string, StandbyCopierFailure>();
+    }),
     readStandbyMaxAgeSeconds(deps.k8s.apps).catch((err: unknown) => {
       deps.log?.warn('mail-health: could not read the restore fast-path age limit; using the default:', err);
       return DEFAULT_STANDBY_MAX_AGE_SECONDS;
     }),
   ]);
-  return { nodes, reports: rekeyReports(reports, await hostnameByNodeName(deps)), maxAgeSeconds };
+  const hostnames = await hostnameByNodeName(deps);
+  return {
+    nodes,
+    reports: rekeyReports(reports, hostnames),
+    failures: new Map([...failures].map(([node, f]) => [hostnames.get(node) ?? node, f])),
+    maxAgeSeconds,
+  };
 }
 
 /** Node object name → kubernetes.io/hostname label. Empty on a listNode failure (reports pass through). */

@@ -8,7 +8,10 @@ import MailStandbyFreshness, { MailStandbyPreparingNotice } from '../components/
 // before it reports. The page says it is being prepared; the old node is gone
 // from the tile instead of turning red.
 
-let payload: { reports: unknown[]; preparing?: Array<{ node: string; since: string; state?: string; copyPercent?: number }> } = { reports: [] };
+let payload: {
+  reports: unknown[];
+  preparing?: Array<{ node: string; since: string; state?: string; copyPercent?: number; lastFailure?: unknown }>;
+} = { reports: [] };
 vi.mock('@/hooks/use-mail-standby-reports', () => ({
   useMailStandbyReports: () => ({ data: { data: payload }, isLoading: false, isError: false }),
 }));
@@ -60,6 +63,21 @@ describe('MailStandbyFreshness', () => {
   it('renders nothing without any standby', () => {
     const { container } = wrap(<MailStandbyFreshness />);
     expect(container).toBeEmptyDOMElement();
+  });
+
+  it('says under a row why its copy is ageing, as the copier reported it', () => {
+    const reason = 'rsync exit 23: send_files failed to open "bulwark/admin/plugin-signing.key" (in mail-stack): Permission denied (13)';
+    payload = {
+      reports: [
+        { ...report('sv-b', 3540), lastFailure: { reason, at: ago(60), since: ago(3300), passes: 11 } },
+        { ...report('sv-e', 60), lastFailure: null },
+      ],
+      preparing: [{ node: 'sv-c', since: ago(7 * 3600), state: 'overdue', lastFailure: { reason: 'rsync exit 5: @ERROR: setgroups failed', at: ago(30), since: ago(30), passes: 1 } }],
+    };
+    wrap(<MailStandbyFreshness />);
+    expect(screen.getByTestId('mail-standby-row-sv-b')).toHaveTextContent(`11 passes failed in a row (the first 55 min ago), the last: ${reason}`);
+    expect(screen.getByTestId('mail-standby-row-sv-e')).not.toHaveTextContent('failed');
+    expect(screen.getByTestId('mail-standby-preparing-sv-c')).toHaveTextContent('last pass failed: rsync exit 5: @ERROR: setgroups failed');
   });
 
   it('reads a backend without the preparing list', () => {
