@@ -7,6 +7,44 @@
 
 # pod_ready_only NAMESPACE LABEL_SELECTOR TIMEOUT_S
 # Just wait for all pods matching the selector to reach Ready.
+# The pods a readiness wait waits for: every pod the deployer manages except a
+# Job's. `kubectl wait --for=condition=Ready` waits for EVERY pod it selects,
+# and a Job's pod is never Ready: it runs to Succeeded (or Failed). An app
+# with an install Job (wordpress's wp-install) or a CronJob (wp-cron) would
+# time out on a perfectly healthy deployment. probe_jobs_complete checks the
+# Jobs on their own terms.
+SERVING_PODS='platform.io/managed=true,!batch.kubernetes.io/job-name'
+
+# probe_jobs_complete NAMESPACE TIMEOUT_S
+# Every Job of the deployment (an install Job such as wordpress's wp-install;
+# a CronJob's runs are left out) must finish with Complete. An install Job
+# that fails leaves the app half set up behind a page that still answers, so
+# the readiness probe alone cannot see it.
+probe_jobs_complete() {
+  local ns="$1" timeout="$2" i=0 state=""
+  while (( i <= timeout )); do
+    state=$(kctl -n "$ns" get jobs -o json 2>/dev/null | python3 -c '
+import json, sys
+jobs = [j for j in json.load(sys.stdin).get("items", [])
+        if not any(o.get("kind") == "CronJob" for o in j["metadata"].get("ownerReferences") or [])]
+def cond(j, t):
+    return any(c.get("type") == t and c.get("status") == "True" for c in j.get("status", {}).get("conditions") or [])
+failed = [j["metadata"]["name"] for j in jobs if cond(j, "Failed")]
+pending = [j["metadata"]["name"] for j in jobs if not cond(j, "Complete") and not cond(j, "Failed")]
+print("failed " + ",".join(failed) if failed else "pending " + ",".join(pending) if pending else "ok %d" % len(jobs))
+') || state="pending (kubectl failed)"
+    case "$state" in
+      "ok 0") return 0 ;;
+      ok*) ok "every Job completed (${state#ok } of them)"; return 0 ;;
+      failed*) fail "Job ${state#failed } failed"; return 1 ;;
+    esac
+    sleep 5
+    i=$((i + 5))
+  done
+  fail "Job ${state#pending } not complete after ${timeout}s"
+  return 1
+}
+
 probe_pod_ready_only() {
   local ns="$1" sel="$2" timeout="$3"
   if kctl -n "$ns" wait --for=condition=Ready pod -l "$sel" --timeout="${timeout}s" >/dev/null 2>&1; then
@@ -37,10 +75,10 @@ probe_pod_ready_only() {
 # `platform.io/managed=true=<deplname>` so we don't hard-code the name.
 probe_http_ingress() {
   local ns="$1" path="$2" min_code="$3" max_code="$4" timeout="$5" code="${6:-}" ing_comp="${7:-}"
-  # Wait for any pod in the namespace to be Ready first — without this,
-  # a fresh tenant has Service-with-no-endpoints which curl reads as 000.
+  # Wait for the serving pods to be Ready first — without this, a fresh
+  # tenant has Service-with-no-endpoints which curl reads as 000.
   if ! kctl -n "$ns" wait --for=condition=Ready pod \
-       -l "platform.io/managed=true" --timeout="${timeout}s" >/dev/null 2>&1; then
+       -l "$SERVING_PODS" --timeout="${timeout}s" >/dev/null 2>&1; then
     fail "no pods Ready in ${ns} after ${timeout}s"
     return 1
   fi
@@ -143,7 +181,7 @@ probe_db_protocol() {
   # The deployer labels pods with `app=<depl_name>` (component label is
   # the catalog component code, not the deployment name).
   if ! kctl -n "$ns" wait --for=condition=Ready pod \
-       -l "platform.io/managed=true" --timeout="${timeout}s" >/dev/null 2>&1; then
+       -l "$SERVING_PODS" --timeout="${timeout}s" >/dev/null 2>&1; then
     fail "DB pods never reached Ready in ${ns}"
     return 1
   fi
@@ -204,7 +242,7 @@ probe_service_protocol() {
   local ns="$1" code="$2" timeout="$3"
   local pod
   if ! kctl -n "$ns" wait --for=condition=Ready pod \
-       -l "platform.io/managed=true" --timeout="${timeout}s" >/dev/null 2>&1; then
+       -l "$SERVING_PODS" --timeout="${timeout}s" >/dev/null 2>&1; then
     fail "${code}: no pods Ready in ${timeout}s"
     return 1
   fi
@@ -236,7 +274,7 @@ probe_service_protocol() {
 # Python script — no stun-client dep needed.
 probe_stun_probe() {
   local ns="$1" timeout="$2" tcp_csv="$3" udp_csv="$4"
-  if ! kctl -n "$ns" wait --for=condition=Ready pod --all --timeout="${timeout}s" >/dev/null 2>&1; then
+  if ! kctl -n "$ns" wait --for=condition=Ready pod -l "$SERVING_PODS" --timeout="${timeout}s" >/dev/null 2>&1; then
     fail "coturn: pods not Ready"
     return 1
   fi
