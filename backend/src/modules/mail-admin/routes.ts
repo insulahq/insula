@@ -57,7 +57,7 @@ import {
 } from './archive-schedule.js';
 import { MAIL_ARCHIVE_ENABLED } from './archive-dormant.js';
 import { getMailSnapshotStatus, triggerMailSnapshot, getMailSnapshotJobStatus } from './snapshot.js';
-import { getCurrentStandbyReports, recordStandbyReport } from './standby-reports.js';
+import { getCurrentStandbyReports, parseStandbyFailureBody, recordStandbyFailure, recordStandbyReport } from './standby-reports.js';
 import {
   enrollStandbyPrepareTasks, finishStandbyPrepareOnReport, recordStandbyCopyProgress, standbyPrepareTasksFor,
 } from './standby-prepare-task.js';
@@ -1261,7 +1261,8 @@ export async function mailAdminRoutes(app: FastifyInstance): Promise<void> {
 
   // ─── Internal: standby-replicate per-iteration report ───────────
   // Called by the mail-stack-standby-replicate DaemonSet on every
-  // successful 5-min rsync. Stores per-node freshness data the
+  // successful 5-min rsync (it also ends the node's run of failed
+  // passes, see the failure route below). Stores per-node freshness data the
   // operator surface uses to render "node X: 2 min ago, 18 MB,
   // 59 files". Same auth pattern as snapshot-last-run above
   // (PLATFORM_INTERNAL_SECRET bearer).
@@ -1299,6 +1300,19 @@ export async function mailAdminRoutes(app: FastifyInstance): Promise<void> {
       await finishStandbyPrepareOnReport(app.db, node, report).catch((err: unknown) => {
         app.log.warn({ err, node }, 'mail-admin: finishing the standby task on its report failed (the watch retries)');
       });
+      return success({ recorded: true });
+    },
+  );
+
+  // A pass that leaves the standby copy as it was posts why (rsync's error,
+  // a publisher that did not answer, too little disk). The standby check and
+  // the panels show it beside the copy's age; the next report clears it.
+  app.post(
+    '/internal/mail/standby-replicate-failure',
+    INTERNAL_BEARER_ROUTE,
+    async (req: { body: unknown; headers: Record<string, string | string[] | undefined> }) => {
+      assertInternalBearer(req.headers);
+      await recordStandbyFailure(app.db, parseStandbyFailureBody(req.body));
       return success({ recorded: true });
     },
   );

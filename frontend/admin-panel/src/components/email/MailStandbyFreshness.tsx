@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { Database, Loader2 } from 'lucide-react';
-import type { StandbyReport } from '@insula/api-contracts';
+import type { StandbyCopierFailure, StandbyReport } from '@insula/api-contracts';
 import { useMailStandbyReports } from '@/hooks/use-mail-standby-reports';
 import NodeName from '@/components/nodes/NodeName';
 import MailTaskProgressModal from '@/components/MailTaskProgressModal';
+import { standbyFailureText } from './standby-failure-text';
 
 /**
  * Standby data freshness, and a standby that is still being prepared.
@@ -20,8 +21,21 @@ import MailTaskProgressModal from '@/components/MailTaskProgressModal';
  * preparing, and MailStandbyPreparingNotice says so at the top of the card,
  * rather than the node being missing or the old standby lingering in red.
  *
+ * A node whose copier's latest passes failed says why under its row (the
+ * copier's own reason, e.g. a file the rsync sidecar could not open).
+ *
  * Renders nothing when there is no standby (mail HA not configured).
  */
+
+/** The copier's reason, under a node's row. */
+function FailureLine({ failure }: { readonly failure: StandbyCopierFailure | null | undefined }) {
+  if (!failure) return null;
+  return (
+    <p className="mt-1 pl-5 break-words text-red-700 dark:text-red-300" data-testid="mail-standby-failure">
+      {standbyFailureText(failure)}
+    </p>
+  );
+}
 
 function elapsed(since: string): string {
   const seconds = Math.max(0, Math.floor((Date.now() - Date.parse(since)) / 1000));
@@ -108,7 +122,14 @@ export default function MailStandbyFreshness() {
       </p>
       <div className="space-y-1.5">
         {preparing.map((p) => (
-          <PreparingRow key={p.node} node={p.node} since={p.since} state={p.state ?? 'preparing'} copyPercent={p.copyPercent} />
+          <PreparingRow
+            key={p.node}
+            node={p.node}
+            since={p.since}
+            state={p.state ?? 'preparing'}
+            copyPercent={p.copyPercent}
+            lastFailure={p.lastFailure}
+          />
         ))}
         {reports.map((r) => <StandbyRow key={r.node} report={r} />)}
       </div>
@@ -118,45 +139,53 @@ export default function MailStandbyFreshness() {
 
 type FirstCopyState = 'preparing' | 'not_running' | 'overdue';
 
-function PreparingRow({ node, since, state, copyPercent }: {
+function PreparingRow({ node, since, state, copyPercent, lastFailure }: {
   readonly node: string;
   readonly since: string;
   readonly state: FirstCopyState;
   /** Once the copier reports progress. */
   readonly copyPercent?: number;
+  readonly lastFailure?: StandbyCopierFailure | null;
 }) {
   if (state !== 'preparing') {
     return (
       <div
-        className="flex items-center gap-3 rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-3 py-2 text-xs"
+        className="rounded-lg border border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-3 py-2 text-xs"
         data-testid={`mail-standby-preparing-${node}`}
         data-state={state}
       >
-        <div className="w-2 h-2 rounded-full shrink-0 bg-red-500" />
-        <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 truncate">
-          <NodeName name={node} />
-        </code>
-        <span className="font-medium text-red-700 dark:text-red-300">
-          {state === 'not_running'
-            ? `first copy not started — its copier is not running (standby for ${elapsed(since)})`
-            : `first copy not finished after ${elapsed(since)}`}
-        </span>
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+          <div className="w-2 h-2 rounded-full shrink-0 bg-red-500" />
+          <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 min-w-[10ch] truncate">
+            <NodeName name={node} />
+          </code>
+          <span className="font-medium text-red-700 dark:text-red-300">
+            {state === 'not_running'
+              ? `first copy not started — its copier is not running (standby for ${elapsed(since)})`
+              : `first copy not finished after ${elapsed(since)}`}
+          </span>
+        </div>
+        {/* What its copier last said, also when it has stopped since. */}
+        <FailureLine failure={lastFailure} />
       </div>
     );
   }
   return (
     <div
-      className="flex items-center gap-3 rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-900/20 px-3 py-2 text-xs"
+      className="rounded-lg border border-sky-200 dark:border-sky-800 bg-sky-50 dark:bg-sky-900/20 px-3 py-2 text-xs"
       data-testid={`mail-standby-preparing-${node}`}
       data-state={state}
     >
-      <Loader2 size={10} className="shrink-0 animate-spin text-sky-600 dark:text-sky-400" aria-hidden="true" />
-      <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 truncate">
-        <NodeName name={node} />
-      </code>
-      <span className="font-medium text-sky-700 dark:text-sky-300">
-        first copy in progress{copyPercent !== undefined && ` — ${copyPercent}%`} — standby for {elapsed(since)}
-      </span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <Loader2 size={10} className="shrink-0 animate-spin text-sky-600 dark:text-sky-400" aria-hidden="true" />
+        <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 min-w-[10ch] truncate">
+          <NodeName name={node} />
+        </code>
+        <span className="font-medium text-sky-700 dark:text-sky-300">
+          first copy in progress{copyPercent !== undefined && ` — ${copyPercent}%`} — standby for {elapsed(since)}
+        </span>
+      </div>
+      <FailureLine failure={lastFailure} />
     </div>
   );
 }
@@ -179,27 +208,30 @@ function StandbyRow({ report }: { readonly report: StandbyReport }) {
 
   return (
     <div
-      className="flex items-center gap-3 rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-xs"
+      className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-xs"
       data-testid={`mail-standby-row-${report.node}`}
     >
-      <div className={`w-2 h-2 rounded-full shrink-0 ${dotCls}`} />
-      <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 truncate">
-        <NodeName name={report.node} />
-      </code>
-      <span className="text-gray-500 dark:text-gray-400">{sizeMiB} MiB</span>
-      <span className="text-gray-500 dark:text-gray-400">{report.fileCount} files</span>
-      <span className="text-gray-500 dark:text-gray-400">{report.durationSeconds}s rsync</span>
-      <span
-        className={
-          report.ageSeconds < 600
-            ? 'text-green-700 dark:text-green-300 font-medium'
-            : report.ageSeconds < 1800
-            ? 'text-amber-700 dark:text-amber-300 font-medium'
-            : 'text-red-700 dark:text-red-300 font-medium'
-        }
-      >
-        {ageStr} ago
-      </span>
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+        <div className={`w-2 h-2 rounded-full shrink-0 ${dotCls}`} />
+        <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 min-w-[10ch] truncate">
+          <NodeName name={report.node} />
+        </code>
+        <span className="text-gray-500 dark:text-gray-400">{sizeMiB} MiB</span>
+        <span className="text-gray-500 dark:text-gray-400">{report.fileCount} files</span>
+        <span className="text-gray-500 dark:text-gray-400">{report.durationSeconds}s rsync</span>
+        <span
+          className={
+            report.ageSeconds < 600
+              ? 'text-green-700 dark:text-green-300 font-medium'
+              : report.ageSeconds < 1800
+              ? 'text-amber-700 dark:text-amber-300 font-medium'
+              : 'text-red-700 dark:text-red-300 font-medium'
+          }
+        >
+          {ageStr} ago
+        </span>
+      </div>
+      <FailureLine failure={report.lastFailure} />
     </div>
   );
 }

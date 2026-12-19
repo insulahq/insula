@@ -72,7 +72,12 @@ describe('throttle wording', () => {
   };
 
   it('says how much is held back and until when, in the viewer\'s zone', () => {
-    expect(throttleText(t)).toMatch(/^10 messages held back until 2026-11-1[67] \d\d:00 UTC/);
+    // A zone of its own (UTC+9, no daylight saving), not the machine's: the
+    // release at midnight UTC reads 09:00 there.
+    vi.stubEnv('TZ', 'Asia/Tokyo');
+    try {
+      expect(throttleText(t)).toMatch(/^10 messages held back until 2026-11-17 09:00 UTC\+9\b/);
+    } finally { vi.unstubAllEnvs(); }
   });
 
   it('says when new mail is refused, and how much was today', () => {

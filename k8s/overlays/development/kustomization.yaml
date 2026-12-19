@@ -20,10 +20,7 @@ resources:
   # oauth2-proxy ships with Dex (moved out of base — see base/kustomization.yaml).
   # Its wait-for-dex-discovery init needs a reachable OIDC issuer, patched below.
   - ../../base/oauth2-proxy
-  # Stalwart 0.16 mail server. Replaces the
-  # 0.15 StatefulSet that lived under stalwart/. The cutover script
-  # scripts/cutover-stalwart-v015-to-v016.sh removes the 0.15 resources
-  # before this overlay applies.
+  # Stalwart 0.16 mail server.
   #
   # Requires a one-time operator step to generate stalwart-admin-creds
   # (the bcrypt-hashed admin password Secret consumed by the Deployment).
@@ -208,11 +205,11 @@ patches:
 
 images:
   - name: ghcr.io/insulahq/insula/backend
-    newTag: "20261217115056-5e4b2d3" # {"$imagepolicy": "flux-system:backend:tag"}
+    newTag: "20261219174806-5262fad" # {"$imagepolicy": "flux-system:backend:tag"}
   - name: ghcr.io/insulahq/insula/admin-panel
-    newTag: "20261217115054-5e4b2d3" # {"$imagepolicy": "flux-system:admin-panel:tag"}
+    newTag: "20261219174821-5262fad" # {"$imagepolicy": "flux-system:admin-panel:tag"}
   - name: ghcr.io/insulahq/insula/tenant-panel
-    newTag: "20261217115102-5e4b2d3" # {"$imagepolicy": "flux-system:tenant-panel:tag"}
+    newTag: "20261219174801-5262fad" # {"$imagepolicy": "flux-system:tenant-panel:tag"}
   # Internal DaemonSet/sidecar images — pinned to an immutable <timestamp>-<sha>
   # tag by each image's OWN build workflow (.github/workflows/ci-*.yml →
   # .github/scripts/pin-image-tag.sh) AFTER the push completes, so Flux only
@@ -227,8 +224,8 @@ images:
   - name: ghcr.io/insulahq/insula/host-config-reconciler
     newTag: "20261030110505-e0f6dea"
   - name: ghcr.io/insulahq/insula/backup-rclone
-    newTag: "20261216121627-4fa7755"
+    newTag: "20261217233242-a6fc847"
   - name: ghcr.io/insulahq/insula/sftp-gateway
     newTag: "20261211122108-8a5a7f8"
   - name: ghcr.io/insulahq/insula/tenant-backup-tools
-    newTag: "20261210110954-e4d2c10"
+    newTag: "20261219121050-5277d50"

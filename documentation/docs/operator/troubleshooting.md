@@ -280,6 +280,8 @@ Symptoms and what to do:
    A full Postgres volume will stop the API — recover Longhorn space or restore.
 4. Once pods are back, confirm end-to-end with the smoke test:
    ```bash
+   export API_URL=https://admin.<apex> ADMIN_EMAIL=admin@<apex>
+   read -rsp 'Admin password: ' ADMIN_PASSWORD && export ADMIN_PASSWORD
    ./scripts/smoke-test.sh
    ```
 

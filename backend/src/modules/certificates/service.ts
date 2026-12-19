@@ -140,9 +140,9 @@ function customClusterAcmeIssuer(): string | null {
 
 /**
  * Default ClusterIssuer names, matching the manifests in
- * k8s/base/cert-manager/ and k8s/overlays/dind/cert-manager/. Can be
- * overridden per-issuer via env vars for custom cluster setups; an explicit
- * CERT_ISSUER_* always wins over the cluster-wide custom issuer.
+ * k8s/base/cert-manager/. Can be overridden per-issuer via env vars for
+ * custom cluster setups; an explicit CERT_ISSUER_* always wins over the
+ * cluster-wide custom issuer.
  */
 export function getConfiguredIssuers(operatorIssuer?: string | null): ConfiguredIssuers {
   // Operator intent order: an explicit per-issuer env var, then the

@@ -3473,6 +3473,17 @@ export const systemSettings = pgTable('system_settings', {
       reportedAt: string;
     }>
   >(),
+  // 0205: why a node's copy is not being refreshed — the copier's passes that
+  // failed since its last successful report (POST
+  // /internal/mail/standby-replicate-failure); that report clears the entry.
+  mailStandbyFailures: jsonb('mail_standby_failures').$type<
+    Record<string, {
+      reason: string;
+      at: string;
+      since: string;
+      passes: number;
+    }>
+  >(),
   // 0101: RocksDB DataStore tracking (Phase 1 migration).
   // mailDatastoreType: which DataStore engine is live on this cluster.
   //   'postgres' = CNPG-backed (legacy default until manually migrated).

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # integration-mail-imapsync-e2e.sh — REAL mailbox migration, end to end,
-# against the local DinD cluster.
+# against an installed cluster.
 #
 # WHY THIS EXISTS
 #
@@ -10,8 +10,8 @@
 #
 #   1. platform-api read Stalwart's master password from
 #      `process.env.STALWART_MASTER_SECRET`, a variable set in exactly one
-#      file in the repo — the dind overlay. Every non-local cluster returned
-#      503 IMAPSYNC_NOT_CONFIGURED.
+#      file in the repo — the local DinD overlay (since removed). Every real
+#      cluster returned 503 IMAPSYNC_NOT_CONFIGURED.
 #   2. The destination user was built as `<mailbox>%master` with a HARDCODED
 #      literal `master`. Stalwart 0.16 master-proxy auth needs the master
 #      principal's FQDN; the short name resolves against Stalwart's own
@@ -41,36 +41,27 @@
 # All-Mail, INBOX. namespace prefixes). It is a migration-plumbing test.
 #
 # PREREQUISITES
-#   ./scripts/local.sh up && ./scripts/local.sh mail-up
-#   Stalwart must have the imap/143 listener. `local.sh` does NOT create it
-#   (bootstrap.sh's configure_stalwart_full does, and local.sh never calls
-#   it) — see the SKIP guard below, which says so rather than failing.
+#   An installed cluster with mail: ADMIN_HOST, ADMIN_EMAIL, ADMIN_PASSWORD and
+#   KUBECTL (default kubectl; scripts/lib/kubectl-remote.sh reaches it over
+#   SSH), from the environment or the integration profile.
+#   Stalwart must have the imap/143 listener; bootstrap.sh's
+#   configure_stalwart_full creates it. The SKIP guard below says so rather
+#   than failing when it is missing.
 #
 # USAGE
-#   DOCKER_HOST=tcp://dind:2375 bash scripts/integration-mail-imapsync-e2e.sh
+#   bash scripts/integration-mail-imapsync-e2e.sh
+#   scripts/vm-integration-tests/lab.sh itest dev scripts/integration-mail-imapsync-e2e.sh
 #
 # Cleans up after itself: throwaway tenant deleted, helper pod deleted,
 # temp dir trapped.
 set -uo pipefail
 
-
-export PATH="/home/dev/bin:$PATH"
-K3S=hosting-platform-k3s-server-1
-# DERIVE the apex — never bake one in (scripts/ci-no-hardcoded-test-apex.sh).
-# For a local DinD run the source of truth is the same .env.local that
-# local.sh reads; otherwise fall back to the shared resolver.
-_IMAPSYNC_SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck source=scripts/lib/integration-env.sh
-[ -f "$_IMAPSYNC_SCRIPT_DIR/lib/integration-env.sh" ] \
-  && . "$_IMAPSYNC_SCRIPT_DIR/lib/integration-env.sh" && load_integration_env
-if [ -z "${APEX:-}" ] && [ -f "$_IMAPSYNC_SCRIPT_DIR/../.env.local" ]; then
-  APEX=$(awk -F= '/^PLATFORM_BASE_DOMAIN=/{gsub(/["\r]/,"",$2); print $2; exit}' \
-    "$_IMAPSYNC_SCRIPT_DIR/../.env.local")
-fi
-APEX="${APEX:-$(resolve_platform_apex)}"
-API="${API:-https://${DOCKER_HOST_NAME:-dind.local}:2011}"
-ADMIN_EMAIL="admin@${APEX}"
-ADMIN_PASS="${ADMIN_PASS:-admin}"
+. "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/integration-env.sh"
+load_integration_env
+require_env ADMIN_HOST ADMIN_EMAIL ADMIN_PASSWORD
+API="${ADMIN_HOST%/}"
+KUBECTL="${KUBECTL:-kubectl}"
 STAMP="$(date +%s)"
 TDOMAIN="imapspike${STAMP}.test"
 SEED_N=7
@@ -79,7 +70,7 @@ pass=0; fail=0
 ok()   { echo "  ✅ $*"; pass=$((pass+1)); }
 bad()  { echo "  ❌ $*"; fail=$((fail+1)); }
 step() { echo ""; echo "═══ $* ═══"; }
-kc()   { docker exec "$K3S" kubectl "$@"; }
+kc()   { $KUBECTL "$@"; }
 j()    { python3 -c "import json,sys
 try: d=json.load(sys.stdin)
 except Exception: sys.exit(0)
@@ -101,19 +92,19 @@ trap cleanup EXIT
 api() {
   local method="$1" path="$2" body="${3:-}"
   if [ -n "$body" ]; then
-    curl -sSk --max-time 60 -X "$method" "$API/api/v1$path" -H "Host: admin.${APEX}" \
+    curl -sSk --max-time 60 -X "$method" "$API/api/v1$path" \
       -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body"
   else
-    curl -sSk --max-time 60 -X "$method" "$API/api/v1$path" -H "Host: admin.${APEX}" \
+    curl -sSk --max-time 60 -X "$method" "$API/api/v1$path" \
       -H "Authorization: Bearer $TOKEN"
   fi
 }
 
 # ── 0. Auth ────────────────────────────────────────────────────────────────
 step "0. Authenticate"
-TOKEN=$(curl -sSk --max-time 30 -X POST "$API/api/v1/auth/login" -H "Host: admin.${APEX}" \
+TOKEN=$(curl -sSk --max-time 30 -X POST "$API/api/v1/auth/login" \
   -H 'Content-Type: application/json' \
-  -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASS\"}" | j "['data']['token']")
+  -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" | j "['data']['token']")
 [ -n "$TOKEN" ] || { echo "FATAL: admin login failed"; exit 1; }
 ok "authenticated as $ADMIN_EMAIL"
 
@@ -125,8 +116,8 @@ MASTER_USER=$(kc -n mail get secret mail-secrets -o jsonpath='{.data.STALWART_MA
                     || { bad "mail-secrets/STALWART_MASTER_PASSWORD missing"; exit 1; }
 
 # Stalwart must have the plaintext imap/143 listener the Job dials.
-# local.sh never creates it (bootstrap.sh's configure_stalwart_full does),
-# so SKIP loudly rather than fail on a legitimately unconfigured dev stack.
+# bootstrap.sh's configure_stalwart_full creates it; SKIP loudly rather than
+# fail on a cluster whose Stalwart was never configured that far.
 SW_POD=$(kc -n mail get pod -l app=stalwart-mail -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)
 SW_APW=$(kc -n mail get secret stalwart-admin-creds -o jsonpath='{.data.adminPassword}' 2>/dev/null | base64 -d)
 if [ -n "$SW_POD" ] && [ -n "$SW_APW" ]; then
@@ -137,10 +128,10 @@ if [ -n "$SW_POD" ] && [ -n "$SW_APW" ]; then
   case " $LISTENERS " in
     *" imap "*) ok "Stalwart has the imap/143 listener" ;;
     *) echo "  SKIP: Stalwart has no plaintext imap/143 listener (has: ${LISTENERS:-none})."
-       echo "        local.sh does not run bootstrap.sh's configure_stalwart_full(), which is"
-       echo "        what creates http-acme/80, submission/587 and imap/143. Create it via"
-       echo "        x:NetworkListener/set and restart the pod, then re-run."
-       exit 0 ;;
+       echo "        bootstrap.sh's configure_stalwart_full() creates http-acme/80,"
+       echo "        submission/587 and imap/143. Create it via x:NetworkListener/set"
+       echo "        and restart the pod, then re-run."
+       exit "${INTEGRATION_SKIP_RC}" ;;
   esac
 fi
 
@@ -214,7 +205,7 @@ for i in range(n):
     if r[0] != 'OK': print("APPEND FAILED", r); sys.exit(1)
 m.select("INBOX"); print("SEEDED", len(m.search(None,"ALL")[1][0].split())); m.logout()
 PYEOF
-SEED_OUT=$(docker exec -i "$K3S" kubectl -n mail exec -i "$HELPER_POD" -- python3 - \
+SEED_OUT=$(kc -n mail exec -i "$HELPER_POD" -- python3 - \
   stalwart-mail.mail.svc.cluster.local "$SRC_ADDR" "$SRC_PW" "$SEED_N" < "$TMP/seed.py" 2>&1)
 echo "$SEED_OUT" | grep -q "SEEDED $SEED_N" \
   && ok "seeded $SEED_N messages into $SRC_ADDR" || { bad "seed failed: $SEED_OUT"; exit 1; }
@@ -310,7 +301,7 @@ print("COUNT", len(ids))
 print("MATCHED", sum(1 for k in range(want) if any(f"SPIKE-MSG-{k}" in s for s in subs)))
 m.logout()
 PYEOF
-VER=$(docker exec -i "$K3S" kubectl -n mail exec -i "$HELPER_POD" -- python3 - \
+VER=$(kc -n mail exec -i "$HELPER_POD" -- python3 - \
   stalwart-mail.mail.svc.cluster.local "$DST_ADDR" "$MASTER_USER" "$MASTER_PW" "$SEED_N" < "$TMP/verify.py" 2>&1)
 echo "$VER"
 MATCHED=$(echo "$VER" | awk '/^MATCHED/{print $2}')

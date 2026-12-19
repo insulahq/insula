@@ -3,7 +3,9 @@
 Applies to `scripts/` (and the host migrations under `platform/host-migrations/`).
 
 - Every script that writes to `/tmp` must `trap … EXIT` clean up — tmpfs leftovers pin node RAM.
-- Local dev goes through **`./scripts/local.sh`**, never raw `docker compose`.
+- Docker-based tests copy files in (`docker cp`, a build context) and publish ports through
+  `scripts/lib/docker-ports.sh`: the daemon can be remote, refuse bind mounts and pass on only a
+  few ports.
 - `scripts/ci-local.sh --quiet` runs the CI checks of your diff locally (see root `AGENTS.md`);
   each guard is `scripts/ci-*.sh`, the integration harness is `scripts/integration-*.sh`.
 - Always provision via **`./scripts/bootstrap.sh`** — never raw `curl get.k3s.io`.

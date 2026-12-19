@@ -27,6 +27,7 @@ import { refuseDetachedData } from './database-data.js';
 import {
   getTenantNamespace,
   tenantPlacementOf,
+  cpuSchedulingOf,
   parseJsonField,
   readEntryFirewall,
   readEntryHostPorts,
@@ -412,6 +413,7 @@ export async function upgradeDeploymentVersion(
   try {
     await deployCatalogEntry(k8s, {
       diskLimits: await getTenantDiskLimits(db),
+      cpuScheduling: cpuSchedulingOf(tenant, deployment),
       // The pin rides along on an upgrade too — see TenantPlacement.
       ...tenantPlacementOf(tenant),
       deploymentName: deployment.name,
@@ -766,6 +768,7 @@ export async function rollbackDeploymentVersion(
   try {
     await deployCatalogEntry(k8s, {
       diskLimits: await getTenantDiskLimits(db),
+      cpuScheduling: cpuSchedulingOf(tenant, deployment),
       // The pin rides along on an upgrade too — see TenantPlacement.
       ...tenantPlacementOf(tenant),
       deploymentName: deployment.name,

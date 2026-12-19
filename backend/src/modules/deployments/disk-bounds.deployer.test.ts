@@ -49,6 +49,7 @@ function component(name: string, type: DeployComponentInput['type'], diskClass: 
 
 const WORDPRESS: DeployCatalogEntryInput = {
   diskLimits: { appMb: 2048, databaseMb: 8192 },
+  cpuScheduling: 'legacy',
   deploymentName: 'blog',
   namespace: 'tenant-acme-1234',
   storagePath: 'applications/wordpress/blog',

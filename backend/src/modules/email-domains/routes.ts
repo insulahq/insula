@@ -63,9 +63,9 @@ export async function emailDomainRoutes(app: FastifyInstance): Promise<void> {
       'email-domains: enableEmailForDomain completed',
     );
 
-    // Phase 2c.5: provision webmail Ingress (webmail_enabled defaults
-    // to true on new email domains). Non-blocking on failure — email
-    // itself is functional without the Ingress.
+    // Publish the webmail.<domain> redirect when the caller opted in with
+    // webmail_enabled (off by default; ensureWebmailIngress returns early
+    // otherwise). Non-blocking on failure — email works without it.
     if (k8s && result.id) {
       try {
         await service.ensureWebmailIngress(app.db, k8s, result.id);

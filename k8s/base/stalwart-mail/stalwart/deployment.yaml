@@ -894,13 +894,30 @@ spec:
             # .
             - name: rsyncd-tmp
               mountPath: /tmp
+          # Root with two capabilities: the standby copy must include every
+          # file of the mail stack, also those an app keeps owner-only. As
+          # nobody it could not open Bulwark's plugin-signing key (uid 1000,
+          # 0600): every pass failed with rsync exit 23 and the standby copy
+          # aged until the standby alert fired.
+          #   DAC_OVERRIDE  opens any file. Not the narrower DAC_READ_SEARCH,
+          #                 which pod-security baseline forbids. It cannot
+          #                 write through it: the data mount, the root
+          #                 filesystem and the rsync module are read-only, and
+          #                 the module never follows a symlink out of /data
+          #                 (rsyncd.conf in rsyncd-publisher.yaml).
+          #   SETGID        a root rsyncd calls setgroups() for every transfer
+          #                 and refuses the connection without it.
+          # The final-sync publisher (backend mail-admin/final-sync.ts) runs
+          # with the same context; a test holds the two equal.
           securityContext:
-            runAsNonRoot: true
-            runAsUser: 65534  # nobody
+            runAsNonRoot: false
+            runAsUser: 0
+            runAsGroup: 0
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: [ALL]
+              add: [DAC_OVERRIDE, SETGID]
           resources:
             requests:
               cpu: 10m

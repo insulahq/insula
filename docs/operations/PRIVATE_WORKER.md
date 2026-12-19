@@ -337,8 +337,6 @@ Phase 5 — teardown
 
 User-visible assertions per memory `feedback_assert_user_visible_only.md`: every phase ends with curl/openssl on a real endpoint, not just controller-state polls.
 
-`scripts/local-private-worker-sample.sh` runs phases 1, 2, 7-12 against the local Unraid+DinD k3s for dev iteration.
-
 ---
 
 ## Lifecycle quirks

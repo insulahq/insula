@@ -210,15 +210,24 @@ kubectl -n platform exec deployment/platform-api -- npm run db:migrate -- --stat
 ### 5.1 Run Smoke Tests
 
 ```bash
+export API_URL=https://admin.<apex> ADMIN_EMAIL=admin@<apex>
+read -rsp 'Admin password: ' ADMIN_PASSWORD && export ADMIN_PASSWORD
 ./scripts/smoke-test.sh
 ```
 
-The smoke test script validates:
-- API health endpoint responds with 200
-- Admin panel is accessible
-- Tenant panel is accessible
-- Database connectivity
-- Redis connectivity
+The smoke test runs from your machine, over the network, and checks:
+- login, health and the admin API endpoints the panels use
+- tenant create/delete and SFTP users on a throwaway tenant
+- the mail ports and banners on `mail.<apex>` (`MAIL_HOST` to point elsewhere,
+  `MAIL_TESTS_ENABLED=0` to skip)
+
+Optional, each on throwaway tenants it deletes again:
+- `MAIL_E2E_USER` + `MAIL_E2E_PASS` — an existing mailbox: send it a message and find it in INBOX
+- `MAIL_LIFECYCLE_E2E=1` — a new mailbox: delivery, an unknown recipient refused, login refused
+  while the tenant is suspended and accepted after reactivation
+- `WEBMAIL_E2E=1` — webmail single sign-on and the `webmail.<domain>` redirect
+
+The header of `scripts/smoke-test.sh` lists every setting.
 
 ### 5.2 Manual Verification
 

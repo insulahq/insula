@@ -152,8 +152,13 @@ the lab's credentials are generated once and kept in the operator's lab state fi
     (`k3s-agent-uninstall.sh`) and stops the VM. Checked: the node gone from Kubernetes, Longhorn
     and the inventory, every server Ready.
 - **Integration suites** run from `lab-runner` against either cluster, as on the throw-away tier.
+  One harness can also run from this machine: `lab.sh itest dev|stg <script> [args]` sets the
+  cluster's admin URL and login, `KUBECTL=scripts/lib/kubectl-remote.sh` over SSH to the first
+  server, the lab CA as the CA bundle, and an empty `INTEGRATION_ENV`, so no stale profile can
+  retarget the run.
 - **Post-deploy checks:** `lab.sh smoke dev|stg` runs the API smoke (`scripts/smoke-test.sh`) from
-  `lab-svc` — lab names, lab CA — and the cluster-network smoke (`make smoke`) on the first server.
+  `lab-svc` — lab names, lab CA, with its mail lifecycle and webmail checks on — and the
+  cluster-network smoke (`make smoke`) on the first server.
 
 ## Certificates
 
@@ -240,6 +245,7 @@ memory minus the VMs' ceilings would drop below the margin (default 8 GB).
 | `lab.sh down svc` | stop the services VM — last, once no cluster runs (refused while one does) |
 | `lab.sh worker join` / `worker leave` | add or remove `lab-stg-w1` through the platform's flows |
 | `lab.sh smoke dev\|stg [api\|network]` | API smoke + cluster-network smoke against a running cluster |
+| `lab.sh itest dev\|stg <script> [args]` | one integration harness from this machine, targeted at that cluster |
 | `lab.sh status` | VMs, addresses, cluster health, cache status |
 | `lab.sh ca-root` | print the lab CA root for import |
 

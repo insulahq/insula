@@ -53,7 +53,7 @@ prefix and stays bash; the value of this plan is the ~25 operator-facing scripts
 | Group | Count | Examples | Why it stays bash |
 |---|---|---|---|
 | Bootstrap / build / release | ~5 | `bootstrap.sh`, `build-platform-ops.sh`, `cut-release.sh`, `new-host-migration.sh`, `install-git-hooks.sh` | **Chicken-and-egg:** `bootstrap.sh` *installs + cosign-verifies* the CLI, so it can't be a subcommand. Build/release run in CI, not on-node. |
-| Dev / local | ~4 | `local.sh`, `setup-local-test.sh`, `local-private-worker-sample.sh` | Developer surface; never touches a production node. |
+| Dev / local | 0 | ~~`local.sh`, `setup-local-test.sh`, `local-private-worker-sample.sh`~~ (deleted with the local k3s stack) | — |
 | CI guards | ~45 | every `ci-*.sh` | CI-only invariants over the repo. Not an operator surface at all. |
 | Test / integration / smoke / bench / spike | ~75 | `integration-*.sh`, `test-*.sh`, `smoke-test*.sh`, `*-e2e.sh`, `failover-test.sh`, `bench-*`, `spike-*`, `tests/*` | Dev/test harnesses. (A future `platform-ops selftest` umbrella is possible but explicitly out of scope.) |
 | Shared libs / initdb | ~6 | `lib/*.sh`, `postgres-initdb/*.sh` | Support the above; not invoked directly by operators. |
@@ -70,7 +70,7 @@ Each imports the existing backend module (no logic re-implementation) and gets a
 | `backup-target-key-rotate.sh` (251) + `make backup-target-key-status` | `backup rotate-key` / `backup key-status` | backup-target key module | DESTRUCTIVE → explicit `--confirm` gate. |
 | `generate-stalwart-secret.sh` (201) | `mail init-secrets` | `mail-admin/*` | Also runs at bootstrap-time; CLI re-run for rotation. |
 | `component-watch.sh` (160) | `component-watch` | component CVE/version-watch module (ADR-050) | Operator helper; runbook-referenced. |
-| `cleanup-orphaned-namespaces.sh` (141) | `cluster gc-namespaces` | tenant-namespace reconciler | |
+| `cleanup-orphaned-namespaces.sh` (141) | `cluster gc-namespaces` | tenant-namespace reconciler | Rewritten for nodes: kubectl + the tenants table, label-based, keeps namespaces with volumes unless `--with-volumes`. |
 | `restore-{etcd,mail,postgres}-from-shim.sh` (155/159/218) | `dr restore --component <etcd\|mail\|postgres>` | DR restore module | R-X11 component restores fold under the existing `dr restore`. |
 | `upgrade-cnpg.sh` (153) | `cluster upgrade-cnpg` (or fold into `cluster upgrade`) | upgrade module | |
 | `node-terminal-cleanup-stale-artifacts.sh` (97) | `node-terminal gc` | node-terminal module | Confirm it isn't already a CronJob first. |
@@ -83,9 +83,9 @@ Each imports the existing backend module (no logic re-implementation) and gets a
 |---|---|
 | `dr-restore.sh` (610), `dr-restore-bundle.sh` (77) | **Parity-check against `platform-ops dr restore`, then delete.** |
 | `make diagnose` | Reconcile with `cluster diagnostics`; keep one. |
-| `migrate-cluster-to-substituteFrom.sh`, `migrate-stalwart-default-hostname.sh`, `migrate-stalwart-tls-bootstrap.sh`, `migrate-valkey-bootstrap.sh`, `cutover-stalwart-v015-to-v016.sh`, `mail-stack-consolidate.sh` | One-time migrations already applied. Move to `scripts/archive/` (or delete — git history retains). |
+| `migrate-cluster-to-substituteFrom.sh`, `migrate-stalwart-default-hostname.sh`, `migrate-stalwart-tls-bootstrap.sh`, `migrate-valkey-bootstrap.sh`, ~~`cutover-stalwart-v015-to-v016.sh`~~ (deleted), `mail-stack-consolidate.sh` | One-time migrations already applied. Move to `scripts/archive/` (or delete — git history retains). |
 | ~~`apply-backup-labels.sh`~~ (deleted 2026-09-03 with the backup-audit CronJob), `backfill-tenant-namespace-pss.sh`, `storage-snapshot-backfill.sh` | One-shot backfills. Same disposition. |
-| `spike-*.sh`, `stalwart-016-spike.sh`, `rclone-shim-eval/*`, perf benches (`bench-*`, `*-perf.sh`) | Research artifacts. Archive. |
+| `spike-*.sh`, ~~`stalwart-016-spike.sh`~~ (deleted), `rclone-shim-eval/*`, perf benches (`bench-*`, `*-perf.sh`) | Research artifacts. Archive. |
 
 ## 4. Break-glass policy (the load-bearing rule)
 
@@ -131,8 +131,8 @@ fallback — CLI only.
   (§7.2 resolved). Only the **6 truly-unreferenced** one-shots were moved (spike-flux-repin-
   validate, spike-restic-jmap, migrate-cluster-to-substituteFrom, migrate-stalwart-default-
   hostname, migrate-stalwart-tls-bootstrap, storage-snapshot-backfill). The rest stay —
-  `migrate-valkey-bootstrap`, `cutover-stalwart-v015-to-v016`, `mail-stack-consolidate`,
-  `backfill-tenant-namespace-pss`, `stalwart-016-spike` are still
+  `migrate-valkey-bootstrap`, `mail-stack-consolidate` and
+  `backfill-tenant-namespace-pss` are still
   referenced by bootstrap / CI / kustomize / backend code, so archiving them would break
   those callers. (`apply-backup-labels` was on this list until 2026-09-03; its only caller
   was the backup-audit CronJob's error message, and both are now deleted.)

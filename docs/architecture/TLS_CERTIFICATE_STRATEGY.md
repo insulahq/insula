@@ -100,9 +100,6 @@ solvers are native to cert-manager and work once the credential Secret exists.
   staging, for exercising ACME without production rate limits.
 - `k8s/base/cert-manager/clusterissuer-letsencrypt-dns01-{cloudflare,route53}.yaml`
   — native solvers, opt-in per above.
-- `k8s/overlays/dind/cert-manager/` — self-signed local CA chain
-  (`selfsigned-bootstrap` → `local-ca` → `local-ca-issuer`) so local dev
-  exercises the Certificate CR path without reaching Let's Encrypt.
 
 ### Operator setup
 

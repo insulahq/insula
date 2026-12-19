@@ -1,4 +1,4 @@
-import { describe, it, expect } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { bandwidthForecast } from './bandwidth-forecast';
 
 const bw = (usedGb: number, limitGb = 100, cycleStart: string | null = '2026-10-01T00:00:00Z', capped = false) =>
@@ -6,6 +6,11 @@ const bw = (usedGb: number, limitGb = 100, cycleStart: string | null = '2026-10-
 
 describe('bandwidthForecast', () => {
   const now = new Date('2026-10-19T00:00:00Z');
+  // The day is named in the browser's zone: pin it, so the expected day does
+  // not depend on the zone of the machine running the tests (22 Oct 10:17 UTC
+  // is already 23 Oct in UTC+14).
+  beforeEach(() => { vi.stubEnv('TZ', 'UTC'); });
+  afterEach(() => { vi.unstubAllEnvs(); });
 
   it('names the day the allowance runs out at the pace so far', () => {
     // 84 GB in 18 days → 4.67 GB/day; 16 GB left → ~3.4 days → 22 Oct.

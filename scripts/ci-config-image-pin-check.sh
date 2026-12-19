@@ -21,10 +21,10 @@
 #           an oversight — each moves to PINNED as its build workflow is wired.
 #   Anything in neither list fails: a new runtime image landed with no decision.
 #
-# Base and dind overlays are exempt by design: those values are bare names that
-# local.sh imports into DinD's containerd, and there is no registry to digest
-# against. Production is stamped at release time (ADR-053 pull model), not by a
-# branch pin — tracked as PENDING until cut-release.sh does it.
+# The base is exempt by design: its values are bare placeholder names that
+# every cluster overlay replaces, so there is no registry to digest against.
+# Production is stamped at release time (ADR-053 pull model), not by a branch
+# pin — tracked as PENDING until cut-release.sh does it.
 #
 # Exit: 0 clean · 1 violations
 set -uo pipefail

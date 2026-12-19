@@ -3,7 +3,8 @@
 # lab cluster, from where they see what a user sees:
 #
 #   api      scripts/smoke-test.sh (API compatibility), from the services VM: it resolves
-#            the lab's names and trusts the lab CA like any lab client.
+#            the lab's names and trusts the lab CA like any lab client. With the mail
+#            lifecycle and webmail checks on: they make and delete their own tenants.
 #   network  scripts/smoke-test-cluster-network.sh (`make smoke`), on the first server
 #            with its admin kubeconfig.
 #
@@ -33,6 +34,8 @@ API_URL=$(printf %q "https://admin.${CL_APEX}")
 ADMIN_EMAIL=$(printf %q "admin@${CL_APEX}")
 ADMIN_PASSWORD=$(printf %q "$(lab_state_secret "LAB_${CL_NAME^^}_ADMIN_PASSWORD" 24)")
 MAIL_HOST=$(printf %q "$mail_host")
+MAIL_LIFECYCLE_E2E=1
+WEBMAIL_E2E=1
 CURL_CA_BUNDLE=/var/lib/lab/step/certs/root_ca.crt
 ENV
   return "$rc"

@@ -7,8 +7,8 @@
  *      platform-config ConfigMap key `file-manager-image`. Staging
  *      and production resolve to a registry-qualified path like
  *      `ghcr.io/insulahq/insula/file-manager:latest`.
- *   2. Fallback `'file-manager:latest'` — bare image name for local
- *      DinD where containerd has been pre-loaded by `scripts/local.sh`.
+ *   2. Fallback `'file-manager:latest'` — the bare placeholder name the
+ *      base platform-config carries.
  *
  * History: a hardcoded fallback in `deployments/routes.ts:19`
  * (without reading the env first) caused the Normal Test

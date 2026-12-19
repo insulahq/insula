@@ -6,7 +6,11 @@
  * failback was gone after it.
  */
 import { describe, it, expect, vi } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
+import * as yaml from 'js-yaml';
 import {
+  PUBLISHER_SECURITY_CONTEXT,
   FINAL_SYNC_PUBLISHER_APP,
   FINAL_SYNC_PULLER_APP,
   rsyncUrlFor,
@@ -21,6 +25,8 @@ function harness(opts: {
   pullerPhase?: 'Succeeded' | 'Failed' | 'Running';
   pullerLog?: string;
   missingDaemonSet?: boolean;
+  /** A securityContext someone put on the live sidecar. */
+  sidecarSecurityContext?: Record<string, unknown>;
 } = {}) {
   const created: Pod[] = [];
   const deleted: string[] = [];
@@ -45,7 +51,11 @@ function harness(opts: {
     readNamespacedDeployment: vi.fn(async () => ({
       spec: { template: { spec: { containers: [
         { name: 'stalwart', image: 'stalwart:x' },
-        { name: 'rsyncd', image: 'rsync-img:1' },
+        {
+          name: 'rsyncd',
+          image: 'rsync-img:1',
+          ...(opts.sidecarSecurityContext ? { securityContext: opts.sidecarSecurityContext } : {}),
+        },
       ] } } },
     })),
     readNamespacedDaemonSet: vi.fn(async () => {
@@ -141,6 +151,58 @@ describe('runFinalStandbySync', () => {
     const h = harness();
     (h.core.createNamespacedPod as ReturnType<typeof vi.fn>).mockRejectedValue(new Error('forbidden'));
     await expect(runFinalStandbySync(h.deps, input)).resolves.toMatchObject({ ok: false, reason: expect.stringContaining('forbidden') });
+  });
+});
+
+// The stalwart-mail manifest: the rsyncd sidecar and the config it shares with the publisher.
+function manifest(): { sidecar: Record<string, unknown>; rsyncdConf: string } {
+  const dir = join(import.meta.dirname, '../../../../k8s/base/stalwart-mail/stalwart');
+  const docs = (f: string) => yaml.loadAll(readFileSync(join(dir, f), 'utf8')) as Array<Record<string, any> | null>;
+  const deploy = docs('deployment.yaml').find((d) => d?.kind === 'Deployment' && d.metadata?.name === 'stalwart-mail')!;
+  const sidecar = deploy.spec.template.spec.containers.find((c: { name: string }) => c.name === 'rsyncd');
+  const cm = docs('rsyncd-publisher.yaml').find((d) => d?.kind === 'ConfigMap' && d.metadata?.name === 'mail-stack-rsyncd-config')!;
+  return { sidecar, rsyncdConf: String(cm.data['rsyncd.conf']) };
+}
+
+const publisherOf = (created: Pod[]) => created.find((p) => p.metadata.labels?.app === FINAL_SYNC_PUBLISHER_APP)!;
+const securityContextOf = (pod: Pod) =>
+  (pod.spec.containers as Array<{ securityContext?: Record<string, unknown> }>)[0].securityContext;
+
+describe('the final-sync publisher runs as the rsyncd sidecar does', () => {
+  // An app may keep a file owner-only (Bulwark's plugin-signing key: uid 1000,
+  // 0600). Run as nobody, rsyncd failed on it with exit 23, so the standby copy
+  // aged — and a planned move's final sync would fail the same way.
+  it('runs with exactly the securityContext the manifest gives the sidecar, on read-only mounts', async () => {
+    const h = harness();
+    await runFinalStandbySync(h.deps, input);
+    const pub = publisherOf(h.created);
+    expect(securityContextOf(pub)).toEqual(manifest().sidecar.securityContext);
+    const mounts = (pub.spec.containers as Array<{ volumeMounts: Array<{ name: string; readOnly?: boolean }> }>)[0].volumeMounts;
+    expect(mounts.filter((m) => m.name !== 'tmp').every((m) => m.readOnly === true)).toBe(true);
+  });
+
+  it('never takes what the live Deployment says: editing that must not choose what this pod runs with', async () => {
+    const h = harness({ sidecarSecurityContext: { privileged: true, capabilities: { add: ['SYS_ADMIN'] } } });
+    await runFinalStandbySync(h.deps, input);
+    expect(securityContextOf(publisherOf(h.created))).toEqual(PUBLISHER_SECURITY_CONTEXT);
+  });
+
+  it('the manifest: root with only DAC_OVERRIDE and SETGID, read-only, and a config that stays root and never follows links', () => {
+    const { sidecar, rsyncdConf } = manifest();
+    expect(sidecar.securityContext).toMatchObject({
+      runAsUser: 0,
+      allowPrivilegeEscalation: false,
+      readOnlyRootFilesystem: true,
+      capabilities: { drop: ['ALL'], add: ['DAC_OVERRIDE', 'SETGID'] },
+    });
+    expect((sidecar.volumeMounts as Array<{ name: string; readOnly?: boolean }>).find((m) => m.name === 'stalwart-data')?.readOnly).toBe(true);
+    // Run as root without `uid = 0`, rsyncd switches to nobody for every transfer.
+    expect(rsyncdConf).toMatch(/^\s*uid = 0$/m);
+    expect(rsyncdConf).toMatch(/^\s*gid = 0$/m);
+    expect(rsyncdConf).toMatch(/^\s*read only = true$/m);
+    // A root sender that followed a symlink could serve any file outside /data.
+    expect(rsyncdConf).toMatch(/^\s*munge symlinks = yes$/m);
+    expect(rsyncdConf).toMatch(/^\s*refuse options = .*\bcopy-links\b.*\bcopy-unsafe-links\b/m);
   });
 });
 

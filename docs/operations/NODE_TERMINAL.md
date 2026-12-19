@@ -226,16 +226,13 @@ session that lands on the current replica.
 
 ## Verification
 
-Integration harness (DinD or staging):
+Integration harness (staging):
 
 ```bash
 export ADMIN_TOKEN=$(curl -sk -X POST https://admin.<apex>/api/v1/auth/login \
   -H "Content-Type: application/json" \
   -d '{"email":"admin@<apex>","password":"<...>"}' \
   | jq -r '.data.token')
-
-# DinD only — set KUBECTL so the harness's psql shells reach the DB:
-export KUBECTL='docker exec hosting-platform-k3s-server-1 kubectl'
 
 ADMIN_PASSWORD='<...>' \
 API_BASE=https://admin.<apex> \

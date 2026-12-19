@@ -9,9 +9,6 @@
 # cluster (via bootstrap.sh + Flux) must therefore repoint those overlays to the
 # org where its CI actually pushed. This script does exactly that, idempotently.
 #
-# Local dev (`scripts/local.sh up`) does NOT need this — it builds images locally
-# and imports them into k3s under the canonical tag, never pulling from GHCR.
-#
 # Usage:
 #   scripts/preflight-image-org.sh [--owner OWNER/REPO] [--check] [--root DIR]
 #

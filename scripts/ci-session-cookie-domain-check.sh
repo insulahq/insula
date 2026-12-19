@@ -14,7 +14,7 @@
 #
 # `sessionCookies` (auth/session.ts) keys off SESSION_COOKIE_DOMAIN and is
 # unit-tested (auth/routes.test.ts). The overlay setting is a config gap the integration
-# suite cannot catch, because it runs on dev/dind where the key IS set. This
+# suite cannot catch, because it runs on dev where the key IS set. This
 # guard makes the config deterministic.
 #
 # Invariant: the production platform-config ConfigMap MUST set
@@ -42,7 +42,7 @@ elif ! grep -qF "$EXPECT" "$CFG_PATCH"; then
   echo "    $EXPECT" >&2
   echo "  Required so the Stalwart web-admin auth_request gate on stalwart.<apex> receives the" >&2
   echo "  platform_ui_gate cookie (a host-only admin.<apex> cookie never crosses the subdomain →" >&2
-  echo "  401 for every operator; dev/dind already set this, prod/staging must too)." >&2
+  echo "  401 for every operator; dev already sets this, prod/staging must too)." >&2
   failures=$((failures + 1))
 fi
 

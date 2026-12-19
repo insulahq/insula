@@ -12,9 +12,10 @@
 #
 # The tenant client pointed at admin.${DOMAIN} in the development and staging
 # overlays from the day they were written. Tenant SSO therefore failed with
-# "Unregistered redirect_uri" at Dex on every environment except dind, which
-# happened to have it right. Nothing caught it because nobody drove tenant SSO
-# end-to-end, and the operations doc repeated the same wrong value.
+# "Unregistered redirect_uri" at Dex on every environment except the local
+# DinD stack (since removed), which happened to have it right. Nothing caught
+# it because nobody drove tenant SSO end-to-end, and the operations doc
+# repeated the same wrong value.
 #
 # This checks the shape, not one instance: every overlay, both clients.
 set -euo pipefail

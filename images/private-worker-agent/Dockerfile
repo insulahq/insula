@@ -7,17 +7,17 @@
 # frpc.toml, and execs frpc to dial a per-client tunnel into the cluster
 # over outbound HTTPS/WSS. No persistent volumes; restart-safe.
 #
-# Pinned to frp v0.72.0 with verified SHA-256 sums from the upstream
+# Pinned to frp v0.72.1 with verified SHA-256 sums from the upstream
 # checksums file:
-#   https://github.com/fatedier/frp/releases/download/v0.72.0/frp_sha256_checksums.txt
+#   https://github.com/fatedier/frp/releases/download/v0.72.1/frp_sha256_checksums.txt
 # Bump FRP_VERSION + matching SHA-256s together when upgrading.
 
 FROM alpine:3.25@sha256:69447917796609cfd4bc55d0e4989e311549510ca3c5ee4eb768e25dce5f78bc AS frpc-fetch
 
 ARG TARGETARCH
-ARG FRP_VERSION=0.72.0
-ARG FRP_SHA256_AMD64=daf719b32ca2778770bb92955e231a07414d754378b9af328aa2642862479804
-ARG FRP_SHA256_ARM64=02180b857480302fd934e9ddbd50fe2f73229f99062f88756abc6de9df5e95cf
+ARG FRP_VERSION=0.72.1
+ARG FRP_SHA256_AMD64=2cd1ea94ad059d457d52a74a5346fa7807ed196187405e834f5547df20ee4394
+ARG FRP_SHA256_ARM64=3e871c34999cc25a20078fe3ccd3e58c6bdd339abe7a07320c5431cb08f0ce2d
 
 RUN apk add --no-cache ca-certificates curl tar coreutils
 

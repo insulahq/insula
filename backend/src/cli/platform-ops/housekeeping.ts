@@ -20,7 +20,12 @@ const OPS = {
   backupRotateKey: 'ops/backup-target-key-rotate.sh',
 } as const satisfies Record<string, EmbeddedScriptKey>;
 
-/** `cluster gc-namespaces` — delete orphaned tenant-* namespaces. */
+/**
+ * `cluster gc-namespaces` — delete the namespaces of tenants that no longer
+ * exist: labelled `tenant=<id>` with no row in the tenants table. Reads the
+ * table through kubectl from the database primary; keeps namespaces that hold
+ * volumes unless `--with-volumes` (see the script's header).
+ */
 export function clusterGcNamespaces(args: string[], deps: Deps): Promise<number> {
   return deps.runEmbeddedScript(OPS.gcNamespaces, args);
 }
