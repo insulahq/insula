@@ -47,11 +47,19 @@ data:
       path = /data
       read only = true
       list = no
-      # uid/gid switches require CAP_SETUID which the sidecar drops via
-      # drop: [ALL]. The sidecar already runs as nobody (runAsUser: 65534)
-      # so the daemon serves files under that uid anyway. PVC files are
-      # world-readable (chmod 644, traversal-bit set on dirs) so nobody
-      # can read everything without a switch.
+      # Serve as the daemon's own user, root (see the sidecar's
+      # securityContext in deployment.yaml): run as root, rsyncd would
+      # otherwise switch to nobody for every transfer, and nobody cannot
+      # read a file an app keeps owner-only (Bulwark's plugin-signing key,
+      # 0600). Root holds only DAC_OVERRIDE and SETGID, on a read-only mount.
+      uid = 0
+      gid = 0
+      # A root daemon can read any file, so it must never follow a symlink
+      # out of /data: links are served as links (munge symlinks, rsync's
+      # default without chroot, stated so a config change cannot drop it),
+      # and the client options that make the sender follow links are refused.
+      munge symlinks = yes
+      refuse options = copy-links copy-unsafe-links copy-dirlinks
       strict modes = false
       # No auth users — gated at the network layer (NetworkPolicy below).
       # Bandwidth limit: 0 = unlimited. Adjust if upstream WAN is the bottleneck.

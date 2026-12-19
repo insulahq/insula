@@ -71,6 +71,16 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **The standby mail copy no longer stops when an app keeps a file owner-only.** Bulwark
+  writes its plugin-signing key readable by its own user only. The rsync publisher that
+  feeds the standby copy ran as `nobody`, could not open it, and failed every pass from
+  then on: the copy aged and the standby alert fired, and a failover would have restored
+  older mail. The publisher (the rsyncd sidecar on the Stalwart pod, and the one-shot
+  publisher of a planned move's final sync) now runs as root with only `DAC_OVERRIDE` and
+  `SETGID`, on read-only mounts, and reads every file; it serves symlinks as links and
+  refuses the options that would make it follow one out of the volume. The mail pod
+  restarts once when this release is applied.
+
 - **Applications made of several containers deploy again on CPU shares.** WordPress, Nextcloud,
   Gitea, n8n and every other multi-container app in the community catalog were refused with
   `INSUFFICIENT_RESOURCE_BUDGET` on every tier: their per-container CPU minimums (written for

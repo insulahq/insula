@@ -11,9 +11,10 @@
  *
  * Runs after Stalwart and Bulwark are scaled to 0 on the source (the volume is
  * quiet) and before the PVC swap:
- *   1. a one-shot rsync publisher on the SOURCE node — the same image and
- *      rsyncd config as the Stalwart sidecar — serving the mail volume
- *      read-only (RWO local-path: a second pod on the same node may mount it);
+ *   1. a one-shot rsync publisher on the SOURCE node — the same image,
+ *      rsyncd config and user as the Stalwart sidecar — serving the mail
+ *      volume read-only (RWO local-path: a second pod on the same node may
+ *      mount it);
  *   2. the replicate script, run once (LOOP_INTERVAL_SECONDS=0) on the TARGET
  *      node into the same hostPath the DaemonSet uses, pulling from (1). On
  *      success it writes the .standby-complete marker the restore gates on.
@@ -70,6 +71,25 @@ export function rsyncUrlFor(podIP: string): string {
 
 type PodStatus = { status?: { phase?: string; podIP?: string; conditions?: Array<{ type?: string; status?: string }> } };
 type Containers = { spec?: { template?: { spec?: { containers?: Array<{ name?: string; image?: string }> } } } };
+
+/**
+ * The publisher runs as the rsyncd sidecar does, because both serve the same
+ * rsyncd config (`uid = 0`): root, so it can read files an app keeps
+ * owner-only (as nobody, Bulwark's 0600 plugin-signing key failed every copy
+ * with rsync exit 23), holding only DAC_OVERRIDE to open them and SETGID for
+ * rsyncd's setgroups(); the mounts are read-only. A fixed value, not read from
+ * the live Deployment: whoever can edit that must not choose what this pod
+ * runs with. A test holds it equal to the sidecar in
+ * k8s/base/stalwart-mail/stalwart/deployment.yaml.
+ */
+export const PUBLISHER_SECURITY_CONTEXT = {
+  runAsNonRoot: false,
+  runAsUser: 0,
+  runAsGroup: 0,
+  allowPrivilegeEscalation: false,
+  readOnlyRootFilesystem: true,
+  capabilities: { drop: ['ALL'], add: ['DAC_OVERRIDE', 'SETGID'] },
+} as const;
 
 export async function runFinalStandbySync(deps: FinalSyncDeps, input: FinalSyncInput): Promise<FinalSyncResult> {
   const sleep = deps.sleep ?? ((ms: number) => new Promise<void>((r) => setTimeout(r, ms)));
@@ -189,13 +209,7 @@ function publisherPod(name: string, input: FinalSyncInput, image: string): Recor
           { name: 'rsyncd-config', mountPath: '/etc/rsyncd.conf', subPath: 'rsyncd.conf', readOnly: true },
           { name: 'tmp', mountPath: '/tmp' },
         ],
-        securityContext: {
-          runAsNonRoot: true,
-          runAsUser: 65534,
-          allowPrivilegeEscalation: false,
-          readOnlyRootFilesystem: true,
-          capabilities: { drop: ['ALL'] },
-        },
+        securityContext: PUBLISHER_SECURITY_CONTEXT,
         resources: { requests: { cpu: '10m', memory: '32Mi' }, limits: { cpu: '1', memory: '256Mi' } },
       }],
       volumes: [

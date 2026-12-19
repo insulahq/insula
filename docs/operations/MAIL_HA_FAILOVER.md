@@ -204,8 +204,8 @@ lost. After Stalwart + Bulwark are scaled to 0 on the source and before the PVC
 swap, the state machine runs step **`final-sync`** (`mail-admin/final-sync.ts`):
 
 1. a one-shot pod `mail-final-sync-pub-<run>` on the **source** node — the
-   Stalwart rsyncd sidecar's image and `mail-stack-rsyncd-config` — serves the
-   now-quiet `mail-stack-data` volume read-only;
+   Stalwart rsyncd sidecar's image, securityContext and `mail-stack-rsyncd-config`
+   — serves the now-quiet `mail-stack-data` volume read-only;
 2. a one-shot pod `mail-final-sync-pull-<run>` on the **target** node runs
    `standby-replicate.sh` once (`LOOP_INTERVAL_SECONDS=0`) into
    `/var/lib/mail-stack-standby`, writing a fresh `.standby-complete`;
@@ -423,6 +423,22 @@ standby-restore-pick: standby copy dates from 1791348152 (7268s ago) — OLDER t
 (Email → health banner, and an admin alert) reports any standby node whose newest
 complete copy is older than the target. It reads the target from the Deployment's
 `FAST_PATH_MAX_AGE_SECONDS`, so an override is judged correctly.
+
+**Every pass fails.** The alert says how old the copy is, not why. The reason is in
+the copier's log on the standby node:
+
+```bash
+kubectl -n mail logs -l app=mail-stack-standby-replicate --since=1h | grep -B2 FAILED
+```
+
+`rsync FAILED (exit 23)` after `send_files failed to open "<file>" … Permission
+denied` names a file the publisher (the rsyncd sidecar on the Stalwart pod) cannot
+read. The sidecar runs as root with `DAC_OVERRIDE` so it reads every file of the mail
+stack, also those an app keeps owner-only (Bulwark writes its `plugin-signing.key`
+0600). Releases before that ran it as `nobody`; there, make the named file readable
+as its owner, e.g. `kubectl -n mail exec deploy/bulwark -- chmod 0644
+/app/data/admin/plugin-signing.key`, and the next pass (≤ 5 min) completes. A failed
+pass never replaces the current copy, so nothing is lost but freshness.
 
 ### 4. Bulwark fresh-start on failover with no standby data
 
