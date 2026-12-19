@@ -154,9 +154,9 @@ function PreparingRow({ node, since, state, copyPercent, lastFailure }: {
         data-testid={`mail-standby-preparing-${node}`}
         data-state={state}
       >
-        <div className="flex items-center gap-3">
+        <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
           <div className="w-2 h-2 rounded-full shrink-0 bg-red-500" />
-          <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 truncate">
+          <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 min-w-[10ch] truncate">
             <NodeName name={node} />
           </code>
           <span className="font-medium text-red-700 dark:text-red-300">
@@ -176,9 +176,9 @@ function PreparingRow({ node, since, state, copyPercent, lastFailure }: {
       data-testid={`mail-standby-preparing-${node}`}
       data-state={state}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Loader2 size={10} className="shrink-0 animate-spin text-sky-600 dark:text-sky-400" aria-hidden="true" />
-        <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 truncate">
+        <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 min-w-[10ch] truncate">
           <NodeName name={node} />
         </code>
         <span className="font-medium text-sky-700 dark:text-sky-300">
@@ -211,9 +211,9 @@ function StandbyRow({ report }: { readonly report: StandbyReport }) {
       className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-3 py-2 text-xs"
       data-testid={`mail-standby-row-${report.node}`}
     >
-      <div className="flex items-center gap-3">
+      <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <div className={`w-2 h-2 rounded-full shrink-0 ${dotCls}`} />
-        <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 truncate">
+        <code className="font-mono font-medium text-gray-900 dark:text-gray-100 flex-1 min-w-[10ch] truncate">
           <NodeName name={report.node} />
         </code>
         <span className="text-gray-500 dark:text-gray-400">{sizeMiB} MiB</span>
