@@ -14,6 +14,17 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Changed
 
+- **frp 0.72.0 → 0.72.1** for private workers: the frps the platform runs for each tenant with
+  a private worker, and the frpc in the private-worker agent image. frps now closes a connection
+  that opens more than two streams before it logs in, or does not log in within 30 seconds;
+  yamux 0.3.1 refuses a window update that would overflow a stream; and frps no longer holds a
+  new WebSocket client while it waits on an idle one. The WebSocket path (`/~!frp`), which each
+  tunnel's route admits, is unchanged. Tested with frps 0.72.1 and the platform's frps config:
+  both the new agent and the 0.72.0 agent already on workers connect over WebSocket, carry
+  traffic to the worker's service, and the status API that tells the platform a worker is
+  connected answers as before, online and after the agent stops. An agent on a worker keeps
+  working until its owner pulls the new image.
+
 - **Six integration harnesses that only ran on the local DinD stack now run against any
   cluster.** Notifications, SYSTEM tenant, secrets bundle, mailbox migration, file-manager bulk
   operations and the catalog check reach the cluster through `$KUBECTL` (`kubectl`, or

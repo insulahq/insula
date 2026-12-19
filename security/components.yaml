@@ -471,13 +471,13 @@ components:
     watch: { type: first_party }
     scan: trivy
     owner: platform
-    notes: First-party (alpine + frp 0.72.0, SHA-verified). Bridges private worker nodes across a trust boundary.
+    notes: First-party (alpine + frp 0.72.1, SHA-verified). Bridges private worker nodes across a trust boundary.
 
   - id: frp
     name: frp / frps (reverse-tunnel server + client binary)
     tier: "1"
     kind: image
-    pinned: "v0.72.0"
+    pinned: "v0.72.1"
     pin_source: k8s/base/platform-config.yaml
     pin_check: true
     repos: [fatedier/frps]
