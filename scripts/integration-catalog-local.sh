@@ -204,7 +204,7 @@ import json, sys
 d = json.load(sys.stdin)
 for e in d.get('data', []):
     if e.get('code') == '${code}':
-        print(json.dumps({'id':e['id'],'type':e['type'],'name':e['name'],'components':e.get('components') or []}))
+        print(json.dumps({'id':e['id'],'type':e['type'],'name':e['name'],'components':e.get('components') or [],'parameters':e.get('parameters') or []}))
         break
 ")
   # The tier lists cover the official and the community catalog; a cluster
@@ -298,8 +298,14 @@ print(plans[0].get('id', '') if plans else '')
   # picked above caps these at the plan limit — but the API default of
   # 256Mi crashes mysql before it finishes InnoDB init.
   local depl_resp depl_id
-  depl_resp=$(api POST "/tenants/${tenant_id}/deployments" \
-    "{\"catalog_entry_id\":\"${entry_id}\",\"name\":\"${depl_name}\",\"replica_count\":1,\"cpu_request\":\"1\",\"memory_request\":\"1Gi\"}")
+  # A required parameter with no default is what a customer types into the
+  # deploy form (an admin email, a password, the site's domain). Deploying
+  # without it starts an app that cannot finish its own setup (wordpress's
+  # install Job refuses an empty admin email), so fill each with a test value.
+  local depl_body
+  depl_body=$(echo "$entry_json" | python3 "${LIB_DIR}/test-configuration.py" \
+    "$entry_id" "$depl_name" "${code}-${depl_name}.example.test")
+  depl_resp=$(api POST "/tenants/${tenant_id}/deployments" "$depl_body")
   depl_id=$(echo "$depl_resp" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('data',{}).get('id') or '')" 2>/dev/null)
   # An app that needs host ports (coturn) is refused with HOST_PORTS_DISABLED
   # until the operator allows custom host ports on server nodes: a setting of
@@ -347,7 +353,7 @@ print(plans[0].get('id', '') if plans else '')
   local probe_ok=0
   case "$kind" in
     pod_ready_only)
-      probe_pod_ready_only "$ns" "platform.io/managed=true" "$timeout" || probe_ok=$?
+      probe_pod_ready_only "$ns" "$SERVING_PODS" "$timeout" || probe_ok=$?
       ;;
     http_ingress)
       path=$(echo "$rule" | python3 -c "import json,sys;print(json.load(sys.stdin).get('path','/'))")
@@ -380,6 +386,10 @@ print(plans[0].get('id', '') if plans else '')
     *)
       fail "Unknown probe kind '${kind}' for ${code}"; probe_ok=99 ;;
   esac
+  # The app answers; its Jobs (an install Job) must also have finished well.
+  if [[ $probe_ok -eq 0 ]]; then
+    probe_jobs_complete "$ns" "$timeout" || probe_ok=$?
+  fi
 
   local duration=$(( $(date +%s) - started_at ))
 
