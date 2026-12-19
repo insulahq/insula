@@ -12,6 +12,22 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+> **Measured on lab staging** (three servers, 2026.12.9 → 2026.12.10-rc.1, applied from the
+> Upgrades API). The management API and the mail server ran the new release 3 minutes 21
+> seconds after the request.
+> - Ingress never stopped on any of the three servers. SMTP stopped for 6 seconds while Stalwart
+>   restarted.
+> - The mail standby: before the upgrade, a file only its owner may read in Bulwark's data made
+>   every copy fail with "Permission denied (13)", as on a live install. After it, the copier
+>   copied that file with its owner and its mode 0600 kept.
+> - The copier's failure reason: with too little disk left on the standby server, the next pass
+>   failed, and the Standby copies card and the standby report named the reason and counted the
+>   passes (4 in a row). The first pass after the disk was freed cleared it.
+> - From the community catalog, WordPress (with its install Job), Gitea and BookStack deployed
+>   and served on CPU shares. 2026.12.9 refuses every app with more than one container there.
+> - After: API smoke 59/0, cluster-network smoke 41/0, the browser smoke suite 14/0. The ports
+>   that answer from outside the cluster are the same as on 2026.12.9.
+
 ### Changed
 
 - **frp 0.72.0 → 0.72.1** for private workers: the frps the platform runs for each tenant with
