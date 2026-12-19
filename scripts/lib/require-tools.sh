@@ -7,9 +7,8 @@
 #
 # Aggregates EVERY missing tool and exits 1 with a one-line install command for
 # each (tailored to the host's package manager), so a script fails EARLY and
-# actionably instead of dying deep in after minutes of work — e.g. local.sh
-# used to run the docker builds + k3s bringup before discovering `helm` was
-# missing.
+# actionably instead of dying deep in after minutes of work — e.g. after
+# minutes of docker builds, before discovering `helm` is missing.
 #
 # Side-effect-free: only probes `command -v`; never installs anything. For the
 # auto-installing variant used by the integration suites see

@@ -392,3 +392,33 @@ provision_tenant() {
   echo "provision_tenant: tenant ${cid} did not reach status=active within ${timeout}s" >&2
   return 1
 }
+
+# platform_psql <sql> — run SQL on the platform database's CNPG primary and
+# print the unaligned, header-less result (`psql -tA`).
+#
+# Goes through $KUBECTL (default `kubectl`; set it to scripts/lib/kubectl-remote.sh
+# to reach a cluster over SSH), so it works wherever the harness's other kubectl
+# calls do. The primary is looked up by its CNPG role label, not assumed to be
+# `system-db-1`: after a failover the primary is another instance, and SQL sent
+# to a replica fails on every write. The name is cached; a failed call looks it
+# up again once, in case the primary moved during the run.
+_PLATFORM_DB_PRIMARY=""
+_platform_db_primary() {
+  local kc="${KUBECTL:-kubectl}"
+  _PLATFORM_DB_PRIMARY="$($kc -n platform get pod \
+    -l cnpg.io/cluster=system-db,cnpg.io/instanceRole=primary \
+    -o jsonpath='{.items[0].metadata.name}' 2>/dev/null)"
+  [[ -n "$_PLATFORM_DB_PRIMARY" ]] || { echo "platform_psql: no system-db primary pod found" >&2; return 1; }
+}
+platform_psql() {
+  local kc="${KUBECTL:-kubectl}" out
+  [[ -n "$_PLATFORM_DB_PRIMARY" ]] || _platform_db_primary || return 1
+  if out="$($kc -n platform exec "$_PLATFORM_DB_PRIMARY" -c postgres -- \
+              psql -U postgres -d platform -v ON_ERROR_STOP=1 -tA -c "$1" 2>&1)"; then
+    printf '%s\n' "$out"
+    return 0
+  fi
+  _platform_db_primary || return 1
+  $kc -n platform exec "$_PLATFORM_DB_PRIMARY" -c postgres -- \
+    psql -U postgres -d platform -v ON_ERROR_STOP=1 -tA -c "$1"
+}

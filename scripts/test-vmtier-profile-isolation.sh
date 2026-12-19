@@ -76,10 +76,9 @@ else
 fi
 
 # 3b. The tier profile must be COMPLETE. Replacing the operator profile with a
-#     partial one just moves the two-clusters problem: MAIL_PORT_* absent meant
-#     smoke probed the dev DinD NodePorts (2025/2587/2143/2993), which nothing
-#     on a real cluster listens on.
-for _v in MAIL_PORT_SMTP MAIL_PORT_SUBMISSION MAIL_PORT_IMAP MAIL_PORT_IMAPS MAIL_PROBE_MODE; do
+#     partial one just moves the two-clusters problem: a MAIL_PORT_* it leaves
+#     out is one an operator profile could still move.
+for _v in MAIL_PORT_SMTP MAIL_PORT_SUBMISSION MAIL_PORT_SMTPS MAIL_PORT_IMAP MAIL_PORT_IMAPS; do
   if grep -qE "echo \"${_v}=" "$RUN_SH"; then
     ok "tier profile defines ${_v}"
   else

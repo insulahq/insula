@@ -317,6 +317,21 @@ mapping is.
 deployment's tier value rather than an absolute core count; the catalog sync validator's
 all-or-nothing rule is unchanged.
 
+> **As implemented** (`deployments/resource-allocator.ts`): on shares, when the components'
+> `minCpu` floors together exceed the deployment's tier value they are scaled down together
+> until they fit, so the split between them stays the one the manifest declared; floors that
+> already fit are used as declared and the rest is split by weight, as on reservations. Each
+> container keeps at least 1m, so when a floor scales below that (more components than the
+> tier has millicores, or one floor far larger than the rest) the sum exceeds the tier value
+> by a few millicores; each container still asks for less than one tier value, and the
+> namespace quota carries one per container. Memory floors stay absolute. The allocator takes
+> the CPU model as a required option at every render and in the resource breakdown. The model
+> is per deployment: a deployment the migration has re-tiered (`cpu_request_pre_migration`
+> set) renders on shares even while its tenant is still marked legacy, which covers the
+> migration's own re-tier and a migration that stopped halfway. Until this was built, every
+> multi-component application was refused with `INSUFFICIENT_RESOURCE_BUDGET` on every
+> tier.
+
 > The companion change lowering `minimum.cpu` across 20 manifests is the **tactical
 > unblock** for operators hitting the 0.25 floor today. It is superseded by this section
 > once tiers land, and is deliberately shaped so that it does not conflict: it only moves

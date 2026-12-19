@@ -13,8 +13,21 @@
  * Outputs are always normalised: CPU in millicores ("250m"), memory in
  * mebibytes ("256Mi"). This makes summation in tests and quota-math
  * deterministic.
+ *
+ * ★ On CPU shares (ADR-062) a deployment's CPU is the tenant's tier value —
+ * 5m, 30m or 100m — whatever the manifest recommends or the caller asks, and
+ * the tenant cannot raise it. The manifests' `resourceShare.minCpu` floors
+ * were written for the reservation model (50m, 100m …) and together exceed
+ * every tier value, so enforcing them as absolute numbers refused every
+ * multi-component application, with a "raise the CPU" the tenant has no way
+ * to act on. On shares the floors are therefore relative: when they do not
+ * fit they are scaled down together until they do, which keeps the split
+ * between the components the manifest asked for. Memory floors are never
+ * scaled: tenant pods run memory request == limit, so a memory floor is the
+ * real amount a component needs to start.
  */
 
+import type { CpuSchedulingMode } from '../cpu-migration/resolve.js';
 import { parseResourceValue } from '../../shared/resource-parser.js';
 
 export interface ResourceShare {
@@ -41,6 +54,13 @@ export interface AllocationResult {
 }
 
 export interface AllocationOptions {
+  /**
+   * The tenant's CPU model. Required, with no default: on `tiered` the CPU
+   * floors scale to fit the deployment's tier value instead of refusing it,
+   * and a caller that forgot to say which model applies would silently get
+   * the reservation rule back.
+   */
+  readonly cpuScheduling: CpuSchedulingMode;
   readonly defaultMinCpu?: string;
   readonly defaultMinMemory?: string;
 }
@@ -76,17 +96,28 @@ export interface PerComponentMinimum {
   readonly memory: string;
 }
 
+/** Which part of a deployment's budget is below its components' minimums. */
+export type BudgetShortfall = 'cpu' | 'memory' | 'cpu_and_memory';
+
+export function budgetShortfallAdvice(shortOn: BudgetShortfall): string {
+  return shortOn === 'cpu' ? "Raise the deployment's CPU."
+    : shortOn === 'memory' ? "Raise the deployment's memory."
+      : "Raise the deployment's CPU and memory.";
+}
+
 export class InsufficientResourceBudgetError extends Error {
   readonly code = 'INSUFFICIENT_RESOURCE_BUDGET';
   constructor(
     public readonly required: { cpu: string; memory: string },
     public readonly assigned: { cpu: string; memory: string },
     public readonly perComponentMinimums: readonly PerComponentMinimum[],
+    /** Names only what is short: on CPU shares that is never the CPU. */
+    public readonly shortOn: BudgetShortfall,
   ) {
     super(
       `Assigned budget (cpu=${assigned.cpu}, memory=${assigned.memory}) is below ` +
       `the sum of component minimums (cpu=${required.cpu}, memory=${required.memory}). ` +
-      `Raise the deployment's CPU or memory.`,
+      budgetShortfallAdvice(shortOn),
     );
     this.name = 'InsufficientResourceBudgetError';
   }
@@ -95,8 +126,13 @@ export class InsufficientResourceBudgetError extends Error {
 export function allocateResources(
   total: { readonly cpu: string; readonly memory: string },
   components: readonly AllocatorComponentInput[],
-  options: AllocationOptions = {},
+  options: AllocationOptions,
 ): Map<string, AllocationResult> {
+  // The type makes the model required, but tests and `as never` casts are not
+  // typechecked: a missing model must fail loudly, not read as "legacy".
+  if (options?.cpuScheduling !== 'legacy' && options?.cpuScheduling !== 'tiered') {
+    throw new Error(`allocateResources: cpuScheduling must be 'legacy' or 'tiered', got ${String(options?.cpuScheduling)}`);
+  }
   const defaultMinCpu = options.defaultMinCpu ?? DEFAULT_MIN_CPU;
   const defaultMinMemory = options.defaultMinMemory ?? DEFAULT_MIN_MEMORY;
 
@@ -139,16 +175,23 @@ export function allocateResources(
     readonly minMemMi: number;
   };
 
-  const specs: CompSpec[] = budgetComponents.map((c) => ({
+  const declared: CompSpec[] = budgetComponents.map((c) => ({
     name: c.name,
     weight: useShares ? (c.resourceShare?.weight ?? 1) : 1,
     minCpuMilli: toCpuMilli(c.resourceShare?.minCpu ?? defaultMinCpu),
     minMemMi: toMemMi(c.resourceShare?.minMemory ?? defaultMinMemory),
   }));
+  const specs = options.cpuScheduling === 'tiered'
+    ? cpuFloorsScaledToFit(declared, totalCpuMilli)
+    : declared;
 
   const sumMinCpu = specs.reduce((acc, s) => acc + s.minCpuMilli, 0);
   const sumMinMem = specs.reduce((acc, s) => acc + s.minMemMi, 0);
-  if (sumMinCpu > totalCpuMilli || sumMinMem > totalMemMi) {
+  // On shares the CPU side cannot fall short: the floors were scaled to fit
+  // above, and the 1m-per-container rest is admitted by the quota.
+  const cpuShort = options.cpuScheduling !== 'tiered' && sumMinCpu > totalCpuMilli;
+  const memShort = sumMinMem > totalMemMi;
+  if (cpuShort || memShort) {
     throw new InsufficientResourceBudgetError(
       { cpu: formatCpuMilli(sumMinCpu), memory: formatMemMi(sumMinMem) },
       { cpu: formatCpuMilli(totalCpuMilli), memory: formatMemMi(totalMemMi) },
@@ -157,6 +200,7 @@ export function allocateResources(
         cpu: formatCpuMilli(s.minCpuMilli),
         memory: formatMemMi(s.minMemMi),
       })),
+      cpuShort && memShort ? 'cpu_and_memory' : cpuShort ? 'cpu' : 'memory',
     );
   }
 
@@ -166,7 +210,9 @@ export function allocateResources(
   // The remaining budget is then distributed by weight. This makes the
   // allocator stable under floor-enforcement (a tiny component being
   // floored up to its minimum doesn't overshoot the total).
-  const cpuRemaining = totalCpuMilli - sumMinCpu;
+  // Never negative: on shares the 1m-per-container floor can exceed a tier
+  // value smaller than the component count (see cpuFloorsScaledToFit).
+  const cpuRemaining = Math.max(0, totalCpuMilli - sumMinCpu);
   const memRemaining = totalMemMi - sumMinMem;
 
   const cpuAlloc = new Map<string, number>();
@@ -185,7 +231,7 @@ export function allocateResources(
   // Distribute the rounding remainder to the highest-weight component
   // (deterministic tiebreak by name). After minimum-first allocation the
   // remainder is always non-negative and ≤ component count.
-  const cpuRemainder = totalCpuMilli - sumCpu;
+  const cpuRemainder = Math.max(0, totalCpuMilli - sumCpu);
   const memRemainder = totalMemMi - sumMem;
   if (cpuRemainder > 0 || memRemainder > 0) {
     const target = specs.slice().sort(
@@ -202,6 +248,30 @@ export function allocateResources(
     });
   }
   return out;
+}
+
+/**
+ * On CPU shares: the components' CPU floors, scaled down together so they fit
+ * the deployment's tier value. Floors that already fit are left as declared,
+ * so the remainder is still split by weight exactly as before.
+ *
+ * Each container keeps at least 1m — the smallest request Kubernetes accepts.
+ * When a floor scales below 1m (a tier value smaller than the number of
+ * components, or one floor far larger than the others) the sum exceeds the
+ * tier value by a few millicores; each container still asks for less than one
+ * tier value, and the namespace quota carries one per container
+ * (cpu-migration/apply.ts quotaTiers).
+ */
+function cpuFloorsScaledToFit<T extends { readonly minCpuMilli: number }>(
+  specs: readonly T[],
+  totalCpuMilli: number,
+): T[] {
+  const sum = specs.reduce((acc, s) => acc + s.minCpuMilli, 0);
+  if (sum <= totalCpuMilli) return [...specs];
+  return specs.map((s) => ({
+    ...s,
+    minCpuMilli: Math.max(1, Math.floor((s.minCpuMilli * totalCpuMilli) / sum)),
+  }));
 }
 
 function toCpuMilli(value: string): number {

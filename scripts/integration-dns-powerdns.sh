@@ -24,20 +24,21 @@
 #   PDNS_API_URL    reuse an existing PowerDNS instead of starting one
 #   PDNS_API_KEY    default: probekey
 #   PDNS_IMAGE      default: powerdns/pdns-auth-49:latest
-#   PDNS_PORT       host port to publish (default: 18081)
+#   PDNS_PORT       host port to publish (default: 18081, or a free port of the
+#                   range a DinD passes on)
 #   PDNS_HOST       hostname the test process reaches the container on
-#                   (default: 127.0.0.1; set to the docker host when the
-#                   daemon is remote, e.g. DinD)
+#                   (default: the Docker daemon's host)
+#                   Both defaults: scripts/lib/docker-ports.sh
 
 set -uo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 REPO_ROOT="$(cd "${SCRIPT_DIR}/.." && pwd)"
+# shellcheck source=scripts/lib/docker-ports.sh
+source "${SCRIPT_DIR}/lib/docker-ports.sh"
 
 PDNS_API_KEY="${PDNS_API_KEY:-probekey}"
 PDNS_IMAGE="${PDNS_IMAGE:-powerdns/pdns-auth-49:latest}"
-PDNS_PORT="${PDNS_PORT:-18081}"
-PDNS_HOST="${PDNS_HOST:-127.0.0.1}"
 CONTAINER_NAME="insula-pdns-integration-$$"
 
 STARTED_CONTAINER=0
@@ -55,6 +56,9 @@ fail() { printf '\033[0;31mFAIL:\033[0m %s\n' "$*" >&2; exit 1; }
 # ── Bring up PowerDNS unless the caller supplied one ──────────────────────
 if [ -z "${PDNS_API_URL:-}" ]; then
   command -v docker >/dev/null 2>&1 || fail "docker is required (or set PDNS_API_URL to an existing server)"
+
+  PDNS_PORT="${PDNS_PORT:-$(docker_publish_port 18081)}" || fail "no port to publish PowerDNS on"
+  PDNS_HOST="${PDNS_HOST:-$(docker_published_host)}"
 
   log "starting PowerDNS (${PDNS_IMAGE})"
   docker run -d --name "${CONTAINER_NAME}" \

@@ -12,12 +12,12 @@
 #   ./scripts/integration-catalog-local.sh --entries=wordpress,nginx-php
 #   ./scripts/integration-catalog-local.sh --keep           # don't clean up on failure
 #
-# ENV
-#   ADMIN_HOST           default: http://admin.k8s-platform.test:2010
-#   ADMIN_EMAIL          default: admin@k8s-platform.test
-#   ADMIN_PASSWORD       default: admin
-#   PORT_INGRESS_HTTPS   default: 2011 (HTTPS port mapped on DinD)
-#   K3S_CONTAINER        default: hosting-platform-k3s-server-1
+#   scripts/vm-integration-tests/lab.sh itest dev scripts/integration-catalog-local.sh --tier=small
+#
+# ENV (or the integration profile, see scripts/integration.env.example)
+#   ADMIN_HOST, ADMIN_EMAIL, ADMIN_PASSWORD   the admin API and a super_admin login
+#   KUBECTL              kubectl for the cluster (default: kubectl;
+#                        scripts/lib/kubectl-remote.sh reaches it over SSH)
 #   EVIDENCE_DIR         default: /tmp/catalog-test-evidence
 #   REPORT_FILE          default: /tmp/catalog-test-report.md
 
@@ -29,11 +29,15 @@ FIXTURES_DIR="${SCRIPT_DIR}/catalog-tests/fixtures"
 READINESS_FILE="${SCRIPT_DIR}/catalog-tests/readiness.json"
 TIER_FILE="${FIXTURES_DIR}/tier-filter.json"
 
-ADMIN_HOST="${ADMIN_HOST:-http://admin.k8s-platform.test:2010}"
-ADMIN_EMAIL="${ADMIN_EMAIL:-admin@k8s-platform.test}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin}"
-PORT_INGRESS_HTTPS="${PORT_INGRESS_HTTPS:-2011}"
-K3S_CONTAINER="${K3S_CONTAINER:-hosting-platform-k3s-server-1}"
+# shellcheck source=scripts/lib/integration-env.sh
+source "${SCRIPT_DIR}/lib/integration-env.sh"
+load_integration_env
+require_env ADMIN_HOST ADMIN_EMAIL ADMIN_PASSWORD
+ADMIN_HOST="${ADMIN_HOST%/}"
+KUBECTL="${KUBECTL:-kubectl}"
+# How long a tenant create may wait for deleted test tenants' volumes to free
+# the node's schedulable space (PROVISION_OVER_CAPACITY) before it fails.
+CAPACITY_WAIT_S="${CAPACITY_WAIT_S:-600}"
 EVIDENCE_DIR="${EVIDENCE_DIR:-/tmp/catalog-test-evidence}"
 REPORT_FILE="${REPORT_FILE:-/tmp/catalog-test-report.md}"
 RESULTS_TSV="${RESULTS_TSV:-/tmp/catalog-test-results.tsv}"
@@ -76,15 +80,15 @@ source "${LIB_DIR}/api.sh"
 source "${LIB_DIR}/probe.sh"
 # shellcheck source=catalog-tests/lib/cleanup.sh
 source "${LIB_DIR}/cleanup.sh"
-# shellcheck source=scripts/lib/integration-env.sh
-source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/integration-env.sh"
 
 # ─── safety net: track every tenant we create so the EXIT trap can ──
 # tear them down even when SIGINT / set -e interrupts the run between
 # `create_tenant` and the inline tear_down_tenant call. The trap is a
 # best-effort backstop on top of the per-entry cleanup in run_entry
 # — most runs never need it, but it prevents the 41-entry sweep from
-# leaking 41 tenants if Ctrl+C lands mid-loop.
+# leaking 41 tenants if Ctrl+C lands mid-loop. run_entry untracks a tenant
+# once it has decided its fate (torn down, or kept by --keep), so the trap
+# never deletes what --keep was asked to keep.
 declare -a CATALOG_CREATED_TENANTS=()
 track_created_tenant()   { CATALOG_CREATED_TENANTS+=("$1"); }
 untrack_created_tenant() { CATALOG_CREATED_TENANTS=("${CATALOG_CREATED_TENANTS[@]/$1}"); }
@@ -109,11 +113,11 @@ trap catalog_exit_cleanup EXIT
 
 prereq_check() {
   log "Prerequisite check"
-  if ! docker ps --format '{{.Names}}' 2>/dev/null | grep -q "^${K3S_CONTAINER}$"; then
-    fail "k3s container ${K3S_CONTAINER} not running. Run: ./scripts/local.sh up"
+  if ! kctl get namespace platform >/dev/null 2>&1; then
+    fail "kubectl cannot reach the cluster (KUBECTL=${KUBECTL})"
     exit 1
   fi
-  ok "k3s container running"
+  ok "cluster reachable through kubectl"
   TOKEN=$(login_token)
   if [[ -z "$TOKEN" ]]; then
     fail "Admin login failed at ${ADMIN_HOST}"
@@ -203,10 +207,13 @@ for e in d.get('data', []):
         print(json.dumps({'id':e['id'],'type':e['type'],'name':e['name'],'components':e.get('components') or []}))
         break
 ")
+  # The tier lists cover the official and the community catalog; a cluster
+  # offers only the catalogs it has added. What it does not offer cannot be
+  # tested here, which is a skip, not a failure of the entry.
   if [[ -z "$entry_json" ]]; then
-    fail "catalog entry '${code}' not found"
-    echo -e "${code}\t-\tFAIL\t0\tlookup\tNot in catalog\t-" >> "$RESULTS_TSV"
-    return 1
+    info "${code} SKIPPED — not in this cluster's catalog (its catalog repo is not added)"
+    echo -e "${code}\t-\tSKIP\t0\tlookup\tNot in this cluster's catalog\t-" >> "$RESULTS_TSV"
+    return 0
   fi
   local entry_id type rname
   entry_id=$(echo "$entry_json" | python3 -c "import json,sys;print(json.load(sys.stdin)['id'])")
@@ -215,13 +222,13 @@ for e in d.get('data', []):
   info "code=${code} type=${type} name='${rname}' id=${entry_id}"
 
   # Early-skip path: readiness rule with kind=skip means the entry can't be
-  # verified in DinD (e.g., coturn needs hostPort 3478 not exposed locally).
-  # Record SKIP and exit before paying for plan/client/deploy.
+  # verified by this harness. Record SKIP and exit before paying for
+  # plan/client/deploy.
   local _skip_kind
   _skip_kind=$(resolve_readiness "$code" "$type" | python3 -c "import json,sys;print(json.load(sys.stdin).get('kind',''))")
   if [[ "$_skip_kind" == "skip" ]]; then
-    info "${code} SKIPPED — readiness.kind=skip (verify on real staging)"
-    echo -e "${code}\t${type}\tSKIP\t0\tskip\tDinD limitation — see readiness.json comment\t-" >> "$RESULTS_TSV"
+    info "${code} SKIPPED — readiness.kind=skip (see its readiness.json comment)"
+    echo -e "${code}\t${type}\tSKIP\t0\tskip\tSee readiness.json comment\t-" >> "$RESULTS_TSV"
     return 0
   fi
 
@@ -250,10 +257,19 @@ print(plans[0].get('id', '') if plans else '')
     info "PLAN_ID=${PLAN_ID} (largest) REGION_ID=${REGION_ID}"
   fi
 
-  # Create client
-  local client_resp tenant_id ns
-  client_resp=$(api POST "/tenants" \
-    "{\"name\":\"catalog-${code}-${rand}\",\"primary_email\":\"${cname}@k8s-platform.test\",\"plan_id\":\"${PLAN_ID}\",\"region_id\":\"${REGION_ID}\",\"storage_tier\":\"local\"}")
+  # Create client. The previous entries' tenants are deleted asynchronously,
+  # and their volumes keep the node's schedulable space until they are gone;
+  # on a small node the next create is refused with PROVISION_OVER_CAPACITY
+  # meanwhile. Wait for that space instead of failing the entry.
+  local client_resp tenant_id ns waited_cap=0
+  while :; do
+    client_resp=$(api POST "/tenants" \
+      "{\"name\":\"catalog-${code}-${rand}\",\"primary_email\":\"${cname}@example.test\",\"plan_id\":\"${PLAN_ID}\",\"region_id\":\"${REGION_ID}\",\"storage_tier\":\"local\"}")
+    [[ "$client_resp" == *'"PROVISION_OVER_CAPACITY"'* ]] || break
+    (( waited_cap < CAPACITY_WAIT_S )) || break
+    (( waited_cap == 0 )) && info "no node has the plan's volume size free yet — waiting for deleted test tenants' volumes (up to ${CAPACITY_WAIT_S}s)"
+    sleep 15; waited_cap=$((waited_cap + 15))
+  done
   tenant_id=$(echo "$client_resp" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('data',{}).get('id') or '')" 2>/dev/null)
   if [[ -z "$tenant_id" ]]; then
     fail "client create failed: $(echo "$client_resp" | head -c 300)"
@@ -269,6 +285,7 @@ print(plans[0].get('id', '') if plans else '')
     fail "client never provisioned"
     local ev; ev=$(capture_evidence "$code" "client-${tenant_id}" "$EVIDENCE_DIR" 2>/dev/null || echo "-")
     [[ "$KEEP_ON_FAIL" == false ]] && tear_down_tenant "$tenant_id" ""
+    untrack_created_tenant "$tenant_id"
     echo -e "${code}\t${type}\tFAIL\t$(($(date +%s) - started_at))\tprovision\tProvision timeout\t${ev}" >> "$RESULTS_TSV"
     return 1
   fi
@@ -284,10 +301,21 @@ print(plans[0].get('id', '') if plans else '')
   depl_resp=$(api POST "/tenants/${tenant_id}/deployments" \
     "{\"catalog_entry_id\":\"${entry_id}\",\"name\":\"${depl_name}\",\"replica_count\":1,\"cpu_request\":\"1\",\"memory_request\":\"1Gi\"}")
   depl_id=$(echo "$depl_resp" | python3 -c "import json,sys;d=json.load(sys.stdin);print(d.get('data',{}).get('id') or '')" 2>/dev/null)
+  # An app that needs host ports (coturn) is refused with HOST_PORTS_DISABLED
+  # until the operator allows custom host ports on server nodes: a setting of
+  # this cluster, not a fault of the entry, and not one a test may flip.
+  if [[ -z "$depl_id" && "$depl_resp" == *'"HOST_PORTS_DISABLED"'* ]]; then
+    info "${code} SKIPPED — needs host ports, which this cluster does not allow (System Settings)"
+    tear_down_tenant "$tenant_id" "$ns"
+    untrack_created_tenant "$tenant_id"
+    echo -e "${code}\t${type}\tSKIP\t$(($(date +%s) - started_at))\tdepl_create\tHost ports not allowed on this cluster\t-" >> "$RESULTS_TSV"
+    return 0
+  fi
   if [[ -z "$depl_id" ]]; then
     fail "deployment create failed: $(echo "$depl_resp" | head -c 300)"
     local ev; ev=$(capture_evidence "$code" "$ns" "$EVIDENCE_DIR")
     [[ "$KEEP_ON_FAIL" == false ]] && tear_down_tenant "$tenant_id" "$ns"
+    untrack_created_tenant "$tenant_id"
     echo -e "${code}\t${type}\tFAIL\t$(($(date +%s) - started_at))\tdepl_create\tCreate failed\t${ev}" >> "$RESULTS_TSV"
     return 1
   fi
@@ -310,6 +338,7 @@ print(plans[0].get('id', '') if plans else '')
     fail "deployment never reached running. lastError=${last_err}"
     local ev; ev=$(capture_evidence "$code" "$ns" "$EVIDENCE_DIR")
     [[ "$KEEP_ON_FAIL" == false ]] && tear_down_tenant "$tenant_id" "$ns"
+    untrack_created_tenant "$tenant_id"
     echo -e "${code}\t${type}\tFAIL\t$(($(date +%s) - started_at))\tdepl_running\t${last_err:-Timeout}\t${ev}" >> "$RESULTS_TSV"
     return 1
   fi
@@ -357,12 +386,14 @@ print(plans[0].get('id', '') if plans else '')
   if [[ $probe_ok -eq 0 ]]; then
     ok "${code} PASSED in ${duration}s"
     tear_down_tenant "$tenant_id" "$ns"
+    untrack_created_tenant "$tenant_id"
     echo -e "${code}\t${type}\tPASS\t${duration}\t${kind}\t-\t-" >> "$RESULTS_TSV"
     return 0
   else
     fail "${code} FAILED probe (kind=${kind})"
     local ev; ev=$(capture_evidence "$code" "$ns" "$EVIDENCE_DIR")
     [[ "$KEEP_ON_FAIL" == false ]] && tear_down_tenant "$tenant_id" "$ns"
+    untrack_created_tenant "$tenant_id"
     echo -e "${code}\t${type}\tFAIL\t${duration}\t${kind}\tProbe failed\t${ev}" >> "$RESULTS_TSV"
     return 1
   fi
@@ -372,7 +403,7 @@ print(plans[0].get('id', '') if plans else '')
 
 write_report() {
   {
-    echo "# Catalog Local Verification Report"
+    echo "# Catalog Verification Report"
     echo
     echo "Generated: $(date -u +%Y-%m-%dT%H:%M:%SZ)"
     echo "Stack: ${ADMIN_HOST}"
@@ -422,8 +453,11 @@ main() {
       fail=$((fail+1))
     fi
   done
+  # A skipped entry returns 0 too; count it from the results, not as a pass.
+  local skip; skip=$(awk -F'\t' '$3=="SKIP"' "$RESULTS_TSV" | wc -l)
+  pass=$((pass - skip))
   echo
-  log "${BOLD}=== summary: ${pass} passed, ${fail} failed (of ${#targets[@]}) ===${RESET}"
+  log "${BOLD}=== summary: ${pass} passed, ${skip} skipped, ${fail} failed (of ${#targets[@]}) ===${RESET}"
   write_report
   [[ $fail -eq 0 ]]
 }

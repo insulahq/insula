@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Library: API + ANSI helpers for the local catalog test harness.
+# Library: API + ANSI helpers for the catalog test harness.
 # Sourced by scripts/integration-catalog-local.sh — do not run directly.
 
 # Colors (set NO_COLOR=1 to disable).
@@ -39,10 +39,11 @@ api() {
   fi
 }
 
-# Run kubectl inside the k3s container — single source of truth for how the
-# harness reaches the cluster. K3S_CONTAINER is set by the caller.
+# Run kubectl against the cluster — single source of truth for how the
+# harness reaches it. KUBECTL is set by the caller (default kubectl;
+# scripts/lib/kubectl-remote.sh reaches a cluster over SSH).
 kctl() {
-  docker exec "${K3S_CONTAINER}" kubectl "$@"
+  ${KUBECTL:-kubectl} "$@"
 }
 
 # wait_for TIMEOUT_S DESC EXPECT_REGEX CMD — re-runs CMD every 4s until its

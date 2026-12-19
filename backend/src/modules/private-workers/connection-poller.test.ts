@@ -2,10 +2,11 @@ import { describe, expect, it } from 'vitest';
 import { frpsOnlinePorts } from './connection-poller.js';
 import { buildFrpsToml, frpsConfigHash, frpsWebApiPassword } from './reconciler.js';
 
-// Verbatim `GET /api/proxy/tcp` answers from frps v0.72.0 (the image the
-// reconciler deploys), captured with a real frpc: connected, then stopped.
-// The answers are the same with a v0.71.1 frpc. Unlike v0.71.1, a v0.72.0
-// frps keeps the clientID of a proxy that went offline.
+// Verbatim `GET /api/proxy/tcp` answers from frps v0.72.0, captured with a
+// real frpc: connected, then stopped. frps v0.72.1 (the image the reconciler
+// deploys) answers the same, with a v0.72.1 frpc and with the v0.72.0 one in
+// agents already running. Unlike v0.71.1, frps since v0.72.0 keeps the
+// clientID of a proxy that went offline.
 const ONLINE = {
   proxies: [{
     name: 'immich-test',

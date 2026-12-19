@@ -820,17 +820,11 @@ mkdir -p /root/insula/scripts
   echo "PLATFORM_BASE_DOMAIN=${APEX}"
   echo "PLATFORM_DOMAIN=${APEX}"
   echo "MAIL_DOMAIN_APEX=${APEX}"
-  # The cluster is remote from the runner, so mail is probed over the network
-  # rather than by exec-ing into a local DinD container.
-  echo "MAIL_PROBE_MODE=host"
-  # STANDARD mail ports. smoke-test.sh defaults to the dev DinD NodePort
-  # mapping (2025/2587/2143/2993), which nothing listens on here — the
-  # operator profile used to supply these, so replacing it without them
-  # reproduced the same partial-config trap in the other direction: seven
-  # TCP/banner probes failed against ports that do not exist while mail
-  # delivery itself passed.
+  # The standard mail ports (smoke-test.sh's defaults too), pinned so an
+  # operator profile cannot move them.
   echo "MAIL_PORT_SMTP=25"
   echo "MAIL_PORT_SUBMISSION=587"
+  echo "MAIL_PORT_SMTPS=465"
   echo "MAIL_PORT_IMAP=143"
   echo "MAIL_PORT_IMAPS=993"
 } > /root/insula/scripts/vmtier.env

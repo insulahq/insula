@@ -90,6 +90,22 @@
 # percentage is of the whole store) and posts bytes and percent to
 # /internal/mail/standby-replicate-progress. Every later pass, and the
 # planned-move final sync, runs exactly as before.
+#
+# ── A failed pass says why ───────────────────────────────────────────────
+#
+# A pass that leaves the copy as it was — rsync failed, the publisher did not
+# answer, the disk is too small, a step of the swap failed — keeps one line
+# saying why. In DaemonSet mode (with PLATFORM_API_TOKEN) the loop posts it to
+# /internal/mail/standby-replicate-failure: the standby alert then names the
+# cause, not only the copy's age (a file the publisher could not read failed
+# every pass for an hour before anyone read this log). For rsync it is the
+# first error rsync printed, e.g. `rsync exit 23: send_files failed to open
+# "<file>" (in mail-stack): Permission denied (13)`. With it go how many
+# passes in a row have failed and since when, counted in this node's standby
+# directory (.failed-passes): a successful pass clears it, and a node that
+# stops being a standby has that directory set aside, so a later stint starts
+# again at one. A one-shot run (the planned-move final sync) prints the same
+# reason in its FAILED line.
 
 set -e
 
@@ -119,6 +135,11 @@ MARKER="$STANDBY_DIR/.standby-complete"
 READ_LOCK="$STANDBY_DIR/.lock"
 WRITER_LOCK="$STANDBY_DIR/.writer.lock"
 REBUILDING="$STANDBY_DIR/.rebuilding"
+# Why the current pass stopped (one line), and rsync's output of this pass.
+FAILURE_FILE="$STANDBY_DIR/.pass-failure"
+RSYNC_OUT="$STANDBY_DIR/.rsync-out"
+# "<passes> <epoch of the first>": the passes failed since the copy was last refreshed.
+FAILED_PASSES="$STANDBY_DIR/.failed-passes"
 
 # Absolute path of the current complete generation, or nothing. Only a
 # directory inside gen/ counts — `current` is never followed elsewhere.
@@ -128,6 +149,78 @@ current_gen() {
   _gen_root=$(realpath -e "$GEN_DIR" 2>/dev/null) || return 0
   case "$_cur" in "$_gen_root"/*) ;; *) return 0 ;; esac
   [ -d "$_cur" ] && printf '%s' "$_cur"
+  return 0
+}
+
+# record_failure <reason> — why this pass leaves the copy as it was, for the
+# loop's failure report. Best effort: never what fails the pass.
+record_failure() {
+  printf '%s\n' "$1" > "$FAILURE_FILE" 2>/dev/null || true
+}
+
+# rsync_errors <output-file> — the first error rsync printed: a line naming
+# the file or the daemon's @ERROR, else rsync's summary line without its
+# source location; "(and N more)" when several. Nothing when it printed none.
+rsync_errors() {
+  _lines=$(grep -E '^(rsync: |@ERROR)' "$1" 2>/dev/null \
+    | sed -e 's/^rsync: //' -e 's/^\[[A-Za-z]*\] //') || true
+  if [ -z "$_lines" ]; then
+    _lines=$(grep -E '^rsync (error|warning): ' "$1" 2>/dev/null \
+      | sed -e 's/^rsync //' -e 's/ at [^ ]*([0-9]*) \[[^]]*\]$//') || true
+  fi
+  _first=$(printf '%s\n' "$_lines" | head -n 1 | cut -c1-300)
+  _more=$(printf '%s\n' "$_lines" | grep -c . || true)
+  _more=$((${_more:-0} - 1))
+  [ -n "$_first" ] || return 0
+  printf '%s' "$_first"
+  [ "$_more" -le 0 ] || printf ' (and %s more)' "$_more"
+}
+
+# rsync_reason <exit> <output-file> — "exit N: <rsync_errors>".
+rsync_reason() {
+  _errs=$(rsync_errors "$2")
+  printf 'exit %s%s' "$1" "${_errs:+: $_errs}"
+}
+
+# json_string <text> — the text as the inside of a JSON string, one line.
+json_string() {
+  printf '%s' "$1" | tr -d '\000-\037' | sed -e 's/\\/\\\\/g' -e 's/"/\\"/g'
+}
+
+# on_failed_pass <exit> — a failed DaemonSet pass: count it with the ones
+# before it and post why (with a token). Runs from the pass's EXIT trap, so
+# while the pass still holds the writer lock: a one-shot run waiting for the
+# lock cannot clear the reason first. Best effort: never stops the loop.
+on_failed_pass() {
+  set +e
+  _reason=$(head -n 1 "$FAILURE_FILE" 2>/dev/null | cut -c1-1000)
+  [ -n "$_reason" ] || _reason="the pass stopped at an unexpected error (exit $1); the copier log on this node has it"
+  _now=$(date +%s); _passes=0; _since=""
+  [ -r "$FAILED_PASSES" ] && read -r _passes _since < "$FAILED_PASSES"
+  case "$_passes" in ''|*[!0-9]*) _passes=0 ;; esac
+  case "$_since" in ''|*[!0-9]*) _since=$_now ;; esac
+  _passes=$((_passes + 1))
+  printf '%s %s\n' "$_passes" "$_since" > "$FAILED_PASSES" 2>/dev/null
+  [ -n "${PLATFORM_API_TOKEN:-}" ] || return 0
+  post_api /api/v1/internal/mail/standby-replicate-failure \
+    "{\"node\":\"$(json_string "$NODE_NAME")\",\"reason\":\"$(json_string "$_reason")\",\"passes\":$_passes,\"since\":\"$(date -u -d "@$_since" +%Y-%m-%dT%H:%M:%SZ)\"}" \
+    "failure report"
+  return 0
+}
+
+# post_api <path> <json> <what> — POST to platform-api. Best effort: a refusal
+# (a bad token, an older platform-api without the route) or no answer is
+# logged, never fails the pass; curl's own error goes to the log as is.
+post_api() {
+  _code=$(curl -sS -m 10 -o /dev/null -w '%{http_code}' \
+    -H "Authorization: Bearer $PLATFORM_API_TOKEN" \
+    -H "Content-Type: application/json" \
+    -X POST "${PLATFORM_API_URL}$1" -d "$2") || true
+  case "$_code" in
+    2??) ;;
+    ''|000) echo "standby-replicate: $3 to platform-api failed (no answer, non-fatal)" ;;
+    *) echo "standby-replicate: $3 to platform-api failed (HTTP $_code, non-fatal)" ;;
+  esac
   return 0
 }
 
@@ -231,12 +324,13 @@ fs_bytes() {
 # dry run of the pull into gen/next. Files rsync would hard-link from
 # [link-dest], or that gen/next already holds, are not written. Prints
 # nothing when the dry run gives no totals. Its exit code is ignored on
-# purpose: a file vanishing mid-list (exit 24) still yields the totals.
+# purpose: a file vanishing mid-list (exit 24) still yields the totals. Its
+# errors go to $RSYNC_OUT: the reason when it gives no totals.
 pull_stats() {
   rsync -a --delete --dry-run --stats --timeout=60 \
     --exclude='lost+found/' \
     ${1:+"--link-dest=$1"} \
-    "$PUBLISHER_RSYNC_URL" "$NEXT_DIR/" 2>/dev/null \
+    "$PUBLISHER_RSYNC_URL" "$NEXT_DIR/" 2>"$RSYNC_OUT" \
   | awk -F': ' '
       /^Total file size:/             { v = $2; gsub(/[^0-9]/, "", v); total = v }
       /^Total transferred file size:/ { v = $2; gsub(/[^0-9]/, "", v); write = v }
@@ -259,6 +353,7 @@ plan_space() {
     # Fail closed: a pass that cannot measure is the pass that filled the
     # disk. The copy then ages, and mail health reports the standby stale.
     echo "standby-replicate: could not read this disk's free space (df) — not starting a pass this turn"
+    record_failure "could not read this node's free disk space (df), so no pass was started"
     return 1
   fi
   _size=$1; _avail=$2
@@ -266,7 +361,9 @@ plan_space() {
   # shellcheck disable=SC2046
   set -- $(pull_stats "$_cur")
   if [ $# -ne 2 ]; then
-    echo "standby-replicate: the dry run of the pull gave no totals — not starting a pass this turn"
+    _errs=$(rsync_errors "$RSYNC_OUT")
+    echo "standby-replicate: the dry run of the pull gave no totals${_errs:+ ($_errs)} — not starting a pass this turn"
+    record_failure "the dry run of the pull gave no totals, so no pass was started${_errs:+: rsync $_errs}"
     return 1
   fi
   _total=$1; _write=$2
@@ -296,6 +393,7 @@ plan_space() {
     return 0
   fi
   echo "standby-replicate: NOT ENOUGH DISK — the mail store is $(gib "$_total"), this disk has $(gib "$_avail") free and $(gib "$_floor") ($STANDBY_MIN_FREE_PERCENT%) must stay free so the kubelet does not evict pods. Keeping the current copy as it is; grow this node's disk."
+  record_failure "not enough disk: the mail store is $(gib "$_total"), this disk has $(gib "$_avail") free and $(gib "$_floor") ($STANDBY_MIN_FREE_PERCENT%) must stay free; grow this node's disk"
   return 1
 }
 
@@ -307,6 +405,7 @@ give_up_current() {
   exec 7>"$READ_LOCK"
   if ! flock -n -x 7; then
     echo "standby-replicate: a restore is reading the standby copy — not rebuilding it in place this turn"
+    record_failure "a restore was reading the standby copy, so it was not rebuilt in place this turn"
     exec 7>&-
     return 1
   fi
@@ -328,6 +427,7 @@ give_up_current() {
   exec 7>&-
   if [ -z "$_gu_ok" ]; then
     echo "standby-replicate: could not give up generation $(basename "$1") for the rebuild"
+    record_failure "could not give up generation $(basename "$1") to rebuild the copy in place"
     return 1
   fi
   echo "standby-replicate: gave up generation $(basename "$1") — there is NO standby copy until this rebuild succeeds"
@@ -398,12 +498,19 @@ elif ! flock -w "$WRITER_LOCK_WAIT_SECONDS" 8; then
   echo "standby-replicate: another pass held the lock for ${WRITER_LOCK_WAIT_SECONDS}s — giving up"
   return 1
 fi
+# A failure recorded before this pass held the lock is not this pass's.
+rm -f "$FAILURE_FILE"
 
 # Only touch the copy when the publisher answers. With no publisher
 # (mail scaled to 0 mid-migration, or its node lost) a restore may be reading
 # the copy right now; nothing here moves.
-if ! rsync --list-only --timeout=15 "$PUBLISHER_RSYNC_URL" >/dev/null 2>&1; then
-  echo "standby-replicate: publisher $PUBLISHER_RSYNC_URL not answering — keeping the current copy and its completeness marker"
+# Its output is kept: a refusal (an @ERROR from the daemon) is the reason.
+probe_rc=0
+rsync --list-only --timeout=15 "$PUBLISHER_RSYNC_URL" > "$RSYNC_OUT" 2>&1 || probe_rc=$?
+if [ "$probe_rc" -ne 0 ]; then
+  why=$(rsync_reason "$probe_rc" "$RSYNC_OUT")
+  echo "standby-replicate: publisher $PUBLISHER_RSYNC_URL not answering ($why) — keeping the current copy and its completeness marker"
+  record_failure "the publisher (the rsync sidecar of the mail pod) did not answer: rsync $why"
   return 1
 fi
 
@@ -444,8 +551,8 @@ echo "standby-replicate: rsync $PUBLISHER_RSYNC_URL → $NEXT_DIR/${cur:+ (uncha
 #   --partial     keep partially-transferred files for the next pass to resume
 #   --link-dest   unchanged files become hard links to the current copy
 #   --timeout 60  fail any single transfer that hangs >60s
-#   --exclude=lost+found/  the ext4 lost+found at the PVC root is root 0700;
-#                 the nobody-uid rsyncd sidecar cannot enter it (exit 23)
+#   --exclude=lost+found/  the ext4 lost+found at the PVC root: filesystem
+#                 repair space, not mail data
 # Without --inplace rsync writes each file to a temp name and renames it, so a
 # hard link shared with the current copy is never modified in place.
 #
@@ -455,7 +562,8 @@ echo "standby-replicate: rsync $PUBLISHER_RSYNC_URL → $NEXT_DIR/${cur:+ (uncha
 #                        the whole store (the store is a few hundred files)
 # rsync's own exit code is carried out of the pipe in a file (sh has no
 # PIPESTATUS); its && / || list keeps errexit from cutting it short, and the
-# filter's status (the pipe's) never decides the pass.
+# filter's status (the pipe's) never decides the pass. Its output also goes to
+# $RSYNC_OUT (tee), where a failed pass finds the error to report.
 if [ -z "$cur" ] && [ ! -e "$REBUILDING" ] && [ "$LOOP_INTERVAL_SECONDS" -gt 0 ] && [ -n "${PLATFORM_API_TOKEN:-}" ]; then
   echo "standby-replicate: first copy on this node — reporting its progress"
   rc_file="$STANDBY_DIR/.rsync-rc.$$"
@@ -464,22 +572,28 @@ if [ -z "$cur" ] && [ ! -e "$REBUILDING" ] && [ "$LOOP_INTERVAL_SECONDS" -gt 0 ]
       --exclude='lost+found/' \
       ${bw:+"$bw"} \
       "$PUBLISHER_RSYNC_URL" "$NEXT_DIR/" 2>&1 \
-      && echo 0 > "$rc_file" || echo "$?" > "$rc_file"; } | progress_filter || true
+      && echo 0 > "$rc_file" || echo "$?" > "$rc_file"; } | progress_filter | tee "$RSYNC_OUT" || true
   rsync_rc=$(cat "$rc_file" 2>/dev/null || echo 1)
   rm -f "$rc_file"
 else
-  rsync_rc=0
-  rsync -a "$delete_flag" --partial --timeout=60 \
-     --exclude='lost+found/' \
-     ${cur:+"--link-dest=$cur"} \
-     ${bw:+"$bw"} \
-     "$PUBLISHER_RSYNC_URL" "$NEXT_DIR/" 2>&1 || rsync_rc=$?
+  rc_file="$STANDBY_DIR/.rsync-rc.$$"
+  { rsync -a "$delete_flag" --partial --timeout=60 \
+      --exclude='lost+found/' \
+      ${cur:+"--link-dest=$cur"} \
+      ${bw:+"$bw"} \
+      "$PUBLISHER_RSYNC_URL" "$NEXT_DIR/" 2>&1 \
+      && echo 0 > "$rc_file" || echo "$?" > "$rc_file"; } | tee "$RSYNC_OUT" || true
+  rsync_rc=$(cat "$rc_file" 2>/dev/null || echo 1)
+  rm -f "$rc_file"
 fi
 if [ "$rsync_rc" -ne 0 ]; then
+  why=$(rsync_reason "$rsync_rc" "$RSYNC_OUT")
   if [ -e "$REBUILDING" ]; then
-    echo "standby-replicate: rsync FAILED (exit $rsync_rc) — still no standby copy; the next pass resumes the rebuild"
+    echo "standby-replicate: rsync FAILED ($why) — still no standby copy; the next pass resumes the rebuild"
+    record_failure "rsync $why — there is no standby copy until a rebuild succeeds"
   else
-    echo "standby-replicate: rsync FAILED (exit $rsync_rc) — the current copy stays as it was; the next pass resumes this one"
+    echo "standby-replicate: rsync FAILED ($why) — the current copy stays as it was; the next pass resumes this one"
+    record_failure "rsync $why"
   fi
   return 1
 fi
@@ -492,13 +606,14 @@ new_gen="$GEN_DIR/$start_ts"
 [ -e "$new_gen" ] && new_gen="$GEN_DIR/$start_ts-$$"
 # Every step checked explicitly — never point `current` at a generation that
 # was not created, never write a marker for a swap that did not happen.
-mv -T "$NEXT_DIR" "$new_gen" || { echo "standby-replicate: could not promote gen/next"; return 1; }
+mv -T "$NEXT_DIR" "$new_gen" || { echo "standby-replicate: could not promote gen/next"; record_failure "could not promote the new copy (gen/next)"; return 1; }
 if ! { ln -sfn "gen/$(basename "$new_gen")" "$STANDBY_DIR/.current.tmp" \
        && mv -T "$STANDBY_DIR/.current.tmp" "$STANDBY_DIR/current"; }; then
   echo "standby-replicate: could not move current to $(basename "$new_gen")"
+  record_failure "could not point the standby copy (current) at the new generation $(basename "$new_gen")"
   return 1
 fi
-write_atomic "$MARKER" "$start_ts" || { echo "standby-replicate: could not write the marker"; return 1; }
+write_atomic "$MARKER" "$start_ts" || { echo "standby-replicate: could not write the marker"; record_failure "could not write the completeness marker of the new copy"; return 1; }
 rm -f "$REBUILDING"
 # Human-readable copy for operators inspecting standby state.
 write_atomic "$STANDBY_DIR/.standby-complete-readable" "$(date -Iseconds -d "@$start_ts" 2>/dev/null || date -Iseconds)" || true
@@ -509,17 +624,15 @@ prune_generations
 size_bytes=$(du -sb "$new_gen" 2>/dev/null | awk '{print $1}')
 file_count=$(find "$new_gen" -type f -not -path '*/lost+found/*' 2>/dev/null | wc -l)
 echo "standby-replicate: OK (${duration}s, ${size_bytes} bytes, ${file_count} files, generation $(basename "$new_gen"))"
+# The copy is current again: the run of failed passes is over.
+rm -f "$FAILED_PASSES"
 
 # Optional: report to platform-api for the admin UI ("Standby data: X min
 # ago, Y files, Z bytes" per node) and the mail health standby check.
 if [ -n "${PLATFORM_API_TOKEN:-}" ]; then
   payload=$(printf '{"node":"%s","sizeBytes":%s,"fileCount":%s,"durationSeconds":%s}' \
     "$NODE_NAME" "${size_bytes:-0}" "${file_count:-0}" "$duration")
-  curl -sS -o /dev/null -w '%{http_code}' \
-    -H "Authorization: Bearer $PLATFORM_API_TOKEN" \
-    -H "Content-Type: application/json" \
-    -X POST "${PLATFORM_API_URL}/api/v1/internal/mail/standby-replicate-report" \
-    -d "$payload" || echo "standby-replicate: report to platform-api failed (non-fatal)"
+  post_api /api/v1/internal/mail/standby-replicate-report "$payload" report
 fi
 
 echo "=== standby-replicate: done ==="
@@ -532,9 +645,11 @@ if [ "${LOOP_INTERVAL_SECONDS}" -gt 0 ]; then
   # NOT `if ! ( run_once )` — a command tested by `if`, `!`, `&&` or `||` runs
   # with errexit suspended for its whole body (POSIX), so a failed rename
   # would carry on and promote a copy that was never created.
+  # A failed pass is counted and reported from its EXIT trap (on_failed_pass).
   set +e
   while true; do
-    ( set -e; run_once )
+    rm -f "$FAILURE_FILE"
+    ( trap '_rc=$?; [ "$_rc" -eq 0 ] || on_failed_pass "$_rc"' EXIT; set -e; run_once )
     rc=$?
     if [ "$rc" -ne 0 ]; then
       echo "standby-replicate: iteration failed (non-fatal) — sleeping then retrying"

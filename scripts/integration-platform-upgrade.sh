@@ -49,10 +49,12 @@ set -uo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 
-ADMIN_HOST="${ADMIN_HOST:-http://admin.k8s-platform.test:2010}"
-ADMIN_EMAIL="${ADMIN_EMAIL:-admin@k8s-platform.test}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin}"
-K3S_CONTAINER="${K3S_CONTAINER:-hosting-platform-k3s-server-1}"
+for _required in ADMIN_HOST ADMIN_EMAIL ADMIN_PASSWORD; do
+  if [[ -z "${!_required:-}" ]]; then
+    echo "$(basename "$0"): ${_required} is required — the cluster's admin URL and an admin login" >&2
+    exit 2
+  fi
+done
 SSH_HOST="${SSH_HOST:-}"
 SSH_KEY="${SSH_KEY:-$HOME/hosting-platform.key}"
 SSH_KEY="${SSH_KEY/#\~/$HOME}"
@@ -69,9 +71,7 @@ log()   { echo -e "\033[36m[$(date +%H:%M:%S)]\033[0m $*"; }
 phase() { echo -e "\n\033[1;35m── $* ──\033[0m"; }
 
 kctl() {
-  if [[ "$ADMIN_HOST" == *"k8s-platform.test"* ]]; then
-    docker exec "$K3S_CONTAINER" kubectl "$@"
-  elif [[ -n "$SSH_HOST" ]]; then
+  if [[ -n "$SSH_HOST" ]]; then
     local remote_cmd="kubectl" a
     for a in "$@"; do remote_cmd+=" $(printf '%q' "$a")"; done
     ssh -i "$SSH_KEY" -o StrictHostKeyChecking=accept-new -o BatchMode=yes -o ConnectTimeout=10 "$SSH_HOST" "$remote_cmd"

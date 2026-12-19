@@ -1,16 +1,19 @@
+# Throwaway Postgres for scripts/run-integration-tests.sh. Same major version
+# as the platform database and CI.
 services:
   postgres-test:
-    image: postgres:16-alpine
+    image: postgres:18-alpine
     environment:
       POSTGRES_DB: platform_test
       POSTGRES_USER: platform
-      POSTGRES_PASSWORD: platform
+      POSTGRES_PASSWORD: ${TEST_DB_PASSWORD:-platform}
     ports:
-      - "5433:5432"
+      - "${TEST_DB_PORT:-5433}:5432"
     tmpfs:
-      - /var/lib/postgresql/data
+      - /var/lib/postgresql
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U platform -d platform_test"]
-      interval: 5s
+      # Over TCP: initdb's temporary server listens on the socket only.
+      test: ["CMD-SHELL", "pg_isready -h 127.0.0.1 -U platform -d platform_test"]
+      interval: 2s
       timeout: 3s
-      retries: 10
+      retries: 30

@@ -16,9 +16,9 @@
 | Blob store (message bodies) | filesystem (`type = "fs"`, depth 2) | `mail` | same PVC |
 | Account directory | `internal` (Phase 1) → `sql` (Phase 2+) | `mail` | same RocksDB |
 | Management HTTP + Prometheus | `:8080` internal | `mail` | `Service/stalwart-mail-mgmt` (ClusterIP) |
-| Public mail listeners | 25/465/587/143/993/110/995/4190 | `mail` | `Service/stalwart-mail` (LoadBalancer in prod, NodePort in dev) |
+| Public mail listeners | 25/465/587/143/993/110/995/4190 | `mail` | `Service/stalwart-mail` (LoadBalancer in prod) |
 
-All manifests live in `k8s/base/stalwart/`. Dev overlay at `k8s/overlays/dind/stalwart/`.
+All manifests live in `k8s/base/stalwart-mail/`.
 
 ---
 
@@ -109,62 +109,9 @@ This is a Phase 3 concern; Phase 1 doesn't run Spamhaus lookups.
 
 ## 3. Day-0: First Deploy
 
-### 3.1 Local dev (DinD k3s)
-
-**Prerequisites:** `./scripts/local.sh up` with the local stack healthy, including the `k3s-server` container.
-
-The local overlay uses:
-- `local-path` StorageClass
-- NodePort service (30025..30995)
-- `internal` directory (no platform Postgres needed)
-- Secrets auto-generated at first `mail-up` by
-  `scripts/generate-stalwart-secret.sh` (random password + bcrypt hash
-  written directly to the k8s Secret; nothing committed to the repo)
-- Hostname `mail.${PLATFORM_BASE_DOMAIN}` (dev default: `mail.k8s-platform.test`)
-
-```bash
-# Deploy (first run prints admin + master passwords once — save them, or
-# retrieve via the admin panel's "Show Stalwart Credentials" button later)
-./scripts/local.sh mail-up
-
-# Verify
-./scripts/local.sh mail-status
-
-# Tail logs
-./scripts/local.sh mail-logs
-
-# Smoke test
-bash scripts/smoke-test.sh                 # TCP + banner probes
-MAIL_E2E=1 bash scripts/smoke-test.sh      # includes end-to-end send+receive
-```
-
-**Host port mappings** (via `docker-compose.local.yml` on the `k3s-server` container):
-
-| Protocol | Host port | NodePort | Container port |
-|---|---|---|---|
-| SMTP | 2025 | 30025 | 25 |
-| SMTPS | 2465 | 30465 | 465 |
-| Submission | 2587 | 30587 | 587 |
-| IMAP | 2143 | 30143 | 143 |
-| IMAPS | 2993 | 30993 | 993 |
-| POP3 | 2110 | 30110 | 110 |
-| POP3S | 2995 | 30995 | 995 |
-
-> On most DinD/remote-docker setups, the host port mappings are only reachable from the Docker host itself, not from sibling containers. The smoke test defaults to in-container NodePort probes (`MAIL_PROBE_MODE=k3s`) to be deterministic. To probe via the published host ports, set `MAIL_PROBE_MODE=host`.
-
-**Dev credentials:**
-- `admin` / `<random>` — WebAdmin UI + admin API (printed by `mail-up`; shown via the admin panel "Show Stalwart Credentials" button)
-- `master` / `<random>` — Roundcube SSO master (Phase 2)
-
-The admin password can be rotated at any time via the admin panel's
-"Rotate password" button, which runs the same patch-secret + rolling-
-restart flow the bootstrap helper uses.
-
-### 3.1b Bootstrapping the `stalwart_reader` PostgreSQL role (Phase 2a)
+### 3.1 Bootstrapping the `stalwart_reader` PostgreSQL role (Phase 2a)
 
 The Drizzle migration `0004_stalwart_directory.sql` creates the `stalwart_reader` role with `NOLOGIN` and **no password**. A committed password in a SQL migration would reach production environments via the standard migration runner, so the login step is deliberately separated.
-
-**Local dev:** `scripts/local.sh mail-up` calls `_bootstrap_stalwart_reader` automatically, which sets the LOGIN + dev password (`stalwart-dev-reader-pw`) that matches `k8s/overlays/dind/stalwart/secret.yaml`.
 
 **Production:** run once, after migrations:
 
@@ -192,7 +139,7 @@ Rotate the password by repeating steps 1–4.
 
 1. Complete §2 (Hetzner prerequisites) first
 2. Bootstrap the cluster on the first server: `sudo insula bootstrap --domain <apex> …` (no `--join-as` — that is only for joining further nodes; this does NOT deploy Stalwart — only the shared k3s + cert-manager + Flux layer).
-3. Decide the Postgres `stalwart_reader` password (§3.1b steps 1-2 above) and keep it at hand.
+3. Decide the Postgres `stalwart_reader` password (§3.1 steps 1-2 above) and keep it at hand.
 4. Generate Stalwart's admin + master credentials and the `stalwart-secrets` k8s Secret:
 
    ```bash

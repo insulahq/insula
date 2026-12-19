@@ -777,9 +777,8 @@ function defaultDeps(kubeconfigPath: string | undefined): RotateJmapDeps {
     async updateAdminPassword(accountId: JmapAccountId, principalId: string, newPassword: string): Promise<void> {
       // Patch path `credentials/0/secret` mirrors the structure
       // x:Account/set expects when the User has a `credentials` map
-      // with a single Password entry at index "0" — see
-      // scripts/integration-stalwart-local.sh for the create-side
-      // shape that Stalwart accepts.
+      // with a single Password entry at index "0" — the shape Stalwart
+      // accepts on create.
       const result = await accountSet({
         accountId,
         request: { update: { [principalId]: { 'credentials/0/secret': newPassword } } },

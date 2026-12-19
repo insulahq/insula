@@ -2,8 +2,7 @@
 # integration-secrets-bundle.sh — end-to-end harness for the
 # bundle-everything redesign of the secrets-bundle epic.
 #
-# Runs against a deployed stack (local DinD by default, staging via
-# env overrides) and asserts:
+# Runs against an installed cluster and asserts:
 #
 #   Phase 1 — DENYLIST parity (TS↔jq↔ConfigMap drift check)
 #   Phase 2 — audit happy-path (every non-denied Secret is bundled)
@@ -12,24 +11,26 @@
 #   Phase 5 — bundle export → MANIFEST.json round-trip
 #   Phase 9 — DR drill webhook records + retrieves (from yesterday's work)
 #
-# Env overrides:
-#   ADMIN_HOST     default: http://admin.k8s-platform.test:2010
-#                  staging: https://admin.staging.example.test
-#   ADMIN_EMAIL    default: admin@k8s-platform.test
-#   ADMIN_PASSWORD default: admin
-#   K3S_CONTAINER  default: hosting-platform-k3s-server-1
+# Environment (or the integration profile, see scripts/integration.env.example):
+#   ADMIN_HOST, ADMIN_EMAIL, ADMIN_PASSWORD — the admin API and a super_admin login
+#   KUBECTL        kubectl for the cluster (default: kubectl;
+#                  scripts/lib/kubectl-remote.sh reaches it over SSH)
 #   SKIP_RESTORE_PHASES  "1" to skip phases 6-8 (require operator key)
+#
+#   scripts/vm-integration-tests/lab.sh itest dev scripts/integration-secrets-bundle.sh
 
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+# shellcheck source=scripts/lib/integration-env.sh
+source "$ROOT/scripts/lib/integration-env.sh"
+load_integration_env
+require_env ADMIN_HOST ADMIN_EMAIL ADMIN_PASSWORD
+ADMIN_HOST="${ADMIN_HOST%/}"
+KUBECTL="${KUBECTL:-kubectl}"
 TMPDIR=$(mktemp -d)
 trap 'rm -rf "$TMPDIR"' EXIT
 
-ADMIN_HOST="${ADMIN_HOST:-http://admin.k8s-platform.test:2010}"
-ADMIN_EMAIL="${ADMIN_EMAIL:-admin@k8s-platform.test}"
-ADMIN_PASSWORD="${ADMIN_PASSWORD:-admin}"
-K3S_CONTAINER="${K3S_CONTAINER:-hosting-platform-k3s-server-1}"
 SKIP_RESTORE_PHASES="${SKIP_RESTORE_PHASES:-1}"
 
 PASSED=0
@@ -40,14 +41,7 @@ fail() { echo -e "  \033[31m✗\033[0m $*"; FAILURES+=("$*"); FAILED=$((FAILED+1
 log()  { echo -e "\033[36m[$(date +%H:%M:%S)]\033[0m $*"; }
 phase(){ echo; echo -e "\033[1m═══ $* ═══\033[0m"; }
 
-# kubectl wrapper (DinD vs staging).
-kctl() {
-  if [[ "$ADMIN_HOST" == *"k8s-platform.test"* ]]; then
-    docker exec -i "$K3S_CONTAINER" kubectl "$@"
-  else
-    kubectl "$@"
-  fi
-}
+kctl() { $KUBECTL "$@"; }
 
 # ── Auth ──────────────────────────────────────────────────────────────
 phase "Authenticating"
@@ -57,12 +51,6 @@ TOKEN_RESP=$(curl -sk -X POST "$ADMIN_HOST/api/v1/auth/login" \
   -d "{\"email\":\"$ADMIN_EMAIL\",\"password\":\"$ADMIN_PASSWORD\"}" || true)
 TOKEN=$(echo "$TOKEN_RESP" | python3 -c "import sys,json; print(json.load(sys.stdin)['data']['token'])" 2>/dev/null || true)
 API_BASE="$ADMIN_HOST"
-if [[ -z "${TOKEN:-}" && "$ADMIN_HOST" == *"k8s-platform.test"* ]]; then
-  log "Direct login failed; falling back to in-cluster API via ephemeral curl pod"
-  TOKEN_RESP=$(docker exec "$K3S_CONTAINER" sh -c "kubectl run -n default --rm -i --restart=Never --image=curlimages/curl:latest sh-login -- sh -c \"curl -sk -X POST http://platform-api.platform.svc.cluster.local:3000/api/v1/auth/login -H Content-Type:application/json -d '{\\\"email\\\":\\\"$ADMIN_EMAIL\\\",\\\"password\\\":\\\"$ADMIN_PASSWORD\\\"}'\"" 2>&1)
-  TOKEN=$(echo "$TOKEN_RESP" | python3 -c "import sys,re,json; m=re.search(r'(\{.*\})', sys.stdin.read()); print(json.loads(m.group(1))['data']['token'])" 2>/dev/null || true)
-  API_BASE="http://platform-api.platform.svc.cluster.local:3000"
-fi
 if [[ -z "${TOKEN:-}" ]]; then
   echo "ERROR: login failed (raw error code: $(echo "$TOKEN_RESP" | python3 -c "import sys,json; d=json.load(sys.stdin); print(d.get('error',{}).get('code','UNKNOWN'))" 2>/dev/null || echo 'NON_JSON'))" >&2
   exit 2
@@ -71,23 +59,10 @@ ok "Authenticated (token len=${#TOKEN})"
 
 api() {
   local method="$1" path="$2" body="${3:-}"
-  if [[ "$ADMIN_HOST" == *"k8s-platform.test"* && "$API_BASE" == *"svc.cluster.local"* ]]; then
-    local pod_name="sh-api-$$-$RANDOM"
-    if [[ -n "$body" ]]; then
-      printf '%s' "$body" | docker exec -i "$K3S_CONTAINER" sh -c \
-        "kubectl run -n default --rm -i --restart=Never --image=curlimages/curl:latest $pod_name -- sh -c 'curl -sk -X $method -H \"Authorization: Bearer $TOKEN\" -H \"Content-Type: application/json\" --data-binary @- $API_BASE$path'" 2>&1 \
-        | python3 -c "import sys,re; t=sys.stdin.read(); m=re.search(r'(\{.*\})', t, re.S); print(m.group(1) if m else '')"
-    else
-      docker exec "$K3S_CONTAINER" sh -c \
-        "kubectl run -n default --rm -i --restart=Never --image=curlimages/curl:latest $pod_name -- curl -sk -X $method -H 'Authorization: Bearer $TOKEN' $API_BASE$path" 2>&1 \
-        | python3 -c "import sys,re; t=sys.stdin.read(); m=re.search(r'(\{.*\})', t, re.S); print(m.group(1) if m else '')"
-    fi
+  if [[ -n "$body" ]]; then
+    curl -s -X "$method" "$API_BASE$path" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body"
   else
-    if [[ -n "$body" ]]; then
-      curl -s -X "$method" "$API_BASE$path" -H "Authorization: Bearer $TOKEN" -H 'Content-Type: application/json' -d "$body"
-    else
-      curl -s -X "$method" "$API_BASE$path" -H "Authorization: Bearer $TOKEN"
-    fi
+    curl -s -X "$method" "$API_BASE$path" -H "Authorization: Bearer $TOKEN"
   fi
 }
 
@@ -119,9 +94,8 @@ phase "Phase 3 — plant Secret → audit classifies as unclassified"
 PLANT_NS="default"
 PLANT_NAME="bundle-everything-test-$$"
 # Skip plant phases when kubectl isn't usable (e.g. running from an
-# operator workstation against staging without a kubeconfig). The
-# audit endpoint validation in Phase 2 already exercises real cluster
-# data on staging; planting a fresh Secret is dev-DinD only.
+# operator workstation without a kubeconfig or SSH). The audit endpoint
+# validation in Phase 2 already exercises real cluster data.
 if ! kctl auth can-i create secrets -n "$PLANT_NS" >/dev/null 2>&1; then
   log "  Phases 3+4 skipped: no kubectl access for plant operation (audit already validated against real cluster in Phase 2)"
   ok "skipped — kubectl not configured for this cluster"
@@ -205,15 +179,9 @@ else
     if [[ "$STATUS" == "failed" ]]; then
       ERR_CODE=$(echo "$RUN" | python3 -c "import sys,json; d=json.load(sys.stdin)['data']; e=d.get('errorEnvelope') or {}; print(e.get('code','?'))" 2>/dev/null)
       ERR_MSG=$(echo "$RUN" | python3 -c "import sys,json; d=json.load(sys.stdin)['data']; e=d.get('errorEnvelope') or {}; print(e.get('message','?'))" 2>/dev/null)
-      # platform-operator-recipient ConfigMap is bootstrap.sh-only on
-      # dev DinD; missing it isn't a code defect. Mark "skipped on dev
-      # DinD" rather than failing the suite.
-      if echo "$ERR_MSG" | grep -q "platform-operator-recipient ConfigMap missing"; then
-        log "  Phase 5 skipped: no operator recipient in local DinD (bootstrap.sh creates it). E2E will run on staging."
-        ok "bundle export pre-flight reached the right code path (operator recipient missing as expected)"
-      else
-        fail "export failed: $ERR_CODE — $ERR_MSG"
-      fi
+      # bootstrap.sh creates the platform-operator-recipient ConfigMap on
+      # every install, so a missing one is a real failure here too.
+      fail "export failed: $ERR_CODE — $ERR_MSG"
       break
     fi
     sleep 2
@@ -258,6 +226,14 @@ if [[ "$SAW_WEBHOOK" == "YES" ]]; then
   ok "drill run posted + retrieved"
 else
   fail "drill run NOT round-tripped"
+fi
+# The admin banner's drill summary counts every run, this test record too, so
+# leaving it would show a DR drill that never happened. Remove it.
+if platform_psql "DELETE FROM dr_drill_runs WHERE id = '$WEBHOOK_ID' AND trigger = 'meta_test';" >/dev/null 2>&1 \
+   && [[ "$(platform_psql "SELECT count(*) FROM dr_drill_runs WHERE id = '$WEBHOOK_ID';" 2>/dev/null)" == "0" ]]; then
+  ok "test drill run removed again (the drill summary is back to its real runs)"
+else
+  fail "could not remove test drill run $WEBHOOK_ID — it now counts as a successful DR drill"
 fi
 
 # ── Summary ──────────────────────────────────────────────────────────

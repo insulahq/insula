@@ -1,4 +1,4 @@
-# Catalog Local Verification Harness
+# Catalog Verification Harness
 
 Drives the platform admin API in the same way a customer would, deploys
 each catalog entry into an ephemeral client namespace, asserts the per-type
@@ -7,11 +7,15 @@ no endpoint-200 checks.
 
 ## Quick start
 
-```bash
-# 1. Make sure the local stack is up
-./scripts/local.sh up
+It runs against an installed cluster: point it at DEV or the lab, never at
+production, since it creates and deletes tenants.
 
-# 2. Run the small tier (24 entries, ~25-40 min total)
+```bash
+# Against the lab DEV cluster (target, login and CA set for you)
+scripts/vm-integration-tests/lab.sh itest dev scripts/integration-catalog-local.sh --tier=small
+
+# Against another cluster: ADMIN_HOST, ADMIN_EMAIL, ADMIN_PASSWORD and KUBECTL
+# from the environment or the integration profile (scripts/integration.env.example)
 ./scripts/integration-catalog-local.sh --tier=small
 
 # Or one entry at a time during debugging
@@ -20,6 +24,11 @@ no endpoint-200 checks.
 # Or every entry in tier order — small → medium → large
 ./scripts/integration-catalog-local.sh
 ```
+
+The tier lists include entries from the opt-in community catalog
+(`insulahq/application-catalog-community`); on a cluster that has not added it,
+those entries are reported as skipped. So is coturn while the cluster does not
+allow custom host ports on its nodes (System Settings).
 
 Failure evidence lands at `/tmp/catalog-test-evidence/<entry>/` and the
 markdown summary at `/tmp/catalog-test-report.md`.
@@ -43,7 +52,7 @@ Each entry has a probe `kind` from `readiness.json`. Defaults are keyed by
 | Kind | What it asserts |
 |---|---|
 | `pod_ready_only` | All pods matching `app.kubernetes.io/instance=<deplname>` reach `Ready`. Used for runtimes (no app deployed; HTTP would 404) |
-| `http_ingress` | Curl through the dev ingress (`https://localhost:2011` with Host header), response code in `[expect_code_min, expect_code_max]`. Used for applications + static |
+| `http_ingress` | HTTP GET from the platform-api pod to the app's Service (the tenant network policy admits platform-api), response code in `[expect_code_min, expect_code_max]`. Used for applications + static |
 | `db_protocol` | Engine-specific ping via `kubectl exec` — `mariadb-admin ping`, `pg_isready`, `mongosh ping` |
 | `service_protocol` | `redis-cli PING`, memcached `version` |
 | `stun_probe` | Inline Python sends a STUN binding request to coturn's host port and checks the response message type is `0x0101` (success) |
@@ -64,14 +73,13 @@ Each entry has a probe `kind` from `readiness.json`. Defaults are keyed by
 --help                       Print usage
 ```
 
-Env overrides (when running against a non-default local stack):
+Environment (or the integration profile):
 
 ```
-ADMIN_HOST           default http://admin.k8s-platform.test:2010
-ADMIN_EMAIL          default admin@k8s-platform.test
-ADMIN_PASSWORD       default admin
-PORT_INGRESS_HTTPS   default 2011
-K3S_CONTAINER        default hosting-platform-k3s-server-1
+ADMIN_HOST           the admin URL, e.g. https://admin.<apex> (required)
+ADMIN_EMAIL          a super_admin login (required)
+ADMIN_PASSWORD       its password (required)
+KUBECTL              default kubectl; scripts/lib/kubectl-remote.sh reaches a cluster over SSH
 EVIDENCE_DIR         default /tmp/catalog-test-evidence
 REPORT_FILE          default /tmp/catalog-test-report.md
 ```
@@ -79,7 +87,7 @@ REPORT_FILE          default /tmp/catalog-test-report.md
 ## What's intentionally NOT covered
 
 - Multi-node HA / drain / failover — staging cluster only
-- Production-mode overlays — this harness is `dev`-only
+- Production clusters — it creates and deletes tenants; use DEV or the lab
 - Backup/restore lifecycle of the deployed apps — `integration-pvc.sh` covers it
 - Application-specific deep functional testing — readiness stops at "front
   page reachable, response not from the ingress default backend"

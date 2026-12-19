@@ -28,13 +28,15 @@
 # server. Unless PDNS_API_URL names one, this script starts a throwaway
 # powerdns/pdns-auth-49 for the run (as integration-dns-powerdns.sh does) — it
 # is not excluded, because without a server that suite would skip and fail
-# the zero-skip check below. PDNS_HOST: where the test process reaches the
-# container (127.0.0.1; the docker host when the daemon is remote, e.g. DinD).
+# the zero-skip check below. PDNS_PORT and PDNS_HOST override the published port
+# and the host it answers on (defaults: scripts/lib/docker-ports.sh).
 
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 cd "${REPO_ROOT}/backend"
+# shellcheck source=scripts/lib/docker-ports.sh
+source "${REPO_ROOT}/scripts/lib/docker-ports.sh"
 
 VITEST="${REPO_ROOT}/node_modules/.bin/vitest"
 [ -x "${VITEST}" ] || VITEST="${REPO_ROOT}/backend/node_modules/.bin/vitest"
@@ -55,12 +57,12 @@ if [ -z "${PDNS_API_URL:-}" ]; then
     exit 1
   }
   PDNS_CONTAINER="insula-pdns-integration-$$"
-  PDNS_PORT="${PDNS_PORT:-18082}"
+  PDNS_PORT="${PDNS_PORT:-$(docker_publish_port 18082)}"
   docker run -d --name "${PDNS_CONTAINER}" -p "${PDNS_PORT}:8081" "${PDNS_IMAGE:-powerdns/pdns-auth-49:latest}" \
     --webserver=yes --webserver-address=0.0.0.0 --webserver-allow-from=0.0.0.0/0 \
     --api=yes --api-key="${PDNS_API_KEY}" \
     --launch=gsqlite3 --gsqlite3-database=/var/lib/powerdns/pdns.sqlite3 >/dev/null
-  export PDNS_API_URL="http://${PDNS_HOST:-127.0.0.1}:${PDNS_PORT}"
+  export PDNS_API_URL="http://${PDNS_HOST:-$(docker_published_host)}:${PDNS_PORT}"
   ready=0
   for _ in $(seq 1 30); do
     if curl -fsS -m 2 -H "X-API-Key: ${PDNS_API_KEY}" "${PDNS_API_URL}/api/v1/servers/localhost" >/dev/null 2>&1; then

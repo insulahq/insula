@@ -200,7 +200,7 @@ export const PANEL_EDGE_GUARDS: {
  * the transfer streaming end to end. `path` and every other query argument still
  * flow through CrowdSec and are unaffected — only body mirroring is skipped.
  *
- * k8s/overlays/dind/ingress-upload.yaml carried a hand-written version of this
+ * The local DinD overlay carried a hand-written version of this
  * for local dev only, with a note that the reconciler "will emit this for
  * production (Phase 2)". This is that; the static file is removed.
  */

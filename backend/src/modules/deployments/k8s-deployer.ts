@@ -20,6 +20,7 @@ import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 import { buildPasswordResetInitContainer } from './password-reset.js';
 import { STRATEGIC_MERGE_PATCH } from '../../shared/k8s-patch.js';
 import { allocateResources, InsufficientResourceBudgetError } from './resource-allocator.js';
+import type { CpuSchedulingMode } from '../cpu-migration/resolve.js';
 import { isNotFound } from '../../shared/k8s-errors.js';
 import { describeTermination, isOomTermination, isReplacedPodRecord } from '../../lib/container-termination.js';
 import {
@@ -104,6 +105,13 @@ export interface DeployCatalogEntryInput {
    * there is no silent default.
    */
   readonly diskLimits: TenantDiskLimits;
+  /**
+   * The tenant's CPU model (`tenants.cpu_scheduling_mode`). Required at every
+   * render: on shares `cpuRequest` is the tier value and the components' CPU
+   * floors scale to fit it (resource-allocator.ts); a render that left it out
+   * would refuse every multi-component application again.
+   */
+  readonly cpuScheduling: CpuSchedulingMode;
   readonly deploymentName: string;
   readonly storagePath: string;
   readonly namespace: string;
@@ -686,7 +694,7 @@ export async function deployCatalogEntry(
   // are excluded from the budget; the remaining components share the
   // budget by their `resourceShare.weight`, with even-split fallback when
   // no shares are declared. Throws INSUFFICIENT_RESOURCE_BUDGET if the
-  // sum of minimums exceeds the budget.
+  // sum of minimums exceeds the budget (on CPU shares: memory only).
   const allocations = allocateResources(
     { cpu: cpuRequest, memory: memoryRequest },
     components.map((c) => ({
@@ -695,6 +703,7 @@ export async function deployCatalogEntry(
       resources: c.resources,
       resourceShare: c.resourceShare,
     })),
+    { cpuScheduling: input.cpuScheduling },
   );
 
   const primaryComponent = components[primaryComponentIndex(components)];

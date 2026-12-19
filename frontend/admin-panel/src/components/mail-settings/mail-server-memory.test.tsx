@@ -8,7 +8,7 @@
  *     which would read as "memory fell" right before a kill;
  *   - "no samples yet" and "could not read" are different states.
  */
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent } from '@testing-library/react';
 import type { MailServerMemoryResponse } from '@insula/api-contracts';
 import { chartSegments, hourLabel, memoryLevel } from './MailServerMemoryCard';
@@ -57,7 +57,11 @@ function renderWith(over: Partial<typeof queryState>) {
   return render(<MailServerMemoryCard />);
 }
 
-beforeEach(() => { refetch.mockClear(); });
+// Times read in the browser's zone: pin it, so the expected text does not depend
+// on the zone of the machine running the tests (the OOM kill at 04:32 UTC is the
+// day before in UTC−5 and west).
+beforeEach(() => { vi.stubEnv('TZ', 'UTC'); refetch.mockClear(); });
+afterEach(() => { vi.unstubAllEnvs(); });
 
 describe('memoryLevel', () => {
   it('follows the alert threshold, and turns critical close to the limit', () => {

@@ -240,7 +240,7 @@ probe_stun_probe() {
     fail "coturn: pods not Ready"
     return 1
   fi
-  # The DinD node IP from the workspace's perspective.
+  # The first node's InternalIP: coturn listens on its host port there.
   local node_ip
   # Nested range + head -1: the flat form space-joins a dual-stack node's v4+v6
   # into one string, which is not a usable host for the STUN probe below.

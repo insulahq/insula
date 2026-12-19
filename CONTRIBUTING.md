@@ -10,21 +10,25 @@ anyone who forks Insula under the [AGPL-3.0](LICENSE).
 
 ## Development setup
 
-Requires **Node.js 22+** and **Docker**.
+Requires **Node.js 22+**, and Docker for the backend integration suites.
 
 ```bash
 git clone https://github.com/insulahq/insula.git
 cd insula
-npm install                  # installs all workspaces (npm workspaces monorepo)
-./scripts/local.sh up        # full k3s-in-Docker stack
+npm install
+npm run build -w @insula/api-contracts -- --force
+scripts/ci-local.sh --quiet                          # typecheck, lint, unit tests, CI guards
+npm run test:integration:docker -w @insula/backend   # integration suites on a throwaway Postgres
 ```
 
-Dev servers (against the local stack):
+To work on the panels, run their dev servers against a running Insula: a test
+server installed as below, or the multi-VM lab in
+[docs/development/LOCAL_VM_LAB.md](docs/development/LOCAL_VM_LAB.md). Vite
+proxies `/api` to `localhost:3000`, so forward the API there first:
 
 ```bash
-npm run dev -w @insula/backend          # API :3000
-npm run dev -w @insula/admin-panel      # admin UI :5173
-npm run dev -w @insula/tenant-panel     # tenant UI :5174
+kubectl -n platform port-forward svc/platform-api 3000:3000
+npm run dev -w @insula/admin-panel      # http://localhost:5173 (tenant panel: 5174)
 ```
 
 ### The api-contracts build gotcha

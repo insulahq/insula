@@ -204,8 +204,8 @@ lost. After Stalwart + Bulwark are scaled to 0 on the source and before the PVC
 swap, the state machine runs step **`final-sync`** (`mail-admin/final-sync.ts`):
 
 1. a one-shot pod `mail-final-sync-pub-<run>` on the **source** node — the
-   Stalwart rsyncd sidecar's image and `mail-stack-rsyncd-config` — serves the
-   now-quiet `mail-stack-data` volume read-only;
+   Stalwart rsyncd sidecar's image, securityContext and `mail-stack-rsyncd-config`
+   — serves the now-quiet `mail-stack-data` volume read-only;
 2. a one-shot pod `mail-final-sync-pull-<run>` on the **target** node runs
    `standby-replicate.sh` once (`LOOP_INTERVAL_SECONDS=0`) into
    `/var/lib/mail-stack-standby`, writing a fresh `.standby-complete`;
@@ -423,6 +423,46 @@ standby-restore-pick: standby copy dates from 1791348152 (7268s ago) — OLDER t
 (Email → health banner, and an admin alert) reports any standby node whose newest
 complete copy is older than the target. It reads the target from the Deployment's
 `FAST_PATH_MAX_AGE_SECONDS`, so an override is judged correctly.
+
+**Every pass fails.** A pass that leaves the copy as it was posts why
+(`POST /internal/mail/standby-replicate-failure`), and the alert, the **Standby
+copies** card and the standby rows on the Email page show it beside the copy's age:
+how many passes failed in a row, since when, and the last one's reason, e.g.
+
+```
+standby-1: newest complete copy 59 min old; 11 passes failed in a row (the first 55 min ago),
+the last with: rsync exit 23: send_files failed to open "bulwark/admin/plugin-signing.key"
+(in mail-stack): Permission denied (13)
+```
+
+The copier counts the run on the node (`.failed-passes` in its standby directory):
+the next successful pass ends it and clears the alert's text, and a node that stops
+being a standby has that directory set aside, so a later stint starts again at one.
+A copier that cannot post logs `failure report to platform-api failed (HTTP <code> | no
+answer, non-fatal)`. The reasons, from `standby-replicate.sh`:
+
+| Reason | Cause |
+|---|---|
+| `rsync exit 23: send_files failed to open "<file>" … Permission denied` | a file the publisher (the rsyncd sidecar on the Stalwart pod) cannot read — below |
+| `the publisher … did not answer: rsync exit 5: @ERROR: …` | the sidecar refuses the connection (`setgroups failed`: it lacks `SETGID`) |
+| `the publisher … did not answer: rsync exit 10: …` | no route to the sidecar: the Stalwart pod is down or moving, or a NetworkPolicy blocks 873 |
+| `rsync exit 30: … timeout …` | a transfer hung for 60 s: the link between the nodes |
+| `the dry run of the pull gave no totals …: rsync …` | the size check before a pass could not list the publisher: as the rows above |
+| `not enough disk: …` | the standby's disk cannot hold the store with 20 % free — grow it |
+| `the pass stopped at an unexpected error (exit N)` | a step with no message failed: read the log |
+
+The full output is in the copier's log on the standby node:
+
+```bash
+kubectl -n mail logs -l app=mail-stack-standby-replicate --since=1h | grep -B2 FAILED
+```
+
+`Permission denied` names a file the publisher cannot read. The sidecar runs as root with `DAC_OVERRIDE` so it reads every file of the mail
+stack, also those an app keeps owner-only (Bulwark writes its `plugin-signing.key`
+0600). Releases before that ran it as `nobody`; there, make the named file readable
+as its owner, e.g. `kubectl -n mail exec deploy/bulwark -- chmod 0644
+/app/data/admin/plugin-signing.key`, and the next pass (≤ 5 min) completes. A failed
+pass never replaces the current copy, so nothing is lost but freshness.
 
 ### 4. Bulwark fresh-start on failover with no standby data
 

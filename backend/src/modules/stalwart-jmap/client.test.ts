@@ -213,8 +213,8 @@ describe('getJmapSession', () => {
 // new x:Account / x:Domain wire format. The legacy shim now makes 1 or
 // 2 parallel fetches (account + domain) depending on `ids: null` vs
 // specific IDs, so these tests need 2 mocked responses each. Skipped
-// until the rewrite. Refactored tenant wire-format is verified by
-// scripts/integration-stalwart-local.sh on real Stalwart.
+// until the rewrite. The refactored tenant wire format needs a real
+// Stalwart (the staging integration suites).
 describe.skip('principalGet', () => {
   it('returns list of principals', async () => {
     const p = makePrincipal();

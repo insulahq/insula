@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { mailPortExposureModeEnum } from './mail-placement.js';
 import { outboundMailPortSchema, outboundMailPortStatusSchema } from './outbound-mail.js';
+import { standbyCopierFailureSchema } from './mail-standby-reports.js';
 
 /**
  * GET /admin/mail/health
@@ -241,6 +242,12 @@ export const mailHealthStandbyNodeSchema = z.object({
    * hours) — both fail. Null when the node is not on its first copy.
    */
   firstCopy: z.enum(['preparing', 'not_running', 'overdue']).nullable().optional(),
+  /**
+   * Why the copy is not being refreshed: the copier's passes that failed since
+   * its newest complete copy (or since a first copy began). Null when the latest
+   * pass succeeded. Absent from an older backend.
+   */
+  lastFailure: standbyCopierFailureSchema.nullable().optional(),
 });
 
 export const mailHealthStandbyComponentSchema = componentStatusSchema.extend({

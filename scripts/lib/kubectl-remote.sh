@@ -3,8 +3,9 @@
 #
 # For integration harnesses that invoke `$KUBECTL ...` to do in-cluster
 # checks (e.g. node-terminal's DB step-up reset, pod-existence probes).
-# When the suite runs from a workstation against a remote cluster (rather
-# than locally in DinD), set KUBECTL to this script in scripts/integration.env:
+# When the suite runs from a workstation with no kubeconfig for the cluster,
+# set KUBECTL to this script in scripts/integration.env (`lab.sh itest` does
+# this for the lab clusters):
 #
 #   KUBECTL=/abs/path/to/scripts/lib/kubectl-remote.sh
 #

@@ -83,7 +83,11 @@ This is the allocator's structured failure when `sum(per-component minimums) > d
 }
 ```
 
-**Fix**: tell the customer (or operator) to raise the deployment's CPU or memory above the `required` value. The UI surfaces a "raise to X" quick-fix button.
+**Fix**: raise what `details.shortOn` names (`cpu`, `memory` or `cpu_and_memory`) above the
+`required` value; the message and remediation name the same thing. On CPU shares (ADR-062) the
+CPU side never refuses: the deployment's CPU is the tenant's tier value, the components' CPU
+floors are scaled down to fit it, and `required.cpu` / `perComponentMinimums` show the scaled
+floors. Only memory can be short there.
 
 ### "I want to deploy a new client but the quota math doesn't add up"
 

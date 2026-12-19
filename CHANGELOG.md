@@ -12,6 +12,116 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **frp 0.72.0 → 0.72.1** for private workers: the frps the platform runs for each tenant with
+  a private worker, and the frpc in the private-worker agent image. frps now closes a connection
+  that opens more than two streams before it logs in, or does not log in within 30 seconds;
+  yamux 0.3.1 refuses a window update that would overflow a stream; and frps no longer holds a
+  new WebSocket client while it waits on an idle one. The WebSocket path (`/~!frp`), which each
+  tunnel's route admits, is unchanged. Tested with frps 0.72.1 and the platform's frps config:
+  both the new agent and the 0.72.0 agent already on workers connect over WebSocket, carry
+  traffic to the worker's service, and the status API that tells the platform a worker is
+  connected answers as before, online and after the agent stops. An agent on a worker keeps
+  working until its owner pulls the new image.
+- **Six integration harnesses that only ran on the local DinD stack now run against any
+  cluster.** Notifications, SYSTEM tenant, secrets bundle, mailbox migration, file-manager bulk
+  operations and the catalog check reach the cluster through `$KUBECTL` (`kubectl`, or
+  `scripts/lib/kubectl-remote.sh` over SSH) and the admin URL and login from the environment or
+  the integration profile. The first five run in `integration-all.sh`, serially; the catalog
+  check stays a manual run. Each was proved on the lab DEV cluster. On the way:
+  - The SYSTEM tenant suite calls the current bulk-delete route (`DELETE /admin/tenants/bulk`).
+  - The notifications suite puts back the category default and the preferences it changes, and
+    tests the categories the caller's panel actually receives; the check for a seeded
+    `stalwart-internal` relay is gone, since nothing creates one.
+  - The secrets-bundle suite removes the DR drill record it posts, which would otherwise count as
+    a successful drill in the admin banner.
+  - The file-manager suite works on a tenant it creates and deletes, not the first active one.
+  - The catalog check probes coturn again (the skip was for the DinD port mapping), records an
+    entry the cluster's catalog lacks, or one that needs host ports the cluster does not allow,
+    as skipped instead of failed, waits for deleted test
+    tenants to free the node's disk before the next create, and keeps the tenants `--keep` asks
+    it to keep (its exit trap deleted them).
+- **`lab.sh itest dev|stg <script>`** runs one integration harness from the workstation against a
+  lab cluster, with the cluster's admin login, kubectl over SSH and the lab CA set, and an empty
+  profile so a stale `integration.env` cannot point the run at another cluster.
+- **`scripts/smoke-test.sh` runs every check against a real cluster.** Its mail, mail lifecycle
+  and webmail checks only worked inside the removed local stack (they ran `docker exec` into its
+  k3s container) and skipped without saying so anywhere else. Now:
+  - `API_URL`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` are required. The script no longer reads
+    `.env.local` or falls back to the local stack's address and password.
+  - Mail is checked over the network on `MAIL_HOST` (default `mail.<apex>`), SMTPS on 465
+    included. The delivery check finds the message it sent in INBOX; before, any successful
+    IMAP login passed it.
+  - `MAIL_LIFECYCLE_E2E=1` (was `MAIL_E2E_SQL=1`) provisions a mailbox through the API and checks
+    delivery, a refused unknown recipient, a refused login while the tenant is suspended and a
+    working one after reactivation. It uses the login password the platform issues; the old
+    block set its own, which the API ignores. The `MAIL_E2E=1` mode, which created mail accounts
+    directly with the local stack's admin password, is gone.
+  - `WEBMAIL_E2E=1` turns webmail on for its test domain and checks that `webmail.<domain>`
+    redirects to the platform webmail, on both engines. The old check looked for a Kubernetes
+    Ingress the platform no longer creates.
+  - `lab.sh smoke` turns the mail lifecycle and webmail checks on.
+- **The trusted-proxies and platform-upgrade harnesses lost their local-stack branches.** Both
+  already ran on real clusters; the code paths for the removed k3s container are gone, and both
+  now require `ADMIN_HOST`, `ADMIN_EMAIL` and `ADMIN_PASSWORD` instead of falling back to the
+  local stack's address and password.
+
+### Removed
+
+- **The local k3s-in-Docker development stack.** `scripts/local.sh`, `docker-compose.local.yml`,
+  `.env.local.example`, the `k8s/overlays/dind` overlay and its dev fixtures under `k8s/dev/` are
+  gone, along with `setup-local-test.sh` (k3d) and `local-private-worker-sample.sh`. The stack
+  needed a Docker daemon that allows privileged containers, and the project tests on a multi-VM
+  lab instead (`docs/development/LOCAL_VM_LAB.md`). The README's Quickstart now shows the local
+  loop: unit tests and CI guards, the backend integration suites on a throwaway Postgres, and the
+  panels' dev servers against a running Insula. Installs are not affected.
+- **Four Stalwart scripts from the move to Stalwart 0.16:** the 0.15 → 0.16 cutover, the 0.16
+  spike, the local 0.16 JMAP smoke test and a kustomize test of manifests that no longer exist.
+
+### Fixed
+
+- **The standby mail copy no longer stops when an app keeps a file owner-only.** Bulwark
+  writes its plugin-signing key readable by its own user only. The rsync publisher that
+  feeds the standby copy ran as `nobody`, could not open it, and failed every pass from
+  then on: the copy aged and the standby alert fired, and a failover would have restored
+  older mail. The publisher (the rsyncd sidecar on the Stalwart pod, and the one-shot
+  publisher of a planned move's final sync) now runs as root with only `DAC_OVERRIDE` and
+  `SETGID`, on read-only mounts, and reads every file; it serves symlinks as links and
+  refuses the options that would make it follow one out of the volume. The mail pod
+  restarts once when this release is applied.
+- **The standby mail alert now says why the copy is ageing.** The copier on a standby node
+  reported only its successful passes, so the alert and the panels could say a copy was
+  59 minutes old but not that every pass since had failed, nor why; the reason was in a
+  pod log. A pass that leaves the copy as it was now reports its reason — rsync's error
+  naming the file it could not open, the rsync sidecar refusing the connection, too
+  little disk — and the alert, the **Standby copies** card and the standby rows on the
+  Email page show it with how many passes failed since when. The next successful pass
+  clears it.
+- On a phone, the standby rows of the mail failover card show the node's name again: the state
+  text took the whole width and the name shrank to nothing.
+- **Applications made of several containers deploy again on CPU shares.** WordPress, Nextcloud,
+  Gitea, n8n and every other multi-container app in the community catalog were refused with
+  `INSUFFICIENT_RESOURCE_BUDGET` on every tier: their per-container CPU minimums (written for
+  reserved cores) were checked against the tenant's tier value (5m, 30m or 100m), and the advice
+  to "raise the CPU" was impossible on shares. The minimums now scale to fit the tier value;
+  memory minimums are still enforced. The same applies when such an app is resized, redeployed,
+  upgraded or rolled back, in the resource breakdown, and when an install still on reserved
+  cores moves its tenants to shares (also after such a move stopped halfway). A refusal now names only what is short (CPU or memory).
+- **`platform-ops cluster gc-namespaces` works on a cluster, and can no longer delete a live
+  tenant's namespace.** It ran `docker exec` on the old local k3s container, so on a node it never
+  worked. It also took the tenant list from one API page of 100 and read an API failure as "no
+  tenants", which with `--yes` would have deleted live tenants' namespaces. It now reads every
+  row of the tenants table through kubectl, treats only namespaces labelled `tenant=<id>` with no
+  matching row as orphaned, stops when the database cannot be read or the table is empty, and
+  keeps namespaces that are younger than 15 minutes, already terminating, or still hold volumes
+  (`--with-volumes` deletes those too).
+- **`scripts/test-bootstrap-os-matrix.sh` passes again.** The Debian, Ubuntu and Amazon Linux
+  container images now get the `curl` and `openssl` that `bootstrap.sh`'s preflight requires and
+  the README's install steps expect on a host. The images that must be rejected run without
+  `--allow-source`, whose validation needs `python3` and failed before the OS check. The test copies
+  the repository into each container instead of mounting it, and removes its logs on exit.
+
 ## [2026.12.9] - 2026-12-17
 
 > **Measured on lab staging** (three servers, 2026.12.8 → 2026.12.9-rc.1, applied from the

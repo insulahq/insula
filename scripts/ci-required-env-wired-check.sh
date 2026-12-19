@@ -7,10 +7,11 @@
 #   "STALWART_MASTER_SECRET is required (mail-imapsync routes)"
 # `mail-imapsync/routes.ts` read Stalwart's master password from
 # `process.env.STALWART_MASTER_SECRET`, and that variable was set in exactly
-# ONE file in the whole repository: `k8s/overlays/dind/backend-patch.yaml`,
+# ONE file in the whole repository: the local DinD overlay's backend patch,
 # as a hardcoded local-dev literal. Base and the development / staging /
 # production overlays never set it, so mailbox migration had never worked on
-# any real cluster — only in local DinD, and only because of that literal.
+# any real cluster — only in local DinD (since removed), and only because of
+# that literal.
 # (The helper's `NODE_ENV === 'development'` fallback did NOT cover the DinD
 # cluster: the dind overlay sets NODE_ENV=production like every other
 # environment. That fallback only ever applied to unit tests and a raw
@@ -24,18 +25,16 @@
 #
 # So the guard is a manifest-vs-code cross-check: for every env var whose
 # absence throws, assert it is provided by something a production cluster
-# actually applies. Being present ONLY in the dind overlay is the specific
-# bug above and is always a failure.
+# actually applies.
 #
-# Exit: 0 clean · 1 a required env var is unwired or dind-only
+# Exit: 0 clean · 1 a required env var is unwired
 set -uo pipefail
 
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT" || exit 1
 fail=0
 
-# Manifests a real cluster applies. `k8s/overlays/dind` is deliberately absent —
-# it is the local-only overlay and is what this guard exists to catch.
+# Manifests a real cluster applies.
 REAL_MANIFESTS=(
   k8s/base
   k8s/overlays/development
@@ -81,27 +80,17 @@ for var in "${required[@]}"; do
   # `name: VAR` is how both a literal `value:` and a `valueFrom:` reference
   # declare the variable on a container.
   real_hits=$(grep -rl "name: $var\$" "${REAL_MANIFESTS[@]}" 2>/dev/null | head -5)
-  dind_hits=$(grep -rl "name: $var\$" k8s/overlays/dind 2>/dev/null | head -5)
 
   if [ -n "$real_hits" ]; then
     echo "  · $var — OK ($(echo "$real_hits" | head -1))"
     continue
   fi
 
-  if [ -n "$dind_hits" ]; then
-    echo "ci-required-env-wired: $var is set ONLY in the dind (local-dev) overlay" >&2
-    echo "    $(echo "$dind_hits" | head -1)" >&2
-    echo "  The backend throws without it, so every non-local cluster fails at" >&2
-    echo "  request time. Either wire it into k8s/base (or the real overlays)," >&2
-    echo "  or — better — have the consuming workload read the value from the" >&2
-    echo "  Secret that already holds it via secretKeyRef, the way" >&2
-    echo "  tenant-bundles/components/mailboxes.ts does." >&2
-    fail=1
-    continue
-  fi
-
   echo "ci-required-env-wired: $var is required by backend/src but set by NO manifest" >&2
-  echo "  Searched: ${REAL_MANIFESTS[*]} and k8s/overlays/dind" >&2
+  echo "  Searched: ${REAL_MANIFESTS[*]}" >&2
+  echo "  Wire it into k8s/base (or the real overlays), or have the consuming" >&2
+  echo "  workload read it from the Secret that holds it via secretKeyRef, the way" >&2
+  echo "  tenant-bundles/components/mailboxes.ts does." >&2
   fail=1
 done
 

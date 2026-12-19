@@ -38,7 +38,7 @@ gate* (Tier 1). Match the substrate to what each can honestly do.
 
 | Tier | Substrate | Covers | Cold time | Runs where |
 |---|---|---|---|---|
-| **0 — DinD / k3d** (exists) | single k3s-in-Docker | app inner loop + API-only suites (tenant/domain/db/mail-admin/webmail-settings/catalog) | ~20s | sandbox / CI (fast) |
+| **0 — DinD / k3d** (retired) | single k3s-in-Docker | app inner loop + API-only suites (tenant/domain/db/mail-admin/webmail-settings/catalog) | ~20s | sandbox / CI (fast) |
 | **1 — Ephemeral VMs** (this doc) | 1–4 throw-away KVM VMs, `bootstrap.sh` verbatim | **full `integration-all`** incl. bootstrap → host-migrations → Longhorn → firewall → node-terminal → HA/drain/multi-node | 3–6 min | Unraid host, nightly + on-demand |
 | **2 — Remote staging** (exists) | real VPS, real DNS/TLS/NetBird | final pre-prod parity, real external integrations | push+wait | cloud |
 

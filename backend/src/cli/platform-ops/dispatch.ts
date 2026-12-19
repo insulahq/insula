@@ -56,7 +56,9 @@ Commands:
   cluster upgrade --version vX.Y.Z+k3sN [--apply]
                          Generate SUC k3s upgrade Plans (skip-a-minor refused);
                          dry-run prints them, --apply creates them (SUC rolls nodes)
-  cluster gc-namespaces  Delete orphaned tenant-* namespaces
+  cluster gc-namespaces [--dry-run] [--yes] [--with-volumes]
+                         Delete namespaces of tenants that no longer exist; keeps
+                         ones with volumes unless --with-volumes
   cluster upgrade-cnpg   Bump the CloudNativePG operator
   node cordon|uncordon <name>
                          Cordon / uncordon a node (operator maintenance)

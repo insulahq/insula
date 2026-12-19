@@ -53,10 +53,13 @@ TIER_REJECT=(
 # IPv6 to cover the full parser surface in every supported distro. If
 # any token fails validation, parse_args errors out before --dry-run
 # returns, which surfaces as a non-zero exit on the matrix run.
-DRY_ARGS=(
+DRY_BASE=(
   --dry-run
   --domain test.invalid
   --acme-email t@t.invalid
+)
+DRY_ARGS=(
+  "${DRY_BASE[@]}"
   --allow-source 198.51.100.7
   --allow-source 10.0.0.0/16
   --allow-source fd00::/8
@@ -70,31 +73,57 @@ DRY_ARGS=(
 # on Docker Hub — quay.io/centos/centos:stream9 works but adds registry
 # auth complexity. Skipped for now.)
 
+# bootstrap.sh's preflight refuses to start without curl and openssl, and the
+# README's install steps expect both on the host. The minimal container images
+# often lack them (Debian, Ubuntu: no curl; Amazon Linux 2023: no openssl), so
+# supported images get whichever is missing before the run.
+# shellcheck disable=SC2016  # expands inside the container, not here
+PREP='m=; command -v curl >/dev/null 2>&1 || m=curl; command -v openssl >/dev/null 2>&1 || m="$m openssl"
+if [ -n "$m" ]; then
+  if command -v apt-get >/dev/null 2>&1; then
+    apt-get update -qq && DEBIAN_FRONTEND=noninteractive apt-get install -y -qq $m ca-certificates >/dev/null
+  else
+    command -v curl >/dev/null 2>&1 || m="${m/curl/curl-minimal}"; dnf install -y -q $m >/dev/null
+  fi || { echo "could not install:$m" >&2; exit 1; }
+fi'
+
+# run_dry <image> ok|reject
+#   ok      the supported path: missing tools installed, every argument parsed
+#   reject  check_os must abort. Without --allow-source: its validation needs
+#           python3, which these images lack, and would fail first.
 run_dry() {
-  local img=$1
-  # --rm: ephemeral container.
-  # -v REPO:/repo:ro: bootstrap.sh + helpers read-only mount.
-  # Pull silently on first use; subsequent runs hit the local cache.
-  #
+  local img=$1 mode=$2 sh=bash cmd cid rc=0
+  if [[ "$mode" == ok ]]; then
+    cmd="$PREP
+/repo/scripts/bootstrap.sh ${DRY_ARGS[*]}"
+  else
+    cmd="/repo/scripts/bootstrap.sh ${DRY_BASE[*]}"
+  fi
   # Alpine has no bash by default — install it via apk so bootstrap.sh
   # can actually launch and reach check_os. Without this the docker run
   # itself fails with "bash: not found" and we can't tell whether the
   # test caught the unsupported-OS case or just exec'd the wrong shell.
   case "$img" in
-    alpine:*)
-      docker run --rm -v "$REPO:/repo:ro" "$img" \
-        sh -c "apk add --no-cache bash >/dev/null 2>&1 && /repo/scripts/bootstrap.sh ${DRY_ARGS[*]}" 2>&1
-      ;;
-    *)
-      docker run --rm -v "$REPO:/repo:ro" "$img" \
-        bash -c "/repo/scripts/bootstrap.sh ${DRY_ARGS[*]}" 2>&1
-      ;;
+    alpine:*) sh="sh"; cmd="apk add --no-cache bash >/dev/null 2>&1 && $cmd" ;;
   esac
+  # Copied in, not bind-mounted: `-v` resolves on the DAEMON's filesystem, and a
+  # remote or DinD daemon does not have this checkout. scripts/ + platform/ +
+  # k8s/ is everything bootstrap.sh reads next to itself.
+  cid=$(docker create "$img" "$sh" -c "$cmd") || return 1
+  tar -C "$REPO" --transform 's,^,repo/,' -cf - scripts platform k8s | docker cp - "$cid:/" || rc=$?
+  if (( rc == 0 )); then docker start -a "$cid" 2>&1 || rc=$?; fi
+  docker rm -f "$cid" >/dev/null 2>&1 || true
+  return "$rc"
 }
 
 PASS=0
 FAIL=0
 FAILED_IMAGES=()
+
+# One log per image. Removed on exit (tmpfs leftovers pin RAM); a failure
+# prints the tail of its log, and KEEP_LOGS=1 keeps the whole directory.
+LOG_DIR=$(mktemp -d -t os-matrix.XXXXXX)
+trap '[ "${KEEP_LOGS:-0}" = 1 ] || rm -rf "$LOG_DIR"' EXIT
 
 echo "════════════════════════════════════════════════"
 echo "  Tier 1 + 2 — must SUCCEED (dry-run exit 0)"
@@ -102,13 +131,13 @@ echo "════════════════════════�
 for img in "${TIER_OK[@]}"; do
   echo
   echo "── $img ──"
-  if run_dry "$img" > "/tmp/os-matrix.${img//[:\/]/_}.log" 2>&1; then
-    tail -3 "/tmp/os-matrix.${img//[:\/]/_}.log" | sed 's/^/    /'
+  if run_dry "$img" ok > "$LOG_DIR/${img//[:\/]/_}.log" 2>&1; then
+    tail -3 "$LOG_DIR/${img//[:\/]/_}.log" | sed 's/^/    /'
     echo "  ✓ $img"
     PASS=$((PASS + 1))
   else
     rc=$?
-    tail -10 "/tmp/os-matrix.${img//[:\/]/_}.log" | sed 's/^/    /'
+    tail -10 "$LOG_DIR/${img//[:\/]/_}.log" | sed 's/^/    /'
     echo "  ✗ $img — exit $rc"
     FAIL=$((FAIL + 1))
     FAILED_IMAGES+=("$img")
@@ -122,20 +151,20 @@ echo "════════════════════════�
 for img in "${TIER_REJECT[@]}"; do
   echo
   echo "── $img ──"
-  if run_dry "$img" > "/tmp/os-matrix.${img//[:\/]/_}.log" 2>&1; then
+  if run_dry "$img" reject > "$LOG_DIR/${img//[:\/]/_}.log" 2>&1; then
     echo "  ✗ $img should have been rejected but bootstrap returned 0"
-    tail -3 "/tmp/os-matrix.${img//[:\/]/_}.log" | sed 's/^/    /'
+    tail -3 "$LOG_DIR/${img//[:\/]/_}.log" | sed 's/^/    /'
     FAIL=$((FAIL + 1))
     FAILED_IMAGES+=("$img (UNEXPECTED PASS)")
   else
-    # Confirm the abort came from check_os, not from a missing /repo
-    # mount or some other accident.
-    if grep -qiE "unsupported|end-of-life|EOL" "/tmp/os-matrix.${img//[:\/]/_}.log"; then
-      grep -iE "unsupported|end-of-life|EOL" "/tmp/os-matrix.${img//[:\/]/_}.log" | head -2 | sed 's/^/    /'
+    # Confirm the abort came from check_os, not from a failed copy or some
+    # other accident.
+    if grep -qiE "unsupported|end-of-life|EOL" "$LOG_DIR/${img//[:\/]/_}.log"; then
+      grep -iE "unsupported|end-of-life|EOL" "$LOG_DIR/${img//[:\/]/_}.log" | head -2 | sed 's/^/    /'
       echo "  ✓ $img correctly rejected by check_os"
       PASS=$((PASS + 1))
     else
-      tail -5 "/tmp/os-matrix.${img//[:\/]/_}.log" | sed 's/^/    /'
+      tail -5 "$LOG_DIR/${img//[:\/]/_}.log" | sed 's/^/    /'
       echo "  ✗ $img exited non-zero but NOT via check_os — investigate"
       FAIL=$((FAIL + 1))
       FAILED_IMAGES+=("$img (wrong-error)")
@@ -205,7 +234,7 @@ echo "════════════════════════�
 echo "  RESULT: PASS=$PASS  FAIL=$FAIL"
 if (( FAIL > 0 )); then
   echo "  Failed: ${FAILED_IMAGES[*]}"
-  echo "  Logs in /tmp/os-matrix.*.log"
+  if [ "${KEEP_LOGS:-0}" = 1 ]; then echo "  Logs in $LOG_DIR"; else echo "  Full logs: rerun with KEEP_LOGS=1"; fi
 fi
 echo "════════════════════════════════════════════════"
 exit $FAIL
