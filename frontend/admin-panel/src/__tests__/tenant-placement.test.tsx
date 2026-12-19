@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 import { render, screen, fireEvent, waitFor } from '@testing-library/react';
 import type { TenantPlacement, TenantPlacementSummary, TenantStorageFailover } from '@insula/api-contracts';
 import PlacementCell from '@/components/tenants/PlacementCell';
@@ -81,10 +81,14 @@ describe('PlacementCell (tenants table)', () => {
 
 describe('PlacementStatusPanel (tenant detail)', () => {
   beforeEach(() => {
+    // Times read in the browser's zone: pin it, so the expected text does not
+    // depend on the zone of the machine running the tests.
+    vi.stubEnv('TZ', 'UTC');
     hooks.migrate.mutateAsync.mockClear();
     hooks.migrate.error = null;
     hooks.migrate.isSuccess = false;
   });
+  afterEach(() => { vi.unstubAllEnvs(); });
 
   it('shows where it runs and keeps its data, with no banner when it is placed', () => {
     withPlacement(full(summary()));
@@ -103,11 +107,9 @@ describe('PlacementStatusPanel (tenant detail)', () => {
 
   it('names the time in the browser\'s zone, with its offset', () => {
     vi.stubEnv('TZ', 'Asia/Tokyo');
-    try {
-      withPlacement(full(misplacedSummary));
-      render(<PlacementStatusPanel tenantId="t1" />);
-      expect(screen.getByTestId('placement-misplaced-banner')).toHaveTextContent('since 2026-10-02 14:10 UTC+9');
-    } finally { vi.unstubAllEnvs(); }
+    withPlacement(full(misplacedSummary));
+    render(<PlacementStatusPanel tenantId="t1" />);
+    expect(screen.getByTestId('placement-misplaced-banner')).toHaveTextContent('since 2026-10-02 14:10 UTC+9');
     expect(screen.getByTestId('placement-move-back')).toHaveTextContent('Move back to node-a');
     expect(screen.getByTestId('placement-make-primary')).toHaveTextContent('Make node-b the primary node');
   });
