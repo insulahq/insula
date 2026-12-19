@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.10-rc.1] - 2026-12-19
+
 ### Changed
 
 - **frp 0.72.0 → 0.72.1** for private workers: the frps the platform runs for each tenant with
