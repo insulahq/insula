@@ -24,7 +24,6 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   traffic to the worker's service, and the status API that tells the platform a worker is
   connected answers as before, online and after the agent stops. An agent on a worker keeps
   working until its owner pulls the new image.
-
 - **Six integration harnesses that only ran on the local DinD stack now run against any
   cluster.** Notifications, SYSTEM tenant, secrets bundle, mailbox migration, file-manager bulk
   operations and the catalog check reach the cluster through `$KUBECTL` (`kubectl`, or
@@ -82,15 +81,6 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
-- **The standby mail alert now says why the copy is ageing.** The copier on a standby node
-  reported only its successful passes, so the alert and the panels could say a copy was
-  59 minutes old but not that every pass since had failed, nor why; the reason was in a
-  pod log. A pass that leaves the copy as it was now reports its reason — rsync's error
-  naming the file it could not open, the rsync sidecar refusing the connection, too
-  little disk — and the alert, the **Standby copies** card and the standby rows on the
-  Email page show it with how many passes failed since when. The next successful pass
-  clears it.
-
 - **The standby mail copy no longer stops when an app keeps a file owner-only.** Bulwark
   writes its plugin-signing key readable by its own user only. The rsync publisher that
   feeds the standby copy ran as `nobody`, could not open it, and failed every pass from
@@ -100,7 +90,16 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   `SETGID`, on read-only mounts, and reads every file; it serves symlinks as links and
   refuses the options that would make it follow one out of the volume. The mail pod
   restarts once when this release is applied.
-
+- **The standby mail alert now says why the copy is ageing.** The copier on a standby node
+  reported only its successful passes, so the alert and the panels could say a copy was
+  59 minutes old but not that every pass since had failed, nor why; the reason was in a
+  pod log. A pass that leaves the copy as it was now reports its reason — rsync's error
+  naming the file it could not open, the rsync sidecar refusing the connection, too
+  little disk — and the alert, the **Standby copies** card and the standby rows on the
+  Email page show it with how many passes failed since when. The next successful pass
+  clears it.
+- On a phone, the standby rows of the mail failover card show the node's name again: the state
+  text took the whole width and the name shrank to nothing.
 - **Applications made of several containers deploy again on CPU shares.** WordPress, Nextcloud,
   Gitea, n8n and every other multi-container app in the community catalog were refused with
   `INSUFFICIENT_RESOURCE_BUDGET` on every tier: their per-container CPU minimums (written for
