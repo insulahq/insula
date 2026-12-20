@@ -29,9 +29,11 @@ lens. Open follow-ups: `docs/roadmap/ROADMAP.md`.
 
 ## Working Agreements
 
-- **`PLAN.md` is the working checklist** (repo root, one `- [ ] step` per line under milestone
-  headings). Keep it current: tick a step (`- [x]`) as soon as it is done and add new steps as they
-  come up, in the same commit as the work. Roadmap detail stays in `docs/roadmap/ROADMAP.md`.
+- **`PLAN.md` is the working checklist:** one `- [ ] step` per line under milestone headings, in
+  the root of the main checkout (`/workspace/insula/PLAN.md`), git-ignored and never committed. From
+  a worktree, edit it there by that full path; there is one copy. Keep it current: tick a step
+  (`- [x]`) as soon as it is done and add new steps as they come up. Roadmap detail stays in
+  `docs/roadmap/ROADMAP.md`.
 - **Worktrees:** canonical branch names; clean up when the task merges. A fresh worktree has no
   `node_modules` — symlink `node_modules` and `backend/node_modules` from the main checkout before
   typecheck/test/build. Stage

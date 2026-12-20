@@ -89,3 +89,6 @@ shellcheck-v0.10.0.linux.x86_64.tar.xz
 dist-platform-ops/
 documentation/docs/.changelog-body.md
 documentation/site/
+
+# The working checklist lives only in the main checkout (see AGENTS.md)
+/PLAN.md
