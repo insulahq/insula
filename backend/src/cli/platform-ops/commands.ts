@@ -37,7 +37,7 @@ export async function versionCommand(args: string[], deps: Deps): Promise<number
   if (args.includes('--json')) {
     deps.out(JSON.stringify(info));
   } else {
-    deps.out(`platform-ops ${info.binary}`);
+    deps.out(`insula ${info.binary}`);
     deps.out(`  installed: ${info.installed}`);
     deps.out(`  running:   ${info.running}`);
     deps.out(`  available: ${info.available ?? '(unknown)'}`);
@@ -233,7 +233,7 @@ export async function selfUpgrade(args: string[], deps: Deps): Promise<number> {
 
   switch (r.action) {
     case 'upgraded': {
-      uiOf(deps).ok(`platform-ops upgraded ${r.current} → ${r.target} (via ${r.source}, ${r.arch})`);
+      uiOf(deps).ok(`insula upgraded ${r.current} → ${r.target} (via ${r.source}, ${r.arch})`);
       // apply-on-Apply: converge this release's host-migrations now (via the
       // just-replaced binary) instead of waiting for the next daily host-config
       // timer. Best-effort — the upgrade already succeeded, and the timer is the
@@ -250,10 +250,10 @@ export async function selfUpgrade(args: string[], deps: Deps): Promise<number> {
       return 0;
     }
     case 'already-current':
-      uiOf(deps).ok(`platform-ops is current (${r.current}; target ${r.target ?? '—'} via ${r.source ?? '—'})`);
+      uiOf(deps).ok(`insula is current (${r.current}; target ${r.target ?? '—'} via ${r.source ?? '—'})`);
       return 0;
     case 'no-target':
-      deps.out(`platform-ops ${r.current}: no upgrade target (cluster unreachable + Releases offline)`);
+      deps.out(`insula ${r.current}: no upgrade target (cluster unreachable + Releases offline)`);
       return 0;
     case 'invalid-version':
       uiOf(deps).fail(`self-upgrade: ${r.reason ?? 'invalid version'}`);

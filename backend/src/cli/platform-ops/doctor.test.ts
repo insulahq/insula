@@ -131,7 +131,7 @@ describe('clusterDoctor', () => {
   it('available > installed → WARN on version', async () => {
     const { deps, out } = fakeDeps({ ...HEALTHY, available: '2026.7.0' });
     expect(await clusterDoctor([], deps)).toBe(0);
-    expect(out.join('\n')).toMatch(/\[WARN\] platform-ops version .*self-upgrade pending/);
+    expect(out.join('\n')).toMatch(/\[WARN\] insula version .*self-upgrade pending/);
   });
 
   it('active swap → WARN with the device name (k8s nodes run swap-less)', async () => {

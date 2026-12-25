@@ -50,9 +50,9 @@ function checkVersion(deps: Deps, db: { installed?: string; running?: string; av
   const installed = (deps.buildVersion || deps.readFile('/etc/platform/VERSION')?.trim() || 'unknown').trim();
   const available = db?.available ?? null;
   if (available && available !== installed) {
-    return { name: 'platform-ops version', status: 'warn', detail: `${installed} installed, ${available} available — self-upgrade pending` };
+    return { name: 'insula version', status: 'warn', detail: `${installed} installed, ${available} available — self-upgrade pending` };
   }
-  return { name: 'platform-ops version', status: 'ok', detail: `${installed}${db?.running ? ` (cluster running ${db.running})` : ''}` };
+  return { name: 'insula version', status: 'ok', detail: `${installed}${db?.running ? ` (cluster running ${db.running})` : ''}` };
 }
 
 function checkCosign(deps: Deps): Check {
@@ -203,7 +203,7 @@ export async function clusterDoctor(args: string[], deps: Deps): Promise<number>
 
   const host = (deps.readFile('/etc/hostname') ?? '').trim();
   const icon = uiOf(deps).mode === 'rich' ? ICON_RICH : ICON_PLAIN;
-  deps.out(`platform-ops cluster doctor${host ? ` (node: ${host})` : ''}`);
+  deps.out(`insula cluster doctor${host ? ` (node: ${host})` : ''}`);
   for (const c of checks) {
     deps.out(`  ${icon[c.status]} ${c.name.padEnd(24)} ${c.detail}`);
   }

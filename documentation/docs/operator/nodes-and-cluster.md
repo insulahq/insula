@@ -347,7 +347,7 @@ detached cleanly instead of being cut away mid-write.
     filesystem journal on a Longhorn volume while Postgres was still writing to
     it, and added minutes of I/O-timeout stalls to every reboot. The fix is
     applied automatically by the 2026.8.19 host-migration the next time
-    `platform-ops host-config` converges the node — no operator action needed.
+    `insula host-config` converges the node — no operator action needed.
     To confirm it is armed, run `systemd-inhibit --list` on the host and look
     for a `kubelet … Kubelet needs time to handle node shutdown … delay` entry.
 

@@ -120,7 +120,7 @@ else
   fail "ACTIVE swap on control host (/proc/swaps has ${SWAP_LINES} lines) — k8s nodes must run swap-less"
 fi
 
-DOCTOR=$(sshc "platform-ops cluster doctor --json" 2>/dev/null)
+DOCTOR=$(sshc "insula cluster doctor --json" 2>/dev/null)
 SWAP_CHECK=$(echo "$DOCTOR" | jq -r '[.checks[]? | select(.name=="swap disabled")][0].status // empty' 2>/dev/null)
 if [[ "$SWAP_CHECK" == "ok" ]]; then
   pass "cluster doctor swap-disabled check: ok"
@@ -129,7 +129,7 @@ elif [[ -z "$SWAP_CHECK" ]]; then
   # frozen DEV host layer). The direct /proc/swaps assert above already
   # covered the actual invariant — note it, don't fail the suite on binary
   # version skew that other suites own.
-  echo "NOTE: platform-ops binary has no swap-disabled doctor check yet ($(sshc 'platform-ops --version 2>/dev/null' | head -1)) — /proc/swaps asserted directly above"
+  echo "NOTE: platform-ops binary has no swap-disabled doctor check yet ($(sshc 'insula --version 2>/dev/null' | head -1)) — /proc/swaps asserted directly above"
 else
   fail "cluster doctor swap-disabled check not ok (got '$SWAP_CHECK')"
 fi

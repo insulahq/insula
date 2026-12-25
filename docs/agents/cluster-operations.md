@@ -15,7 +15,7 @@ Golden rules 4–5 and the root working agreements apply as well.
 - **STOP before any DROP / recreate on a system PVC** — enumerate snapshots and bundles first.
 - **A `bootstrap.sh` infra-version-pin bump reaches FRESH installs ONLY** — existing clusters are
   upgraded by a per-release host-migration. Rule and authoring: `scripts/AGENTS.md`. k3s is the
-  exception (`platform-ops cluster upgrade`, SUC Plans).
+  exception (`insula cluster upgrade`, SUC Plans).
 - Domain placeholders, Flux escaping and admin-UI Ingress gates: `k8s/AGENTS.md`.
 - Runbooks: `docs/operations/` — cluster network, node terminal, security hardening, secrets
   lifecycle, HA migration, disaster recovery.

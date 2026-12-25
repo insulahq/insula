@@ -303,14 +303,14 @@ The **Backups → Disaster Recovery → Restore Instructions** tab renders the e
 copy-paste commands for *your* cluster, with placeholders highlighted — secrets
 restore, Postgres-from-shim, mail-from-shim, and the verification step.
 
-### `platform-ops dr verify` / `dr restore`
+### `insula dr verify` / `dr restore`
 
 `platform-ops` can inspect and restore a DR bundle directly from a node — useful
 when the cluster (and the panel) is down:
 
 ```bash
-platform-ops dr verify     # decrypt + read the bundle manifest (read-only)
-platform-ops dr restore    # restore from a DR bundle (partial rows | full)
+insula dr verify     # decrypt + read the bundle manifest (read-only)
+insula dr restore    # restore from a DR bundle (partial rows | full)
 ```
 
 `dr verify` is read-only and works even with the cluster down — it confirms the

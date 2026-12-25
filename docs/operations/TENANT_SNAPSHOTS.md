@@ -165,7 +165,7 @@ pre-resize **files-only off-site bundle** → delete the PVC → recreate it sma
 A shrink **fails fast with `NO_SNAPSHOT_TARGET` (409)** unless a backup target is
 bound to the `tenant_snapshot` class (the pre-resize bundle has nowhere to go
 otherwise). Configure one under **Admin → Backup Settings** and bind it to the
-`tenant` class first (CLI: `platform-ops backup target bind tenant <id>`).
+`tenant` class first (CLI: `insula backup target bind tenant <id>`).
 
 > Don't shrink by tiny amounts — the full quiesce→snapshot→recreate→restore cycle
 > runs regardless of how little you reclaim. The pre-resize bundle is retained 7

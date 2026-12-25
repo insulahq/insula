@@ -2,7 +2,7 @@
 
 > Host-migrations (ADR-045 W10c) are per-release bash scripts embedded in the
 > signed `platform-ops` binary and run **host-side, per node** by the
-> `platform-ops host-config` converger in `enforce` mode. Flux never runs them —
+> `insula host-config` converger in `enforce` mode. Flux never runs them —
 > it only applies app overlays.
 
 ## Why this page exists

@@ -151,7 +151,7 @@ The overcommit model above is deliberately protected by **eviction, not swap**:
   timeouts). With the default `NoSwap` kubelet behavior pods get zero swap
   anyway — a swapfile only masks pressure from the eviction manager.
   `bootstrap.sh` (configure_memory_protection) and host-migration
-  `2026.7.2/0001` disable swap; `platform-ops cluster doctor` flags drift.
+  `2026.7.2/0001` disable swap; `insula cluster doctor` flags drift.
 - **Kubelet headroom:** `eviction-hard=memory.available<256Mi` (disk defaults
   restated) + `system-reserved=cpu=500m,memory=1Gi`, via the k3s drop-in
   `/etc/rancher/k3s/config.yaml.d/50-memory-protection.yaml` (servers and

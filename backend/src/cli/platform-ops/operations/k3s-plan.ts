@@ -9,7 +9,7 @@
  *
  * SAFETY: refuses to generate a Plan that skips a Kubernetes minor (locked
  * decision #8 — k3s, like upstream k8s, forbids skip-a-minor), downgrades, or
- * crosses a major. The caller (`platform-ops cluster upgrade`) defaults to a
+ * crosses a major. The caller (`insula cluster upgrade`) defaults to a
  * dry-run print; an explicit `--apply` is required to create the CRs, and SUC
  * only then spawns the (privileged) per-node upgrade Jobs.
  */

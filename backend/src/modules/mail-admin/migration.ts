@@ -1951,7 +1951,7 @@ async function runMigrationStateMachine(
           log.warn(
             `[migration] skipping auto-rotate: Secret-recorded Domain '${rotatePrincipalDomain}' ` +
             `is not the master sentinel '${MASTER_SENTINEL_DOMAIN}'. ` +
-            `Operator should run 'platform-ops mail rotate-master' to migrate.`,
+            `Operator should run 'insula mail rotate-master' to migrate.`,
           );
         } else {
           log.info(

@@ -506,9 +506,9 @@ async function drRestoreComponent(args: string[], deps: Deps): Promise<number> {
   const [component, ...rest] = args;
   if (!component || !isDrComponent(component)) {
     deps.err(`dr restore-component: expected one of etcd|mail|postgres, got ${component ? `'${component}'` : 'none'}`);
-    deps.err('  e.g. platform-ops dr restore-component etcd --local         (Tier 0: local k3s snapshot, no network)');
-    deps.err('       platform-ops dr restore-component etcd --offline --bundle <p> --age-key <k> --latest');
-    deps.err('       platform-ops dr restore-component postgres --latest');
+    deps.err('  e.g. insula dr restore-component etcd --local         (Tier 0: local k3s snapshot, no network)');
+    deps.err('       insula dr restore-component etcd --offline --bundle <p> --age-key <k> --latest');
+    deps.err('       insula dr restore-component postgres --latest');
     return 2;
   }
   // etcd has three tiers selected by a leading flag, all sharing one
