@@ -1,0 +1,200 @@
+admin-panel | DELETE /api/v1/admin/system-snapshots/:volumeName/snapshots/:snapshotName | data.ok | can be false
+admin-panel | GET /api/v1/admin/audit-logs | pagination | can be absent
+admin-panel | GET /api/v1/admin/audit-logs | pagination.total_count | can be absent
+admin-panel | GET /api/v1/admin/cnpg-backup-catalogue/:namespace/:objectStoreName | data.walSummary.continuityInconclusive | is never sent
+admin-panel | GET /api/v1/admin/cnpg-backup-catalogue/:namespace/:objectStoreName | data.walSummary.continuousSince | is never sent
+admin-panel | GET /api/v1/admin/cnpg-backup-catalogue/:namespace/:objectStoreName | data.walSummary.continuousUntil | is never sent
+admin-panel | GET /api/v1/admin/cnpg-backup-catalogue/:namespace/:objectStoreName | data.walSummary.gaps | is never sent
+admin-panel | GET /api/v1/admin/cnpg-backup-catalogue/:namespace/:objectStoreName | data.walSummary.measuredAt | is never sent
+admin-panel | GET /api/v1/admin/cnpg-backup-catalogue/:namespace/:objectStoreName | data.walSummary.queryDurationMs | is never sent
+admin-panel | GET /api/v1/admin/cnpg-backup-catalogue/:namespace/:objectStoreName | data.walSummary.readError | is never sent
+admin-panel | GET /api/v1/admin/cnpg-backup-catalogue/:namespace/:objectStoreName | data.walSummary.state | is never sent
+admin-panel | GET /api/v1/admin/cnpg-backup-catalogue/:namespace/:objectStoreName | data.walSummary.timelines | is never sent
+admin-panel | GET /api/v1/admin/email-settings/ssl-status | data.listeners[].listener | can be "pop3s"
+admin-panel | GET /api/v1/admin/email/domains | data[].dkimPublicKey | is never sent
+admin-panel | GET /api/v1/admin/email/domains | data[].dkimSelector | is never sent
+admin-panel | GET /api/v1/admin/email/domains | data[].maxMailboxes | is never sent
+admin-panel | GET /api/v1/admin/email/domains | data[].maxQuotaMb | is never sent
+admin-panel | GET /api/v1/admin/lifecycle/bulk-ops/:bulkOpId | data.hookRuns | can be an object
+admin-panel | GET /api/v1/admin/lifecycle/transitions | data.hookRuns | can be an object
+admin-panel | GET /api/v1/admin/mail/migrate/:runId | data.state | can be string
+admin-panel | GET /api/v1/admin/mail/storage/per-node | data.nodes[].roles[] | can be string
+admin-panel | GET /api/v1/admin/mailboxes | pagination | can be absent
+admin-panel | GET /api/v1/admin/mailboxes | pagination.total_count | can be absent
+admin-panel | GET /api/v1/admin/nodes/:name | data.cordoned | is never sent
+admin-panel | GET /api/v1/admin/nodes/:name | data.drained | is never sent
+admin-panel | GET /api/v1/admin/nodes/:name | data.existsInKubernetes | is never sent
+admin-panel | GET /api/v1/admin/notifications/deliveries | data[].status | can be string
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.convergence.cnpgConverged | is never sent
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.convergence.cnpgTotal | is never sent
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.convergence.deploymentsConverged | is never sent
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.convergence.deploymentsTotal | is never sent
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.convergence.elapsedMs | is never sent
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.convergence.lastObservedAt | is never sent
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.convergence.stuckResources | is never sent
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.convergence.volumesConverged | is never sent
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.convergence.volumesOffSystem | is never sent
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.convergence.volumesTotal | is never sent
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.status | can be string
+admin-panel | GET /api/v1/admin/platform-storage-policy/runs/:id | data.tier | can be string
+admin-panel | GET /api/v1/admin/plesk/sources/:id/discoveries | data[].status | can be string
+admin-panel | GET /api/v1/admin/pods | data.pods[].classification | can be string
+admin-panel | GET /api/v1/admin/status | data.services.database | can be "degraded"
+admin-panel | GET /api/v1/admin/status | data.services.redis | can be "degraded"
+admin-panel | GET /api/v1/admin/status | data.status | can be string
+admin-panel | GET /api/v1/admin/tenant-bundles | data | can be a list or its opposite
+admin-panel | GET /api/v1/admin/tenant-bundles | pagination.total_count | can be absent
+admin-panel | GET /api/v1/admin/tenant-bundles/:id | data.status | can be "expired"
+admin-panel | GET /api/v1/admin/tenant-users | pagination | can be absent
+admin-panel | GET /api/v1/admin/tenant-users | pagination.total_count | can be absent
+admin-panel | GET /api/v1/admin/tenants/:id/lifecycle/transitions | data.hookRuns | can be an object
+admin-panel | GET /api/v1/admin/webmail-settings | data.mailEnforcementMode | can be string
+admin-panel | GET /api/v1/auth/me | data.tenantId | can be null
+admin-panel | GET /api/v1/auth/passkey | data.mode | can be string
+admin-panel | GET /api/v1/catalog | data[].imageType | is never sent
+admin-panel | GET /api/v1/catalog | data[].registryUrl | is never sent
+admin-panel | GET /api/v1/catalog | pagination | can be absent
+admin-panel | GET /api/v1/catalog | pagination.total_count | can be absent
+admin-panel | GET /api/v1/catalog/:id | data.imageType | is never sent
+admin-panel | GET /api/v1/catalog/:id | data.registryUrl | is never sent
+admin-panel | GET /api/v1/me/tasks | data.tasks[].status | can be "queued"
+admin-panel | GET /api/v1/tenants/:id/cron-jobs | pagination | can be absent
+admin-panel | GET /api/v1/tenants/:id/cron-jobs | pagination.total_count | can be absent
+admin-panel | GET /api/v1/tenants/:tenantId/deployments | data[].type | is never sent
+admin-panel | GET /api/v1/tenants/:tenantId/deployments | pagination | can be absent
+admin-panel | GET /api/v1/tenants/:tenantId/deployments | pagination.total_count | can be absent
+admin-panel | GET /api/v1/tenants/:tenantId/deployments/:id | data.type | is never sent
+admin-panel | GET /api/v1/tenants/:tenantId/domains | pagination | can be absent
+admin-panel | GET /api/v1/tenants/:tenantId/domains | pagination.total_count | can be absent
+admin-panel | GET /api/v1/tenants/:tenantId/domains/:domainId/routes | data[].redirectStatusCode | can be number
+admin-panel | GET /api/v1/tenants/:tenantId/email/domains | data[].dkimPublicKey | is never sent
+admin-panel | GET /api/v1/tenants/:tenantId/email/domains | data[].dkimSelector | is never sent
+admin-panel | GET /api/v1/tenants/:tenantId/email/domains | data[].maxMailboxes | is never sent
+admin-panel | GET /api/v1/tenants/:tenantId/email/domains | data[].maxQuotaMb | is never sent
+admin-panel | GET /api/v1/tenants/:tenantId/sftp-users | data[].enabled | can be false, true
+admin-panel | GET /api/v1/tenants/:tenantId/sftp-users | data[].tenantName | is never sent
+admin-panel | GET /api/v1/tenants/:tenantId/sftp-users | pagination | can be absent
+admin-panel | GET /api/v1/tenants/:tenantId/sftp-users | pagination.total_count | can be absent
+admin-panel | GET /api/v1/tenants/:tenantId/users | data[].roleName | can be string
+admin-panel | PATCH /api/v1/admin/catalog/:id/badges | data.imageType | is never sent
+admin-panel | PATCH /api/v1/admin/catalog/:id/badges | data.registryUrl | is never sent
+admin-panel | PATCH /api/v1/admin/dns-provider-groups/:id | data.isDefault | can be number
+admin-panel | PATCH /api/v1/admin/mail/placement | data.updated | can be false
+admin-panel | PATCH /api/v1/admin/mail/port-exposure | data.updated | can be false
+admin-panel | PATCH /api/v1/admin/nodes/:name/storage/:diskKey | data.patched | is never sent
+admin-panel | PATCH /api/v1/admin/system-snapshots/recurring-jobs/:jobName | data.ok | can be false
+admin-panel | PATCH /api/v1/admin/users/:id | data.lastLoginIp | is never sent
+admin-panel | PATCH /api/v1/admin/users/:id | data.passkeyCount | is never sent
+admin-panel | PATCH /api/v1/admin/users/:id | data.totpEnabled | is never sent
+admin-panel | PATCH /api/v1/admin/webmail-settings | data.mailEnforcementMode | can be string
+admin-panel | PATCH /api/v1/tenants/:tenantId/deployments/:id | data.type | is never sent
+admin-panel | PATCH /api/v1/tenants/:tenantId/deployments/:id/auto-upgrade | data | can be an object
+admin-panel | PATCH /api/v1/tenants/:tenantId/deployments/:id/version | data | can be an object
+admin-panel | PATCH /api/v1/tenants/:tenantId/domains/:domainId/routes/:routeId | data.redirectStatusCode | can be number
+admin-panel | PATCH /api/v1/tenants/:tenantId/email/domains/:domainId | data.dkimPublicKey | is never sent
+admin-panel | PATCH /api/v1/tenants/:tenantId/email/domains/:domainId | data.dkimSelector | is never sent
+admin-panel | PATCH /api/v1/tenants/:tenantId/email/domains/:domainId | data.domainName | is never sent
+admin-panel | PATCH /api/v1/tenants/:tenantId/email/domains/:domainId | data.maxMailboxes | is never sent
+admin-panel | PATCH /api/v1/tenants/:tenantId/email/domains/:domainId | data.maxQuotaMb | is never sent
+admin-panel | PATCH /api/v1/tenants/:tenantId/users/:userId | data.roleName | can be string
+admin-panel | POST /api/v1/admin/catalog-repos/:id/sync | data.autoSyncEnabled | is never sent
+admin-panel | POST /api/v1/admin/catalog-repos/:id/sync | data.branch | is never sent
+admin-panel | POST /api/v1/admin/catalog-repos/:id/sync | data.createdAt | is never sent
+admin-panel | POST /api/v1/admin/catalog-repos/:id/sync | data.id | is never sent
+admin-panel | POST /api/v1/admin/catalog-repos/:id/sync | data.lastError | is never sent
+admin-panel | POST /api/v1/admin/catalog-repos/:id/sync | data.lastSyncedAt | is never sent
+admin-panel | POST /api/v1/admin/catalog-repos/:id/sync | data.name | is never sent
+admin-panel | POST /api/v1/admin/catalog-repos/:id/sync | data.status | is never sent
+admin-panel | POST /api/v1/admin/catalog-repos/:id/sync | data.url | is never sent
+admin-panel | POST /api/v1/admin/deployments/:id/repair-database-access | data.redeployed | can be false
+admin-panel | POST /api/v1/admin/deployments/:id/rollback-version | data | can be an object
+admin-panel | POST /api/v1/admin/dns-provider-groups | data.isDefault | can be number
+admin-panel | POST /api/v1/admin/dr/tenants/:tenantId/recover | data.taskId | is never sent
+admin-panel | POST /api/v1/admin/dr/tenants/:tenantId/recover | data.tenantId | is never sent
+admin-panel | POST /api/v1/admin/dr/tenants/recover-all | data.dryRun | is never sent
+admin-panel | POST /api/v1/admin/dr/tenants/recover-all | data.encryptionKey | is never sent
+admin-panel | POST /api/v1/admin/dr/tenants/recover-all | data.failed | is never sent
+admin-panel | POST /api/v1/admin/dr/tenants/recover-all | data.recovered | is never sent
+admin-panel | POST /api/v1/admin/dr/tenants/recover-all | data.scope | is never sent
+admin-panel | POST /api/v1/admin/dr/tenants/recover-all | data.skipped | is never sent
+admin-panel | POST /api/v1/admin/dr/tenants/recover-all | data.taskId | is never sent
+admin-panel | POST /api/v1/admin/postgres-barman-restore | data.status | can be string
+admin-panel | POST /api/v1/admin/postgres-barman-restore/:namespace/:newClusterName/promote | data.status | can be string
+admin-panel | POST /api/v1/admin/postgres-restore | data.status | can be string
+admin-panel | POST /api/v1/admin/restores/carts | data.createdAt | is never sent
+admin-panel | POST /api/v1/admin/restores/carts | data.description | is never sent
+admin-panel | POST /api/v1/admin/restores/carts | data.finishedAt | is never sent
+admin-panel | POST /api/v1/admin/restores/carts | data.initiatorUserId | is never sent
+admin-panel | POST /api/v1/admin/restores/carts | data.lastError | is never sent
+admin-panel | POST /api/v1/admin/restores/carts | data.preRestoreSnapshotId | is never sent
+admin-panel | POST /api/v1/admin/restores/carts | data.startedAt | is never sent
+admin-panel | POST /api/v1/admin/restores/carts | data.status | can be string
+admin-panel | POST /api/v1/admin/restores/carts | data.updatedAt | is never sent
+admin-panel | POST /api/v1/admin/tenants/:tenantId/bundle-imports | the answer | can be an object
+admin-panel | POST /api/v1/admin/tenants/:tenantId/bundle-imports/preflight | the answer | can be an object
+admin-panel | POST /api/v1/admin/users | data.lastLoginIp | is never sent
+admin-panel | POST /api/v1/admin/users | data.passkeyCount | is never sent
+admin-panel | POST /api/v1/admin/users | data.totpEnabled | is never sent
+admin-panel | POST /api/v1/auth/login | data | can be an object
+admin-panel | POST /api/v1/tenants/:tenantId/deployments | data.type | is never sent
+admin-panel | POST /api/v1/tenants/:tenantId/deployments/:id/rollback-version | data | can be an object
+admin-panel | POST /api/v1/tenants/:tenantId/domains/:domainId/routes | data.redirectStatusCode | can be number
+admin-panel | POST /api/v1/tenants/:tenantId/domains/:domainId/verify | data.checks[].status | can be string
+admin-panel | POST /api/v1/tenants/:tenantId/email/domains/:domainId/enable | data.dkimPublicKey | is never sent
+admin-panel | POST /api/v1/tenants/:tenantId/email/domains/:domainId/enable | data.dkimSelector | is never sent
+admin-panel | POST /api/v1/tenants/:tenantId/email/domains/:domainId/enable | data.maxMailboxes | is never sent
+admin-panel | POST /api/v1/tenants/:tenantId/email/domains/:domainId/enable | data.maxQuotaMb | is never sent
+admin-panel | POST /api/v1/tenants/:tenantId/mail/imapsync | data | can be null
+admin-panel | POST /api/v1/tenants/:tenantId/users | data.roleName | can be string
+tenant-panel | GET /api/v1/auth/me | data.storageLifecycleState | can be string
+tenant-panel | GET /api/v1/auth/me | data.tenantId | can be null
+tenant-panel | GET /api/v1/auth/me | data.tenantStatus | can be string
+tenant-panel | GET /api/v1/catalog | data[].versionLockMode | can be string
+tenant-panel | GET /api/v1/catalog | pagination | can be absent
+tenant-panel | GET /api/v1/catalog | pagination.total_count | can be absent
+tenant-panel | GET /api/v1/catalog/:id | data.versionLockMode | can be string
+tenant-panel | GET /api/v1/notifications | data[].isRead | can be number
+tenant-panel | GET /api/v1/tenant/backups/databases | pagination | can be absent
+tenant-panel | GET /api/v1/tenant/backups/databases | pagination.total_count | can be absent
+tenant-panel | GET /api/v1/tenants/:id/cron-jobs | pagination | can be absent
+tenant-panel | GET /api/v1/tenants/:id/cron-jobs | pagination.total_count | can be absent
+tenant-panel | GET /api/v1/tenants/:tenantId/bundles/:bundleId/status | data.bundle.status | can be "expired"
+tenant-panel | GET /api/v1/tenants/:tenantId/deployments | data[] | can be an object
+tenant-panel | GET /api/v1/tenants/:tenantId/deployments | pagination | can be absent
+tenant-panel | GET /api/v1/tenants/:tenantId/deployments | pagination.total_count | can be absent
+tenant-panel | GET /api/v1/tenants/:tenantId/deployments/:id/logs | data.lines[].level | can be string
+tenant-panel | GET /api/v1/tenants/:tenantId/deployments/:id/logs | data.lines[].source | can be string
+tenant-panel | GET /api/v1/tenants/:tenantId/domains | pagination | can be absent
+tenant-panel | GET /api/v1/tenants/:tenantId/domains | pagination.total_count | can be absent
+tenant-panel | GET /api/v1/tenants/:tenantId/email/domains | data[].maxMailboxes | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/email/domains | data[].maxQuotaMb | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/email/domains | data[].webmailStatus | can be string
+tenant-panel | GET /api/v1/tenants/:tenantId/files/status | data.phase | can be "stopping"
+tenant-panel | GET /api/v1/tenants/:tenantId/files/trash | data.entries[].deletedBy | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/files/trash | data.entries[].id | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/files/trash | data.entries[].name | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/files/trash | data.entries[].origin | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/files/trash | data.entries[].originalPath | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/files/trash | data.entries[].orphaned | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/files/trash | data.entries[].shard | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/files/trash | data.entries[].sizeBytes | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/files/trash | data.entries[].type | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/files/trash | data.usedFormatted | is never sent
+tenant-panel | GET /api/v1/tenants/:tenantId/sftp-audit | data[].tenantId | can be null
+tenant-panel | GET /api/v1/tenants/:tenantId/users | data[].roleName | can be string
+tenant-panel | PATCH /api/v1/tenants/:tenantId/deployments/:id | data | can be an object
+tenant-panel | PATCH /api/v1/tenants/:tenantId/deployments/:id/multihost | data | can be an object
+tenant-panel | PATCH /api/v1/tenants/:tenantId/deployments/:id/resources | data | can be an object
+tenant-panel | PATCH /api/v1/tenants/:tenantId/deployments/:id/version | data | can be an object
+tenant-panel | PATCH /api/v1/tenants/:tenantId/ingress-routes/:rid/auth | data | can be null
+tenant-panel | PATCH /api/v1/tenants/:tenantId/users/:userId | data.roleName | can be string
+tenant-panel | POST /api/v1/admin/tenants/:tenantId/bundle-imports | the answer | can be an object
+tenant-panel | POST /api/v1/admin/tenants/:tenantId/bundle-imports/preflight | the answer | can be an object
+tenant-panel | POST /api/v1/auth/login | data | can be an object
+tenant-panel | POST /api/v1/tenants/:tenantId/deployments | data | can be an object
+tenant-panel | POST /api/v1/tenants/:tenantId/deployments/:id/restore | data | can be an object
+tenant-panel | POST /api/v1/tenants/:tenantId/domains/:domainId/verify | data.checks[].status | can be string
+tenant-panel | POST /api/v1/tenants/:tenantId/files/start | data.phase | can be "stopping"
+tenant-panel | POST /api/v1/tenants/:tenantId/mail/imapsync | data | can be null
+tenant-panel | POST /api/v1/tenants/:tenantId/mail/imapsync/:jobId/resync | data | can be null
+tenant-panel | POST /api/v1/tenants/:tenantId/users | data.roleName | can be string

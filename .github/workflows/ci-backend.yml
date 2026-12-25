@@ -11,14 +11,16 @@ on:
             'scripts/ci-route-body-validation-check.sh',
             'scripts/.route-body-cast-allowlist.txt',
             'scripts/ci-cert-renewal-window-check.sh',
-            'scripts/ci-integration-tests.sh']
+            'scripts/ci-integration-tests.sh',
+            'scripts/audit-response-drift.cjs', 'scripts/.response-drift-baseline.txt']
   pull_request:
     branches: [development, main]
     paths: ['backend/**', 'packages/api-contracts/**',
             'scripts/ci-route-body-validation-check.sh',
             'scripts/.route-body-cast-allowlist.txt',
             'scripts/ci-cert-renewal-window-check.sh',
-            'scripts/ci-integration-tests.sh']
+            'scripts/ci-integration-tests.sh',
+            'scripts/audit-response-drift.cjs', 'scripts/.response-drift-baseline.txt']
 
 # Least privilege (2026-07-28 security review): these workflows only read the
 # repo, so drop the token to read-only instead of inheriting the repository
@@ -41,6 +43,9 @@ jobs:
       - run: npm run build -w @insula/api-contracts
       - run: npm run lint -w @insula/backend
       - run: npm run typecheck -w @insula/backend
+      - run: npm run build -w @insula/ui-restore-cart
+      - name: What the panels expect is what the routes return
+        run: node scripts/audit-response-drift.cjs --check
 
   # Every record type the tenant UI offers, written to a REAL PowerDNS using
   # only the inputs that UI can produce, then read back.

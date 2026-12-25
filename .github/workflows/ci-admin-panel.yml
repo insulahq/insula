@@ -3,10 +3,10 @@ name: Admin Panel CI
 on:
   push:
     branches: [development]
-    paths: ['frontend/admin-panel/**', 'packages/api-contracts/**', 'packages/ui-restore-cart/**', 'packages/ui-shared/**', '.github/workflows/ci-admin-panel.yml']
+    paths: ['frontend/admin-panel/**', 'packages/api-contracts/**', 'packages/ui-restore-cart/**', 'packages/ui-shared/**', '.github/workflows/ci-admin-panel.yml', 'scripts/audit-response-drift.cjs', 'scripts/.response-drift-baseline.txt']
   pull_request:
     branches: [development, main]
-    paths: ['frontend/admin-panel/**', 'packages/api-contracts/**', 'packages/ui-restore-cart/**', 'packages/ui-shared/**', '.github/workflows/ci-admin-panel.yml']
+    paths: ['frontend/admin-panel/**', 'packages/api-contracts/**', 'packages/ui-restore-cart/**', 'packages/ui-shared/**', '.github/workflows/ci-admin-panel.yml', 'scripts/audit-response-drift.cjs', 'scripts/.response-drift-baseline.txt']
 
 # Least privilege (2026-07-28 security review): these workflows only read the
 # repo, so drop the token to read-only instead of inheriting the repository
@@ -30,6 +30,8 @@ jobs:
       - run: npm run build -w @insula/ui-restore-cart
       - run: npm run lint -w @insula/admin-panel
       - run: npm run typecheck -w @insula/admin-panel
+      - name: What the panels expect is what the routes return
+        run: node scripts/audit-response-drift.cjs --check
       - run: npm run test -w @insula/admin-panel
       - run: npm run build -w @insula/admin-panel
       # A password input in an eagerly-loaded chunk makes the operator's
