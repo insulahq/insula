@@ -90,8 +90,6 @@ if hits:
     print("  Switch to v1 object-args:")
     print("    BEFORE:  await (core as unknown as { readNode: (name: string) => ... }).readNode(name)")
     print("    AFTER:   await core.readNode({ name })")
-    print()
-    print("  See ~/.claude/projects/-workspace-k8s-hosting-platform/memory/project_mail_architecture_streamline_2026_05_14.md")
     sys.exit(1)
 
 print("✅ ci-mail-sdk-shape: all mail-admin K8s API calls use v1 object-args.")
