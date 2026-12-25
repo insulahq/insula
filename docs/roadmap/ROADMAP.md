@@ -35,7 +35,7 @@
 | [R21](#r21--k3s-multi-minor-auto-step-adr-045--implementation-gap) | k3s multi-minor auto-step (ADR-045 ↔ code gap) | P3 | ✅ Shipped 2026-06-21 — `cluster upgrade` auto-steps multi-minor (auto-loop chosen) |
 | [R22](#r22--rc-validation-on-staging-via-flux-adr-045-mode-b) | RC validation on staging via Flux (Mode B) | P3 | ✅ Shipped 2026-06-21 — Flux re-pin now accepts `-rc.N` tags (gated by the prerelease flag) |
 | [R23](#r23--insula-single-binary-install--branding) | `insula` single-binary install + branding | — | ✅ **SHIPPED in v2026.7.4** (ADR-055) — bootstrap embedded in the signed `insula` binary, branded host paths, rebrand host-migration; this row said "Proposed" until 2026-10-07. Leftovers → [R23b](#r23b--adr-055-leftovers) |
-| [R23b](#r23b--adr-055-leftovers) | ADR-055 leftovers | P2 | Open — probe credential exposure **fixed 2026-10-07**; compat `platform-ops` link on every install path, drop the legacy release asset name, CLI help/version text, VM tier through `insula bootstrap`, retire the probe's legacy firewall.conf mount |
+| [R23b](#r23b--adr-055-leftovers) | ADR-055 leftovers | P2 | Open — only the out-of-band key fingerprint (item 7) is left; the rest shipped in 2026.10.7 and 2026.12.11 |
 | [R24](#r24--proxy-protocol-support-for-cloud-load-balancers) | PROXY-protocol support for cloud (SNAT) load balancers | P2 | Proposed 2026-07-26 — real client IP is lost behind a SNAT-ing cloud LB (neither Traefik nor HAProxy accept inbound PROXY protocol); today needs a source-preserving L4-passthrough LB or DNS multi-A |
 | [R25](#r25--migration--dr-recover-completeness) | Migration / DR-recover completeness | P2 | ✅ §1–§3 shipped; **§4 half done** — the key check gates recover-all only, cross-cluster migration import has none, and a wrong key breaks every data restore (the restic password derives from it). Fleet migration importing an arbitrary, often older, bundle per tenant **fixed 2026-10-07** |
 | [R26](#r26--pin-the-k3s-installer-to-a-version-tag-not-master) | Pin the k3s installer to a version tag, not master | P2 | **SHIPPED 2026-09-28.** Operator decision recorded: KEEP — the new host was already a hard dependency (Calico, Helm, CSI snapshotter) and `k3s.io` is now contacted not at all |
@@ -1047,22 +1047,21 @@ Found 2026-10-07 while re-checking R23 against the code.
    `2026.10.7/0001-firewall-conf-own-directory`), the probe mounts only that,
    and `scripts/ci-no-platform-root-hostpath.sh` fails any manifest, script
    heredoc or backend pod spec that mounts one of the six roots.
-2. **Retire the probe's legacy single-file mount** of
-   `/etc/hosting-platform/firewall.conf`. It covers nodes that have not run the
-   host-migration above yet; drop it once every supported upgrade path has.
-3. **`/usr/local/bin/platform-ops` compat link on every install path.**
-   `phase_platform_ops` (`scripts/lib/bootstrap-phases.sh`) creates it only
-   after fetching a release; the documented install puts the binary in place
-   first, takes the "already at <version>" early return and never reaches it.
-   Runbooks and integration scripts still call `platform-ops`.
-4. **Stop publishing `platform-ops-linux-*`.** `release.yml` still signs and
-   ships both names; ADR-055 planned one transition release. No binary older
-   than 2026.7.4 remains in the field.
-5. **CLI text:** help (`dispatch.ts`), `version` and the fatal-error prefix
-   still say `platform-ops`.
-6. **The VM tier never installs through `insula bootstrap`** —
-   `vm-integration-tests/spawn-cluster.sh` runs `bootstrap.sh --remote`, so the
-   path operators actually use has no automated end-to-end run.
+2. ✅ **The probe's legacy single-file mount** of
+   `/etc/hosting-platform/firewall.conf` is gone (2026.12.11). Every release since
+   2026.10.7 carries the host-migration that moves the file, and it runs before the
+   services roll. Until a node has run it, the probe reports SSH as public.
+3. ✅ **`/usr/local/bin/platform-ops` compat link on every install path**
+   (2026.12.11): `platform_ops_ensure_compat_link` in
+   `scripts/lib/bootstrap-phases.sh`; host-migration
+   `2026.12.11/0001-platform-ops-compat-link` adds it to installed nodes.
+4. ✅ **`platform-ops-linux-*` is no longer published** (2026.12.11). A binary older
+   than 2026.7.4 cannot self-upgrade past 2026.12.10; none is known to be in the field.
+5. ✅ **CLI text** says `insula` (2026.12.11). The headers the converger writes into
+   host files keep the old name: changing them would rewrite those files on every node.
+6. ✅ **The VM tier installs through `insula bootstrap`** (2026.12.11):
+   `vm-integration-tests/lib/insula-bootstrap.sh`, a binary built from the checkout
+   on the branch tier, the signed download on the release tier.
 7. **First-binary trust:** the install docs fetch the binary and `cosign.pub`
    from the same GitHub origin. Publish the key fingerprint out of band and add
    a fingerprint check to the install docs.

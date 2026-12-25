@@ -12,6 +12,30 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Added
+
+- **`platform-ops` works again as a second name for `insula` on every server.** Servers
+  installed with `insula bootstrap` never got the link, so commands from older runbooks failed
+  with "command not found". Bootstrap creates it on every install path, and a host migration
+  (`2026.12.11/0001`) adds it to servers that are already installed.
+
+### Changed
+
+- **The CLI calls itself `insula`** in its help, `version` output, `cluster doctor` and error
+  messages, and the runbooks and the manual use that name. A script that reads the first line of
+  `insula version` sees `insula <version>` instead of `platform-ops <version>`; `--json` output is
+  unchanged except for the doctor check `insula version` (was `platform-ops version`).
+- The VM test tier installs its clusters the documented way, with `insula bootstrap`.
+
+### Removed
+
+- **Releases no longer carry `platform-ops-linux-*` files**, only `insula-linux-*` (the same
+  program). Every CLI since 2026.7.4 downloads the new name. A server still on an older one
+  cannot upgrade itself any more: install `insula` by hand as in the README.
+- The security probe no longer mounts `/etc/hosting-platform/firewall.conf`, the location used
+  before 2026.10.7. When upgrading from a release older than that, Security Hardening may show
+  SSH as public on a server until its host migrations have run.
+
 ## [2026.12.10] - 2026-12-19
 
 > **Measured on lab staging** (three servers, 2026.12.9 → 2026.12.10-rc.1, applied from the
