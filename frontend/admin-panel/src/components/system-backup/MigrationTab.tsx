@@ -12,18 +12,19 @@
  * restoring components straight from A's store. Nothing on A is changed.
  */
 
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import {
   ArrowRightLeft, RefreshCw, Play, Loader2, CheckCircle2, XCircle,
   AlertTriangle, Lock, ListChecks,
 } from 'lucide-react';
+import EncryptionKeyPanel from './EncryptionKeyPanel';
 import { useMigrationListTenants, useMigrationImport } from '@/hooks/use-migration';
 import { useBackupConfigs } from '@/hooks/use-backup-config';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import { formatRelativeTime } from '@insula/ui-shared/lib/format-relative-time';
 import type {
-  MigrationTenant, MigrationImportResult, MigrationImportRequest,
+  MigrationTenant, MigrationImportResult, MigrationImportRequest, DrEncryptionKeyPreflight,
 } from '@insula/api-contracts';
 import { formatBytes } from '@/lib/format-bytes';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
@@ -40,21 +41,27 @@ const TENANT_SORT: SortAccessors<MigrationTenant> = {
   status: (t) => (t.alreadyPresent ? 'already present' : 'importable'),
 };
 
+/** Per tenant id, whether this cluster's key opens its bundle. */
+type KeyByTenant = ReadonlyMap<string, DrEncryptionKeyPreflight['probes'][number]['verdict']>;
+
 /** The Result cell's words, so the column sorts by what it says. */
-function resultLabel(r: MigrationImportResult, dryRun: boolean): string {
-  if (dryRun) return r.alreadyPresent ? 'would skip (present)' : 'would import';
+function resultLabel(r: MigrationImportResult, dryRun: boolean, key?: KeyByTenant): string {
+  if (dryRun) {
+    if (r.alreadyPresent) return 'would skip (present)';
+    const verdict = key?.get(r.tenantId);
+    if (verdict === 'wrong_key') return 'other encryption key';
+    return verdict === undefined || verdict === 'ok' ? 'would import' : 'would import (key not checked)';
+  }
   if (r.ok) return `${r.status ?? 'done'}${r.recreated ? ' (re-created)' : ''}`;
   return r.status ?? 'failed';
 }
 
-const resultSort = (dryRun: boolean): SortAccessors<MigrationImportResult> => ({
+const resultSort = (dryRun: boolean, key?: KeyByTenant): SortAccessors<MigrationImportResult> => ({
   tenant: (r) => r.tenantName ?? r.tenantId,
-  result: (r) => resultLabel(r, dryRun),
+  result: (r) => resultLabel(r, dryRun, key),
   gaps: (r) => (r.residualGaps.length > 0 ? r.residualGaps.join(', ') : null),
   detail: (r) => r.error,
 });
-const RESULT_SORT = resultSort(false);
-const DRY_RUN_RESULT_SORT = resultSort(true);
 
 /**
  * When the bundle this row would import was captured — the scan imports each
@@ -94,6 +101,14 @@ export default function MigrationTab() {
 
   const dryRunData = dryRun.data?.data;
   const importData = importReal.data?.data;
+  // The server refuses such an import too; there is no way past it.
+  const wrongKey = dryRunData?.encryptionKey.verdict === 'mismatch';
+  const keyByTenant: KeyByTenant = useMemo(
+    () => new Map(dryRunData?.encryptionKey.probes.map((p) => [p.ref, p.verdict])),
+    [dryRunData],
+  );
+  // `total` counts the tenants the run skips as well.
+  const previewCount = dryRunData ? dryRunData.total - dryRunData.skipped : 0;
 
   const anyPending = list.isPending || dryRun.isPending || importReal.isPending;
 
@@ -155,6 +170,14 @@ export default function MigrationTab() {
   const runDryRun = () => {
     importReal.reset();
     dryRun.mutate(importInput(true));
+  };
+  // What the last preview covered, without the tenants whose key does not match.
+  const readable = importable.filter((t) => (scope === 'all' || selected.has(t.tenantId))
+    && keyByTenant.get(t.tenantId) !== 'wrong_key');
+  const leaveOutWrongKey = () => {
+    resetImport();
+    setScope('selected');
+    setSelected(new Set(readable.map((t) => t.tenantId)));
   };
   const runImport = () => {
     importReal.mutate(importInput(false));
@@ -311,12 +334,17 @@ export default function MigrationTab() {
               <button
                 type="button"
                 onClick={runImport}
-                disabled={importReal.isPending}
+                disabled={importReal.isPending || wrongKey}
                 className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
               >
                 {importReal.isPending ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />}
-                Import {dryRunData.total} tenant(s) for real
+                Import {previewCount} tenant(s) for real
               </button>
+            )}
+            {wrongKey && !importData && (
+              <span className="text-sm text-red-700 dark:text-red-300">
+                Blocked: {dryRunData.encryptionKey.failed} tenant(s) use another encryption key — see below.
+              </span>
             )}
           </div>
         </section>
@@ -331,11 +359,27 @@ export default function MigrationTab() {
           <div className="flex items-center gap-2 text-sm">
             <AlertTriangle size={14} className="text-amber-600 dark:text-amber-400" />
             <span className="text-gray-700 dark:text-gray-300">
-              Dry-run preview — <span className="font-medium">{dryRunData.total}</span> would be imported,
+              Dry-run preview — {wrongKey
+                ? <>the import of <span className="font-medium">{previewCount}</span> tenant(s) is blocked</>
+                : <><span className="font-medium">{previewCount}</span> would be imported</>},
               {' '}{dryRunData.skipped} skipped. Nothing has been changed yet.
             </span>
           </div>
-          <ResultTable rows={dryRunData.results} dryRun />
+          <EncryptionKeyPanel
+            check={dryRunData.encryptionKey}
+            mismatchTitle={`This cluster's encryption key does not open the backups of ${dryRunData.encryptionKey.failed} tenant(s)`}
+          >
+            {readable.length > 0 && (
+              <button
+                type="button"
+                onClick={leaveOutWrongKey}
+                className="rounded-md border border-red-300 bg-white px-3 py-1.5 text-sm font-medium text-red-800 hover:bg-red-100 dark:border-red-700 dark:bg-gray-800 dark:text-red-200 dark:hover:bg-red-900/40"
+              >
+                Leave them out, keep the other {readable.length}
+              </button>
+            )}
+          </EncryptionKeyPanel>
+          <ResultTable rows={dryRunData.results} dryRun keyByTenant={keyByTenant} />
         </div>
       )}
 
@@ -500,9 +544,14 @@ function ResourceCell({ resources }: { resources: MigrationTenant['effectiveReso
   );
 }
 
-function ResultTable({ rows, dryRun = false }: { rows: readonly MigrationImportResult[]; dryRun?: boolean }) {
+function ResultTable({ rows, dryRun = false, keyByTenant }: {
+  readonly rows: readonly MigrationImportResult[];
+  readonly dryRun?: boolean;
+  readonly keyByTenant?: KeyByTenant;
+}) {
+  const accessors = useMemo(() => resultSort(dryRun, keyByTenant), [dryRun, keyByTenant]);
   // Results come back in import order, which is the scan's name order.
-  const { sortedData, sortKey, sortDirection, onSort } = useSortable(rows, 'tenant', 'asc', dryRun ? DRY_RUN_RESULT_SORT : RESULT_SORT);
+  const { sortedData, sortKey, sortDirection, onSort } = useSortable(rows, 'tenant', 'asc', accessors);
   const head = { ...HEAD, currentKey: sortKey, direction: sortDirection, onSort };
   return (
     <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
@@ -523,9 +572,16 @@ function ResultTable({ rows, dryRun = false }: { rows: readonly MigrationImportR
               </td>
               <td className="px-3 py-2">
                 {dryRun
-                  ? (r.alreadyPresent
-                    ? <span className="text-gray-500 dark:text-gray-400">would skip (present)</span>
-                    : <span className="text-blue-700 dark:text-blue-300">would import</span>)
+                  ? (
+                    <span className={
+                      r.alreadyPresent ? 'text-gray-500 dark:text-gray-400'
+                        : keyByTenant?.get(r.tenantId) === 'wrong_key' ? 'inline-flex items-center gap-1 text-red-600 dark:text-red-400'
+                          : 'text-blue-700 dark:text-blue-300'
+                    }>
+                      {!r.alreadyPresent && keyByTenant?.get(r.tenantId) === 'wrong_key' && <XCircle size={14} />}
+                      {resultLabel(r, true, keyByTenant)}
+                    </span>
+                  )
                   : (r.ok
                     ? <span className="inline-flex items-center gap-1 text-emerald-700 dark:text-emerald-300"><CheckCircle2 size={14} /> {r.status ?? 'done'}{r.recreated ? ' (re-created)' : ''}</span>
                     : <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400"><XCircle size={14} /> {r.status ?? 'failed'}</span>)}

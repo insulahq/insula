@@ -37,7 +37,7 @@
 | [R23](#r23--insula-single-binary-install--branding) | `insula` single-binary install + branding | — | ✅ **SHIPPED in v2026.7.4** (ADR-055) — bootstrap embedded in the signed `insula` binary, branded host paths, rebrand host-migration; this row said "Proposed" until 2026-10-07. Leftovers → [R23b](#r23b--adr-055-leftovers) |
 | [R23b](#r23b--adr-055-leftovers) | ADR-055 leftovers | P2 | Open — only the out-of-band key fingerprint (item 7) is left; the rest shipped in 2026.10.7 and 2026.12.11 |
 | [R24](#r24--proxy-protocol-support-for-cloud-load-balancers) | PROXY-protocol support for cloud (SNAT) load balancers | P2 | Proposed 2026-07-26 — real client IP is lost behind a SNAT-ing cloud LB (neither Traefik nor HAProxy accept inbound PROXY protocol); today needs a source-preserving L4-passthrough LB or DNS multi-A |
-| [R25](#r25--migration--dr-recover-completeness) | Migration / DR-recover completeness | P2 | ✅ §1–§3 shipped; **§4 half done** — the key check gates recover-all only, cross-cluster migration import has none, and a wrong key breaks every data restore (the restic password derives from it). Fleet migration importing an arbitrary, often older, bundle per tenant **fixed 2026-10-07** |
+| [R25](#r25--migration--dr-recover-completeness) | Migration / DR-recover completeness | P2 | ✅ Shipped — the encryption-key check gates recover-all and, by opening each tenant's repository, the cross-cluster migration import. Fleet migration importing an arbitrary, often older, bundle per tenant **fixed 2026-10-07** |
 | [R26](#r26--pin-the-k3s-installer-to-a-version-tag-not-master) | Pin the k3s installer to a version tag, not master | P2 | **SHIPPED 2026-09-28.** Operator decision recorded: KEEP — the new host was already a hard dependency (Calico, Helm, CSI snapshotter) and `k3s.io` is now contacted not at all |
 | [R27](#r27--dual-stack-tenant-services-end-to-end-ipv6) | Dual-stack tenant Services (end-to-end IPv6) | P4 | Proposed 2026-08-10 — the residual from R13: globally-routable pod addressing + catalog images binding `::`. COUPLED and inert individually; both only become load-bearing if tenant Services stop being SingleStack IPv4. Needs a provider-delegated prefix |
 | [R28](#r28--make-email-aliases-and-auto-reply-real) | Make email aliases + auto-reply real (Stalwart-backed) | P2 | ✅ **CLOSED 2026-08-24** — auto-reply (vacation), aliases (Stalwart MailingList per alias, fan-out to local + external destinations) and the domain catch-all (native Domain.catchAllAddress) all enforced by the mail server, DB authoritative with boot reconcile |
@@ -1150,7 +1150,7 @@ re-checked against the code rather than against this write-up:
 | 1 | Add-on databases never replayed | ✅ **Already shipped.** `dr-recover/routes.ts` queues `databases-by-id { kind: 'all' }` immediately after the `files-paths` item (correct order — the `.sql` must land on the PVC first). The migration import reuses that same recover route (`migration/service.ts`), so it inherits the behaviour. Proven end-to-end by `integration-dr-database-restore-e2e.sh` (seed N rows → capture → delete rows → restore → assert N rows back). *Note: the claim below that `recreate.ts` "restores exactly ['config','files','mailboxes','secrets']" mis-read that list — it is the set of **backup-component index rows** the re-create registers, not a restore set. `recreate.ts` does not enqueue restores at all.* |
 | 2 | Mail send-readiness needs a manual re-enable | ✅ **Already shipped.** `dr-recover/reconcile.ts` step 2 regenerates DKIM in Stalwart per email domain (`normalizeDomainDkim`) and pushes an explicit DNS residual gap for the records the platform is not authoritative for. |
 | 3 | No preflight on bundle completeness | ✅ **SHIPPED 2026-09-13** — see below. |
-| 4 | Encryption-key mismatch discovered late | ⚠️ **Partially shipped.** `reconcile.ts` detects `PAT_DECRYPT_FAILED` and surfaces a specific, actionable residual gap ("the registry pull credential was encrypted with the source cluster's key … re-add it"). What remains is the *up-front* refusal: decrypting one bundle secret during the dry run so a whole fleet migration is refused before it starts rather than degrading per-tenant. |
+| 4 | Encryption-key mismatch discovered late | ✅ **SHIPPED.** `recover-all` checks the rows of this cluster's database; the migration import opens every selected tenant's restic repository (`migration/bundle-key-preflight.ts`), shows the result on the preview and refuses a wrong key before it creates anything. |
 
 ### §3 as shipped (2026-09-13)
 
@@ -1211,9 +1211,11 @@ The resolver now returns `{ targets, skipped }`:
    components. `list-tenants` already surfaces newest-bundle metadata — this is
    a presentation + hard-gate change, not new machinery.
 
-4. **Encryption-key mismatch is discovered late — half done.**
+4. **Encryption-key mismatch is discovered late — done.**
    `dr-recover/encryption-preflight.ts` (2026-09-14) is wired into `recover-all`
-   on both the preview and the run. **Still open (re-checked 2026-10-07):**
+   on both the preview and the run. **Closed since, for the migration import** (the
+   points below are why; the check needs no key-check value in `meta.json`, because
+   opening the repository works for every bundle already written):
    - The cross-cluster migration import (`migration/service.ts`) calls the
      per-tenant recover route directly and runs no key check at all.
    - The correction below is itself wrong about data: every tenant's restic

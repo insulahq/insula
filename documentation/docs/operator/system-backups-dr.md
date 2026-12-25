@@ -393,6 +393,15 @@ sites, databases, mail — with its exact resource limits pinned, regardless of
 how the destination's plans are defined. Cutover is then just DNS: repoint the
 tenant's records at the new cluster and decommission at your leisure.
 
+The preview also checks the **encryption key**. Every tenant's backup is
+encrypted with a key derived from the source cluster's `PLATFORM_ENCRYPTION_KEY`,
+so the destination can only read it if it was bootstrapped with the same key
+(from the source's secrets bundle). If it does not match, the preview names the
+affected tenants and the import refuses to start, before it has created anything.
+Leave those tenants out, or set up a new destination cluster with the source's
+key. Never replace the key of a cluster already in use: its own backups and
+stored credentials would become unreadable.
+
 This is also the escape hatch for evacuating a failing cluster and the
 mechanism for splitting tenants across regions.
 
