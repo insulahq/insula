@@ -59,7 +59,9 @@ export async function exportAll(db: Database): Promise<ExportData> {
   return {
     version: '1.0',
     exportedAt: new Date().toISOString(),
-    tenants: allTenants,
+    // The private-worker secret stays here, like the DNS credentials above; an
+    // import never read it, and private-workers creates one when it needs one.
+    tenants: allTenants.map(({ privateWorkerSharedSecret: _secret, ...tenant }) => tenant),
     domains: allDomains,
     hostingPlans: allPlans,
     dnsServers: maskedDnsServers,

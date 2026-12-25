@@ -36,6 +36,16 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   before 2026.10.7. When upgrading from a release older than that, Security Hardening may show
   SSH as public on a server until its host migrations have run.
 
+### Fixed
+
+- **"Mailbox full" on the tenant page shows the right age.** It was off by the viewer's UTC offset.
+
+### Security
+
+- **The private-worker shared secret no longer leaves the server.** Reading or changing a tenant
+  (`GET`/`PATCH /api/v1/tenants/:id`) and the admin export returned it to administrators and
+  their API tokens, although nothing used it there.
+
 ## [2026.12.10] - 2026-12-19
 
 > **Measured on lab staging** (three servers, 2026.12.9 → 2026.12.10-rc.1, applied from the

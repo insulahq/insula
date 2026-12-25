@@ -187,14 +187,22 @@ export const updateTenantSchema = z.object({
 
 // ─── Response Schemas (what the backend returns) ─────────────────────────────
 
+/**
+ * A point in time as the wire carries it: ISO 8601 with a zone. A timestamp
+ * read with raw SQL arrives as Postgres text ("2026-01-31 10:00:00") unless the
+ * handler converts it, and a browser reads that in its own time zone.
+ */
+const isoDateTime = z.iso.datetime({ offset: true });
+
 export const tenantResponseSchema = z.object({
   id: uuidField,
   name: z.string(),
-  contactName: z.string(),
+  // Null on a tenant created without them (the API accepts that).
+  contactName: z.string().nullable(),
   primaryEmail: z.string(),
   secondaryEmail: z.string().nullable(),
-  phoneE164: z.string(),
-  billingAddress: billingAddressResponseSchema,
+  phoneE164: z.string().nullable(),
+  billingAddress: billingAddressResponseSchema.nullable(),
   kubernetesNamespace: z.string(),
   planId: uuidField,
   // The hosting plan's display name. Present on the admin list rows (joined
@@ -204,7 +212,7 @@ export const tenantResponseSchema = z.object({
   // platform-owned tenant that owns the apex domain and the reserved
   // mailbox space. UI uses this to render a "SYSTEM" pill, hide
   // destructive actions, and exclude the row from bulk-select.
-  isSystem: z.boolean().default(false),
+  isSystem: z.boolean(),
   // regionId is always populated on the response (server auto-fills
   // platform apex on create when the client omits it). The UI hides
   // the field; it's surfaced here for API clients that need it.
@@ -222,11 +230,14 @@ export const tenantResponseSchema = z.object({
   cpuTierOverride: cpuTierSchema.nullable().optional(),
   cpuBurstCoresOverride: z.string().nullable().optional(),
   cpuSchedulingMode: z.enum(['legacy', 'tiered']).optional(),
+  cpuMigratedAt: isoDateTime.nullable().optional(),
   memoryLimitOverride: z.string().nullable(),
   storageLimitOverride: z.string().nullable(),
   bandwidthLimitOverride: z.number().nullable().optional(),
   bandwidthGbUsed: z.string().nullable().optional(), // numeric column → string
   bandwidthCapped: z.boolean().nullable().optional(),
+  bandwidthCycleStart: isoDateTime.nullable().optional(),
+  bandwidthCappedAt: isoDateTime.nullable().optional(),
   maxSubUsersOverride: z.number().nullable(),
   maxMailboxesOverride: z.number().nullable().optional(),
   maxApplicationsOverride: z.number().nullable().optional(),
@@ -239,6 +250,11 @@ export const tenantResponseSchema = z.object({
   // Per-tenant override of the plan's allow_custom_containers (ADR-036).
   // null = inherit plan default. Migration 0078.
   allowCustomContainersOverride: z.boolean().nullable().optional(),
+  // Per-tenant override of the plan's include_in_scheduled_bundles.
+  // null = inherit plan default.
+  includeInScheduledBundlesOverride: z.boolean().nullable().optional(),
+  timezone: z.string().nullable().optional(),
+  activeStorageOpId: z.string().nullable().optional(),
   // M5: current worker pin (k8s node name) or null for default scheduler.
   // Renamed from workerNodeName → nodeName as part of the tenant rename.
   nodeName: z.string().nullable().optional(),
@@ -252,9 +268,11 @@ export const tenantResponseSchema = z.object({
   // detail read (GET /tenants/:id); null when `createdBy` resolves to no user
   // (unset, a platform process such as `system`, or a since-deleted user).
   createdByName: z.string().nullable().optional(),
-  subscriptionExpiresAt: z.string().nullable(),
-  createdAt: z.string(),
-  updatedAt: z.string(),
+  subscriptionExpiresAt: isoDateTime.nullable(),
+  suspendedAt: isoDateTime.nullable().optional(),
+  archivedAt: isoDateTime.nullable().optional(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
   // Online-grow side-effect metadata: when PATCH /tenants/:id grows
   // storage_limit_override (or switches to a larger plan), the
   // updateTenant handler kicks off the storage-lifecycle online-grow
@@ -280,14 +298,62 @@ export const tenantResponseSchema = z.object({
   // snapshot → recreate-PVC → restore; UI polls this id like the grow
   // op id and renders the same progress modal.
   storageShrinkOperationId: z.string().nullable().optional(),
+  // The op id of a suspend or resume started by the PATCH.
+  storageOperationId: z.string().nullable().optional(),
+  // The task re-provisioning the tenant's workloads after the PATCH.
+  reprovisionTaskId: z.string().nullable().optional(),
 });
 
-export const tenantListResponseSchema = paginatedResponseSchema(tenantResponseSchema);
+/**
+ * A row of GET /tenants. NOT the whole tenant: the list leaves out the contact,
+ * the billing address, every limit override and the bandwidth state. Read
+ * GET /tenants/:id for those.
+ */
+export const tenantListRowSchema = tenantResponseSchema.pick({
+  id: true,
+  name: true,
+  primaryEmail: true,
+  secondaryEmail: true,
+  kubernetesNamespace: true,
+  planId: true,
+  planName: true,
+  regionId: true,
+  status: true,
+  provisioningStatus: true,
+  storageLifecycleState: true,
+  isSystem: true,
+  createdBy: true,
+  subscriptionExpiresAt: true,
+  nodeName: true,
+  storageTier: true,
+  placement: true,
+  createdAt: true,
+  updatedAt: true,
+}).required();
+export type TenantListRow = z.infer<typeof tenantListRowSchema>;
 
-// POST /api/v1/tenants returns the created tenant enriched with the
-// auto-created tenant_admin user's one-shot generated password. This
-// extra `tenantUser` block is only present on the create response.
-export const createTenantResponseSchema = tenantResponseSchema.extend({
+export const tenantListResponseSchema = paginatedResponseSchema(tenantListRowSchema);
+
+// POST /api/v1/tenants returns the core of the created tenant plus the
+// auto-created tenant_admin user's one-shot generated password. The
+// `tenantUser` block is only present on the create response.
+export const createTenantResponseSchema = tenantResponseSchema.pick({
+  id: true,
+  name: true,
+  contactName: true,
+  primaryEmail: true,
+  secondaryEmail: true,
+  phoneE164: true,
+  billingAddress: true,
+  kubernetesNamespace: true,
+  planId: true,
+  regionId: true,
+  status: true,
+  storageTier: true,
+  nodeName: true,
+  isSystem: true,
+  createdAt: true,
+}).required().extend({
   tenantUser: z.object({
     id: z.string(),
     email: z.string(),
@@ -302,6 +368,35 @@ export type CreateTenantInput = z.infer<typeof createTenantSchema>;
 export type UpdateTenantInput = z.infer<typeof updateTenantSchema>;
 export type TenantResponse = z.infer<typeof tenantResponseSchema>;
 export type TenantListResponse = z.infer<typeof tenantListResponseSchema>;
+
+/** `data` of DELETE /tenants/:id. Null when nothing had to be torn down. */
+export const deleteTenantResponseDataSchema = z.object({
+  transitionId: z.string().nullable(),
+});
+export type DeleteTenantResponseData = z.infer<typeof deleteTenantResponseDataSchema>;
+
+/**
+ * An open, self-clearing condition of a tenant (mailbox quota, expiry,
+ * bandwidth cap), read back from the state the notifications fire from.
+ */
+export const tenantIssueSchema = z.object({
+  tenantId: z.string(),
+  kind: z.string(),
+  severity: z.enum(['warning', 'critical']),
+  /** The thing that is wrong: a mailbox address, a resource name. */
+  objectLabel: z.string(),
+  /** One line a human can act on. */
+  detail: z.string(),
+  /** Where this gets fixed, in the admin panel. */
+  actionPath: z.string(),
+  /** When the condition was first observed, ISO. Null when not tracked. */
+  since: isoDateTime.nullable(),
+});
+export type TenantIssue = z.infer<typeof tenantIssueSchema>;
+
+/** `data` of GET /tenants/issues: the issues by tenant id. */
+export const tenantIssuesByTenantSchema = z.record(z.string(), z.array(tenantIssueSchema));
+export type TenantIssuesByTenant = z.infer<typeof tenantIssuesByTenantSchema>;
 
 // PVC node placement (GET /api/v1/tenants/:id/storage-placement).
 // Read by the Storage Lifecycle card so the operator sees which

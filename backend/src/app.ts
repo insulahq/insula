@@ -33,6 +33,7 @@ async function resolveRateLimitMax(db: Database): Promise<number> {
 }
 import { registerAuth, authenticate, requireRole } from './middleware/auth.js';
 import { createCacheMiddleware, cacheOnSendHook } from './middleware/cache.js';
+import { registerResponseContractHook } from './middleware/response-contract.js';
 import { tenantRoutes } from './modules/tenants/routes.js';
 import { domainRoutes } from './modules/domains/routes.js';
 import { subscriptionRoutes } from './modules/subscriptions/routes.js';
@@ -509,6 +510,10 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
   // Response caching (global onSend hook captures responses for cached routes)
   app.addHook('onSend', cacheOnSendHook);
+
+  // Routes that declare `apiResponse` check their own answer. Every cluster
+  // runs NODE_ENV=production and only logs; tests and local development fail.
+  registerResponseContractHook(app, { enforce: deps.config.NODE_ENV !== 'production' });
 
   // OpenAPI / Swagger documentation
   await app.register(fastifySwagger, {

@@ -6,6 +6,19 @@ import {
   resetSubUserPasswordSchema,
   bulkTenantActionSchema,
   bulkDeleteTenantsSchema,
+  bulkTenantResultSchema,
+  createTenantResponseSchema,
+  createdSubUserSchema,
+  dataResponseSchema,
+  deleteTenantResponseDataSchema,
+  impersonationStartResponseDataSchema,
+  resetSubUserPasswordResponseSchema,
+  subUserSchema,
+  tenantIssuesByTenantSchema,
+  tenantListResponseSchema,
+  tenantPlacementDetailResponseSchema,
+  tenantResponseSchema,
+  tenantStoragePlacementSchema,
 } from '@insula/api-contracts';
 import { authenticate, requireRole, requireTenantAccess } from '../../middleware/auth.js';
 import { users } from '../../db/schema.js';
@@ -59,7 +72,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   // POST /api/v1/tenants
   app.post('/tenants', {
     onRequest: [requireRole('super_admin', 'admin')],
-    config: { apiBody: createTenantSchema },
+    config: { apiBody: createTenantSchema, apiResponse: dataResponseSchema(createTenantResponseSchema) },
     schema: {
       tags: ['Tenants'],
       summary: 'Create a new tenant',
@@ -247,6 +260,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
    * One query per source over the whole fleet, not per tenant.
    */
   app.get('/tenants/issues', {
+    config: { apiResponse: dataResponseSchema(tenantIssuesByTenantSchema) },
     onRequest: [requireRole('super_admin', 'admin')],
     schema: {
       tags: ['Clients'],
@@ -285,6 +299,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   });
 
   app.get('/tenants', {
+    config: { apiResponse: tenantListResponseSchema },
     onRequest: [requireRole('super_admin', 'admin')],
     schema: {
       tags: ['Clients'],
@@ -404,6 +419,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
 
   // GET /api/v1/tenants/:id
   app.get('/tenants/:id', {
+    config: { apiResponse: dataResponseSchema(tenantResponseSchema) },
     onRequest: [requireRole('super_admin', 'admin')],
   }, async (request) => {
     const { id } = request.params as { id: string };
@@ -422,6 +438,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   // hiccup returns an empty replicas list rather than failing the
   // whole call.
   app.get('/tenants/:id/storage-placement', {
+    config: { apiResponse: dataResponseSchema(tenantStoragePlacementSchema) },
     onRequest: [requireRole('super_admin', 'admin')],
   }, async (request) => {
     const { id } = request.params as { id: string };
@@ -442,6 +459,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   // failovers (Longhorn salvages). Read by the Placement card. Served from the
   // database — no cluster call on the request path.
   app.get('/tenants/:id/placement', {
+    config: { apiResponse: tenantPlacementDetailResponseSchema },
     onRequest: [requireRole('super_admin', 'admin')],
   }, async (request) => {
     const { id } = request.params as { id: string };
@@ -465,6 +483,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
     config: {
       apiScope: (request) => (bodyField(request, 'status') === 'archived' ? 'delete' : 'write'),
       apiBody: updateTenantSchema,
+      apiResponse: dataResponseSchema(tenantResponseSchema),
     },
   }, async (request) => {
     const { id } = request.params as { id: string };
@@ -496,7 +515,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   // progress modal immediately by id (no polling-by-since race).
   app.delete('/tenants/:id', {
     onRequest: [requireRole('super_admin', 'admin')],
-    config: { apiQuery: deleteTenantQuerySchema },
+    config: { apiQuery: deleteTenantQuerySchema, apiResponse: dataResponseSchema(deleteTenantResponseDataSchema) },
   }, async (request) => {
     const { id } = request.params as { id: string };
     // The panel sends the choice as a QUERY parameter here, because DELETE
@@ -520,7 +539,10 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
     // tenant credential; handed to an API token holder it would outlive that
     // token's revocation. Agents act as a tenant through `asTenant` instead
     // (modules/mcp/executor.ts), which never hands a token out.
-    config: { apiTokenForbidden: 'Impersonation hands out a tenant credential. Agents act as a tenant with asTenant.' },
+    config: {
+      apiTokenForbidden: 'Impersonation hands out a tenant credential. Agents act as a tenant with asTenant.',
+      apiResponse: dataResponseSchema(impersonationStartResponseDataSchema),
+    },
   }, async (request) => {
     const { tenantId } = request.params as { tenantId: string };
     // An archived tenant has nothing to sign in to: restore it first.
@@ -561,6 +583,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   // requireTenantAccess() so tenant-panel tokens can only see their
   // own team.
   app.get('/tenants/:tenantId/users', {
+    config: { apiResponse: dataResponseSchema(subUserSchema.array()) },
     onRequest: [
       requireRole('super_admin', 'admin', 'support', 'tenant_admin', 'tenant_user'),
       requireTenantAccess(),
@@ -582,7 +605,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   // etc.) in the body.
   app.post('/tenants/:tenantId/users', {
     // Answers with the new user's generated password.
-    config: { issuesCredential: true },
+    config: { issuesCredential: true, apiResponse: dataResponseSchema(createdSubUserSchema) },
     onRequest: [
       requireRole('super_admin', 'admin', 'tenant_admin'),
       requireTenantAccess(),
@@ -652,6 +675,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   // Phase 3: allows tenant_admin + staff to update full_name, role,
   // or status. Password changes go through the Phase 4 endpoint.
   app.patch('/tenants/:tenantId/users/:userId', {
+    config: { apiResponse: dataResponseSchema(subUserSchema) },
     onRequest: [
       requireRole('super_admin', 'admin', 'tenant_admin'),
       requireTenantAccess(),
@@ -700,7 +724,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   // are NOT invalidated — that's blocked on the deferred
   // session-management epic; refresh tokens are revoked below.
   app.post('/tenants/:tenantId/users/:userId/reset-password', {
-    config: { issuesCredential: true },
+    config: { issuesCredential: true, apiResponse: dataResponseSchema(resetSubUserPasswordResponseSchema) },
     onRequest: [
       requireRole('super_admin', 'admin', 'tenant_admin'),
       requireTenantAccess(),
@@ -766,6 +790,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
 
   // POST /api/v1/admin/tenants/bulk
   app.post('/admin/tenants/bulk', {
+    config: { apiResponse: dataResponseSchema(bulkTenantResultSchema) },
     onRequest: [requireRole('super_admin', 'admin')],
   }, async (request) => {
     const body = parseBody(bulkTenantActionSchema, request.body);
@@ -777,6 +802,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
 
   // DELETE /api/v1/admin/tenants/bulk
   app.delete('/admin/tenants/bulk', {
+    config: { apiResponse: dataResponseSchema(bulkTenantResultSchema) },
     onRequest: [requireRole('super_admin')],
   }, async (request, reply) => {
     const body = parseBody(bulkDeleteTenantsSchema, request.body);

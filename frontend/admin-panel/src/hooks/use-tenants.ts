@@ -2,7 +2,7 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { resortPlaceholder } from '@/hooks/resort-placeholder';
 import type { Tenant, PaginatedResponse } from '@/types/api';
-import { MAX_PAGE_LIMIT, type CreateTenantInput, type UpdateTenantInput, type CreateTenantResponse, type TenantListFilters } from '@insula/api-contracts';
+import { MAX_PAGE_LIMIT, type CreateTenantInput, type UpdateTenantInput, type CreateTenantResponse, type DeleteTenantResponseData, type TenantListRow, type TenantListFilters } from '@insula/api-contracts';
 
 interface ListTenantsParams {
   readonly search?: string;
@@ -50,13 +50,13 @@ export async function fetchAllTenants(
   search: string | undefined,
   sort?: string,
   filters?: TenantListFilters,
-): Promise<PaginatedResponse<Tenant>> {
-  const rows: Tenant[] = [];
+): Promise<PaginatedResponse<TenantListRow>> {
+  const rows: TenantListRow[] = [];
   let cursor: string | undefined;
   let total = 0;
   let more = false;
   for (let page = 0; page < MAX_PAGES_FOR_ALL; page += 1) {
-    const res = await apiFetch<PaginatedResponse<Tenant>>(tenantsPath(search, MAX_PAGE_LIMIT, cursor, sort, filters));
+    const res = await apiFetch<PaginatedResponse<TenantListRow>>(tenantsPath(search, MAX_PAGE_LIMIT, cursor, sort, filters));
     rows.push(...res.data);
     total = res.pagination?.total_count ?? rows.length;
     more = Boolean(res.pagination?.has_more && res.pagination.cursor);
@@ -73,11 +73,11 @@ export function useTenants(params: ListTenantsParams = {}) {
     queryKey: ['tenants', params],
     queryFn: () => (params.all
       ? fetchAllTenants(params.search, params.sort, params.filters)
-      : apiFetch<PaginatedResponse<Tenant>>(tenantsPath(params.search, params.limit, params.cursor, params.sort, params.filters))),
+      : apiFetch<PaginatedResponse<TenantListRow>>(tenantsPath(params.search, params.limit, params.cursor, params.sort, params.filters))),
     // A live column (CPU, memory, …) and "All" rows per page read the whole
     // list, a live column in name order: switching to or from either changes
     // the rows on screen as a sort does, so the old ones stay until it lands.
-    ...resortPlaceholder<PaginatedResponse<Tenant>>(
+    ...resortPlaceholder<PaginatedResponse<TenantListRow>>(
       { search: params.search, filters: params.filters },
       `${params.all ? 'all ' : ''}${params.sort ?? ''}`,
       params.cursor,
@@ -134,7 +134,7 @@ export function useDeleteTenant() {
 
   return useMutation({
     mutationFn: (id: string) =>
-      apiFetch<{ data: { transitionId: string | null } }>(`/api/v1/tenants/${id}`, { method: 'DELETE' }),
+      apiFetch<{ data: DeleteTenantResponseData }>(`/api/v1/tenants/${id}`, { method: 'DELETE' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['tenants'] });
       // It is now a DELETED tenant with retained bundles — recoverable, by name.

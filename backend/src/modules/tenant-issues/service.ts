@@ -68,7 +68,9 @@ async function mailboxQuotaIssues(db: Database): Promise<TenantIssue[]> {
            e.threshold     AS threshold,
            m.used_mb       AS used_mb,
            m.quota_mb      AS quota_mb,
-           e.first_seen_at AS first_seen_at
+           -- Raw SQL hands a timestamp over as Postgres text without a zone,
+           -- which a browser would read in its own; the column holds UTC.
+           to_char(e.first_seen_at, 'YYYY-MM-DD"T"HH24:MI:SS.MS"Z"') AS first_seen_at
       FROM mailbox_quota_events e
       JOIN mailboxes m ON m.id = e.mailbox_id
      WHERE e.cleared_at IS NULL
