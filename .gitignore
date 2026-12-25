@@ -31,6 +31,7 @@ scripts/dr-drill.env
 # scripts/vm-integration-tests/config.example.env (placeholders only).
 scripts/vm-integration-tests/config.env
 scripts/vm-integration-tests/lab.env
+scripts/vm-integration-tests/lab-state.env*
 
 # Vite
 frontend/*/dist/

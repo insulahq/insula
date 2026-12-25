@@ -101,7 +101,8 @@ One persistent VM, its own Docker, data under `/var/lib/lab/*` so a restart keep
 | apt-cacher-ng | apt cache for the lab VMs (falls back to the origin when down) |
 
 The throw-away tier's services VM regenerates its credentials per run and is thrown away with it;
-the lab's credentials are generated once and kept in the operator's lab state file (0600).
+the lab's credentials are generated once and kept in the operator's lab state file (0600), or come
+from a secret store (see Configuration).
 
 ## Local DEV
 
@@ -250,7 +251,16 @@ memory minus the VMs' ceilings would drop below the margin (default 8 GB).
 | `lab.sh ca-root` | print the lab CA root for import |
 
 Configuration: `scripts/vm-integration-tests/lab.env` (operator-local, git-ignored), from
-`lab.example.env`. State (service credentials, admin passwords): `~/.config/insula/lab-state.env`, 0600.
+`lab.example.env`. State (installed clusters, each VM's OS): `LAB_STATE_FILE`, 0600.
+
+Credentials (service passwords, the clusters' admin passwords) are generated on first use into
+`LAB_STATE_FILE`. To keep them in a secret store instead, set `LAB_SECRETS_RUN` in `lab.env` to the
+store's "run a command with the secrets in its environment" command, for example
+`op run --env-file=/path/to/lab.op.env --` or `runway secret run INSULA_LAB --`. `lab.sh up`, `worker`, `smoke`
+and `itest` then run themselves through it, and stop if one of `LAB_SECRET_NAMES`
+(`lib/lab-state.sh`) is missing: with a store nothing is generated, because a new value would not
+match the services and clusters that hold the old one. To move an existing lab, take those lines out
+of the state file and store them as one `.env`.
 
 Lab VMs are named `lab-*`; throw-away runs are `vmt-<run>-*` on `10.98.<1..90>` octets that skip the
 lab's. `run.sh` stops older throw-away runs before it starts — it never touches `lab-*`.
