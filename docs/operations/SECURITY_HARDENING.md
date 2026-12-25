@@ -61,11 +61,7 @@ The probe never mutates the host. It only reads:
 - `/proc/net/nf_conntrack` (recent denies)
 - `/etc/hosting-platform/firewall/firewall.conf` (operator-declared posture) — the probe mounts
   this directory only, never `/etc/hosting-platform` itself: that path is `/etc/insula`, which
-  holds the platform's credential files. The pre-2026.10.7 location
-  `/etc/hosting-platform/firewall.conf` (now a relative symlink into the directory) is mounted as
-  a single file as a fallback for nodes that have not run host-migration
-  `2026.10.7/0001-firewall-conf-own-directory` yet. Through 2026.10.6 the probe mounted the
-  whole directory and so had those credential files mounted.
+  holds the platform's credential files.
 - `/usr/sbin/` + `/usr/bin/` (binary presence checks: fail2ban / sshguard / unattended-upgrades)
 
 `securityContext` drops ALL capabilities, sets `readOnlyRootFilesystem: true`, `allowPrivilegeEscalation: false`, `seccompProfile: RuntimeDefault`. No `hostNetwork`, no `hostPID`, no privileged. Runs as root inside the container only because `/etc/ssh/sshd_config` is root-readable on most distros.

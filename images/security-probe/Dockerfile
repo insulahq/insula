@@ -4,7 +4,7 @@
 #   parse /host/etc/ssh/sshd_config (incl. drop-in dir + Include)
 #   detect mesh interface (wt0 / tailscale0 / wg0)
 #   sample /host/proc/net/nf_conntrack for INVALID flows
-#   read /host/etc/hosting-platform/firewall.conf for SSH posture
+#   read /host/etc/hosting-platform/firewall/firewall.conf for SSH posture
 #   write ONE ConfigMap per node (security-probe-<node>) in
 #     platform-system, with the JSON snapshot at data.snapshot
 #
