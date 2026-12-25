@@ -12,13 +12,14 @@
  * restoring components straight from A's store. Nothing on A is changed.
  */
 
-import { useMemo, useState } from 'react';
+import { useMemo, useState, useRef } from 'react';
 import {
   ArrowRightLeft, RefreshCw, Play, Loader2, CheckCircle2, XCircle,
   AlertTriangle, Lock, ListChecks,
 } from 'lucide-react';
 import EncryptionKeyPanel from './EncryptionKeyPanel';
 import { useMigrationListTenants, useMigrationImport } from '@/hooks/use-migration';
+import { ApiError } from '@/lib/api-client';
 import { useBackupConfigs } from '@/hooks/use-backup-config';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
@@ -167,6 +168,7 @@ export default function MigrationTab() {
   const targetCount = scope === 'all' ? importable.length : selected.size;
   const canImport = targetCount > 0;
 
+  const statusRef = useRef<HTMLParagraphElement>(null);
   const runDryRun = () => {
     importReal.reset();
     dryRun.mutate(importInput(true));
@@ -175,13 +177,32 @@ export default function MigrationTab() {
   const readable = importable.filter((t) => (scope === 'all' || selected.has(t.tenantId))
     && keyByTenant.get(t.tenantId) !== 'wrong_key');
   const leaveOutWrongKey = () => {
-    resetImport();
+    const tenantIds = readable.map((t) => t.tenantId);
     setScope('selected');
-    setSelected(new Set(readable.map((t) => t.tenantId)));
+    setSelected(new Set(tenantIds));
+    importReal.reset();
+    // The button goes away with the old preview; keep the focus near its result.
+    statusRef.current?.focus();
+    dryRun.mutate({ ...importInput(true), scope: 'selected', tenantIds });
   };
   const runImport = () => {
-    importReal.mutate(importInput(false));
+    importReal.mutate(importInput(false), {
+      // A preview that could not check the key let this start. Preview again, so
+      // the table marks the tenants and offers to leave them out.
+      onError: (err) => {
+        if (err instanceof ApiError && err.code === 'MIGRATION_ENCRYPTION_KEY_MISMATCH') dryRun.mutate(importInput(true));
+      },
+    });
   };
+
+  const status = (() => {
+    if (importReal.isPending) return 'Importing…';
+    if (dryRun.isPending) return 'Previewing the import…';
+    if (importData) return `Import finished: ${importData.imported} of ${importData.total} imported, ${importData.failed} failed.`;
+    if (!dryRunData) return '';
+    if (wrongKey) return `The import is blocked: ${dryRunData.encryptionKey.failed} tenant(s) use another encryption key.`;
+    return `Preview ready: ${previewCount} tenant(s) would be imported.`;
+  })();
 
   return (
     <div className="space-y-5">
@@ -263,60 +284,76 @@ export default function MigrationTab() {
       {/* Step 2 + 3 — discovered tenants + selection */}
       {listData && (
         <section className="space-y-3">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
-              <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-xs dark:bg-gray-700">2</span>
-              Discovered tenants
-            </div>
-            <span className="text-xs text-gray-500 dark:text-gray-400">
-              {listData.tenants.length} tenant(s) · {importable.length} importable · scanned {listData.scanned}, skipped {listData.skipped}
-            </span>
-          </div>
-
-          {tenants.length === 0 ? (
-            <p className="rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
-              No tenants with a completed bundle were found on this target.
-            </p>
-          ) : (
-            <TenantTable
-              rows={tenants}
-              selected={selected}
-              onToggleRow={toggleRow}
-              allImportableSelected={allImportableSelected}
-              onToggleSelectAll={toggleSelectAll}
-              hasImportable={importable.length > 0}
-            />
-          )}
-
-          {/* scope */}
-          {tenants.length > 0 && (
-            <div className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
+          {/* Locked while something runs: a change would drop the running import from the page. */}
+          <fieldset disabled={anyPending} className="group min-w-0 space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-2">
               <div className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
-                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-xs dark:bg-gray-700">3</span>
-                What to import
+                <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-xs dark:bg-gray-700">2</span>
+                Discovered tenants
               </div>
-              <label className="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                <input
-                  type="radio"
-                  name="migration-scope"
-                  checked={scope === 'selected'}
-                  onChange={() => changeScope('selected')}
-                  className="accent-blue-600"
-                />
-                <span><span className="font-medium">Selected tenants</span> — import the {selected.size} checked above.</span>
-              </label>
-              <label className="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
-                <input
-                  type="radio"
-                  name="migration-scope"
-                  checked={scope === 'all'}
-                  onChange={() => changeScope('all')}
-                  className="accent-blue-600"
-                />
-                <span><span className="font-medium">All discovered</span> — import every importable tenant ({importable.length}); already-present tenants are skipped.</span>
-              </label>
+              <span className="text-xs text-gray-500 dark:text-gray-400">
+                {listData.tenants.length} tenant(s) · {importable.length} importable · scanned {listData.scanned}, skipped {listData.skipped}
+              </span>
             </div>
-          )}
+
+            {tenants.length === 0 ? (
+              <p className="rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-600 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300">
+                No tenants with a completed bundle were found on this target.
+              </p>
+            ) : (
+              <TenantTable
+                rows={tenants}
+                selected={selected}
+                onToggleRow={toggleRow}
+                allImportableSelected={allImportableSelected}
+                onToggleSelectAll={toggleSelectAll}
+                hasImportable={importable.length > 0}
+              />
+            )}
+
+            {/* scope */}
+            {tenants.length > 0 && (
+              <div className="rounded-lg border border-gray-200 p-3 group-disabled:opacity-60 dark:border-gray-700">
+                <div className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
+                  <span className="inline-flex h-5 w-5 items-center justify-center rounded-full bg-gray-200 text-xs dark:bg-gray-700">3</span>
+                  What to import
+                </div>
+                <label className="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                  <input
+                    type="radio"
+                    name="migration-scope"
+                    checked={scope === 'selected'}
+                    onChange={() => changeScope('selected')}
+                    className="accent-blue-600 dark:[color-scheme:dark]"
+                  />
+                  <span><span className="font-medium">Selected tenants</span> — import the {selected.size} checked above.</span>
+                </label>
+                <label className="mt-2 flex items-center gap-2 text-sm text-gray-700 dark:text-gray-300">
+                  <input
+                    type="radio"
+                    name="migration-scope"
+                    checked={scope === 'all'}
+                    onChange={() => changeScope('all')}
+                    className="accent-blue-600 dark:[color-scheme:dark]"
+                  />
+                  <span><span className="font-medium">All discovered</span> — import every importable tenant ({importable.length}); already-present tenants are skipped.</span>
+                </label>
+              </div>
+            )}
+
+          </fieldset>
+
+          {/* Mounted before it has text: a live region that appears with its text is often not
+              read out. Shown while focused, so the focus is never on something invisible. */}
+          <p
+            ref={statusRef}
+            role="status"
+            tabIndex={-1}
+            data-testid="migration-status"
+            className="sr-only text-sm text-gray-700 focus:not-sr-only dark:text-gray-300"
+          >
+            {status}
+          </p>
 
           {/* Step 4 — preview / import controls */}
           <div className="flex flex-wrap items-center gap-2">
@@ -334,7 +371,8 @@ export default function MigrationTab() {
               <button
                 type="button"
                 onClick={runImport}
-                disabled={importReal.isPending || wrongKey}
+                disabled={anyPending || wrongKey}
+                aria-describedby={wrongKey ? 'migration-blocked' : undefined}
                 className="inline-flex items-center gap-1.5 rounded-md bg-blue-600 px-3 py-1.5 text-sm font-medium text-white hover:bg-blue-700 disabled:opacity-50"
               >
                 {importReal.isPending ? <Loader2 size={15} className="animate-spin" /> : <Play size={15} />}
@@ -342,7 +380,7 @@ export default function MigrationTab() {
               </button>
             )}
             {wrongKey && !importData && (
-              <span className="text-sm text-red-700 dark:text-red-300">
+              <span id="migration-blocked" className="text-sm text-red-700 dark:text-red-300">
                 Blocked: {dryRunData.encryptionKey.failed} tenant(s) use another encryption key — see below.
               </span>
             )}
@@ -459,11 +497,13 @@ function TenantTable({
                   />
                 </td>
                 <td className="px-3 py-2 text-gray-900 dark:text-gray-100">
-                  <div className="font-medium">{t.tenantName}</div>
+                  <div className="max-w-60 font-medium break-words">{t.tenantName}</div>
                   <div className="font-mono text-[10px] text-gray-400 dark:text-gray-500">{t.tenantId.slice(0, 8)}…</div>
                 </td>
                 <td className="px-3 py-2 text-gray-600 dark:text-gray-300">
-                  {t.primaryEmail ?? <span className="text-gray-400 dark:text-gray-500">—</span>}
+                  {t.primaryEmail
+                    ? <div className="max-w-60 break-words">{t.primaryEmail}</div>
+                    : <span className="text-gray-400 dark:text-gray-500">—</span>}
                 </td>
                 <td className="px-3 py-2">
                   <div className="font-mono text-xs text-gray-500 dark:text-gray-400">{t.latestBundleId.slice(0, 12)}…</div>
@@ -568,17 +608,19 @@ function ResultTable({ rows, dryRun = false, keyByTenant }: {
           {sortedData.map((r) => (
             <tr key={`${r.tenantId}:${r.bundleId}`} className="border-b border-gray-100 dark:border-gray-700/50">
               <td className="px-3 py-2 text-gray-900 dark:text-gray-100">
-                {r.tenantName ?? <span className="font-mono text-xs">{r.tenantId.slice(0, 8)}…</span>}
+                {r.tenantName
+                  ? <div className="max-w-60 break-words">{r.tenantName}</div>
+                  : <span className="font-mono text-xs">{r.tenantId.slice(0, 8)}…</span>}
               </td>
               <td className="px-3 py-2">
                 {dryRun
                   ? (
                     <span className={
                       r.alreadyPresent ? 'text-gray-500 dark:text-gray-400'
-                        : keyByTenant?.get(r.tenantId) === 'wrong_key' ? 'inline-flex items-center gap-1 text-red-600 dark:text-red-400'
+                        : keyByTenant?.get(r.tenantId) === 'wrong_key' ? 'inline-flex items-center gap-1 whitespace-nowrap text-red-600 dark:text-red-400'
                           : 'text-blue-700 dark:text-blue-300'
                     }>
-                      {!r.alreadyPresent && keyByTenant?.get(r.tenantId) === 'wrong_key' && <XCircle size={14} />}
+                      {!r.alreadyPresent && keyByTenant?.get(r.tenantId) === 'wrong_key' && <XCircle size={14} className="flex-shrink-0" />}
                       {resultLabel(r, true, keyByTenant)}
                     </span>
                   )

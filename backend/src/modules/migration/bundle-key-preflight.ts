@@ -136,7 +136,7 @@ export function decideBundleKeyGate(probes: readonly DrEncryptionProbe[]): DrEnc
         + `cluster's PLATFORM_ENCRYPTION_KEY: ${names(refused)}. Their files, mail and databases `
         + 'cannot be restored here, so nothing is imported.',
       remedy:
-        'Leave these tenants out of the import, or bootstrap this cluster with the source cluster\'s '
+        `${refused.length < probes.length ? 'Leave these tenants out of the import, or bootstrap' : 'Bootstrap'} this cluster with the source cluster's `
         + 'PLATFORM_ENCRYPTION_KEY, from the source\'s secrets bundle (Backups → Disaster Recovery). Do that '
         + 'on a new cluster only: replacing the key of a cluster in use makes its own backups and stored '
         + 'credentials unreadable.',

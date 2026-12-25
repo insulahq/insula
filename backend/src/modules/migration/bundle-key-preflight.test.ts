@@ -48,6 +48,10 @@ describe('decideBundleKeyGate', () => {
     expect(r.summary).toContain('B');
     expect(r.remedy).toContain('Leave these tenants out');
   });
+  it('does not advise leaving tenants out when that would leave none', () => {
+    const r = decideBundleKeyGate([probe('A', 'wrong_key')]);
+    expect(r.remedy).toMatch(/^Bootstrap this cluster/);
+  });
   it('★ never calls an unchecked bundle verified', () => {
     const r = decideBundleKeyGate([probe('A', 'ok'), probe('B', 'absent')]);
     expect(r.verdict).toBe('unverified');

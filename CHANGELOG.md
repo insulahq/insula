@@ -18,6 +18,11 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   installed with `insula bootstrap` never got the link, so commands from older runbooks failed
   with "command not found". Bootstrap creates it on every install path, and a host migration
   (`2026.12.11/0001`) adds it to servers that are already installed.
+- **A tenant migration checks the encryption key before it imports anything.** The preview (System
+  Backup → Migration) opens the backup of every selected tenant with this cluster's key, marks the
+  tenants it cannot read and offers to leave them out. The import refuses a wrong key
+  (`409 MIGRATION_ENCRYPTION_KEY_MISMATCH`) before it creates a namespace, volume or quota. Before,
+  each tenant was created first and its files, mail and databases then failed to restore.
 
 ### Changed
 
@@ -43,6 +48,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - **A failed import says which row failed and why.** The panel showed only a colon per error. In the
   API, each entry of `errors` of `POST /api/v1/admin/import` is now an object with `resource`, `id`
   and `error` (it was a text).
+- **The tenant selection is locked while a tenant migration runs.** Changing it during an import
+  hid the running import and allowed a second one to start.
 
 ### Security
 

@@ -23,7 +23,7 @@ export default function EncryptionKeyPanel({ check, mismatchTitle, children }: {
     return (
       <p className="flex items-start gap-2 rounded-md border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-800 dark:border-emerald-800 dark:bg-emerald-900/30 dark:text-emerald-200">
         <KeyRound size={15} className="mt-0.5 flex-shrink-0" />
-        <span>
+        <span className="min-w-0 break-words">
           <span className="font-medium">Encryption key verified</span> — {check.summary}
         </span>
       </p>
@@ -34,7 +34,7 @@ export default function EncryptionKeyPanel({ check, mismatchTitle, children }: {
     return (
       <p className="flex items-start gap-2 rounded-md border border-gray-200 bg-gray-50 p-3 text-sm text-gray-700 dark:border-gray-700 dark:bg-gray-800/50 dark:text-gray-300">
         <HelpCircle size={15} className="mt-0.5 flex-shrink-0" />
-        <span>
+        <span className="min-w-0 break-words">
           <span className="font-medium">Encryption key not verified</span> — {check.summary}
         </span>
       </p>
@@ -49,7 +49,7 @@ export default function EncryptionKeyPanel({ check, mismatchTitle, children }: {
         <ShieldAlert size={16} className="mt-0.5 flex-shrink-0 text-red-600 dark:text-red-400" />
         <div className="min-w-0 space-y-2 text-sm">
           <p className="font-medium text-red-900 dark:text-red-200">{mismatchTitle}</p>
-          <p className="text-red-800 dark:text-red-300">{check.summary}</p>
+          <p className="break-words text-red-800 dark:text-red-300">{check.summary}</p>
           {check.remedy && <p className="break-words text-red-800 dark:text-red-300">{check.remedy}</p>}
           {failing.length > 0 && (
             <ul className="list-inside list-disc text-xs text-red-700 dark:text-red-400">
