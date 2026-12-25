@@ -1,23 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateDnsServerRequest, CreateDnsProviderGroupRequest } from '@insula/api-contracts';
+import type { CreateDnsServerRequest, CreateDnsProviderGroupRequest, DnsServerResponse } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 // ─── DNS Servers ────────────────────────────────────────────────────────────
 
-export interface DnsServer {
-  readonly id: string;
-  readonly displayName: string;
-  readonly providerType: string;
-  readonly zoneDefaultKind: string;
-  readonly groupId: string | null;
-  readonly role: string;
-  readonly isDefault: boolean;
-  readonly enabled: boolean;
-  readonly lastHealthCheck: string | null;
-  readonly lastHealthStatus: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
+export type DnsServer = DnsServerResponse;
 
 export function useDnsServers() {
   return useQuery({

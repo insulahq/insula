@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoDateTime } from './shared.js';
 
 // ─── Input Schemas ───────────────────────────────────────────────────────────
 
@@ -215,3 +216,24 @@ export type CreateOidcProviderInput = z.infer<typeof createOidcProviderSchema>;
  */
 export const updateOidcProviderSchema = createOidcProviderSchema.partial().strict();
 export type UpdateOidcProviderInput = z.infer<typeof updateOidcProviderSchema>;
+
+/** A sign-in provider as the API shows it. The client secret is write-only. */
+export const loginProviderResponseSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  issuerUrl: z.string(),
+  clientId: z.string(),
+  panelScope: z.enum(oidcProviderPanelScope),
+  enabled: z.boolean(),
+  backchannelLogoutEnabled: z.boolean(),
+  autoProvision: z.boolean(),
+  defaultRole: z.string().nullable(),
+  /** Match sign-ins by e-mail without `email_verified` (IdPs that never send it). */
+  trustUnverifiedEmail: z.boolean(),
+  additionalClaims: z.array(z.string()),
+  displayOrder: z.number(),
+  discoveryMetadata: z.record(z.string(), z.unknown()).nullable(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
+});
+export type LoginProviderResponse = z.infer<typeof loginProviderResponseSchema>;

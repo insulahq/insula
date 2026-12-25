@@ -14,6 +14,13 @@ export const paginationParamsSchema = z.object({
 
 export type PaginationParams = z.infer<typeof paginationParamsSchema>;
 
+/**
+ * A point in time as the wire carries it: ISO 8601 with a zone. A timestamp
+ * read with raw SQL arrives as Postgres text ("2026-01-31 10:00:00") unless the
+ * handler converts it, and a browser reads that in its own time zone.
+ */
+export const isoDateTime = z.iso.datetime({ offset: true });
+
 export const paginationMetaSchema = z.object({
   total_count: z.number(),
   cursor: z.string().nullable(),

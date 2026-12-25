@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { tenantPlacementSummarySchema } from './tenant-placement.js';
 import { cpuTierSchema } from './cpu-migration.js';
-import { tenantStatusEnum, storageLifecycleStateEnum, uuidField, paginatedResponseSchema, identityEmailSchema } from './shared.js';
+import { tenantStatusEnum, storageLifecycleStateEnum, uuidField, paginatedResponseSchema, identityEmailSchema, isoDateTime } from './shared.js';
 import { provisioningStatusEnum } from './provisioning.js';
 
 // ─── E.164 phone number ─────────────────────────────────────────────────────
@@ -186,13 +186,6 @@ export const updateTenantSchema = z.object({
 });
 
 // ─── Response Schemas (what the backend returns) ─────────────────────────────
-
-/**
- * A point in time as the wire carries it: ISO 8601 with a zone. A timestamp
- * read with raw SQL arrives as Postgres text ("2026-01-31 10:00:00") unless the
- * handler converts it, and a browser reads that in its own time zone.
- */
-const isoDateTime = z.iso.datetime({ offset: true });
 
 export const tenantResponseSchema = z.object({
   id: uuidField,

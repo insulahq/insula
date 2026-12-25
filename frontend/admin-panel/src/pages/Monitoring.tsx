@@ -245,7 +245,7 @@ function HealthTab() {
                     <Icon size={14} />
                     <span className="text-sm font-semibold capitalize">{s.name}</span>
                   </div>
-                  <span className="text-[10px] opacity-70 font-mono">{s.latencyMs}ms</span>
+                  {s.latencyMs !== undefined && <span className="text-[10px] opacity-70 font-mono">{s.latencyMs}ms</span>}
                 </div>
                 {s.message && (
                   <p className="mt-1 text-[11px] text-gray-600 dark:text-gray-400">{s.message}</p>

@@ -39,12 +39,18 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 ### Fixed
 
 - **"Mailbox full" on the tenant page shows the right age.** It was off by the viewer's UTC offset.
+- **Editing a sign-in provider keeps its client ID.** The form opened with that required field empty.
+- **A failed import says which row failed and why.** The panel showed only a colon per error. In the
+  API, each entry of `errors` of `POST /api/v1/admin/import` is now an object with `resource`, `id`
+  and `error` (it was a text).
 
 ### Security
 
 - **The private-worker shared secret no longer leaves the server.** Reading or changing a tenant
   (`GET`/`PATCH /api/v1/tenants/:id`) and the admin export returned it to administrators and
   their API tokens, although nothing used it there.
+- **Stored credentials stay out of the answer to a change.** Creating or editing a sign-in provider
+  or a DNS server returned its credentials in encrypted form.
 
 ## [2026.12.10] - 2026-12-19
 

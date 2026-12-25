@@ -1,3 +1,5 @@
+import { dataResponseSchema, loginProviderResponseSchema } from '@insula/api-contracts';
+import { presentOidcProvider } from './present.js';
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { authenticate, requireRole } from '../../middleware/auth.js';
@@ -311,10 +313,12 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   // ─── Admin: Provider CRUD ──────────────────────────────────────────────────
 
   app.get('/admin/oidc/providers', {
+    config: { apiResponse: dataResponseSchema(loginProviderResponseSchema.array()) },
     onRequest: [authenticate, requireRole('super_admin', 'admin')],
   }, async () => success(await service.listProviders(app.db)));
 
   app.post('/admin/oidc/providers', {
+    config: { apiResponse: dataResponseSchema(loginProviderResponseSchema) },
     // Sign-in providers decide who becomes an operator, and with what role:
     // super_admin only (an admin could otherwise mint a super_admin).
     onRequest: [authenticate, requireRole('super_admin')],
@@ -331,10 +335,11 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
       throw new ApiError('MISSING_REQUIRED_FIELD', detail, 400);
     }
     const provider = await service.createProvider(app.db, parsed.data, encryptionKey);
-    reply.status(201).send(success(provider));
+    reply.status(201).send(success(presentOidcProvider(provider)));
   });
 
   app.patch('/admin/oidc/providers/:id', {
+    config: { apiResponse: dataResponseSchema(loginProviderResponseSchema) },
     // Sign-in providers decide who becomes an operator, and with what role:
     // super_admin only (an admin could otherwise mint a super_admin).
     onRequest: [authenticate, requireRole('super_admin')],
@@ -374,7 +379,7 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
           `The provider change could not be applied to its OAuth2 Proxy and was undone: ${err instanceof Error ? err.message : String(err)}`, 502);
       }
     }
-    return success(updated);
+    return success(presentOidcProvider(updated));
   });
 
   app.delete('/admin/oidc/providers/:id', {

@@ -127,6 +127,11 @@ describe.skipIf(!dbAvailable)('Tenants routes answer their contracts (integratio
     await call('DELETE', `/tenants/${bare}/users/${member.id}`);
   });
 
+  it('an import names the row that failed', async () => {
+    const result = await call('POST', '/admin/import?dry_run=true', { version: '1.0', tenants: [{ id: 'broken' }] });
+    expect(result.errors).toEqual([{ resource: 'tenant', id: 'broken', error: expect.stringContaining('Missing required fields') }]);
+  });
+
   it('bulk actions, and deleting one tenant', async () => {
     const missing = crypto.randomUUID();
     const suspended = await call('POST', '/admin/tenants/bulk', { tenant_ids: [bare, missing], action: 'suspend' });

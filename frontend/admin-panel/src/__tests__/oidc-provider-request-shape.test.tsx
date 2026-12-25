@@ -50,7 +50,7 @@ const PROVIDER = {
   id: 'p1',
   displayName: 'Corporate SSO',
   issuerUrl: 'https://idp.example.test',
-  tenantId: 'existing-client-id',
+  clientId: 'existing-client-id',
   panelScope: 'admin',
   enabled: true,
   backchannelLogoutEnabled: false,

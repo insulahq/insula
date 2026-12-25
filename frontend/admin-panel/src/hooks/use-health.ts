@@ -4,7 +4,8 @@ import { apiFetch } from '@/lib/api-client';
 interface HealthService {
   readonly name: string;
   readonly status: 'ok' | 'error' | 'degraded';
-  readonly latencyMs: number;
+  /** Absent for a service that has no connection to time. */
+  readonly latencyMs?: number;
   readonly message?: string;
 }
 

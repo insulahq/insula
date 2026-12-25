@@ -1,3 +1,4 @@
+import { presentOidcProvider } from './present.js';
 import { spendPasswordCheck } from '../auth/login-throttle.js';
 import { eq, and, asc, sql } from 'drizzle-orm';
 import type { CreateOidcProviderInput } from '@insula/api-contracts';
@@ -297,23 +298,7 @@ export async function loadPanelProxyProvider(
 
 export async function listProviders(db: Database) {
   const providers = await db.select().from(oidcProviders).orderBy(asc(oidcProviders.displayOrder));
-  return providers.map((p) => ({
-    id: p.id,
-    displayName: p.displayName,
-    issuerUrl: p.issuerUrl,
-    clientId: p.clientId,
-    panelScope: p.panelScope,
-    enabled: Boolean(p.enabled),
-    backchannelLogoutEnabled: Boolean(p.backchannelLogoutEnabled),
-    autoProvision: Boolean(p.autoProvision),
-    defaultRole: p.defaultRole,
-    trustUnverifiedEmail: Boolean(p.trustUnverifiedEmail),
-    additionalClaims: p.additionalClaims ?? [],
-    displayOrder: p.displayOrder,
-    discoveryMetadata: p.discoveryMetadata,
-    createdAt: p.createdAt,
-    updatedAt: p.updatedAt,
-  }));
+  return providers.map(presentOidcProvider);
 }
 
 export async function getProviderById(db: Database, id: string) {

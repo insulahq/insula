@@ -466,7 +466,7 @@ function ProviderRow({ provider, readOnly }: { readonly provider: OidcProvider; 
   const [editForm, setEditForm] = useState({
     display_name: provider.displayName,
     issuer_url: provider.issuerUrl,
-    client_id: provider.tenantId,
+    client_id: provider.clientId,
     client_secret: '',
     panel_scope: provider.panelScope as 'admin' | 'tenant',
     auto_provision: provider.autoProvision ?? false,
