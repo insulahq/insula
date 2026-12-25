@@ -23,6 +23,8 @@ import type {
   CreateTrustedRangeRequest,
   UpdateTrustedRangeRequest,
   CreatePendingPeerRequest,
+  SetNodeExposureRequest,
+  SetNodeExposureResponse,
   BootstrapCommandResponse,
 } from '@insula/api-contracts';
 
@@ -145,11 +147,6 @@ export async function fetchBootstrapCommand(cppName: string, server?: string): P
 
 // ─── Node exposure toggle (Phase 6) ────────────────────────────────────────
 
-interface SetNodeExposurePayload {
-  readonly name: string;
-  readonly exposure: 'public' | 'private';
-}
-
 /** Toggle a Node's insula.host/exposure label. Drives
  *  ingress-nginx + cert-manager solver scheduler affinity (manifest-
  *  side); a future Phase 6.5 will add reconciler firewall-chain drops
@@ -158,11 +155,11 @@ interface SetNodeExposurePayload {
  *  UI re-fetches after the flip. */
 export function useToggleNodeExposure() {
   const qc = useQueryClient();
-  return useMutation<Envelope<{ name: string; exposure: 'public' | 'private' }>, Error, SetNodeExposurePayload>({
+  return useMutation<Envelope<SetNodeExposureResponse>, Error, SetNodeExposureRequest & { readonly name: string }>({
     mutationFn: ({ name, exposure }) =>
       apiFetch(`/api/v1/admin/cluster/nodes/${encodeURIComponent(name)}/exposure`, {
         method: 'PATCH',
-        body: JSON.stringify({ exposure }),
+        body: JSON.stringify({ exposure } satisfies SetNodeExposureRequest),
       }),
     onSuccess: () => {
       void qc.invalidateQueries({ queryKey: ['cluster-nodes'] });

@@ -44,7 +44,7 @@ export function useSnapshotOrphan() {
  *   - `{ namespace }` for `namespace_orphaned` rows (no PV / volume)
  * The route is chosen automatically; passing both throws.
  */
-export interface DeleteOrphanInput {
+export interface DeleteOrphanArgs {
   readonly volumeName?: string;
   readonly pvName?: string | null;
   readonly namespace?: string;
@@ -53,7 +53,7 @@ export interface DeleteOrphanInput {
 export function useDeleteOrphan() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: DeleteOrphanInput) => {
+    mutationFn: (input: DeleteOrphanArgs) => {
       if (input.namespace) {
         return apiFetch<Envelope<OrphanDeleteResponse>>(
           `/api/v1/admin/orphaned-volumes/by-namespace/${encodeURIComponent(input.namespace)}`,

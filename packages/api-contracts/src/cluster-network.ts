@@ -286,3 +286,18 @@ export const createFirewallBlacklistRequestSchema = z.object({
   confirmCidr: z.string().min(1).max(64),
 });
 export type CreateFirewallBlacklistRequest = z.infer<typeof createFirewallBlacklistRequestSchema>;
+
+// ─── Node exposure (public / private) ────────────────────────────────────────
+
+export const setNodeExposureRequestSchema = z.object({
+  exposure: z.enum(['public', 'private']),
+});
+export type SetNodeExposureRequest = z.infer<typeof setNodeExposureRequestSchema>;
+
+export const setNodeExposureResponseSchema = z.object({
+  name: z.string(),
+  exposure: z.enum(['public', 'private']),
+  changedBy: z.string(),
+  changedAt: z.string().datetime(),
+});
+export type SetNodeExposureResponse = z.infer<typeof setNodeExposureResponseSchema>;

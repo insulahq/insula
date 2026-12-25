@@ -2,22 +2,15 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { deploymentListPollMs } from '@/lib/deployment-polling';
 import type { Deployment, PaginatedResponse } from '@/types/api';
-import type { z } from 'zod';
 import type {
-  createDeploymentSchema,
-  updateDeploymentSchema,
+  CreateDeploymentRequest,
+  UpdateDeploymentRequest,
   DeploymentCredentialsResponse,
   RotateDatabaseAdminPasswordResponse,
   DatabaseFoldersResponse,
   DetachDatabaseDataResponse,
   ReleaseOrphanFoldersResponse,
 } from '@insula/api-contracts';
-
-// Derived from the shared Zod schemas rather than restated here — a local
-// copy is exactly how this one drifted (it was missing extra_mounts, and the
-// input the API accepts is the single source of truth in api-contracts).
-type CreateDeploymentInput = z.input<typeof createDeploymentSchema>;
-type UpdateDeploymentInput = z.input<typeof updateDeploymentSchema>;
 
 /**
  * `pollByStatus`: re-read every 3 s while a row is changing state, every 15 s
@@ -38,7 +31,7 @@ export function useDeployments(tenantId: string | undefined, options?: { refetch
 export function useCreateDeployment(tenantId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateDeploymentInput) => {
+    mutationFn: (input: CreateDeploymentRequest) => {
       if (!tenantId) throw new Error('No tenant selected');
       return apiFetch<{ data: Deployment }>(`/api/v1/tenants/${tenantId}/deployments`, {
         method: 'POST',
@@ -142,7 +135,7 @@ function forgetFailureInCache(
 export function useUpdateDeployment(tenantId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ deploymentId, ...input }: UpdateDeploymentInput & { readonly deploymentId: string }) =>
+    mutationFn: ({ deploymentId, ...input }: UpdateDeploymentRequest & { readonly deploymentId: string }) =>
       apiFetch<{ data: Deployment }>(`/api/v1/tenants/${tenantId}/deployments/${deploymentId}`, {
         method: 'PATCH',
         body: JSON.stringify(input),

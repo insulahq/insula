@@ -33,7 +33,7 @@ const IDLE: BulkRunState = {
   phase: 'idle', label: '', total: 0, progress: null, result: null, error: null,
 };
 
-export interface BulkRunRequest {
+export interface BulkRunOptions {
   readonly label: string;
   readonly total: number;
   /** Starts the streamed request; receives the progress callback to pass on. */
@@ -51,7 +51,7 @@ export function useBulkOperationRunner() {
 
   const reset = useCallback(() => setState(IDLE), []);
 
-  const run = useCallback(async ({ label, total, start, onFullSuccess }: BulkRunRequest) => {
+  const run = useCallback(async ({ label, total, start, onFullSuccess }: BulkRunOptions) => {
     setState({ phase: 'running', label, total, progress: null, result: null, error: null });
     try {
       const result = await start((progress) => {

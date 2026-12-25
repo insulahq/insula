@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateDnsRecordRequest } from '@insula/api-contracts';
+import type { CreateDnsRecordRequest, UpdateDnsRecordRequest } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 import type { DnsRecordResponse } from '@/types/api';
 
@@ -33,19 +33,11 @@ export function useCreateDnsRecord(tenantId: string | undefined, domainId: strin
   });
 }
 
-interface UpdateDnsRecordInput {
-  readonly record_value?: string;
-  readonly ttl?: number;
-  readonly priority?: number;
-  readonly weight?: number;
-  readonly port?: number;
-}
-
 export function useUpdateDnsRecord(tenantId: string | undefined, domainId: string | undefined) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ recordId, ...input }: UpdateDnsRecordInput & { readonly recordId: string }) =>
+    mutationFn: ({ recordId, ...input }: UpdateDnsRecordRequest & { readonly recordId: string }) =>
       apiFetch<{ data: DnsRecordResponse }>(`${basePath(tenantId!, domainId!)}/${recordId}`, {
         method: 'PATCH',
         body: JSON.stringify(input),

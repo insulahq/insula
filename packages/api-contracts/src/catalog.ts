@@ -584,10 +584,13 @@ export type CreateDeploymentInput = z.infer<typeof createDeploymentSchema>;
 export type CreateDeploymentRequest = z.input<typeof createDeploymentSchema>;
 
 export type UpdateDeploymentInput = z.infer<typeof updateDeploymentSchema>;
+export type UpdateDeploymentRequest = z.input<typeof updateDeploymentSchema>;
 export type UpdateDeploymentResourcesInput = z.infer<typeof updateDeploymentResourcesSchema>;
 export type DeploymentUpgradeResponse = z.infer<typeof deploymentUpgradeResponseSchema>;
 export type TriggerUpgradeInput = z.infer<typeof triggerUpgradeSchema>;
+export type TriggerUpgradeRequest = z.input<typeof triggerUpgradeSchema>;
 export type BatchUpgradeInput = z.infer<typeof batchUpgradeSchema>;
+export type BatchUpgradeRequest = z.input<typeof batchUpgradeSchema>;
 export type EnvChange = z.infer<typeof envChangeSchema>;
 export type Component = z.infer<typeof componentSchema>;
 export type Volume = z.infer<typeof volumeSchema>;
@@ -612,3 +615,4 @@ export const updateCatalogBadgesSchema = z.object({
   disabled: z.boolean().optional(),
 }).strict();
 export type UpdateCatalogBadges = z.infer<typeof updateCatalogBadgesSchema>;
+export type UpdateCatalogBadgesRequest = z.input<typeof updateCatalogBadgesSchema>;

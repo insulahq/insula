@@ -1,4 +1,4 @@
-import type { MailUsageResponse, MailDomainStatsResponse, MailDailyResponse, EmailConnectionInfo, CreateImapSyncJobRequest, UpdateImapSyncJobRequest, CreateLoginPasswordRequest, DkimKeysResponse, DkimPrivateKey, DkimRotateResult, MailDnsCheck, MailDnsRepairRequest, MailDnsRepairResult } from '@insula/api-contracts';
+import type { MailUsageResponse, MailDomainStatsResponse, MailDailyResponse, EmailConnectionInfo, CreateImapSyncJobRequest, UpdateImapSyncJobRequest, CreateLoginPasswordRequest, DkimKeysResponse, DkimPrivateKey, DkimRotateResult, MailDnsCheck, MailDnsRepairRequest, MailDnsRepairResult, WebmailTokenRequest } from '@insula/api-contracts';
 export type { MailDnsCheck, MailDnsRepairResult } from '@insula/api-contracts';
 export type { DkimKey, DkimPrivateKey, DkimRotateResult } from '@insula/api-contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
@@ -442,21 +442,23 @@ export function useDeleteMailboxAlias(tenantId: string) {
   });
 }
 
-export interface WebmailTokenInput {
+export interface WebmailTokenArgs {
   mailboxId: string;
   /**
    * Optional engine override. When unset the backend uses the platform's
    * default engine (Bulwark unless an operator chose Roundcube).
    */
-  engine?: 'roundcube' | 'bulwark';
+  engine?: WebmailTokenRequest['engine'];
 }
 
 export function useWebmailToken() {
   return useMutation({
-    mutationFn: (input: string | WebmailTokenInput) => {
-      const args: WebmailTokenInput = typeof input === 'string' ? { mailboxId: input } : input;
-      const body: Record<string, unknown> = { mailbox_id: args.mailboxId };
-      if (args.engine) body.engine = args.engine;
+    mutationFn: (input: string | WebmailTokenArgs) => {
+      const args: WebmailTokenArgs = typeof input === 'string' ? { mailboxId: input } : input;
+      const body: WebmailTokenRequest = {
+        mailbox_id: args.mailboxId,
+        ...(args.engine ? { engine: args.engine } : {}),
+      };
       return apiFetch<WebmailTokenResponse>('/api/v1/email/webmail-token', {
         method: 'POST',
         body: JSON.stringify(body),

@@ -6,6 +6,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  BatchUpgradeRequest,
+  TriggerUpgradeRequest,
   AvailableUpgradesResponse,
   AdminUpgradesGroup,
   DeploymentResponse,
@@ -28,7 +30,7 @@ export function useAvailableUpgradesV2(tenantId: string | null, deploymentId: st
 
 // ─── PATCH /tenants/:cid/deployments/:id/version ────────────────────────────
 
-interface UpgradeVersionInput {
+interface UpgradeVersionArgs {
   readonly tenantId: string;
   readonly deploymentId: string;
   readonly targetVersion: string;
@@ -38,12 +40,12 @@ interface UpgradeVersionInput {
 export function useUpgradeDeploymentVersion() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ tenantId, deploymentId, targetVersion, force }: UpgradeVersionInput) =>
+    mutationFn: ({ tenantId, deploymentId, targetVersion, force }: UpgradeVersionArgs) =>
       apiFetch<{ data: DeploymentResponse }>(
         `/api/v1/tenants/${tenantId}/deployments/${deploymentId}/version`,
         {
           method: 'PATCH',
-          body: JSON.stringify({ target_version: targetVersion, force }),
+          body: JSON.stringify({ target_version: targetVersion, force } satisfies TriggerUpgradeRequest),
         },
       ).then((r) => r.data),
     onSuccess: (_data, vars) => {
@@ -59,7 +61,7 @@ export function useUpgradeDeploymentVersion() {
 
 // ─── POST /tenants/:cid/deployments/:id/rollback-version ────────────────────
 
-interface RollbackInput {
+interface RollbackArgs {
   readonly tenantId: string;
   readonly deploymentId: string;
 }
@@ -67,7 +69,7 @@ interface RollbackInput {
 export function useRollbackDeploymentVersion() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ tenantId, deploymentId }: RollbackInput) =>
+    mutationFn: ({ tenantId, deploymentId }: RollbackArgs) =>
       apiFetch<{ data: DeploymentResponse }>(
         `/api/v1/tenants/${tenantId}/deployments/${deploymentId}/rollback-version`,
         { method: 'POST' },
@@ -116,7 +118,7 @@ export function useAdminUpgradesOverview() {
 
 // ─── POST /admin/deployments/bulk-upgrade ───────────────────────────────────
 
-interface BulkUpgradeInput {
+interface BulkUpgradeArgs {
   readonly deploymentIds: readonly string[];
   readonly targetVersion: string;
   readonly force?: boolean;
@@ -132,14 +134,14 @@ export interface BulkUpgradeResult {
 export function useBulkUpgrade() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: ({ deploymentIds, targetVersion, force }: BulkUpgradeInput) =>
+    mutationFn: ({ deploymentIds, targetVersion, force }: BulkUpgradeArgs) =>
       apiFetch<{ data: BulkUpgradeResult }>(`/api/v1/admin/deployments/bulk-upgrade`, {
         method: 'POST',
         body: JSON.stringify({
-          deployment_ids: deploymentIds,
+          deployment_ids: [...deploymentIds],
           target_version: targetVersion,
           force,
-        }),
+        } satisfies BatchUpgradeRequest),
       }).then((r) => r.data),
     onSuccess: () => {
       qc.invalidateQueries({ queryKey: ['admin-upgrades-overview'] });

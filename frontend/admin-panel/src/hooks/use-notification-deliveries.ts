@@ -36,7 +36,7 @@ export interface NotificationDeliveryFilters {
   readonly sinceSeconds?: number;
 }
 
-interface DeliveriesQueryInput {
+interface DeliveriesQueryArgs {
   readonly filters: NotificationDeliveryFilters;
   readonly cursor?: string;
   readonly limit?: number;
@@ -44,7 +44,7 @@ interface DeliveriesQueryInput {
   readonly sort?: string;
 }
 
-function buildQs(input: DeliveriesQueryInput): string {
+function buildQs(input: DeliveriesQueryArgs): string {
   const p = new URLSearchParams();
   if (input.filters.channel) p.set('channel', input.filters.channel);
   if (input.filters.status) p.set('status', input.filters.status);
@@ -59,7 +59,7 @@ function buildQs(input: DeliveriesQueryInput): string {
 }
 
 /** GET /api/v1/admin/notifications/deliveries — filtered + cursor paginated. */
-export function useNotificationDeliveries(input: DeliveriesQueryInput) {
+export function useNotificationDeliveries(input: DeliveriesQueryArgs) {
   return useQuery({
     queryKey: [
       ...NOTIFICATION_DELIVERIES_QUERY_KEY,

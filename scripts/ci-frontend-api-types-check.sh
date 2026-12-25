@@ -14,16 +14,16 @@
 #   POST 400'd, and PATCH returned 200 while silently not writing the client id
 #   or secret. Shipped, and found by an operator.
 #
-# There are dozens of these already. Migrating them all is a large refactor, so
-# this guard RATCHETS: the count per file may go down, never up, and a new file
-# may not introduce one. New code uses the shared contract; existing code is
-# grandfathered until someone migrates it (which the baseline then records).
+# All of them are migrated: the baseline is empty, and it stays that way (the
+# count per file may go down, never up). An `…Input|Request|Payload` type in a
+# hook is taken for a request body. What only bundles a hook's own arguments is
+# called `…Args` or `…Options`, and types the body it builds from them with the
+# contract (`{ … } satisfies XRequest`).
 #
-# To migrate one:
+# To add or migrate one:
 #   1. Move the shape to packages/api-contracts/src/<domain>.ts as a Zod schema.
 #   2. Backend parses request.body with it (safeParse, not a truthiness check).
-#   3. The hook does `type XInput = z.infer<typeof schema>` — no field names.
-#   4. Re-run with --update-baseline.
+#   3. The contract exports `type XRequest = z.input<typeof schema>`; the hook imports it.
 set -euo pipefail
 cd "$(git rev-parse --show-toplevel)"
 
@@ -79,7 +79,7 @@ A hook that declares its own request shape cannot be checked against the
 backend by tsc — the type and the caller agree with each other and with
 nothing else. Define it in packages/api-contracts and infer:
 
-    import type { CreateXInput } from '@insula/api-contracts';
+    import type { CreateXRequest } from '@insula/api-contracts';
 
 If you deliberately removed types elsewhere, re-run with --update-baseline.
 MSG

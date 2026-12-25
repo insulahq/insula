@@ -1,6 +1,6 @@
 import type { ApplicationUsage } from '@insula/api-contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateDeploymentRequest, RepairDatabaseAccessResponse } from '@insula/api-contracts';
+import type { CreateDeploymentRequest, RepairDatabaseAccessResponse, UpdateDeploymentRequest } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 import type { PaginatedResponse } from '@/types/api';
 
@@ -124,14 +124,6 @@ export function useCreateDeployment(tenantId: string | undefined) {
   });
 }
 
-interface UpdateDeploymentInput {
-  readonly name?: string;
-  readonly replica_count?: number;
-  readonly cpu_request?: string;
-  readonly memory_request?: string;
-  readonly status?: 'running' | 'stopped';
-}
-
 /**
  * Drop a previous failure from every cached view of one deployment, the moment
  * its redeploy starts.
@@ -190,7 +182,7 @@ function forgetFailureInCache(
 export function useUpdateDeployment(tenantId: string | undefined) {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: ({ deploymentId, ...input }: UpdateDeploymentInput & { readonly deploymentId: string }) =>
+    mutationFn: ({ deploymentId, ...input }: UpdateDeploymentRequest & { readonly deploymentId: string }) =>
       apiFetch<{ data: Deployment }>(`/api/v1/tenants/${tenantId}/deployments/${deploymentId}`, {
         method: 'PATCH',
         body: JSON.stringify(input),

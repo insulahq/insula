@@ -148,6 +148,7 @@ export type CreateDnsRecordInput = z.infer<typeof createDnsRecordSchema>;
 export type CreateDnsRecordRequest = z.input<typeof createDnsRecordSchema>;
 
 export type UpdateDnsRecordInput = z.infer<typeof updateDnsRecordSchema>;
+export type UpdateDnsRecordRequest = z.input<typeof updateDnsRecordSchema>;
 export type DnsRecordResponse = z.infer<typeof dnsRecordResponseSchema>;
 export type DnsRecordListResponse = z.infer<typeof dnsRecordListResponseSchema>;
 

@@ -1,4 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
+import type { UpdateCatalogBadgesRequest } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 export interface CatalogEntry {
@@ -93,18 +94,11 @@ export function useCatalogEntryVersions(entryId: string | undefined) {
   });
 }
 
-interface UpdateBadgesInput {
-  readonly id: string;
-  readonly featured?: boolean;
-  readonly popular?: boolean;
-  readonly disabled?: boolean;
-}
-
 export function useUpdateCatalogBadges() {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ id, ...body }: UpdateBadgesInput) =>
+    mutationFn: ({ id, ...body }: UpdateCatalogBadgesRequest & { readonly id: string }) =>
       apiFetch<{ data: CatalogEntry }>(`/api/v1/admin/catalog/${id}/badges`, {
         method: 'PATCH',
         body: JSON.stringify(body),

@@ -1,6 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { TargetUsageResponse } from '@insula/api-contracts';
+import type {
+  MarkBackupTargetWritableRequest,
+  MarkBackupTargetWritableResponse,
+  TargetUsageResponse,
+} from '@insula/api-contracts';
 
 interface BackupConfig {
   readonly id: string;
@@ -134,21 +138,10 @@ export function useTestBackupDraft() {
 // the backend rejects with CONFIRMATION_MISMATCH if the operator typed
 // the name wrong. Response surfaces per-cluster CNPG resume outcomes so
 // the modal can show the operator which clusters resumed archiving.
-export interface MarkWritablePayload {
-  readonly targetId: string;
-  readonly targetName: string;
-  readonly cnpgArchivingResumed: ReadonlyArray<{
-    readonly namespace: string;
-    readonly clusterName: string;
-    readonly wasAlreadyAttached: boolean;
-  }>;
-  readonly mailReconcilerTriggered: boolean;
-}
-
 // Server-side response envelope — apiFetch returns the raw JSON shape,
 // matching the convention used by TestResult / SpeedtestResult above.
 export interface MarkWritableResponse {
-  readonly data: MarkWritablePayload;
+  readonly data: MarkBackupTargetWritableResponse;
 }
 
 export function useMarkBackupTargetWritable() {
@@ -157,7 +150,7 @@ export function useMarkBackupTargetWritable() {
     mutationFn: ({ id, confirmation }: { id: string; confirmation: string }) =>
       apiFetch<MarkWritableResponse>(`/api/v1/admin/backup-configs/${id}/mark-writable`, {
         method: 'POST',
-        body: JSON.stringify({ confirmation, acknowledgeIntegrity: true }),
+        body: JSON.stringify({ confirmation, acknowledgeIntegrity: true } satisfies MarkBackupTargetWritableRequest),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['backup-configs'] }),
   });
