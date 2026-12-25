@@ -31,11 +31,14 @@ VMTEST_BOOTSTRAP_CREATE_ARGS="--stalwart-acme-directory https://pebble.example.t
 declare -A NODE_OS=( [n1]=debian-13 )
 wait_ssh() { :; }; wait_cloudinit() { :; }; assert_guest_os_version() { :; }
 log_gate_fetch_and_scan() { echo "GATE-RAN"; return ${gate_rc}; }
+insula_place_binary() { echo "PLACED"; return ${PLACE_RC:-0}; }
+insula_bootstrap_node() { shift; printf '%s\\n' "\$@" > "$WORK/argv"; return ${boot_rc}; }
+VMTEST_BOOTSTRAP_SH="${USE_SH:+$WORK/scripts/bootstrap.sh}"
 EOF
   sed -n '/^bootstrap_node() {/,/^}/p' "$SPAWN" >> "$WORK/case.sh"
   printf 'bootstrap_node n1 10.0.0.1 %s %s; echo "REACHED-END rc=$?"\n' "$mode" "$*" >> "$WORK/case.sh"
   mkdir -p "$WORK/scripts"
-  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "%s/argv"\nexit %s\n' "$WORK" "$boot_rc" > "$WORK/scripts/bootstrap.sh"
+  printf '#!/usr/bin/env bash\nprintf "%%s\\n" "$@" > "%s/argv"\nexit %s\n' "$WORK" "$boot_rc" > "$WORK/scripts/bootstrap.sh"  # the VMTEST_BOOTSTRAP_SH path
   chmod +x "$WORK/scripts/bootstrap.sh"
   rm -f "$WORK/argv"
   bash "$WORK/case.sh" 2>&1
@@ -85,6 +88,18 @@ for role in server worker; do
   for f in --domain --env --stalwart-acme-directory --release-tag --acme-email; do argv_has "$f" && leaked+=" $f"; done
   [[ -z "$leaked" ]] && ok "join ($role) passes no cluster-scoped flag" || bad "join ($role) leaked cluster flags:${leaked}"
 done
+
+# The default is the documented install; VMTEST_BOOTSTRAP_SH is the exception.
+out=$(run_case 0 0 create)
+[[ "$out" == *PLACED* ]] && ! argv_has --remote && ok "default: insula binary placed, then insula bootstrap" || bad "default must install through insula bootstrap: $out"
+out=$(PLACE_RC=1 run_case 0 0 create)
+[[ "$out" != *REACHED-END* ]] && ok "a binary that cannot be placed aborts the run" || bad "unplaced binary must abort: $out"
+out=$(USE_SH=1 run_case 0 0 create)
+[[ "$out" != *PLACED* ]] && argv_has --remote && ok "VMTEST_BOOTSTRAP_SH: that script with --remote" || bad "VMTEST_BOOTSTRAP_SH must run the given script: $out"
+out=$(USE_SH=1 VMTEST_PLATFORM_OPS_BIN=/some/insula run_case 0 0 create)
+[[ "$out" == *PLACED* ]] && argv_has --remote && ok "VMTEST_BOOTSTRAP_SH + VMTEST_PLATFORM_OPS_BIN: that binary is placed first" || bad "the given binary must be placed: $out"
+out=$(USE_SH=1 run_case 1 0 create)
+[[ "$out" == *GATE-RAN* && "$out" != *REACHED-END* ]] && ok "VMTEST_BOOTSTRAP_SH: a failure is scanned and aborts" || bad "script path must gate and abort: $out"
 
 out=$(run_case 0 0 bogus)
 [[ "$out" != *REACHED-END* && "$out" == *"unknown mode"* ]] && ok "an unknown mode aborts" || bad "unknown mode must abort: $out"
