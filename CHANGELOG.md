@@ -53,6 +53,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Removed
 
+- Leftover admin-panel code for an application upgrade list whose API no longer exists. The
+  Upgrades tab is unchanged.
 - **Releases no longer carry `platform-ops-linux-*` files**, only `insula-linux-*` (the same
   program). Every CLI since 2026.7.4 downloads the new name. A server still on an older one
   cannot upgrade itself any more: install `insula` by hand as in the README.
@@ -68,6 +70,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   (`PROPFIND` and `MKCALENDAR` under `/dav/cal/`) now reach Stalwart, which checks the mailbox
   password itself; everything else under `/dav` stays behind the gate. Creating a calendar in webmail
   was refused for the same reason.
+- **While a database restore is running, changes are really refused.** They were answered with
+  `503 RESTORE_IN_PROGRESS` but could still be carried out.
+- Many API routes no longer log "Cannot write headers" and count a 500 for requests that worked.
 - **"Mailbox full" on the tenant page shows the right age.** It was off by the viewer's UTC offset.
 - **Editing a sign-in provider keeps its client ID.** The form opened with that required field empty.
 - **A failed import says which row failed and why.** The panel showed only a colon per error. In the
