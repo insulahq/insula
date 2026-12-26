@@ -113,4 +113,13 @@ describe('MailHealthDetailsModal — capacity', () => {
     // Standby, storage — and the outbound card, which that backend lacks too.
     expect(screen.getAllByText('not reported by this backend')).toHaveLength(3);
   });
+
+  it('heads the dialog at level 2 and its sections at level 3, right below the page title', async () => {
+    renderModal();
+    await screen.findByText('Standby copies');
+    const levels = screen.getAllByRole('heading').map((h) => h.tagName);
+    expect(levels[0]).toBe('H2');
+    expect(levels.length).toBeGreaterThan(3);
+    expect(new Set(levels.slice(1))).toEqual(new Set(['H3']));
+  });
 });

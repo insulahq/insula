@@ -81,6 +81,7 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - Creating a tenant with a name longer than about 47 characters no longer fails.
 - A refused SSO sign-in (unverified address, account linked to another provider, address in use) shows its
   reason on the login page instead of raw JSON.
+- Screen readers get the mail health details in the right heading order: no level is skipped.
 - Loading the application catalog no longer writes a "Cannot write headers" error to the API log
   for every icon.
 - The operators' workload list marks custom containers with "custom" again.
