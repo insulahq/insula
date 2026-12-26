@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.11] - 2026-12-26
+
 > **Measured on lab staging** (three servers, 2026.12.10 → 2026.12.11-rc.1, applied from the
 > Upgrades API). The run took 9 minutes 29 seconds.
 > - Ingress stopped for 5 to 7 seconds on each server while its Traefik restarted, never on two
