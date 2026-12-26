@@ -71,7 +71,7 @@ export async function domainRoutes(app: FastifyInstance): Promise<void> {
     const domain = await service.createDomain(app.db, tenantId, parsed.data, getK8s(), {
       allowCrossAccountOverlap: isPlatformStaff(request.user),
     });
-    reply.status(201).send(success(domain));
+    return reply.status(201).send(success(domain));
   });
 
   // GET /api/v1/tenants/:tenantId/domains
@@ -148,7 +148,7 @@ export async function domainRoutes(app: FastifyInstance): Promise<void> {
       { tenantId, domainId, deleted: result.deleted },
       'domains: deleteDomain cascaded deletions',
     );
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST /api/v1/tenants/:tenantId/domains/:domainId/verify

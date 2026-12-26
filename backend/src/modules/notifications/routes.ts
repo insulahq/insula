@@ -53,13 +53,13 @@ export async function notificationRoutes(app: FastifyInstance): Promise<void> {
   // router keeps a static path and a parametric one distinct regardless.
   app.delete('/notifications', async (request, reply) => {
     const deleted = await service.deleteAllNotifications(app.db, request.user!.sub);
-    reply.status(200).send(success({ deleted }));
+    return reply.status(200).send(success({ deleted }));
   });
 
   // DELETE /api/v1/notifications/:id
   app.delete('/notifications/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     await service.deleteNotification(app.db, request.user!.sub, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

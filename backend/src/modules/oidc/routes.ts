@@ -340,7 +340,7 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
       throw new ApiError('MISSING_REQUIRED_FIELD', detail, 400);
     }
     const provider = await service.createProvider(app.db, parsed.data, encryptionKey);
-    reply.status(201).send(success(presentOidcProvider(provider)));
+    return reply.status(201).send(success(presentOidcProvider(provider)));
   });
 
   app.patch('/admin/oidc/providers/:id', {
@@ -394,7 +394,7 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   }, async (request, reply) => {
     const { id } = request.params as { id: string };
     await service.deleteProvider(app.db, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   app.post('/admin/oidc/providers/:id/test', {

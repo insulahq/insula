@@ -105,7 +105,7 @@ export async function drRecoverRoutes(app: FastifyInstance): Promise<void> {
     // synchronous so `status` is already terminal (done | failed);
     // 202 = "recover orchestration accepted + performed".
     const response = await runDrRecover(app, { tenantId, input, auth: forwardedAuth(authHeader) });
-    reply.status(202).send(success(response));
+    return reply.status(202).send(success(response));
   });
 
   // ── Batch recover-all (S3: cluster rebuilt → restore N tenants at once) ────
@@ -238,7 +238,7 @@ export async function drRecoverRoutes(app: FastifyInstance): Promise<void> {
       skipped,
       encryptionKey,
     };
-    reply.status(202).send(success(response));
+    return reply.status(202).send(success(response));
   });
 }
 

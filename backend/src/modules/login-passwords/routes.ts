@@ -147,7 +147,7 @@ export async function loginPasswordRoutes(app: FastifyInstance): Promise<void> {
           actorId: a.id, actorRole: a.role,
           changes: { credentialId },
         });
-        reply.status(204).send();
+        return reply.status(204).send();
       } catch (err) { throw toApiError(err); }
     });
   });
@@ -217,7 +217,7 @@ export async function loginPasswordRoutes(app: FastifyInstance): Promise<void> {
           actorId: a.id, actorRole: a.role,
           changes: { credentialId },
         });
-        reply.status(204).send();
+        return reply.status(204).send();
       } catch (err) { throw toApiError(err); }
     });
   });

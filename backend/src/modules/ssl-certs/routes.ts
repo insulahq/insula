@@ -29,7 +29,7 @@ export async function sslCertRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const cert = await service.uploadCert(app.db, tenantId, domainId, parsed.data, encryptionKey);
-    reply.status(201).send(success(cert));
+    return reply.status(201).send(success(cert));
   });
 
   // GET /api/v1/tenants/:tenantId/domains/:domainId/ssl-cert
@@ -49,6 +49,6 @@ export async function sslCertRoutes(app: FastifyInstance): Promise<void> {
     const { tenantId, domainId } = request.params as { tenantId: string; domainId: string };
 
     await service.deleteCert(app.db, tenantId, domainId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

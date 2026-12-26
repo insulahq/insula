@@ -58,7 +58,7 @@ export async function smtpRelayRoutes(app: FastifyInstance): Promise<void> {
 
     const config = await service.createRelayConfig(app.db, parsed.data, encryptionKey);
     await triggerOutboundReconcile();
-    reply.status(201).send(success(config));
+    return reply.status(201).send(success(config));
   });
 
   // PATCH /api/v1/admin/email/smtp-relays/:id
@@ -85,7 +85,7 @@ export async function smtpRelayRoutes(app: FastifyInstance): Promise<void> {
     const { id } = request.params as { id: string };
     await service.deleteRelayConfig(app.db, id);
     await triggerOutboundReconcile();
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST /api/v1/admin/email/smtp-relays/:id/test

@@ -240,7 +240,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
     // gated by assertTenantActive (tenants/guards.ts). This supports the
     // future self-service sign-up model where a client registers and waits for
     // an admin to provision + activate.
-    reply.status(201).send(success({
+    return reply.status(201).send(success({
       ...tenant,
       tenantUser: {
         id: _clientUserId,
@@ -668,7 +668,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
       }
     })();
 
-    reply.status(201).send(success(created));
+    return reply.status(201).send(success(created));
   });
 
   // PATCH /api/v1/tenants/:tenantId/users/:userId — edit a sub-user.
@@ -771,7 +771,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
     const { revokeAllUserRefreshTokens } = await import('../auth/refresh-token-service.js');
     await revokeAllUserRefreshTokens(app.db, userId, 'password_change');
 
-    reply.status(200).send(success({ password }));
+    return reply.status(200).send(success({ password }));
   });
 
   // DELETE /api/v1/tenants/:tenantId/users/:userId
@@ -783,7 +783,7 @@ export async function tenantRoutes(app: FastifyInstance): Promise<void> {
   }, async (request, reply) => {
     const { tenantId, userId } = request.params as { tenantId: string; userId: string };
     await deleteSubUser(makeDrizzleSubUsersDb(app.db), tenantId, userId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // ─── Bulk Operations ────────────────────────────────────────────────────────

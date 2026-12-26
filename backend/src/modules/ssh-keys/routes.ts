@@ -27,7 +27,7 @@ export async function sshKeyRoutes(app: FastifyInstance): Promise<void> {
       throw new ApiError('MISSING_REQUIRED_FIELD', `Validation error: ${parsed.error.issues[0].message}`, 400);
     }
     const key = await service.createSshKey(app.db, tenantId, parsed.data);
-    reply.status(201).send(success(key));
+    return reply.status(201).send(success(key));
   });
 
   // PATCH /api/v1/tenants/:tenantId/ssh-keys/:keyId
@@ -45,6 +45,6 @@ export async function sshKeyRoutes(app: FastifyInstance): Promise<void> {
   app.delete('/tenants/:tenantId/ssh-keys/:keyId', async (request, reply) => {
     const { tenantId, keyId } = request.params as { tenantId: string; keyId: string };
     await service.deleteSshKey(app.db, tenantId, keyId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

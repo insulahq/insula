@@ -899,7 +899,7 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
   app.post('/tenants/:tenantId/files/upload', {
     schema: { tags: ['Files'], summary: 'Upload file (deprecated — use /upload-raw)', security: [{ bearerAuth: [] }] },
   }, async (_request, reply) => {
-    reply.status(410).send({
+    return reply.status(410).send({
       error: {
         code: 'DEPRECATED_ENDPOINT',
         message: 'Multipart /files/upload was removed. Stream the body to /files/upload-raw instead (Content-Type: application/octet-stream, path=<dest> query).',

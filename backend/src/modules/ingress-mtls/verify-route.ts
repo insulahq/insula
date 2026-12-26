@@ -85,7 +85,7 @@ function safeDecode(s: string): string | null {
 
 export async function mtlsVerifyRoutes(app: FastifyInstance): Promise<void> {
   const DEBUG = process.env.MTLS_VERIFY_DEBUG === '1';
-  const handler = async (request: FastifyRequest, reply: FastifyReply): Promise<void> => {
+  const handler = async (request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply> => {
     const hdr = request.headers[CERT_HEADER];
     const certHeader = Array.isArray(hdr) ? hdr[0] : hdr;
     if (DEBUG) {
@@ -100,8 +100,7 @@ export async function mtlsVerifyRoutes(app: FastifyInstance): Promise<void> {
     // the handshake (RequireAndVerify would have rejected; optional modes
     // allow no cert). There is nothing to revoke → allow.
     if (!certHeader) {
-      reply.code(200).send('ok');
-      return;
+      return reply.code(200).send('ok');
     }
 
     const infoHdr = request.headers[CERT_INFO_HEADER];
@@ -117,8 +116,7 @@ export async function mtlsVerifyRoutes(app: FastifyInstance): Promise<void> {
         hasInfo: Boolean(infoHeader),
         ...(DEBUG ? { rawHead: certHeader.slice(0, 90) } : {}),
       }, 'mtls-verify: unparseable client certificate');
-      reply.code(403).send('mtls: unparseable client certificate');
-      return;
+      return reply.code(403).send('mtls: unparseable client certificate');
     }
 
     try {
@@ -129,16 +127,14 @@ export async function mtlsVerifyRoutes(app: FastifyInstance): Promise<void> {
     if (!revocationCacheReady()) {
       // Never loaded (DB unreachable at first use) → fail closed.
       if (DEBUG) request.log.warn({ serial }, 'mtls-verify: cache not ready → deny');
-      reply.code(403).send('mtls: revocation cache unavailable');
-      return;
+      return reply.code(403).send('mtls: revocation cache unavailable');
     }
     const revoked = isSerialRevoked(serial);
     if (DEBUG) request.log.warn({ serial, revoked }, 'mtls-verify: verdict');
     if (revoked) {
-      reply.code(403).send('mtls: certificate revoked');
-      return;
+      return reply.code(403).send('mtls: certificate revoked');
     }
-    reply.code(200).send('ok');
+    return reply.code(200).send('ok');
   };
 
   // forwardAuth issues a GET by default; accept POST too for robustness.

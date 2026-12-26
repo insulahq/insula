@@ -82,7 +82,7 @@ export async function backupConfigRoutes(app: FastifyInstance): Promise<void> {
     // measureAndStore never rejects; the catch is for a defect in it, which a
     // background promise must never turn into an unhandled rejection.
     void measureAndStore({ db: app.db, encryptionKey, log: app.log }, id).catch(() => undefined);
-    reply.status(202).send(success({ started: true }));
+    return reply.status(202).send(success({ started: true }));
   });
 
   // POST /api/v1/admin/backup-configs
@@ -92,7 +92,7 @@ export async function backupConfigRoutes(app: FastifyInstance): Promise<void> {
       throw new ApiError('VALIDATION_ERROR', zodMessage(parsed.error), 400);
     }
     const config = await service.createBackupConfig(app.db, parsed.data, encryptionKey);
-    reply.status(201).send(success(config));
+    return reply.status(201).send(success(config));
   });
 
   // POST /api/v1/admin/backup-configs/test-draft — test BEFORE save.
@@ -130,7 +130,7 @@ export async function backupConfigRoutes(app: FastifyInstance): Promise<void> {
   app.delete('/admin/backup-configs/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     await service.deleteBackupConfig(app.db, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST /api/v1/admin/backup-configs/:id/test

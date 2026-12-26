@@ -40,7 +40,7 @@ export async function dnsServerRoutes(app: FastifyInstance): Promise<void> {
     }
     const input = parsed.data;
     const server = await service.createDnsServer(app.db, input, encryptionKey());
-    reply.status(201).send(success(presentDnsServer(server)));
+    return reply.status(201).send(success(presentDnsServer(server)));
   });
 
   // PATCH /api/v1/admin/dns-servers/:id
@@ -62,7 +62,7 @@ export async function dnsServerRoutes(app: FastifyInstance): Promise<void> {
   app.delete('/admin/dns-servers/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     await service.deleteDnsServer(app.db, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST /api/v1/admin/dns-servers/:id/test
@@ -97,7 +97,7 @@ export async function dnsServerRoutes(app: FastifyInstance): Promise<void> {
     }
     const input = parsed.data;
     const group = await service.createProviderGroup(app.db, input);
-    reply.status(201).send(success(group));
+    return reply.status(201).send(success(group));
   });
 
   // PATCH /api/v1/admin/dns-provider-groups/:id
@@ -117,6 +117,6 @@ export async function dnsServerRoutes(app: FastifyInstance): Promise<void> {
   app.delete('/admin/dns-provider-groups/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     await service.deleteProviderGroup(app.db, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

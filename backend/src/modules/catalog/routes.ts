@@ -194,7 +194,7 @@ export async function catalogRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const repo = await service.createCatalogRepo(app.db, parsed.data);
-    reply.status(201).send(success(repo));
+    return reply.status(201).send(success(repo));
   });
 
   // PATCH /api/v1/admin/catalog-repos/:id
@@ -243,7 +243,7 @@ export async function catalogRoutes(app: FastifyInstance): Promise<void> {
   }, async (request, reply) => {
     const { id } = request.params as { id: string };
     await service.deleteCatalogRepo(app.db, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // GET /api/v1/admin/catalog-repos/settings

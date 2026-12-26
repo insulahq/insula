@@ -124,7 +124,7 @@ export async function planRoutes(app: FastifyInstance) {
 
     const [created] = await app.db.select().from(hostingPlans).where(eq(hostingPlans.id, id));
     clearCache(PLANS_CACHE_KEY);
-    reply.status(201).send(success(created));
+    return reply.status(201).send(success(created));
   });
 
   // PATCH /api/v1/admin/plans/:id
@@ -295,6 +295,6 @@ export async function planRoutes(app: FastifyInstance) {
 
     await app.db.update(hostingPlans).set({ status: 'deprecated' }).where(eq(hostingPlans.id, id));
     clearCache(PLANS_CACHE_KEY);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

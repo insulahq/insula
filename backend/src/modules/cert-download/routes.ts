@@ -378,7 +378,7 @@ export async function certDownloadRoutes(app: FastifyInstance): Promise<void> {
         action: 'delete', actorId: user?.sub ?? 'unknown',
         ip: request.ip, path: request.url, attribution: attributionOf(request.user), log: request.log,
       });
-      reply.status(204).send();
+      return reply.status(204).send();
     });
   });
 }

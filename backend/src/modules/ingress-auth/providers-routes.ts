@@ -71,7 +71,7 @@ export async function oidcProvidersRoutes(app: FastifyInstance): Promise<void> {
     }
     const input = { ...parsed.data, issuerUrl: await canonicalIssuer(parsed.data.issuerUrl) };
     const provider = await createProvider(app.db, { encryptionKey }, tenantId, input);
-    reply.status(201).send(success(provider));
+    return reply.status(201).send(success(provider));
   });
 
   app.get('/tenants/:tenantId/oidc-providers/:id', async (request) => {
