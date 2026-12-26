@@ -1,18 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  BundleSummary,
+  ApiEnvelope,
   BundleDetail,
   CreateBundleInput,
+  VerifyAllBundlesResponse,
   VerifyBundleResponse,
 } from '@insula/api-contracts';
-
-interface SingleResponse<T> { data: T }
 
 export function useBundleDetail(bundleId: string | null) {
   return useQuery({
     queryKey: ['backup-bundle', bundleId],
-    queryFn: () => apiFetch<SingleResponse<BundleDetail>>(`/api/v1/admin/tenant-bundles/${bundleId}`),
+    queryFn: () => apiFetch<ApiEnvelope<BundleDetail>>(`/api/v1/admin/tenant-bundles/${bundleId}`),
     enabled: !!bundleId,
   });
 }
@@ -28,7 +27,7 @@ export function useBundleDetail(bundleId: string | null) {
 export function useBundleDetailLive(bundleId: string | null) {
   return useQuery({
     queryKey: ['backup-bundle', 'live', bundleId],
-    queryFn: () => apiFetch<SingleResponse<BundleDetail>>(`/api/v1/admin/tenant-bundles/${bundleId}`),
+    queryFn: () => apiFetch<ApiEnvelope<BundleDetail>>(`/api/v1/admin/tenant-bundles/${bundleId}`),
     enabled: !!bundleId,
     // Poll every 2s while the bundle is still in flight; stop once
     // it reaches a terminal status.
@@ -47,7 +46,7 @@ export function useCreateBundle() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateBundleInput) =>
-      apiFetch<SingleResponse<{ bundleId: string; status: string }>>('/api/v1/admin/tenant-bundles', {
+      apiFetch<ApiEnvelope<{ bundleId: string; status: string }>>('/api/v1/admin/tenant-bundles', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -313,16 +312,6 @@ export async function importBundle(args: {
   return body.data as ImportBundleResult;
 }
 
-export interface VerifyAllResult {
-  readonly summary: { readonly total: number; readonly passed: number; readonly failed: number; readonly skipped: number };
-  readonly results: ReadonlyArray<{
-    readonly bundleId: string;
-    readonly status: 'passed' | 'failed' | 'skipped';
-    readonly reason?: string;
-    readonly durationMs: number;
-  }>;
-}
-
 /**
  * Batch-verify every bundle. Single-shot mutation; auto-invalidates
  * the bundles list so the UI re-fetches.
@@ -330,7 +319,7 @@ export interface VerifyAllResult {
 export function useVerifyAllBundles() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => apiFetch<{ data: VerifyAllResult }>('/api/v1/admin/tenant-bundles/verify-all', {
+    mutationFn: () => apiFetch<{ data: VerifyAllBundlesResponse }>('/api/v1/admin/tenant-bundles/verify-all', {
       method: 'POST',
       body: JSON.stringify({}),
     }),
@@ -343,8 +332,6 @@ export function useVerifyAllBundles() {
   });
 }
 
-interface CoverageEnvelope { readonly data: import('@insula/api-contracts').BundleCoverageResponse }
-
 /**
  * Bundle coverage report — declared component registry + runtime
  * drift against the live DB schema. Powers the Coverage tab on the
@@ -353,7 +340,7 @@ interface CoverageEnvelope { readonly data: import('@insula/api-contracts').Bund
 export function useBundleCoverage() {
   return useQuery({
     queryKey: ['tenant-bundles', 'coverage'],
-    queryFn: () => apiFetch<CoverageEnvelope>('/api/v1/admin/tenant-bundles/coverage'),
+    queryFn: () => apiFetch<ApiEnvelope<import('@insula/api-contracts').BundleCoverageResponse>>('/api/v1/admin/tenant-bundles/coverage'),
     staleTime: 60_000,
   });
 }
@@ -381,7 +368,7 @@ export function useDeleteBundle() {
 export function useVerifyBundle() {
   return useMutation({
     mutationFn: (bundleId: string) =>
-      apiFetch<SingleResponse<VerifyBundleResponse>>(`/api/v1/admin/tenant-bundles/${bundleId}/verify`, {
+      apiFetch<ApiEnvelope<VerifyBundleResponse>>(`/api/v1/admin/tenant-bundles/${bundleId}/verify`, {
         method: 'POST',
       }),
   });

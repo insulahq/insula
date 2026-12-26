@@ -29,13 +29,4 @@ export type { Deployment } from '@/hooks/use-deployments';
 // Re-export catalog entry type from the new hook
 export type { CatalogEntry } from '@/hooks/use-catalog';
 
-// Generic paginated response wrapper for hooks that need it
-export interface PaginatedResponse<T> {
-  readonly data: readonly T[];
-  readonly pagination: {
-    readonly total_count: number;
-    readonly cursor: string | null;
-    readonly has_more: boolean;
-    readonly page_size: number;
-  };
-}
+export type { PaginatedResponse } from '@insula/api-contracts';

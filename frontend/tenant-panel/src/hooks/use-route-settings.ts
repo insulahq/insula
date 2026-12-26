@@ -1,8 +1,18 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type { z } from 'zod';
-import type { CreateTenantWafRuleExclusionRequest, IngressRouteResponse, WafLogSummaryResponse, WafMode, WafRuleExclusion } from '@insula/api-contracts';
+import type {
+  CreateTenantWafRuleExclusionRequest,
+  IngressRouteResponse,
+  RouteAuthUserResponse,
+  RouteProtectedDirResponse,
+  WafLogSummaryResponse,
+  WafMode,
+  WafRuleExclusion,
+} from '@insula/api-contracts';
 import { updateRedirectSettingsSchema } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
+
+export type ProtectedDir = RouteProtectedDirResponse;
 
 // ─── Types ──────────────────────────────────────────────────────────────────
 
@@ -14,24 +24,6 @@ import { apiFetch } from '@/lib/api-client';
 // `route.customRedirectUrl`, got undefined, and rendered an empty box.
 // Deriving from @insula/api-contracts makes the next drift a compile error.
 export type RouteDetailResponse = IngressRouteResponse;
-
-export interface ProtectedDir {
-  readonly id: string;
-  readonly routeId: string;
-  readonly path: string;
-  readonly realm: string;
-  readonly enabled: boolean;
-  readonly userCount: number;
-  readonly createdAt: string;
-}
-
-export interface DirUser {
-  readonly id: string;
-  readonly dirId: string;
-  readonly username: string;
-  readonly enabled: boolean;
-  readonly createdAt: string;
-}
 
 // ─── Route Detail ───────────────────────────────────────────────────────────
 
@@ -200,7 +192,7 @@ export function useDirUsers(tenantId: string | undefined, routeId: string | unde
   return useQuery({
     queryKey: ['dir-users', tenantId, routeId, dirId],
     queryFn: () =>
-      apiFetch<{ data: readonly DirUser[] }>(
+      apiFetch<{ data: readonly RouteAuthUserResponse[] }>(
         dirUsersBasePath(tenantId!, routeId!, dirId),
       ),
     enabled: Boolean(tenantId && routeId && dirId),
@@ -212,7 +204,7 @@ export function useCreateDirUser(tenantId: string | undefined, routeId: string |
 
   return useMutation({
     mutationFn: (input: { readonly username: string; readonly password: string }) =>
-      apiFetch<{ data: DirUser }>(
+      apiFetch<{ data: RouteAuthUserResponse }>(
         dirUsersBasePath(tenantId!, routeId!, dirId),
         { method: 'POST', body: JSON.stringify(input) },
       ),
@@ -244,7 +236,7 @@ export function useToggleDirUser(tenantId: string | undefined, routeId: string |
 
   return useMutation({
     mutationFn: ({ userId, enabled }: { readonly userId: string; readonly enabled: boolean }) =>
-      apiFetch<{ data: DirUser }>(
+      apiFetch<{ data: RouteAuthUserResponse }>(
         `${dirUsersBasePath(tenantId!, routeId!, dirId)}/${userId}/toggle`,
         { method: 'POST', body: JSON.stringify({ enabled }) },
       ),

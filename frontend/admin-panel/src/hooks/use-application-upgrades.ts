@@ -2,64 +2,18 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { useEffect, useRef, useState, useCallback } from 'react';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  DeploymentUpgradeResponse,
+  AdminDeploymentResponse,
+  ApiEnvelope,
   CatalogEntryVersionResponse,
-  DeploymentResponse,
+  DeploymentUpgradeResponse,
+  NumberedPageMeta,
+  PaginatedResponse,
 } from '@insula/api-contracts';
 
 type ApplicationUpgradeResponse = DeploymentUpgradeResponse;
 type AvailableUpgrade = CatalogEntryVersionResponse;
-type ApplicationInstanceResponse = DeploymentResponse;
-
-// ─── Response wrappers ──────────────────────────────────────────────────────
-
-interface UpgradeListResponse {
-  readonly data: readonly ApplicationUpgradeResponse[];
-}
-
-interface AvailableUpgradesResponse {
-  readonly data: readonly AvailableUpgrade[];
-}
-
-interface InstanceListResponse {
-  readonly data: readonly ApplicationInstanceResponse[];
-}
 
 // ─── Admin Deployments ──────────────────────────────────────────────────────
-
-export interface AdminDeployment {
-  readonly id: string;
-  readonly name: string;
-  readonly tenantId: string;
-  readonly tenantName: string | null;
-  readonly catalogEntryId: string;
-  readonly catalogEntryName: string | null;
-  readonly catalogEntryCode: string | null;
-  readonly catalogEntryType: string | null;
-  readonly status: string;
-  readonly statusMessage: string | null;
-  readonly lastError: string | null;
-  readonly cpuRequest: string;
-  readonly memoryRequest: string;
-  readonly storagePath: string | null;
-  readonly installedVersion: string | null;
-  readonly replicaCount: number;
-  /** Cluster node currently hosting the deployment's first scheduled pod. */
-  readonly currentNodeName: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-interface AdminDeploymentsResponse {
-  readonly data: readonly AdminDeployment[];
-  readonly pagination: {
-    readonly page: number;
-    readonly page_size: number;
-    readonly total_count: number;
-    readonly total_pages: number;
-    readonly has_more: boolean;
-  };
-}
 
 export function useAdminDeployments(params?: { page?: number; limit?: number; status?: string; catalog_entry_id?: string; tenant_id?: string }) {
   const query = new URLSearchParams();
@@ -72,7 +26,7 @@ export function useAdminDeployments(params?: { page?: number; limit?: number; st
 
   return useQuery({
     queryKey: ['admin-deployments', qs],
-    queryFn: () => apiFetch<AdminDeploymentsResponse>(`/api/v1/admin/deployments${qs ? '?' + qs : ''}`),
+    queryFn: () => apiFetch<PaginatedResponse<AdminDeploymentResponse, NumberedPageMeta>>(`/api/v1/admin/deployments${qs ? '?' + qs : ''}`),
     staleTime: 15_000,
     refetchInterval: 15_000,
   });
@@ -104,17 +58,6 @@ export function useBulkDeleteDeployments() {
   });
 }
 
-// ─── Instances (deprecated — use useAdminDeployments) ───────────────────────
-
-/** @deprecated Use useAdminDeployments instead */
-export function useApplicationInstances() {
-  return useQuery({
-    queryKey: ['application-instances'],
-    queryFn: () => apiFetch<InstanceListResponse>('/api/v1/admin/application-instances'),
-    staleTime: 30_000,
-  });
-}
-
 // ─── Upgrade jobs ───────────────────────────────────────────────────────────
 
 export function useApplicationUpgrades(params?: {
@@ -130,7 +73,7 @@ export function useApplicationUpgrades(params?: {
 
   return useQuery({
     queryKey: ['application-upgrades', params],
-    queryFn: () => apiFetch<UpgradeListResponse>(`/api/v1/admin/application-upgrades${suffix}`),
+    queryFn: () => apiFetch<ApiEnvelope<readonly ApplicationUpgradeResponse[]>>(`/api/v1/admin/application-upgrades${suffix}`),
     staleTime: 10_000,
   });
 }
@@ -141,7 +84,7 @@ export function useAvailableUpgrades(instanceId: string | null) {
   return useQuery({
     queryKey: ['available-upgrades', instanceId],
     queryFn: () =>
-      apiFetch<AvailableUpgradesResponse>(
+      apiFetch<ApiEnvelope<readonly AvailableUpgrade[]>>(
         `/api/v1/admin/application-instances/${instanceId}/available-upgrades`,
       ),
     enabled: !!instanceId,

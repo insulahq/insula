@@ -2,6 +2,7 @@
  * Tenants table sorting: every column sorts by the value it SHOWS — numbers
  * numerically, placement by the node name on screen, dashes last.
  */
+import type { TenantResourceMetrics } from '@insula/api-contracts';
 import { describe, it, expect } from 'vitest';
 import { compareSortValues, sortRows } from '@insula/ui-shared/hooks/use-sortable';
 import {
@@ -10,9 +11,8 @@ import {
   placementSortValue,
   tenantSortAccessors,
 } from '@/lib/tenant-list-sort';
-import type { ResourceMetrics } from '@/hooks/use-resource-metrics';
 
-function metrics(cpu: number | null, memory: number | null, storage: number | null): ResourceMetrics {
+function metrics(cpu: number | null, memory: number | null, storage: number | null): TenantResourceMetrics {
   const triple = (v: number | null) => ({ inUse: v, reserved: null, available: v === null ? null : 100 });
   return {
     tenantId: 'x',
@@ -20,7 +20,7 @@ function metrics(cpu: number | null, memory: number | null, storage: number | nu
     memory: triple(memory),
     storage: triple(storage),
     lastUpdatedAt: '2026-10-01T00:00:00Z',
-  } as unknown as ResourceMetrics;
+  } as unknown as TenantResourceMetrics;
 }
 
 const identity = (n: string): string => n;

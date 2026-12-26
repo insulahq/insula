@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateDnsRecordInput, UpdateDnsRecordInput } from '@insula/api-contracts';
+import type { CreateDnsRecordInput, DnsRecordDiffEntry, UpdateDnsRecordInput } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 import type { DnsRecordResponse } from '@/types/api';
 
@@ -52,19 +52,6 @@ export function useDeleteDnsRecord(tenantId: string | undefined, domainId: strin
       queryClient.invalidateQueries({ queryKey: ['dns-records', tenantId, domainId] });
     },
   });
-}
-
-export interface DnsRecordDiffEntry {
-  readonly type: string;
-  readonly name: string;
-  /** priority/weight/port travel with the entry so Push can send a
-   *  complete MX/SRV record — see backend dns-records/diff.ts. */
-  readonly local: {
-    value: string; ttl: number; id: string;
-    priority?: number | null; weight?: number | null; port?: number | null;
-  } | null;
-  readonly remote: { value: string; ttl: number } | null;
-  readonly status: 'in_sync' | 'conflict' | 'local_only' | 'remote_only';
 }
 
 export function useDnsRecordDiff(tenantId: string | undefined, domainId: string | undefined, enabled: boolean) {

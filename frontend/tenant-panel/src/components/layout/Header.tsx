@@ -10,6 +10,7 @@ import TaskCenterChip from '@/components/TaskCenterChip';
 import AgentIndicator from '@/components/AgentIndicator';
 import GlobalSearch from '@/components/search/GlobalSearch';
 import ResourceMetricsModal, { formatCpuCompact, formatBytesCompact } from '@/components/ResourceMetricsModal';
+import { resourceRatio } from '@insula/ui-shared/lib/resource-usage';
 import { suppressProxySso } from '@insula/ui-shared/lib/proxy-sso';
 
 // Lazy on purpose: the password inputs must not be part of the main bundle, or
@@ -186,9 +187,9 @@ function ResourceUsageTagsInner() {
   // Show nothing if no data and not loading
   if (!isLoading && !metrics) return null;
 
-  const cpuRatio = metrics ? (metrics.cpu.available > 0 ? metrics.cpu.inUse / metrics.cpu.available : 0) : 0;
-  const memRatio = metrics ? (metrics.memory.available > 0 ? metrics.memory.inUse / metrics.memory.available : 0) : 0;
-  const storageRatio = metrics ? (metrics.storage.available > 0 ? metrics.storage.inUse / metrics.storage.available : 0) : 0;
+  const cpuRatio = metrics ? resourceRatio(metrics.cpu.inUse, metrics.cpu.available) : 0;
+  const memRatio = metrics ? resourceRatio(metrics.memory.inUse, metrics.memory.available) : 0;
+  const storageRatio = metrics ? resourceRatio(metrics.storage.inUse, metrics.storage.available) : 0;
 
   return (
     <>

@@ -1,41 +1,12 @@
+import type { ApiEnvelope, PlatformStorageInventory } from '@insula/api-contracts';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-
-interface StorageInventory {
-  readonly available: boolean;
-  readonly message?: string;
-  readonly nodes: {
-    readonly total: number;
-    readonly ready: number;
-    readonly schedulable: number;
-  };
-  readonly volumes: {
-    readonly total: number;
-    readonly attached: number;
-    readonly degraded: number;
-    readonly capacityBytes: number;
-    readonly allocatedBytes: number;
-  };
-  readonly orphaned: {
-    readonly count: number;
-    readonly totalBytes: number;
-  };
-  readonly backupTarget: {
-    readonly url: string;
-    readonly available: boolean;
-    readonly message: string;
-  };
-}
-
-interface Envelope {
-  readonly data: StorageInventory;
-}
 
 export function usePlatformStorage() {
   return useQuery({
     queryKey: ['platform-storage'],
     queryFn: async () => {
-      const res = await apiFetch<Envelope>('/api/v1/admin/platform/storage');
+      const res = await apiFetch<ApiEnvelope<PlatformStorageInventory>>('/api/v1/admin/platform/storage');
       return res.data;
     },
     // Longhorn state doesn't change fast; 30s staleness is plenty.

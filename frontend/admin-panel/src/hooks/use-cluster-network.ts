@@ -16,21 +16,18 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  FirewallBlacklistEntry,
+  ApiEnvelope,
+  BootstrapCommandResponse,
   CreateFirewallBlacklistRequest,
-  TrustedRange,
-  PendingPeer,
-  CreateTrustedRangeRequest,
-  UpdateTrustedRangeRequest,
   CreatePendingPeerRequest,
+  CreateTrustedRangeRequest,
+  FirewallBlacklistEntry,
+  PendingPeer,
   SetNodeExposureRequest,
   SetNodeExposureResponse,
-  BootstrapCommandResponse,
+  TrustedRange,
+  UpdateTrustedRangeRequest,
 } from '@insula/api-contracts';
-
-interface Envelope<T> {
-  readonly data: T;
-}
 
 const TRUSTED_RANGES_KEY = ['cluster-network', 'trusted-ranges'] as const;
 const FIREWALL_BLACKLIST_KEY = ['cluster-network', 'firewall-blacklist'] as const;
@@ -39,7 +36,7 @@ const PENDING_PEERS_KEY = ['cluster-network', 'pending-peers'] as const;
 // ─── Trusted ranges ────────────────────────────────────────────────────────
 
 export function useTrustedRanges() {
-  return useQuery<Envelope<{ data: TrustedRange[] }>>({
+  return useQuery<ApiEnvelope<{ data: TrustedRange[] }>>({
     queryKey: TRUSTED_RANGES_KEY,
     queryFn: () => apiFetch('/api/v1/admin/cluster/trusted-ranges'),
     staleTime: 15_000,
@@ -49,7 +46,7 @@ export function useTrustedRanges() {
 
 export function useCreateTrustedRange() {
   const qc = useQueryClient();
-  return useMutation<Envelope<TrustedRange>, Error, CreateTrustedRangeRequest>({
+  return useMutation<ApiEnvelope<TrustedRange>, Error, CreateTrustedRangeRequest>({
     mutationFn: (body) =>
       apiFetch('/api/v1/admin/cluster/trusted-ranges', {
         method: 'POST',
@@ -64,7 +61,7 @@ export function useCreateTrustedRange() {
 export function useUpdateTrustedRange() {
   const qc = useQueryClient();
   return useMutation<
-    Envelope<TrustedRange>,
+    ApiEnvelope<TrustedRange>,
     Error,
     { name: string; body: UpdateTrustedRangeRequest }
   >({
@@ -81,7 +78,7 @@ export function useUpdateTrustedRange() {
 
 export function useDeleteTrustedRange() {
   const qc = useQueryClient();
-  return useMutation<Envelope<{ deleted: string }>, Error, string>({
+  return useMutation<ApiEnvelope<{ deleted: string }>, Error, string>({
     mutationFn: (name) =>
       apiFetch(`/api/v1/admin/cluster/trusted-ranges/${encodeURIComponent(name)}`, {
         method: 'DELETE',
@@ -95,7 +92,7 @@ export function useDeleteTrustedRange() {
 // ─── Pending peers ─────────────────────────────────────────────────────────
 
 export function usePendingPeers() {
-  return useQuery<Envelope<{ data: PendingPeer[] }>>({
+  return useQuery<ApiEnvelope<{ data: PendingPeer[] }>>({
     queryKey: PENDING_PEERS_KEY,
     queryFn: () => apiFetch('/api/v1/admin/cluster/pending-peers'),
     staleTime: 5_000, // tighter — the operator is watching for claim
@@ -105,7 +102,7 @@ export function usePendingPeers() {
 
 export function useCreatePendingPeer() {
   const qc = useQueryClient();
-  return useMutation<Envelope<PendingPeer>, Error, CreatePendingPeerRequest>({
+  return useMutation<ApiEnvelope<PendingPeer>, Error, CreatePendingPeerRequest>({
     mutationFn: (body) =>
       apiFetch('/api/v1/admin/cluster/pending-peers', {
         method: 'POST',
@@ -119,7 +116,7 @@ export function useCreatePendingPeer() {
 
 export function useDeletePendingPeer() {
   const qc = useQueryClient();
-  return useMutation<Envelope<{ deleted: string }>, Error, string>({
+  return useMutation<ApiEnvelope<{ deleted: string }>, Error, string>({
     mutationFn: (name) =>
       apiFetch(`/api/v1/admin/cluster/pending-peers/${encodeURIComponent(name)}`, {
         method: 'DELETE',
@@ -138,7 +135,7 @@ export function useDeletePendingPeer() {
 export async function fetchBootstrapCommand(cppName: string, server?: string): Promise<BootstrapCommandResponse> {
   // `server` picks the existing server to join through; omitted, the platform
   // picks a Ready one whose API port answers.
-  const env = await apiFetch<Envelope<BootstrapCommandResponse>>(
+  const env = await apiFetch<ApiEnvelope<BootstrapCommandResponse>>(
     `/api/v1/admin/cluster/bootstrap-command/${encodeURIComponent(cppName)}`,
     server ? { method: 'POST', body: JSON.stringify({ server }) } : { method: 'POST' },
   );
@@ -155,7 +152,7 @@ export async function fetchBootstrapCommand(cppName: string, server?: string): P
  *  UI re-fetches after the flip. */
 export function useToggleNodeExposure() {
   const qc = useQueryClient();
-  return useMutation<Envelope<SetNodeExposureResponse>, Error, SetNodeExposureRequest & { readonly name: string }>({
+  return useMutation<ApiEnvelope<SetNodeExposureResponse>, Error, SetNodeExposureRequest & { readonly name: string }>({
     mutationFn: ({ name, exposure }) =>
       apiFetch(`/api/v1/admin/cluster/nodes/${encodeURIComponent(name)}/exposure`, {
         method: 'PATCH',
@@ -170,7 +167,7 @@ export function useToggleNodeExposure() {
 // ─── Firewall blacklist (permanent host-firewall IP/CIDR bans) ──────────────
 
 export function useFirewallBlacklist() {
-  return useQuery<Envelope<{ data: FirewallBlacklistEntry[] }>>({
+  return useQuery<ApiEnvelope<{ data: FirewallBlacklistEntry[] }>>({
     queryKey: FIREWALL_BLACKLIST_KEY,
     queryFn: () => apiFetch('/api/v1/admin/cluster/firewall-blacklist'),
     staleTime: 15_000,
@@ -180,7 +177,7 @@ export function useFirewallBlacklist() {
 
 export function useCreateFirewallBlacklist() {
   const qc = useQueryClient();
-  return useMutation<Envelope<FirewallBlacklistEntry>, Error, CreateFirewallBlacklistRequest>({
+  return useMutation<ApiEnvelope<FirewallBlacklistEntry>, Error, CreateFirewallBlacklistRequest>({
     mutationFn: (body) =>
       apiFetch('/api/v1/admin/cluster/firewall-blacklist', {
         method: 'POST',
@@ -194,7 +191,7 @@ export function useCreateFirewallBlacklist() {
 
 export function useDeleteFirewallBlacklist() {
   const qc = useQueryClient();
-  return useMutation<Envelope<{ deleted: string }>, Error, string>({
+  return useMutation<ApiEnvelope<{ deleted: string }>, Error, string>({
     mutationFn: (name) =>
       apiFetch(`/api/v1/admin/cluster/firewall-blacklist/${encodeURIComponent(name)}`, {
         method: 'DELETE',

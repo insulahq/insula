@@ -1,10 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { StandbyReportsResponse } from '@insula/api-contracts';
-
-interface StandbyReportsEnvelope {
-  readonly data: StandbyReportsResponse;
-}
+import type { ApiEnvelope, StandbyReportsResponse } from '@insula/api-contracts';
 
 export const STANDBY_REPORTS_KEY = ['mail', 'standby-reports'] as const;
 
@@ -18,7 +14,7 @@ export function useMailStandbyReports() {
   return useQuery({
     queryKey: STANDBY_REPORTS_KEY,
     queryFn: () =>
-      apiFetch<StandbyReportsEnvelope>('/api/v1/admin/mail/standby-reports'),
+      apiFetch<ApiEnvelope<StandbyReportsResponse>>('/api/v1/admin/mail/standby-reports'),
     staleTime: 15_000,
     refetchInterval: 30_000,
     retry: false,

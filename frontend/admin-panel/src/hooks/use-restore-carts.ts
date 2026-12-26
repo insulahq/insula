@@ -10,7 +10,13 @@ import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/
 import { apiFetch } from '@/lib/api-client';
 import { useRefreshTaskCenter } from '@/hooks/use-task-center';
 import type {
+  ApiEnvelope,
   BrowseDatabasesResponse,
+  BundleBrowseConfigTablesResponse,
+  BundleBrowseDeploymentsResponse,
+  BundleBrowseDomainsResponse,
+  BundleBrowseFilesTreeResponse,
+  BundleBrowseMailboxesResponse,
   CreatedRestoreCart,
   RestoreItemInfo,
   RestoreItemPayload,
@@ -19,19 +25,8 @@ import type {
   RestoreJobSummary,
 } from '@insula/api-contracts';
 
-interface CartDetailResponse { readonly data: RestoreJobDetail }
-interface CartSummaryResponse { readonly data: RestoreJobSummary }
-interface CartItemResponse { readonly data: RestoreItemInfo }
-// API envelope: success() wraps the handler's payload as {data: ...}.
-// The list handler returns success({data: [...]}) so the over-the-wire
-// shape is {data: {data: [...]}}. Earlier this interface declared
-// only one level of `data` — consumers that did `q.data?.data ?? []`
-// got the inner ENVELOPE OBJECT (not an array), and calling .map()
-// on it threw "s.map is not a function" once any cart existed.
-interface CartListResponse { readonly data: { readonly data: ReadonlyArray<RestoreJobSummary> } }
-
 /**
- * List recent restore carts. Auto-refreshes every 30s so an
+ * List recent restore carts. The answer has two envelopes, `{ data: { data: [...] } }`. Auto-refreshes every 30s so an
  * operator watching a long-running cart sees status flips without
  * a manual refresh.
  */
@@ -43,7 +38,7 @@ export function useRestoreCarts(filters: { tenantId?: string; status?: string } 
       if (filters.tenantId) qs.set('tenantId', filters.tenantId);
       if (filters.status) qs.set('status', filters.status);
       const suffix = qs.toString() ? `?${qs.toString()}` : '';
-      return apiFetch<CartListResponse>(`/api/v1/admin/restores/carts${suffix}`);
+      return apiFetch<ApiEnvelope<ApiEnvelope<RestoreJobSummary[]>>>(`/api/v1/admin/restores/carts${suffix}`);
     },
     refetchInterval: 30_000,
   });
@@ -61,7 +56,7 @@ export function useRestoreCart(cartId: string | null) {
   return useQuery({
     queryKey: ['restore-cart', cartId],
     enabled: !!cartId,
-    queryFn: () => apiFetch<CartDetailResponse>(`/api/v1/admin/restores/carts/${cartId}`),
+    queryFn: () => apiFetch<ApiEnvelope<RestoreJobDetail>>(`/api/v1/admin/restores/carts/${cartId}`),
     // The progress modal reads this query; a run that is not polled shows
     // nothing until /execute returns at the very end.
     refetchInterval: (q) => (executeInFlight || q.state.data?.data?.status === 'executing' ? CART_POLL_MS : false),
@@ -84,7 +79,7 @@ export function useAddRestoreItem(cartId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: RestoreItemPayload & { bundleId: string; label?: string }) =>
-      apiFetch<CartItemResponse>(`/api/v1/admin/restores/carts/${cartId}/items`, {
+      apiFetch<ApiEnvelope<RestoreItemInfo>>(`/api/v1/admin/restores/carts/${cartId}/items`, {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -110,7 +105,7 @@ export function useExecuteRestoreCart(cartId: string) {
   return useMutation({
     mutationKey: executeKey(cartId),
     mutationFn: () =>
-      apiFetch<CartDetailResponse>(`/api/v1/admin/restores/carts/${cartId}/execute`, {
+      apiFetch<ApiEnvelope<RestoreJobDetail>>(`/api/v1/admin/restores/carts/${cartId}/execute`, {
         method: 'POST',
         body: '{}',
       }),
@@ -119,7 +114,7 @@ export function useExecuteRestoreCart(cartId: string) {
     // the task center once the server has enrolled the run's row.
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: key });
-      qc.setQueryData<CartDetailResponse>(key, (old) => (old ? { ...old, data: { ...old.data, status: 'executing' } } : old));
+      qc.setQueryData<ApiEnvelope<RestoreJobDetail>>(key, (old) => (old ? { ...old, data: { ...old.data, status: 'executing' } } : old));
       setTimeout(refreshTasks, 1_500);
     },
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
@@ -151,14 +146,11 @@ export function useDeleteRestoreCart() {
 
 // ── Bundle browse ───────────────────────────────────────────────────
 
-interface BrowseConfigTablesResponse {
-  readonly data: { readonly bundleId: string; readonly tables: ReadonlyArray<{ name: string; rowCount: number }> };
-}
 export function useBrowseConfigTables(bundleId: string | null) {
   return useQuery({
     queryKey: ['restore-browse', 'config-tables', bundleId],
     enabled: !!bundleId,
-    queryFn: () => apiFetch<BrowseConfigTablesResponse>(`/api/v1/admin/tenant-bundles/${bundleId}/browse/config-tables`),
+    queryFn: () => apiFetch<ApiEnvelope<BundleBrowseConfigTablesResponse>>(`/api/v1/admin/tenant-bundles/${bundleId}/browse/config-tables`),
   });
 }
 
@@ -170,46 +162,30 @@ export function useBrowseDatabases(bundleId: string | null) {
   });
 }
 
-interface BrowseMailboxesResponse {
-  readonly data: { readonly bundleId: string; readonly addresses: ReadonlyArray<string> };
-}
 export function useBrowseMailboxes(bundleId: string | null) {
   return useQuery({
     queryKey: ['restore-browse', 'mailboxes', bundleId],
     enabled: !!bundleId,
-    queryFn: () => apiFetch<BrowseMailboxesResponse>(`/api/v1/admin/tenant-bundles/${bundleId}/browse/mailboxes`),
+    queryFn: () => apiFetch<ApiEnvelope<BundleBrowseMailboxesResponse>>(`/api/v1/admin/tenant-bundles/${bundleId}/browse/mailboxes`),
   });
 }
 
-interface BrowseDeploymentsResponse {
-  readonly data: { readonly bundleId: string; readonly deployments: ReadonlyArray<{ id: string; name: string }> };
-}
 export function useBrowseDeployments(bundleId: string | null) {
   return useQuery({
     queryKey: ['restore-browse', 'deployments', bundleId],
     enabled: !!bundleId,
-    queryFn: () => apiFetch<BrowseDeploymentsResponse>(`/api/v1/admin/tenant-bundles/${bundleId}/browse/deployments`),
+    queryFn: () => apiFetch<ApiEnvelope<BundleBrowseDeploymentsResponse>>(`/api/v1/admin/tenant-bundles/${bundleId}/browse/deployments`),
   });
 }
 
-interface BrowseDomainsResponse {
-  readonly data: { readonly bundleId: string; readonly domains: ReadonlyArray<{ id: string; hostname: string }> };
-}
 export function useBrowseDomains(bundleId: string | null) {
   return useQuery({
     queryKey: ['restore-browse', 'domains', bundleId],
     enabled: !!bundleId,
-    queryFn: () => apiFetch<BrowseDomainsResponse>(`/api/v1/admin/tenant-bundles/${bundleId}/browse/domains`),
+    queryFn: () => apiFetch<ApiEnvelope<BundleBrowseDomainsResponse>>(`/api/v1/admin/tenant-bundles/${bundleId}/browse/domains`),
   });
 }
 
-interface BrowseFilesResponse {
-  readonly data: {
-    readonly bundleId: string;
-    readonly path: string;
-    readonly entries: ReadonlyArray<{ name: string; path: string; type: 'file' | 'dir'; size: number }>;
-  };
-}
 // Restic-native lazy tree browse: one directory level per call. `path`
 // is the directory to list (null/'' = root).
 export function useBrowseFiles(bundleId: string | null, path: string | null) {
@@ -220,7 +196,7 @@ export function useBrowseFiles(bundleId: string | null, path: string | null) {
       const qs = new URLSearchParams();
       if (path) qs.set('path', path);
       const suffix = qs.toString() ? `?${qs.toString()}` : '';
-      return apiFetch<BrowseFilesResponse>(`/api/v1/admin/tenant-bundles/${bundleId}/browse/files/tree${suffix}`);
+      return apiFetch<ApiEnvelope<BundleBrowseFilesTreeResponse>>(`/api/v1/admin/tenant-bundles/${bundleId}/browse/files/tree${suffix}`);
     },
   });
 }

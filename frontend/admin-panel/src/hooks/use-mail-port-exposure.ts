@@ -2,25 +2,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { useRefreshTaskCenter } from '@/hooks/use-task-center';
 import type {
+  ApiEnvelope,
   MailPortExposureResponse,
   MailPortExposureUpdate,
   MailPortExposureUpdateResponse,
 } from '@insula/api-contracts';
-
-interface PortExposureEnvelope {
-  readonly data: MailPortExposureResponse;
-}
-
-interface PortExposureUpdateEnvelope {
-  readonly data: MailPortExposureUpdateResponse;
-}
 
 const PORT_EXPOSURE_KEY = ['mail', 'port-exposure'] as const;
 
 export function useMailPortExposure() {
   return useQuery({
     queryKey: PORT_EXPOSURE_KEY,
-    queryFn: () => apiFetch<PortExposureEnvelope>('/api/v1/admin/mail/port-exposure'),
+    queryFn: () => apiFetch<ApiEnvelope<MailPortExposureResponse>>('/api/v1/admin/mail/port-exposure'),
     staleTime: 15_000,
     retry: false,
   });
@@ -39,7 +32,7 @@ export function useUpdateMailPortExposure() {
   const refreshTasks = useRefreshTaskCenter();
   return useMutation({
     mutationFn: (input: MailPortExposureUpdate) =>
-      apiFetch<PortExposureUpdateEnvelope>('/api/v1/admin/mail/port-exposure', {
+      apiFetch<ApiEnvelope<MailPortExposureUpdateResponse>>('/api/v1/admin/mail/port-exposure', {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),

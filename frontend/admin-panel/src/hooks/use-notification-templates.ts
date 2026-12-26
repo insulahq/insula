@@ -11,14 +11,13 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
+  NotificationChannelId,
   NotificationTemplateResponse,
-  UpdateNotificationTemplateInput,
   PreviewNotificationTemplateInput,
   PreviewNotificationTemplateResponse,
-  NotificationChannelId,
+  UpdateNotificationTemplateInput,
 } from '@insula/api-contracts';
-
-interface Envelope<T> { readonly data: T }
 
 export const NOTIFICATION_TEMPLATES_QUERY_KEY = ['notification-templates'] as const;
 
@@ -39,7 +38,7 @@ function buildQs(filters: NotificationTemplatesFilters): string {
 export function useNotificationTemplates(filters: NotificationTemplatesFilters = {}) {
   return useQuery({
     queryKey: [...NOTIFICATION_TEMPLATES_QUERY_KEY, filters.categoryId ?? null, filters.channel ?? null],
-    queryFn: () => apiFetch<Envelope<NotificationTemplateResponse[]>>(
+    queryFn: () => apiFetch<ApiEnvelope<NotificationTemplateResponse[]>>(
       `/api/v1/admin/notifications/templates${buildQs(filters)}`,
     ),
   });
@@ -49,7 +48,7 @@ export function useNotificationTemplates(filters: NotificationTemplatesFilters =
 export function useNotificationTemplate(id: string | null) {
   return useQuery({
     queryKey: [...NOTIFICATION_TEMPLATES_QUERY_KEY, 'detail', id],
-    queryFn: () => apiFetch<Envelope<NotificationTemplateResponse>>(
+    queryFn: () => apiFetch<ApiEnvelope<NotificationTemplateResponse>>(
       `/api/v1/admin/notifications/templates/${encodeURIComponent(id!)}`,
     ),
     enabled: !!id,
@@ -61,7 +60,7 @@ export function useUpdateNotificationTemplate() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (vars: { readonly id: string; readonly input: UpdateNotificationTemplateInput }) =>
-      apiFetch<Envelope<NotificationTemplateResponse>>(
+      apiFetch<ApiEnvelope<NotificationTemplateResponse>>(
         `/api/v1/admin/notifications/templates/${encodeURIComponent(vars.id)}`,
         {
           method: 'PATCH',
@@ -79,7 +78,7 @@ export function useUpdateNotificationTemplate() {
 export function usePreviewNotificationTemplate() {
   return useMutation({
     mutationFn: (vars: { readonly id: string; readonly input: PreviewNotificationTemplateInput }) =>
-      apiFetch<Envelope<PreviewNotificationTemplateResponse>>(
+      apiFetch<ApiEnvelope<PreviewNotificationTemplateResponse>>(
         `/api/v1/admin/notifications/templates/${encodeURIComponent(vars.id)}/preview`,
         {
           method: 'POST',
@@ -94,7 +93,7 @@ export function useRestoreNotificationTemplate() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
-      apiFetch<Envelope<NotificationTemplateResponse>>(
+      apiFetch<ApiEnvelope<NotificationTemplateResponse>>(
         `/api/v1/admin/notifications/templates/${encodeURIComponent(id)}/restore-seed`,
         { method: 'POST' },
       ),

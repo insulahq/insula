@@ -1,16 +1,9 @@
+import type { MailFailoverReadinessResponse } from '@insula/api-contracts';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { MailWarning, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
-
-interface Readiness {
-  readonly systemTier: 'local' | 'ha';
-  readonly autoFailoverEnabled: boolean;
-  readonly candidateCount: number;
-  readonly shouldWarn: boolean;
-  readonly reasons: readonly string[];
-}
 
 /**
  * "The platform is in HA mode, but mail cannot fail over."
@@ -33,7 +26,7 @@ export default function MailFailoverReadinessBanner() {
   const [dismissed, setDismissed] = useState(false);
   const { data } = useQuery({
     queryKey: ['mail', 'failover-readiness'],
-    queryFn: () => apiFetch<{ data: Readiness }>('/api/v1/admin/mail/failover-readiness'),
+    queryFn: () => apiFetch<{ data: MailFailoverReadinessResponse }>('/api/v1/admin/mail/failover-readiness'),
     // Configuration, not live state — a slow poll is plenty.
     refetchInterval: 5 * 60_000,
     retry: false,

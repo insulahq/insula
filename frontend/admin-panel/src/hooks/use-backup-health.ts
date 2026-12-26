@@ -1,10 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { BackupHealthResponse } from '@insula/api-contracts';
-
-interface ApiEnvelope<T> {
-  readonly data: T;
-}
+import type { ApiEnvelope, BackupHealthResponse } from '@insula/api-contracts';
 
 const REFETCH_MS = 60_000;
 

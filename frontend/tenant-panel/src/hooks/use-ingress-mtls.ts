@@ -1,13 +1,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   IngressMtlsConfigInput,
   IngressMtlsConfigResponse,
 } from '@insula/api-contracts';
-
-interface ApiEnvelope<T> {
-  readonly data: T;
-}
 
 const KEY = (cid: string, rid: string) => ['ingress-mtls', cid, rid] as const;
 

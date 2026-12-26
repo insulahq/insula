@@ -42,6 +42,7 @@ import {
 import {
   loadBundle,
   resolveStoreForBundle,
+  domainsInDump,
   readConfigDump,
   readMailboxAddresses,
   dispatchExecutor,
@@ -525,10 +526,9 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
   app.get('/admin/tenant-bundles/:bundleId/browse/domains', async (request) => {
     const { bundleId } = request.params as { bundleId: string };
     const dump = await readConfigDump(app, bundleId);
-    const rows = (dump.tables?.domains ?? []) as Array<{ id: string; hostname: string }>;
     return success({
       bundleId,
-      domains: rows.map((d) => ({ id: d.id, hostname: d.hostname })),
+      domains: domainsInDump(dump),
     });
   });
 

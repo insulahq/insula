@@ -338,3 +338,10 @@ export type BundleBrowseConfigTablesResponse = z.infer<typeof bundleBrowseConfig
 /** POST /admin/restores/carts: the empty cart. */
 export const createdRestoreCartSchema = z.object({ id: z.string(), tenantId: z.string(), status: z.literal('draft') });
 export type CreatedRestoreCart = z.infer<typeof createdRestoreCartSchema>;
+
+export const restoreCartRefSchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  status: restoreJobStatusSchema,
+});
+export type RestoreCartRef = z.infer<typeof restoreCartRefSchema>;

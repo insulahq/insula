@@ -23,6 +23,7 @@ export const isoDateTime = z.iso.datetime({ offset: true });
 
 export const paginationMetaSchema = z.object({
   total_count: z.number(),
+  /** Opaque: pass it back, never parse it. */
   cursor: z.string().nullable(),
   has_more: z.boolean(),
   page_size: z.number(),
@@ -34,7 +35,28 @@ export type PaginationMeta = z.infer<typeof paginationMetaSchema>;
 export const cursorPageMetaSchema = paginationMetaSchema.omit({ total_count: true });
 export type CursorPageMeta = z.infer<typeof cursorPageMetaSchema>;
 
+/** `pagination` of the lists that count pages instead of handing out a cursor. */
+export const numberedPageMetaSchema = z.object({
+  page: z.number(),
+  page_size: z.number(),
+  total_count: z.number(),
+  total_pages: z.number(),
+  has_more: z.boolean(),
+});
+export type NumberedPageMeta = z.infer<typeof numberedPageMetaSchema>;
+
 // ─── API Response Envelopes ──────────────────────────────────────────────────
+
+/** What every route answers with: the payload under `data`. */
+export interface ApiEnvelope<T> {
+  readonly data: T;
+}
+
+/** A page of a list. `CursorPageMeta` when the list does not count its rows. */
+export interface PaginatedResponse<T, P = PaginationMeta> {
+  readonly data: readonly T[];
+  readonly pagination: P;
+}
 
 export function paginatedResponseSchema<T extends z.ZodTypeAny>(itemSchema: T) {
   return z.object({

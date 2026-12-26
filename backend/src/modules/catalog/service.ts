@@ -23,6 +23,13 @@ import type { Database } from '../../db/index.js';
 import type { CreateCatalogRepoInput, UpdateCatalogRepoInput } from './schema.js';
 import type { PaginationMeta } from '../../shared/response.js';
 
+type VersionLockMode = NonNullable<typeof catalogEntries.$inferInsert['versionLockMode']>;
+
+/** A manifest is outside data: an unknown or missing mode means 'advisory'. */
+export function normaliseVersionLockMode(value: unknown): VersionLockMode {
+  return value === 'strict' || value === 'open' ? value : 'advisory';
+}
+
 // ─── Constants ──────────────────────────────────────────────────────────────
 
 export const DEFAULT_CATALOG_URL = 'https://github.com/insulahq/application-catalog';
@@ -106,7 +113,7 @@ interface EntryManifest {
    * the runtime guard and the auto-upgrade cron. Defaults to 'advisory'
    * when absent so new manifests fail-safe until classified.
    */
-  readonly versionLockMode?: 'strict' | 'advisory' | 'open';
+  readonly versionLockMode?: string;
   readonly supportedVersions?: readonly SupportedVersion[];
   /**
    * Optional runtime-firewall declaration. When present, the catalog deploy
@@ -859,7 +866,7 @@ export async function syncCatalogRepo(db: Database, repoId: string): Promise<Cat
         services: (manifest.services ?? null) as typeof catalogEntries.$inferInsert['services'],
         provides: (manifest.provides ?? null) as typeof catalogEntries.$inferInsert['provides'],
         envVars: (manifest.env_vars ?? null) as typeof catalogEntries.$inferInsert['envVars'],
-        versionLockMode: manifest.versionLockMode ?? 'advisory',
+        versionLockMode: normaliseVersionLockMode(manifest.versionLockMode),
         status: 'available' as const,
         // Listed again after a removal: back in the catalog.
         removedFromSourceAt: null,

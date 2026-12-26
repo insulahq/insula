@@ -1170,6 +1170,7 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
         name: deployments.name,
         tenantId: deployments.tenantId,
         tenantName: tenants.name,
+        source: deployments.source,
         catalogEntryId: deployments.catalogEntryId,
         catalogEntryName: catalogEntries.name,
         catalogEntryCode: catalogEntries.code,

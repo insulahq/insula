@@ -35,6 +35,9 @@ export const hostingPlanSchema = z.object({
   name: z.string(),
   description: z.string().nullable(),
   cpuLimit: z.string(),
+  /** CPU weight under contention; null = the platform's default. */
+  cpuTier: z.enum(['normal', 'high', 'highest']).nullable(),
+  cpuBurstCores: z.string().nullable(),
   memoryLimit: z.string(),
   storageLimit: z.string(),
   /** Monthly data-transfer cap in GB (default 100). */
@@ -44,6 +47,9 @@ export const hostingPlanSchema = z.object({
   // Phase 1 (tenant-panel email parity round 2): per-plan cap on
   // total mailboxes across the tenant's email domains.
   maxMailboxes: z.number(),
+  maxMailboxSizeMb: z.number(),
+  emailHourlySendLimit: z.number(),
+  emailDailySendLimit: z.number(),
   // Per-plan cap on the tenant's applications (application-limits.ts).
   maxApplications: z.number(),
   // Plan-level ADR-036 custom-container toggle (default false). Migration 0078.

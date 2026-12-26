@@ -9,11 +9,10 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   CreateTrustedProxyRangeRequest,
   ListTrustedProxyRangesResponse,
 } from '@insula/api-contracts';
-
-interface Envelope<T> { readonly data: T; }
 
 const TRUSTED_PROXIES_KEY = ['cluster-network', 'trusted-proxies'] as const;
 
@@ -21,7 +20,7 @@ export function useTrustedProxies() {
   return useQuery({
     queryKey: TRUSTED_PROXIES_KEY,
     queryFn: async (): Promise<ListTrustedProxyRangesResponse> => {
-      const body = await apiFetch<Envelope<ListTrustedProxyRangesResponse>>(
+      const body = await apiFetch<ApiEnvelope<ListTrustedProxyRangesResponse>>(
         '/api/v1/admin/cluster-network/trusted-proxies',
       );
       return body.data;

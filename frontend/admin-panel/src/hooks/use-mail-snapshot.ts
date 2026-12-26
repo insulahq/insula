@@ -1,20 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
+  MailSnapshotJobStatusResponse,
   MailSnapshotStatusResponse,
   MailSnapshotTriggerResponse,
-  MailSnapshotJobStatusResponse,
 } from '@insula/api-contracts';
-
-interface StatusEnvelope {
-  readonly data: MailSnapshotStatusResponse;
-}
-interface TriggerEnvelope {
-  readonly data: MailSnapshotTriggerResponse;
-}
-interface JobStatusEnvelope {
-  readonly data: MailSnapshotJobStatusResponse;
-}
 
 const STATUS_KEY = ['mail', 'snapshot', 'status'] as const;
 
@@ -22,7 +13,7 @@ const STATUS_KEY = ['mail', 'snapshot', 'status'] as const;
 export function useMailSnapshotStatus() {
   return useQuery({
     queryKey: STATUS_KEY,
-    queryFn: () => apiFetch<StatusEnvelope>('/api/v1/admin/mail/snapshot-status'),
+    queryFn: () => apiFetch<ApiEnvelope<MailSnapshotStatusResponse>>('/api/v1/admin/mail/snapshot-status'),
     refetchInterval: 30_000,
     staleTime: 10_000,
     retry: false,
@@ -37,7 +28,7 @@ export function useTriggerMailSnapshot() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiFetch<TriggerEnvelope>('/api/v1/admin/mail/snapshot/trigger', {
+      apiFetch<ApiEnvelope<MailSnapshotTriggerResponse>>('/api/v1/admin/mail/snapshot/trigger', {
         method: 'POST',
       }),
     onSuccess: () => {
@@ -54,7 +45,7 @@ export function useMailSnapshotJobStatus(jobName: string | null) {
   return useQuery({
     queryKey: ['mail', 'snapshot', 'jobs', jobName],
     queryFn: async () => {
-      const result = await apiFetch<JobStatusEnvelope>(
+      const result = await apiFetch<ApiEnvelope<MailSnapshotJobStatusResponse>>(
         `/api/v1/admin/mail/snapshot/jobs/${encodeURIComponent(jobName ?? '')}`,
       );
       // On terminal state, invalidate the status GET so lastSnapshotAt refreshes.

@@ -3,7 +3,8 @@ import { z } from 'zod';
 export const healthServiceSchema = z.object({
   name: z.string(),
   status: z.enum(['ok', 'error', 'degraded']),
-  latencyMs: z.number(),
+  /** Absent for a service that has no connection to time. */
+  latencyMs: z.number().optional(),
   message: z.string().optional(),
 });
 

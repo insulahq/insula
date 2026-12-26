@@ -1,4 +1,4 @@
-import type { WorkerUsage } from '@/hooks/use-worker-usage';
+import type { WorkerUsageResponse } from '@insula/api-contracts';
 
 /**
  * Render "free / total" CPU + RAM + Disk for the worker selector
@@ -7,7 +7,7 @@ import type { WorkerUsage } from '@/hooks/use-worker-usage';
  *   " — 3.2/6 CPUs · 6.5/8 GB RAM · 60/80 GB disk available"
  *   ""   (usage not yet loaded)
  */
-export function formatAvailability(usage: WorkerUsage | undefined): string {
+export function formatAvailability(usage: WorkerUsageResponse | undefined): string {
   if (!usage) return '';
   const parts: string[] = [];
   if (usage.cpuMillicoresAllocatable != null && usage.cpuMillicoresUsed != null) {

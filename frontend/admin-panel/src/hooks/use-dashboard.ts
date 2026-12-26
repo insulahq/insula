@@ -1,4 +1,4 @@
-import type { PlatformStatus } from '@insula/api-contracts';
+import type { ApiEnvelope, DashboardResponse, PlatformStatus } from '@insula/api-contracts';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 
@@ -10,22 +10,10 @@ export function usePlatformStatus() {
   });
 }
 
-interface DashboardMetrics {
-  readonly total_tenants: number;
-  readonly active_tenants: number;
-  readonly total_domains: number;
-  readonly total_backups: number;
-  readonly platform_version: string;
-}
-
-interface DashboardMetricsResponse {
-  readonly data: DashboardMetrics;
-}
-
 export function useDashboardMetrics() {
   return useQuery({
     queryKey: ['dashboard-metrics'],
-    queryFn: () => apiFetch<DashboardMetricsResponse>('/api/v1/admin/dashboard'),
+    queryFn: () => apiFetch<ApiEnvelope<DashboardResponse>>('/api/v1/admin/dashboard'),
     refetchInterval: 60_000,
   });
 }

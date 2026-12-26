@@ -1,3 +1,4 @@
+import type { AuditLogEntry, MonitoringAlert } from '@insula/api-contracts';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 import { Activity, AlertTriangle, CheckCircle, XCircle, Server, Loader2, RefreshCw } from 'lucide-react';
@@ -6,11 +7,11 @@ import StatCard from '@/components/ui/StatCard';
 import StatusBadge from '@/components/ui/StatusBadge';
 import PaginationBar from '@/components/ui/PaginationBar';
 import { usePlatformStatus } from '@/hooks/use-dashboard';
-import { useAuditLogs, type AuditLogEntry } from '@/hooks/use-audit-logs';
+import { useAuditLogs, } from '@/hooks/use-audit-logs';
 import { useHealth } from '@/hooks/use-health';
 import { usePods, type PodEntry } from '@/hooks/use-pods';
 import DeadPodPruneBar from '@/components/monitoring/DeadPodPruneBar';
-import { useMonitoringAlerts, firingAlerts, resolvedAlerts, type MonitoringAlert } from '@/hooks/use-monitoring-alerts';
+import { useMonitoringAlerts, firingAlerts, resolvedAlerts, } from '@/hooks/use-monitoring-alerts';
 import { useCursorPagination } from '@/hooks/use-cursor-pagination';
 import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';

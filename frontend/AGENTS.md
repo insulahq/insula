@@ -17,7 +17,8 @@ library**: components are hand-written Tailwind + `clsx`. Alias `@` → `./src`.
 - API types come from `@insula/api-contracts` only; `types/api.ts` is a thin re-export
   (`packages/api-contracts/AGENTS.md`).
 - `apiFetch<T>` must fit what the route returns: `node scripts/audit-response-drift.cjs --check`
-  (in CI) fails on a new mismatch.
+  (in CI) fails on a new mismatch, and on an answer type declared in a panel: that goes into
+  `packages/api-contracts`.
 - Code both panels need goes in `S/` (`packages/ui-shared/AGENTS.md`); what is still in both
   panels is a copy — change both.
 

@@ -1,5 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateOidcProviderInput, OidcGlobalSettingsResponse, LoginProviderResponse, SaveOidcGlobalSettingsInput } from '@insula/api-contracts';
+import type {
+  CreateOidcProviderInput,
+  LoginProviderResponse,
+  OidcGlobalSettingsResponse,
+  OidcProviderTestResponse,
+  SaveOidcGlobalSettingsInput,
+} from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 // ─── Provider Types ──────────────────────────────────────────────────────────
@@ -11,16 +17,6 @@ export type OidcProvider = LoginProviderResponse;
 // `protectTenantViaProxy`, so the page always showed protection as OFF — and
 // saving the form switched it off.
 export type OidcGlobalSettings = OidcGlobalSettingsResponse;
-
-export interface OidcTestResult {
-  readonly issuer: string;
-  readonly authorization_endpoint: string;
-  readonly token_endpoint: string;
-  readonly jwks_uri: string;
-  readonly backchannel_logout_supported: boolean;
-  readonly keys_count: number;
-  readonly status: string;
-}
 
 // ─── Provider Hooks ──────────────────────────────────────────────────────────
 
@@ -76,7 +72,7 @@ export function useDeleteOidcProvider() {
 export function useTestOidcProvider() {
   return useMutation({
     mutationFn: (id: string) =>
-      apiFetch<{ data: OidcTestResult }>(`/api/v1/admin/oidc/providers/${id}/test`, { method: 'POST' }),
+      apiFetch<{ data: OidcProviderTestResponse }>(`/api/v1/admin/oidc/providers/${id}/test`, { method: 'POST' }),
   });
 }
 

@@ -86,3 +86,27 @@ export type CreatePlanInput = z.infer<typeof createPlanSchema>;
 export type CreatePlanRequest = z.input<typeof createPlanSchema>;
 
 export type UpdatePlanInput = z.infer<typeof updatePlanSchema>;
+
+export const regionResponseSchema = z.object({
+  id: z.string(),
+  code: z.string(),
+  name: z.string(),
+  provider: z.string(),
+  status: z.string(),
+});
+export type RegionResponse = z.infer<typeof regionResponseSchema>;
+
+export const capacityCheckResponseSchema = z.object({
+  totalCpu: z.number(),
+  totalMemory: z.number(),
+  totalStorage: z.number(),
+  allocatedCpu: z.number(),
+  allocatedMemory: z.number(),
+  allocatedStorage: z.number(),
+  requestedCpu: z.number(),
+  requestedMemory: z.number(),
+  requestedStorage: z.number(),
+  fits: z.boolean(),
+  warnings: z.array(z.string()),
+});
+export type CapacityCheckResponse = z.infer<typeof capacityCheckResponseSchema>;

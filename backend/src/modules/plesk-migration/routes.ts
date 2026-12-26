@@ -17,6 +17,8 @@ import {
   createPleskSourceSchema,
   updatePleskSourceSchema,
   createPleskMigrationSchema,
+  pleskInventorySchema,
+  type PleskInventory,
 } from '@insula/api-contracts';
 import * as service from './service.js';
 import { startDiscovery } from './discovery.js';
@@ -41,6 +43,16 @@ function parseOr400<S extends z.ZodTypeAny>(schema: S, body: unknown): z.infer<S
     throw new ApiError('INVALID_FIELD_VALUE', `Validation error: ${first.message} (${first.path.join('.')})`, 400, { field: first.path.join('.') });
   }
   return parsed.data;
+}
+
+/**
+ * A stored snapshot can predate fields added later (cron lines, DNS zone type):
+ * fill in their defaults, and answer the row as it is when it is damaged.
+ */
+export function readInventory(stored: PleskInventory | null): PleskInventory | null {
+  if (!stored) return null;
+  const parsed = pleskInventorySchema.safeParse(stored);
+  return parsed.success ? parsed.data : stored;
 }
 
 export async function pleskMigrationRoutes(app: FastifyInstance): Promise<void> {
@@ -94,7 +106,7 @@ export async function pleskMigrationRoutes(app: FastifyInstance): Promise<void> 
     return success(rows.map((r) => ({
       id: r.id, sourceId: r.sourceId, status: r.status,
       startedAt: r.startedAt, completedAt: r.completedAt,
-      inventory: r.inventory ?? null, error: r.error ?? null,
+      inventory: readInventory(r.inventory), error: r.error ?? null,
     })));
   });
 
@@ -104,7 +116,7 @@ export async function pleskMigrationRoutes(app: FastifyInstance): Promise<void> 
     return success({
       id: r.id, sourceId: r.sourceId, status: r.status,
       startedAt: r.startedAt, completedAt: r.completedAt,
-      inventory: r.inventory ?? null, error: r.error ?? null,
+      inventory: readInventory(r.inventory), error: r.error ?? null,
     });
   });
 

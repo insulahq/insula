@@ -1,14 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { PodPrunePolicy, PodPruneResult } from '@insula/api-contracts';
-
-interface PolicyEnvelope { readonly data: PodPrunePolicy }
-interface ResultEnvelope { readonly data: PodPruneResult }
+import type { ApiEnvelope, PodPrunePolicy, PodPruneResult } from '@insula/api-contracts';
 
 export function usePodPrunePolicy() {
   return useQuery({
     queryKey: ['admin', 'pods', 'prune-policy'],
-    queryFn: () => apiFetch<PolicyEnvelope>('/api/v1/admin/pods/prune-policy'),
+    queryFn: () => apiFetch<ApiEnvelope<PodPrunePolicy>>('/api/v1/admin/pods/prune-policy'),
     staleTime: 60_000,
   });
 }
@@ -17,7 +14,7 @@ export function useSetPodPrunePolicy() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (autoPruneDays: number) =>
-      apiFetch<PolicyEnvelope>('/api/v1/admin/pods/prune-policy', {
+      apiFetch<ApiEnvelope<PodPrunePolicy>>('/api/v1/admin/pods/prune-policy', {
         method: 'PUT',
         body: JSON.stringify({ autoPruneDays }),
       }),
@@ -37,7 +34,7 @@ export function usePrunePods() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiFetch<ResultEnvelope>('/api/v1/admin/pods/prune', {
+      apiFetch<ApiEnvelope<PodPruneResult>>('/api/v1/admin/pods/prune', {
         method: 'POST',
         body: JSON.stringify({}),
       }),

@@ -3,19 +3,12 @@ import { apiFetch } from '@/lib/api-client';
 import type {
   NodeHealthEntry,
   NodeHealthSeverity,
+  NodeHealthSummaryResponse,
   NodeMemoryEvent,
   RecyclePodRequest,
 } from '@insula/api-contracts';
 
 export type { NodeHealthEntry, NodeHealthSeverity, NodeMemoryEvent };
-
-interface NodeHealthSummaryEnvelope {
-  readonly data: {
-    readonly nodes: readonly NodeHealthEntry[];
-    readonly overallSeverity: NodeHealthSeverity;
-    readonly lastTickAt: string | null;
-  };
-}
 
 /**
  * Per-node health snapshot from the 5-min reconciler. The Monitoring
@@ -28,7 +21,7 @@ interface NodeHealthSummaryEnvelope {
 export function useNodeHealth() {
   return useQuery({
     queryKey: ['node-health', 'summary'],
-    queryFn: () => apiFetch<NodeHealthSummaryEnvelope>('/api/v1/admin/node-health/summary'),
+    queryFn: () => apiFetch<NodeHealthSummaryResponse>('/api/v1/admin/node-health/summary'),
     refetchInterval: 30_000,
   });
 }

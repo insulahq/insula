@@ -14,7 +14,7 @@ export const catalogRepoResponseSchema = z.object({
   /** Synced once a day while on. */
   autoSyncEnabled: z.boolean(),
   lastSyncedAt: z.string().nullable(),
-  status: z.string(),
+  status: z.enum(['active', 'error', 'syncing']),
   lastError: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -544,11 +544,16 @@ export const storageFolderSchema = z.object({
   name: z.string(),
   path: z.string(),
   isEmpty: z.boolean(),
+  /** Whether drilling into this folder would show anything. */
+  hasSubfolders: z.boolean(),
   usedByDeployment: z.string().nullable(),
 });
 
 export const storageFolderListResponseSchema = z.object({
+  /** Directory being listed, relative to the PVC root. '' is the root. */
   basePath: z.string(),
+  /** One level up, or null when already at the root. */
+  parentPath: z.string().nullable(),
   folders: z.array(storageFolderSchema),
 });
 
@@ -627,3 +632,43 @@ export const catalogSyncResultSchema = z.object({
   message: z.string(),
 });
 export type CatalogSyncResult = z.infer<typeof catalogSyncResultSchema>;
+
+/** One row of GET /admin/deployments: a deployment with its tenant and catalog entry. */
+export const adminDeploymentResponseSchema = deploymentResponseSchema.pick({
+  id: true,
+  name: true,
+  tenantId: true,
+  source: true,
+  catalogEntryId: true,
+  status: true,
+  statusMessage: true,
+  lastError: true,
+  cpuRequest: true,
+  memoryRequest: true,
+  storagePath: true,
+  installedVersion: true,
+  replicaCount: true,
+  currentNodeName: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  tenantName: z.string().nullable(),
+  catalogEntryName: z.string().nullable(),
+  catalogEntryCode: z.string().nullable(),
+  catalogEntryType: z.string().nullable(),
+  /** A database instance: how the platform reaches its administrator login (`locked` = lost; null = not checked yet). */
+  databaseAccessMode: z.string().nullable().optional(),
+});
+export type AdminDeploymentResponse = z.infer<typeof adminDeploymentResponseSchema>;
+
+export const bulkDeploymentUpgradeResponseSchema = z.object({
+  succeeded: z.number(),
+  failed: z.number(),
+  total: z.number(),
+  errors: z.array(z.object({
+    deploymentId: z.string(),
+    error: z.string(),
+    code: z.string().optional(),
+  })),
+});
+export type BulkDeploymentUpgradeResponse = z.infer<typeof bulkDeploymentUpgradeResponseSchema>;

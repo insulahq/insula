@@ -1,8 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateDomainRequest, RefreshRouteDnsResult, UpdateDomainRequest } from '@insula/api-contracts';
+import type { CreateDomainRequest, RefreshRouteDnsResult, UpdateDomainRequest, VerificationCheck, VerificationResultResponse } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 import type { Domain, PaginatedResponse } from '@/types/api';
 import { resortPlaceholder } from '@/hooks/resort-placeholder';
+
+export type VerificationResult = VerificationResultResponse;
+export type { VerificationCheck };
 
 interface ListDomainsParams {
   readonly search?: string;
@@ -103,19 +106,6 @@ export function useUpdateDomain(tenantId: string | undefined) {
       queryClient.invalidateQueries({ queryKey: ['domains'] });
     },
   });
-}
-
-export interface VerificationCheck {
-  readonly type: string;
-  readonly status: 'pass' | 'fail';
-  readonly detail: string;
-}
-
-export interface VerificationResult {
-  readonly verified: boolean;
-  readonly checks: readonly VerificationCheck[];
-  readonly domainId: string;
-  readonly domainName: string;
 }
 
 export function useVerifyDomain(tenantId: string | undefined) {

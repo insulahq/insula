@@ -10,14 +10,12 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { useAuth } from '@/hooks/use-auth';
 import type {
-  TenantSnapshot,
+  ApiEnvelope,
   ListTenantSnapshotsResponse,
-  StartSnapshotRestoreResponse,
   SnapshotRestoreStatus,
+  StartSnapshotRestoreResponse,
+  TenantSnapshot,
 } from '@insula/api-contracts';
-
-interface ListResponse { readonly data: ListTenantSnapshotsResponse }
-interface CreateResponse { readonly data: TenantSnapshot }
 
 export function useSnapshots() {
   const tenantId = useAuth((s) => s.user?.tenantId);
@@ -25,7 +23,7 @@ export function useSnapshots() {
     queryKey: ['tenant-snapshots', tenantId],
     queryFn: () => {
       if (!tenantId) throw new Error('No tenant id on session');
-      return apiFetch<ListResponse>(`/api/v1/tenants/${tenantId}/snapshots`);
+      return apiFetch<ApiEnvelope<ListTenantSnapshotsResponse>>(`/api/v1/tenants/${tenantId}/snapshots`);
     },
     enabled: Boolean(tenantId),
     // Poll while any snapshot is still creating so the row flips to ready
@@ -43,7 +41,7 @@ export function useCreateSnapshot() {
   return useMutation({
     mutationFn: (label?: string) => {
       if (!tenantId) throw new Error('No tenant id on session');
-      return apiFetch<CreateResponse>(`/api/v1/tenants/${tenantId}/snapshots`, {
+      return apiFetch<ApiEnvelope<TenantSnapshot>>(`/api/v1/tenants/${tenantId}/snapshots`, {
         method: 'POST',
         body: JSON.stringify(label && label.trim() ? { label: label.trim() } : {}),
       });

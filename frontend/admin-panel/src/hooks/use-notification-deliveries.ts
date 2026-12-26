@@ -10,21 +10,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
+  CursorPageMeta,
+  NotificationChannelId,
   NotificationDeliveryResponse,
   NotificationDeliveryStatus,
-  NotificationChannelId,
+  PaginatedResponse,
 } from '@insula/api-contracts';
 import { resortPlaceholder } from '@/hooks/resort-placeholder';
-
-interface Envelope<T> {
-  readonly data: T;
-  /** The API's `paginated()` envelope. `cursor` is opaque — pass it back, never parse it. */
-  readonly pagination?: {
-    readonly cursor: string | null;
-    readonly has_more: boolean;
-    readonly page_size: number;
-  };
-}
 
 export const NOTIFICATION_DELIVERIES_QUERY_KEY = ['notification-deliveries'] as const;
 
@@ -72,10 +65,10 @@ export function useNotificationDeliveries(input: DeliveriesQueryArgs) {
       input.limit ?? null,
       input.sort ?? null,
     ],
-    queryFn: () => apiFetch<Envelope<NotificationDeliveryResponse[]>>(
+    queryFn: () => apiFetch<PaginatedResponse<NotificationDeliveryResponse, CursorPageMeta>>(
       `/api/v1/admin/notifications/deliveries${buildQs(input)}`,
     ),
-    ...resortPlaceholder<Envelope<NotificationDeliveryResponse[]>>(
+    ...resortPlaceholder<PaginatedResponse<NotificationDeliveryResponse, CursorPageMeta>>(
       { filters: input.filters, limit: input.limit },
       input.sort,
       input.cursor,
@@ -90,7 +83,7 @@ export function useRetryNotificationDelivery() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (deliveryId: string) =>
-      apiFetch<Envelope<{ id: string; status: string }>>(
+      apiFetch<ApiEnvelope<{ id: string; status: string }>>(
         `/api/v1/admin/notifications/deliveries/${deliveryId}/retry`,
         { method: 'POST' },
       ),

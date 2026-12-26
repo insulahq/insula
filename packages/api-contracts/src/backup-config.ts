@@ -228,3 +228,14 @@ export const speedtestResultSchema = z.object({
   completedAt: z.string().nullable(),
 });
 export type SpeedtestResult = z.infer<typeof speedtestResultSchema>;
+
+/** Answer of the connection test, for a stored target and for a draft. */
+export const backupTargetTestResponseSchema = z.object({
+  ok: z.boolean(),
+  latencyMs: z.number(),
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+  }).optional(),
+});
+export type BackupTargetTestResponse = z.infer<typeof backupTargetTestResponseSchema>;

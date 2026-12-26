@@ -1,7 +1,8 @@
+import type { AuditLogEntry } from '@insula/api-contracts';
 import { useState, useMemo } from 'react';
 import UserLabel from '@/components/ui/UserLabel';
 import { ScrollText, Search, ChevronDown, ChevronRight, Loader2, X } from 'lucide-react';
-import { useAuditLogs, type AuditLogEntry, type ListAuditLogsParams } from '@/hooks/use-audit-logs';
+import { useAuditLogs, type ListAuditLogsParams } from '@/hooks/use-audit-logs';
 import { useServerSort } from '@/hooks/use-server-sort';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 

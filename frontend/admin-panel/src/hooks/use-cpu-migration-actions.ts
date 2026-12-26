@@ -1,8 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { CpuMigrationRun } from '@insula/api-contracts';
-
-interface Envelope<T> { readonly data: T }
+import type { ApiEnvelope, CpuMigrationRun } from '@insula/api-contracts';
 
 const base = (tenantId: string) => `/api/v1/admin/cpu-migration/tenants/${tenantId}`;
 
@@ -25,7 +23,7 @@ export function useApplyCpuMigration() {
     mutationFn: ({ tenantId, acknowledgeBlockers = false }: {
       tenantId: string; acknowledgeBlockers?: boolean;
     }) =>
-      apiFetch<Envelope<CpuMigrationRun>>(`${base(tenantId)}/apply`, {
+      apiFetch<ApiEnvelope<CpuMigrationRun>>(`${base(tenantId)}/apply`, {
         method: 'POST',
         body: JSON.stringify({ acknowledgeBlockers }),
       }),
@@ -44,7 +42,7 @@ export function useStopCpuMigration() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (tenantId: string) =>
-      apiFetch<Envelope<{ stopRequested: boolean }>>(`${base(tenantId)}/stop`, { method: 'POST' }),
+      apiFetch<ApiEnvelope<{ stopRequested: boolean }>>(`${base(tenantId)}/stop`, { method: 'POST' }),
     onSettled: () => { void qc.invalidateQueries({ queryKey: ['cpu-migration-preview'] }); },
   });
 }

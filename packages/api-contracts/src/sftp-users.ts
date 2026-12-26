@@ -95,3 +95,35 @@ export type RotateSftpPasswordInput = z.infer<typeof rotateSftpPasswordSchema>;
 export type SftpUserResponse = z.infer<typeof sftpUserResponseSchema>;
 export type SftpConnectionInfo = z.infer<typeof sftpConnectionInfoSchema>;
 export type SftpAuditLogEntry = z.infer<typeof sftpAuditLogSchema>;
+
+/** One SFTP account with the tenant that owns it. */
+export const adminSftpUserResponseSchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  username: z.string(),
+  homePath: z.string(),
+  description: z.string().nullable(),
+  enabled: z.number(),
+  lastLoginAt: z.string().nullable(),
+  createdAt: z.string(),
+  tenantName: z.string().nullable(),
+});
+export type AdminSftpUserResponse = z.infer<typeof adminSftpUserResponseSchema>;
+
+export const sftpUserWithKeysResponseSchema = sftpUserResponseSchema.extend({
+  linkedSshKeys: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+  })).optional(),
+});
+export type SftpUserWithKeysResponse = z.infer<typeof sftpUserWithKeysResponseSchema>;
+
+export const sftpUserSavedResponseSchema = sftpUserWithKeysResponseSchema.extend({
+  password: z.string().optional(),
+});
+export type SftpUserSavedResponse = z.infer<typeof sftpUserSavedResponseSchema>;
+
+export const sftpPasswordResponseSchema = z.object({
+  password: z.string(),
+});
+export type SftpPasswordResponse = z.infer<typeof sftpPasswordResponseSchema>;

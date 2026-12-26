@@ -1,39 +1,17 @@
-import type { ApplicationUsage } from '@insula/api-contracts';
+import type {
+  AdminDeploymentResponse,
+  ApplicationUsage,
+  CreateDeploymentRequest,
+  DeploymentResponse,
+  NumberedPageMeta,
+  PaginatedResponse,
+  RepairDatabaseAccessResponse,
+  UpdateDeploymentRequest,
+} from '@insula/api-contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateDeploymentRequest, RepairDatabaseAccessResponse, UpdateDeploymentRequest } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
-import type { PaginatedResponse } from '@/types/api';
 
-export interface Deployment {
-  readonly id: string;
-  readonly tenantId: string;
-  readonly name: string;
-  // Nullable: custom deployments (ADR-036, source='custom') carry no
-  // catalog entry. The XOR constraint at the DB layer keeps `source`
-  // and this field consistent.
-  readonly catalogEntryId: string | null;
-  /** ADR-036 source discriminator. Defaults to 'catalog' on older
-   *  rows that pre-date PR-1's migration. */
-  readonly source?: 'catalog' | 'custom';
-  readonly status: string;
-  /** Persistent error message when status='failed' (e.g. volume faulted, image pull error). */
-  readonly lastError: string | null;
-  /** Transient progress message while status='pending' (e.g. "1/3 replicas ready"). */
-  readonly statusMessage: string | null;
-  /** Cluster node currently hosting the first scheduled pod. */
-  readonly currentNodeName: string | null;
-  readonly replicaCount: number;
-  readonly cpuRequest: string;
-  readonly memoryRequest: string;
-  readonly installedVersion: string | null;
-  readonly targetVersion: string | null;
-  readonly domainName: string | null;
-  readonly storagePath: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  /** ADR-036 normalized spec for custom deployments. Null on catalog deployments. */
-  readonly customSpec?: { allowRoot?: boolean; [key: string]: unknown } | null;
-}
+export type Deployment = DeploymentResponse;
 
 export function useDeployments(tenantId: string | undefined, type?: string) {
   const params = new URLSearchParams();
@@ -46,29 +24,6 @@ export function useDeployments(tenantId: string | undefined, type?: string) {
     queryFn: () => apiFetch<PaginatedResponse<Deployment>>(path),
     enabled: !!tenantId,
   });
-}
-
-// Cross-tenant deployment list backed by GET /admin/deployments
-// (offset/page pagination). Joined to tenant + catalog entry for the
-// admin Tenants → Workloads tab.
-export interface AdminDeployment extends Deployment {
-  readonly tenantName: string | null;
-  readonly catalogEntryName: string | null;
-  readonly catalogEntryCode: string | null;
-  readonly catalogEntryType: string | null;
-  /** A database instance: how the platform reaches its administrator login (`locked` = lost; null = not checked yet). */
-  readonly databaseAccessMode?: string | null;
-}
-
-interface AdminDeploymentsResponse {
-  readonly data: readonly AdminDeployment[];
-  readonly pagination: {
-    readonly page: number;
-    readonly page_size: number;
-    readonly total_count: number;
-    readonly total_pages: number;
-    readonly has_more: boolean;
-  };
 }
 
 interface UseAllDeploymentsParams {
@@ -94,7 +49,7 @@ export function useAllDeployments(params: UseAllDeploymentsParams = {}) {
 
   return useQuery({
     queryKey: ['deployments', 'admin', { page, limit, tenantId, status, catalogEntryId, includeDeleted, search }],
-    queryFn: () => apiFetch<AdminDeploymentsResponse>(`/api/v1/admin/deployments?${qs.toString()}`),
+    queryFn: () => apiFetch<PaginatedResponse<AdminDeploymentResponse, NumberedPageMeta>>(`/api/v1/admin/deployments?${qs.toString()}`),
   });
 }
 

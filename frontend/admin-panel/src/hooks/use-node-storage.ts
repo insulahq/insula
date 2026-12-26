@@ -1,34 +1,13 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { PatchNodeDiskRequest } from '@insula/api-contracts';
+import type { ApiEnvelope, NodeStorageResponse, PatchNodeDiskRequest } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
-
-export interface NodeDiskInfo {
-  readonly diskKey: string;
-  readonly path: string;
-  readonly allowScheduling: boolean;
-  readonly tags: readonly string[];
-  readonly storageMaximum: number;
-  readonly storageScheduled: number;
-  readonly storageReserved: number;
-  readonly storageAvailable: number;
-  readonly freeToSchedule: number;
-  /** The part of storageReserved that is mail data on the disk's filesystem. */
-  readonly mailReservedBytes?: number;
-}
-
-interface NodeStorageEnvelope {
-  readonly data: {
-    readonly nodeName: string;
-    readonly disks: readonly NodeDiskInfo[];
-  };
-}
 
 export function useNodeStorage(name: string | undefined) {
   return useQuery({
     queryKey: ['node-storage', name],
     queryFn: () => {
       if (!name) throw new Error('useNodeStorage called without a name');
-      return apiFetch<NodeStorageEnvelope>(
+      return apiFetch<ApiEnvelope<NodeStorageResponse>>(
         `/api/v1/admin/nodes/${encodeURIComponent(name)}/storage`,
       );
     },

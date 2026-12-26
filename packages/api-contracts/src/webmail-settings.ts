@@ -206,3 +206,9 @@ export const webmailSettingsResponseSchema = z.object({
 });
 
 export type WebmailSettingsResponse = z.infer<typeof webmailSettingsResponseSchema>;
+
+/** `taskId`: a change of the default engine runs as a task whose progress can be followed. */
+export const updateWebmailSettingsResponseSchema = webmailSettingsResponseSchema.extend({
+  taskId: z.string().optional(),
+});
+export type UpdateWebmailSettingsResponse = z.infer<typeof updateWebmailSettingsResponseSchema>;

@@ -1,3 +1,4 @@
+import type { DeploymentDatabaseUser, SqlColumnInfo, SqlQueryResult } from '@insula/api-contracts';
 import '@/lib/monaco-setup';
 import { useState, useCallback, useMemo, useRef, useEffect } from 'react';
 import { useSearchParams, useNavigate } from 'react-router-dom';
@@ -27,7 +28,6 @@ import {
   useDropDbUser,
   useSetDbUserPassword,
 } from '@/hooks/use-deployments';
-import type { DbUser } from '@/hooks/use-deployments';
 import { useCatalog } from '@/hooks/use-catalog';
 import { allDatabasesHint, allDatabasesOptionLabel, managedDbEngineOf } from '@/lib/database-admin';
 import {
@@ -49,7 +49,7 @@ import {
   useSqliteExport,
   useSqliteImport,
 } from '@/hooks/use-sql-manager';
-import type { QueryResult, ColumnInfo, PvcFileEntry } from '@/hooks/use-sql-manager';
+import type { PvcFileEntry } from '@/hooks/use-sql-manager';
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -146,7 +146,7 @@ export default function DatabaseManager() {
   const [sqlValue, setSqlValue] = useState('');
   const [resultsView, setResultsView] = useState<ResultsView>('query');
   const [sidebarView, setSidebarView] = useState<SidebarView>('tables');
-  const [queryResult, setQueryResult] = useState<QueryResult | null>(null);
+  const [queryResult, setQueryResult] = useState<SqlQueryResult | null>(null);
   // The statement `queryResult` answers: the editor may change after a run.
   const [queryRun, setQueryRun] = useState('');
   const [queryError, setQueryError] = useState<string | null>(null);
@@ -387,7 +387,7 @@ export default function DatabaseManager() {
   // "this database is empty".
   const tablesError = isSqlite ? sqliteTablesError : deployTablesError;
 
-  const columns: readonly ColumnInfo[] = isSqlite
+  const columns: readonly SqlColumnInfo[] = isSqlite
     ? (sqliteStructureData?.data ?? [])
     : (deployStructureData?.data ?? []);
   const structureLoading = isSqlite ? sqliteStructureLoading : deployStructureLoading;
@@ -424,7 +424,7 @@ export default function DatabaseManager() {
     tenantId ?? undefined,
     selectedDeploymentId || undefined,
   );
-  const dbUsers: readonly DbUser[] = usersData?.data ?? [];
+  const dbUsers: readonly DeploymentDatabaseUser[] = usersData?.data ?? [];
   const createDbUser = useCreateDbUser(tenantId ?? undefined);
   const dropDbUser = useDropDbUser(tenantId ?? undefined);
   const setDbUserPassword = useSetDbUserPassword(tenantId ?? undefined);
@@ -699,7 +699,7 @@ export default function DatabaseManager() {
       // query tab renders it). Resolving on 200 alone let a failed row edit,
       // insert, delete or DDL close its form as if it had been applied.
       const settle = (resolve: () => void, reject: (err: unknown) => void) => ({
-        onSuccess: (res: { data: QueryResult }) => (res.data?.error ? reject(new Error(res.data.error)) : resolve()),
+        onSuccess: (res: { data: SqlQueryResult }) => (res.data?.error ? reject(new Error(res.data.error)) : resolve()),
         onError: (err: unknown) => reject(err),
       });
       if (isSqlite && sqliteFile) {
@@ -2416,7 +2416,7 @@ function QueryResultsPanel({
   statement,
   countsChangedRowsOnly,
 }: {
-  readonly result: QueryResult | null;
+  readonly result: SqlQueryResult | null;
   readonly error: string | null;
   readonly isLoading: boolean;
   /** The SQL `result` answers. */
@@ -2544,7 +2544,7 @@ function BrowsePanel({
   onInsertRow,
   onDismissRowError,
 }: {
-  readonly result: QueryResult | null;
+  readonly result: SqlQueryResult | null;
   readonly isLoading: boolean;
   readonly error: unknown;
   readonly rowCountError: unknown;
@@ -2558,7 +2558,7 @@ function BrowsePanel({
   readonly onSort: (col: string) => void;
   readonly onPageChange: (page: number) => void;
   readonly pkColumn: string | null;
-  readonly tableColumns: readonly ColumnInfo[];
+  readonly tableColumns: readonly SqlColumnInfo[];
   readonly editRowData: Record<string, string> | null;
   readonly insertRowOpen: boolean;
   readonly insertRowData: Record<string, string>;
@@ -2934,7 +2934,7 @@ function StructurePanel({
   onCancelDropColumn,
   onDismissError,
 }: {
-  readonly columns: readonly ColumnInfo[];
+  readonly columns: readonly SqlColumnInfo[];
   readonly isLoading: boolean;
   readonly error: unknown;
   readonly onRetry: () => void;

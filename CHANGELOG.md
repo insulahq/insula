@@ -54,6 +54,11 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - `GET /api/v1/admin/nodes/:name` says whether the server is cordoned, drained and still in
   Kubernetes, as the list and the update already do. Changing an email domain answers with its
   `domainName`, and creating or changing a DNS provider group with `isDefault` as true or false.
+- **The restore cart names the domains of a backup.** Its domain picker listed them without a name,
+  for operators and tenants.
+- The operators' workload list marks custom containers with "custom" again.
+- The tenant panel shows a dash for a CPU, memory or storage reading the server could not take. The
+  page could crash on it.
 - **The tenant selection is locked while a tenant migration runs.** Changing it during an import
   hid the running import and allowed a second one to start.
 

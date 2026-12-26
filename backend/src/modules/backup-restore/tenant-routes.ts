@@ -54,6 +54,7 @@ import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
 import {
   loadBundle,
   resolveStoreForBundle,
+  domainsInDump,
   readConfigDump,
   readMailboxAddresses,
   dispatchExecutor,
@@ -259,10 +260,9 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
     const bundle = await loadBundle(app, bundleId);
     assertOwnership(bundle.tenantId, tenantId, 'Bundle');
     const dump = await readConfigDump(app, bundleId);
-    const rows = (dump.tables?.domains ?? []) as Array<{ id: string; hostname: string }>;
     return success({
       bundleId,
-      domains: rows.map((d) => ({ id: d.id, hostname: d.hostname })),
+      domains: domainsInDump(dump),
     });
   });
 

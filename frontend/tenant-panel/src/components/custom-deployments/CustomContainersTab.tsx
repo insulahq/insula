@@ -139,7 +139,9 @@ export function CustomContainersTab({ tenantId, canManage, atLimit = false }: Cu
 
   const onEdit = (row: CustomDeploymentRow) => {
     setActionMenuOpen(null);
-    if (row.customSpec?.sourceMode === 'compose') {
+    // Without a stored spec the form would open empty and overwrite the deployment.
+    if (!row.customSpec) return;
+    if (row.customSpec.sourceMode === 'compose') {
       setActiveModal({ kind: 'edit-compose', row });
     } else {
       setActiveModal({ kind: 'edit-simple', row });

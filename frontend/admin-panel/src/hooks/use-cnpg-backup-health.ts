@@ -1,10 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { CnpgClusterBackupHealth } from '@insula/api-contracts';
-
-interface Envelope {
-  readonly data: CnpgClusterBackupHealth[];
-}
+import type { ApiEnvelope, CnpgClusterBackupHealth } from '@insula/api-contracts';
 
 const KEY = ['cnpg-backup-health'] as const;
 
@@ -16,7 +12,7 @@ const KEY = ['cnpg-backup-health'] as const;
 export function useCnpgBackupHealth() {
   return useQuery({
     queryKey: KEY,
-    queryFn: () => apiFetch<Envelope>('/api/v1/admin/cnpg-backup-health'),
+    queryFn: () => apiFetch<ApiEnvelope<CnpgClusterBackupHealth[]>>('/api/v1/admin/cnpg-backup-health'),
     refetchInterval: 5 * 60 * 1000,
     staleTime: 60_000,
     retry: false,

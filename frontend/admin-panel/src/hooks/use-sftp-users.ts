@@ -1,21 +1,8 @@
-import type { SftpUserResponse } from '@insula/api-contracts';
+import type { AdminSftpUserResponse, SftpUserResponse } from '@insula/api-contracts';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type { PaginatedResponse } from '@/types/api';
 import { resortPlaceholder } from '@/hooks/resort-placeholder';
-
-/** One SFTP account with the tenant that owns it. */
-export interface AdminSftpUser {
-  readonly id: string;
-  readonly tenantId: string;
-  readonly username: string;
-  readonly homePath: string;
-  readonly description: string | null;
-  readonly enabled: number;
-  readonly lastLoginAt: string | null;
-  readonly createdAt: string;
-  readonly tenantName: string | null;
-}
 
 interface UseSftpUsersParams {
   readonly limit?: number;
@@ -47,8 +34,8 @@ export function useSftpUsers(params: UseSftpUsersParams = {}) {
 
   return useQuery({
     queryKey: ['sftp-users', 'all', { limit, cursor, search, sort }],
-    queryFn: () => apiFetch<PaginatedResponse<AdminSftpUser>>(`/api/v1/admin/sftp-users${q ? `?${q}` : ''}`),
-    ...resortPlaceholder<PaginatedResponse<AdminSftpUser>>({ limit, search }, sort, cursor),
+    queryFn: () => apiFetch<PaginatedResponse<AdminSftpUserResponse>>(`/api/v1/admin/sftp-users${q ? `?${q}` : ''}`),
+    ...resortPlaceholder<PaginatedResponse<AdminSftpUserResponse>>({ limit, search }, sort, cursor),
   });
 }
 

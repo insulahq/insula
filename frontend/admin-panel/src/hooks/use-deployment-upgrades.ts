@@ -6,11 +6,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  BatchUpgradeRequest,
-  TriggerUpgradeRequest,
-  AvailableUpgradesResponse,
   AdminUpgradesGroup,
+  AvailableUpgradesResponse,
+  BatchUpgradeRequest,
+  BulkDeploymentUpgradeResponse,
   DeploymentResponse,
+  TriggerUpgradeRequest,
 } from '@insula/api-contracts';
 
 // ─── GET /tenants/:cid/deployments/:id/available-upgrades ───────────────────
@@ -124,18 +125,11 @@ interface BulkUpgradeArgs {
   readonly force?: boolean;
 }
 
-export interface BulkUpgradeResult {
-  readonly succeeded: number;
-  readonly failed: number;
-  readonly total: number;
-  readonly errors: ReadonlyArray<{ deploymentId: string; error: string; code?: string }>;
-}
-
 export function useBulkUpgrade() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ deploymentIds, targetVersion, force }: BulkUpgradeArgs) =>
-      apiFetch<{ data: BulkUpgradeResult }>(`/api/v1/admin/deployments/bulk-upgrade`, {
+      apiFetch<{ data: BulkDeploymentUpgradeResponse }>(`/api/v1/admin/deployments/bulk-upgrade`, {
         method: 'POST',
         body: JSON.stringify({
           deployment_ids: [...deploymentIds],

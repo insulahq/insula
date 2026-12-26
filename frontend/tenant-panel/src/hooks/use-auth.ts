@@ -1,14 +1,8 @@
+import type { ApiEnvelope, LoginResponse, SessionUser } from '@insula/api-contracts';
 import { create } from 'zustand';
 import { apiFetch, ApiError } from '@/lib/api-client';
 
-export interface AuthUser {
-  readonly id: string;
-  readonly email: string;
-  readonly fullName: string;
-  readonly role: string;
-  readonly panel?: string;
-  readonly tenantId?: string | null;
-}
+export type AuthUser = SessionUser;
 
 /**
  * Second step of a password sign-in. When the password is right but the
@@ -101,22 +95,7 @@ export const useAuth = create<AuthState>((set, get) => ({
   login: async (email: string, password: string) => {
     set({ isLoading: true, error: null, totpChallenge: null });
     try {
-      const res = await apiFetch<{
-        data:
-          | {
-              token: string;
-              refreshToken: string;
-              expiresIn: number;
-              refreshExpiresIn: number;
-              user: AuthUser;
-            }
-          | {
-              requires_totp: true;
-              pre_auth_token: string;
-              expires_in: number;
-              user: AuthUser;
-            };
-      }>('/api/v1/auth/login', {
+      const res = await apiFetch<ApiEnvelope<LoginResponse>>('/api/v1/auth/login', {
         method: 'POST',
         body: JSON.stringify({ email, password, panel: 'tenant' }),
       });

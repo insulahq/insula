@@ -9,6 +9,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   CreateNotificationProviderInput,
   EmailChromePreviewSampleResponse,
   NotificationProviderResponse,
@@ -16,8 +17,6 @@ import type {
   TestNotificationProviderResponse,
   UpdateNotificationProviderInput,
 } from '@insula/api-contracts';
-
-interface Envelope<T> { readonly data: T }
 
 export const NOTIFICATION_PROVIDERS_KEY = ['notification-providers'] as const;
 
@@ -33,7 +32,7 @@ const RAW_JSON_HEADERS = { 'Content-Type': 'application/octet-stream' } as const
 export function useNotificationProviders() {
   return useQuery({
     queryKey: NOTIFICATION_PROVIDERS_KEY,
-    queryFn: () => apiFetch<Envelope<NotificationProviderResponse[]>>(
+    queryFn: () => apiFetch<ApiEnvelope<NotificationProviderResponse[]>>(
       '/api/v1/admin/notifications/providers',
     ),
   });
@@ -43,7 +42,7 @@ export function useCreateNotificationProvider() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateNotificationProviderInput) =>
-      apiFetch<Envelope<NotificationProviderResponse>>(
+      apiFetch<ApiEnvelope<NotificationProviderResponse>>(
         '/api/v1/admin/notifications/providers',
         { method: 'POST', headers: RAW_JSON_HEADERS, body: JSON.stringify(input) },
       ),
@@ -55,7 +54,7 @@ export function useUpdateNotificationProvider() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, input }: { readonly id: string; readonly input: UpdateNotificationProviderInput }) =>
-      apiFetch<Envelope<NotificationProviderResponse>>(
+      apiFetch<ApiEnvelope<NotificationProviderResponse>>(
         `/api/v1/admin/notifications/providers/${id}`,
         { method: 'PATCH', headers: RAW_JSON_HEADERS, body: JSON.stringify(input) },
       ),
@@ -76,7 +75,7 @@ export function useTestNotificationProvider() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, input }: { readonly id: string; readonly input: TestNotificationProviderInput }) =>
-      apiFetch<Envelope<TestNotificationProviderResponse>>(
+      apiFetch<ApiEnvelope<TestNotificationProviderResponse>>(
         `/api/v1/admin/notifications/providers/${id}/test`,
         { method: 'POST', body: JSON.stringify(input) },
       ),
@@ -93,7 +92,7 @@ export function useTestNotificationProvider() {
 export function useEmailChromePreviewSample(enabled: boolean) {
   return useQuery({
     queryKey: ['notification-email-chrome-preview-sample'] as const,
-    queryFn: () => apiFetch<Envelope<EmailChromePreviewSampleResponse>>(
+    queryFn: () => apiFetch<ApiEnvelope<EmailChromePreviewSampleResponse>>(
       '/api/v1/admin/notifications/email-chrome/preview-sample',
     ),
     enabled,

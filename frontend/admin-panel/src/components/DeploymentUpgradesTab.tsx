@@ -30,9 +30,8 @@ import {
   useBulkUpgrade,
   useAdminRollback,
   useSetAutoUpgrade,
-  type BulkUpgradeResult,
 } from '@/hooks/use-deployment-upgrades';
-import type { AdminUpgradesGroup, AdminUpgradesDeployment } from '@insula/api-contracts';
+import type { AdminUpgradesDeployment, AdminUpgradesGroup, BulkDeploymentUpgradeResponse } from '@insula/api-contracts';
 import StatusBadge from './ui/StatusBadge';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
@@ -49,7 +48,7 @@ const TH_PAD = 'px-4 py-2';
 export default function DeploymentUpgradesTab() {
   const { data: groups, isLoading, isError, error } = useAdminUpgradesOverview();
   const [filterMode, setFilterMode] = useState<FilterMode>('upgradeable');
-  const [bulkResult, setBulkResult] = useState<{ app: string; toVersion: string; result: BulkUpgradeResult } | null>(null);
+  const [bulkResult, setBulkResult] = useState<{ app: string; toVersion: string; result: BulkDeploymentUpgradeResponse } | null>(null);
 
   const filtered = useMemo(() => {
     if (!groups) return [];
@@ -153,7 +152,7 @@ function AppGroup({
   onBulkComplete,
 }: {
   readonly group: AdminUpgradesGroup;
-  readonly onBulkComplete: (toVersion: string, result: BulkUpgradeResult) => void;
+  readonly onBulkComplete: (toVersion: string, result: BulkDeploymentUpgradeResponse) => void;
 }) {
   const [open, setOpen] = useState(group.deployments.some((d) => d.availableUpgradeCount > 0));
   const bulkUpgrade = useBulkUpgrade();
@@ -604,7 +603,7 @@ function BulkResultModal({
 }: {
   readonly appCode: string;
   readonly toVersion: string;
-  readonly result: BulkUpgradeResult;
+  readonly result: BulkDeploymentUpgradeResponse;
   readonly onClose: () => void;
 }) {
   return (

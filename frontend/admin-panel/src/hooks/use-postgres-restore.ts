@@ -17,15 +17,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   PitrAccepted,
   PitrPrechecksResponse,
   PitrRequest,
   PitrStatus,
 } from '@insula/api-contracts';
-
-interface Envelope<T> {
-  readonly data: T;
-}
 
 const STATUS_KEY = ['postgres-restore', 'status'] as const;
 
@@ -40,7 +37,7 @@ const STATUS_KEY = ['postgres-restore', 'status'] as const;
 export function useRestoreStatus(opts: { readonly enabled?: boolean } = {}) {
   return useQuery({
     queryKey: STATUS_KEY,
-    queryFn: () => apiFetch<Envelope<PitrStatus>>('/api/v1/admin/postgres-restore/status'),
+    queryFn: () => apiFetch<ApiEnvelope<PitrStatus>>('/api/v1/admin/postgres-restore/status'),
     refetchInterval: 10_000,
     staleTime: 5_000,
     retry: false,
@@ -84,7 +81,7 @@ export function usePitrPrechecks(args: UsePitrPrechecksArgs) {
         snapshotName: args.snapshotName!,
       });
       if (args.recoveryTargetTime) qs.set('recoveryTargetTime', args.recoveryTargetTime);
-      return apiFetch<Envelope<PitrPrechecksResponse>>(
+      return apiFetch<ApiEnvelope<PitrPrechecksResponse>>(
         `/api/v1/admin/postgres-restore/prechecks?${qs.toString()}`,
       );
     },
@@ -107,7 +104,7 @@ export function usePitrPrechecks(args: UsePitrPrechecksArgs) {
 export function useStartPitr() {
   return useMutation({
     mutationFn: (body: PitrRequest) =>
-      apiFetch<Envelope<PitrAccepted>>('/api/v1/admin/postgres-restore', {
+      apiFetch<ApiEnvelope<PitrAccepted>>('/api/v1/admin/postgres-restore', {
         method: 'POST',
         body: JSON.stringify(body),
       }),

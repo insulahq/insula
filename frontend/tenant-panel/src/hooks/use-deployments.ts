@@ -5,13 +5,28 @@ import type { Deployment, PaginatedResponse } from '@/types/api';
 import type {
   CreateDeploymentRequest,
   DatabaseFoldersResponse,
+  DeletePreviewResponse,
+  DeletePreviewRoute,
   DeploymentCredentialsResponse,
+  DeploymentDatabase,
+  DeploymentDatabaseUser,
+  DeploymentLiveMetrics,
   DeploymentLogs,
+  DeploymentResourceRange,
   DetachDatabaseDataResponse,
   ReleaseOrphanFoldersResponse,
+  ResourceBreakdownResponse,
   RotateDatabaseAdminPasswordResponse,
+  StorageFolder,
+  StorageFolderListResponse,
+  TenantResourceUsage,
   UpdateDeploymentRequest,
 } from '@insula/api-contracts';
+
+export type ResourceBreakdown = ResourceBreakdownResponse;
+export type { DeletePreviewResponse };
+export type { DeletePreviewRoute };
+export type { StorageFolder };
 
 /**
  * `pollByStatus`: re-read every 3 s while a row is changing state, every 15 s
@@ -150,15 +165,6 @@ export function useUpdateDeployment(tenantId: string | undefined) {
   });
 }
 
-export interface DeploymentLiveMetrics {
-  readonly cpuUsed: number;
-  readonly cpuRequest: string;
-  readonly memoryUsedMi: number;
-  readonly memoryRequest: string;
-  readonly storageUsedBytes?: number;
-  readonly storageUsedFormatted?: string;
-}
-
 export function useDeploymentLiveMetrics(tenantId: string | undefined, deploymentId: string | undefined) {
   return useQuery({
     queryKey: ['deployment-live-metrics', tenantId, deploymentId],
@@ -180,31 +186,13 @@ export function useDeploymentLogs(tenantId: string | undefined, deploymentId: st
   });
 }
 
-export interface ResourceAvailability {
-  readonly cpu: { readonly min: string; readonly max: string; readonly current: string; readonly planLimit: string };
-  readonly memory: { readonly min: string; readonly max: string; readonly current: string; readonly planLimit: string };
-}
-
 export function useResourceAvailability(tenantId: string | undefined, deploymentId: string | undefined) {
   return useQuery({
     queryKey: ['resource-availability', tenantId, deploymentId],
-    queryFn: () => apiFetch<{ data: ResourceAvailability }>(`/api/v1/tenants/${tenantId}/deployments/${deploymentId}/resource-availability`),
+    queryFn: () => apiFetch<{ data: DeploymentResourceRange }>(`/api/v1/tenants/${tenantId}/deployments/${deploymentId}/resource-availability`),
     enabled: Boolean(tenantId && deploymentId),
     staleTime: 30_000,
   });
-}
-
-export interface ResourceBreakdown {
-  readonly total: { readonly cpu: string; readonly memory: string };
-  readonly components: ReadonlyArray<{
-    readonly name: string;
-    readonly cpu: string;
-    readonly memory: string;
-    readonly weight: number | null;
-    readonly pinned: boolean;
-  }>;
-  readonly warnings: readonly string[];
-  readonly qosModel: { readonly cpu: 'burstable'; readonly memory: 'guaranteed' };
 }
 
 /** ADR-037: per-component CPU/memory allocation for a deployment. */
@@ -386,21 +374,11 @@ export function usePermanentDeleteDeployment(tenantId: string | undefined) {
 
 // ─── Database Management Hooks ──────────────────────────────────────────────
 
-export interface DbDatabase {
-  readonly name: string;
-}
-
-export interface DbUser {
-  readonly username: string;
-  readonly host: string;
-  readonly databases?: readonly string[];
-}
-
 export function useDbDatabases(tenantId: string | undefined, deploymentId: string | undefined) {
   return useQuery({
     queryKey: ['db-databases', tenantId, deploymentId],
     queryFn: () =>
-      apiFetch<{ data: readonly DbDatabase[] }>(
+      apiFetch<{ data: readonly DeploymentDatabase[] }>(
         `/api/v1/tenants/${tenantId}/deployments/${deploymentId}/databases`,
       ),
     enabled: Boolean(tenantId) && Boolean(deploymentId),
@@ -442,7 +420,7 @@ export function useDbUsers(tenantId: string | undefined, deploymentId: string | 
   return useQuery({
     queryKey: ['db-users', tenantId, deploymentId],
     queryFn: () =>
-      apiFetch<{ data: readonly DbUser[] }>(
+      apiFetch<{ data: readonly DeploymentDatabaseUser[] }>(
         `/api/v1/tenants/${tenantId}/deployments/${deploymentId}/db-users`,
       ),
     enabled: Boolean(tenantId) && Boolean(deploymentId),
@@ -499,17 +477,11 @@ export function useDropDbUser(tenantId: string | undefined) {
 
 // ─── Resource Usage ─────────────────────────────────────────────────────────
 
-export interface ResourceUsage {
-  readonly cpu: { readonly used: string; readonly limit: string };
-  readonly memory: { readonly used: string; readonly limit: string };
-  readonly storage: { readonly used: string; readonly limit: string };
-}
-
 export function useResourceUsage(tenantId: string | null | undefined) {
   return useQuery({
     queryKey: ['resource-usage', tenantId],
     queryFn: () =>
-      apiFetch<{ data: ResourceUsage }>(
+      apiFetch<{ data: TenantResourceUsage }>(
         `/api/v1/tenants/${tenantId}/resource-usage`,
       ),
     enabled: Boolean(tenantId),
@@ -518,19 +490,6 @@ export function useResourceUsage(tenantId: string | null | undefined) {
 }
 
 // ─── Delete Preview ──────────────────────────────────────────────────────────
-
-export interface DeletePreviewRoute {
-  readonly id: string;
-  readonly hostname: string;
-  readonly path: string;
-  readonly domainName: string;
-}
-
-export interface DeletePreviewResponse {
-  readonly deploymentId: string;
-  readonly deploymentName: string;
-  readonly affectedRoutes: readonly DeletePreviewRoute[];
-}
 
 export function useDeletePreview(tenantId: string | undefined, deploymentId: string | undefined) {
   return useQuery({
@@ -541,23 +500,6 @@ export function useDeletePreview(tenantId: string | undefined, deploymentId: str
 }
 
 // ─── Storage Folders ─────────────────────────────────────────────────────────
-
-export interface StorageFolder {
-  readonly name: string;
-  readonly path: string;
-  readonly isEmpty: boolean;
-  /** Whether drilling into this folder would show anything. */
-  readonly hasSubfolders: boolean;
-  readonly usedByDeployment: string | null;
-}
-
-export interface StorageFolderList {
-  /** Directory being listed, relative to the PVC root. '' is the root. */
-  readonly basePath: string;
-  /** One level up, or null when already at the root. */
-  readonly parentPath: string | null;
-  readonly folders: readonly StorageFolder[];
-}
 
 /**
  * List the folders directly under `path` on the tenant's PVC.
@@ -578,7 +520,7 @@ export function useStorageFolders(
     : `type=${entryType}&code=${entryCode}`;
   return useQuery({
     queryKey: ['storage-folders', tenantId, entryType, entryCode, path],
-    queryFn: () => apiFetch<{ data: StorageFolderList }>(`/api/v1/tenants/${tenantId}/deployments/storage-folders?${qs}`),
+    queryFn: () => apiFetch<{ data: StorageFolderListResponse }>(`/api/v1/tenants/${tenantId}/deployments/storage-folders?${qs}`),
     // With an explicit path the catalog entry is irrelevant — the browser must
     // still work at the PVC root, where there is no type/code to speak of.
     enabled: Boolean(tenantId) && (path !== undefined || Boolean(entryType && entryCode)),

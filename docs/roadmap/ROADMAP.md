@@ -41,7 +41,7 @@
 | [R26](#r26--pin-the-k3s-installer-to-a-version-tag-not-master) | Pin the k3s installer to a version tag, not master | P2 | **SHIPPED 2026-09-28.** Operator decision recorded: KEEP — the new host was already a hard dependency (Calico, Helm, CSI snapshotter) and `k3s.io` is now contacted not at all |
 | [R27](#r27--dual-stack-tenant-services-end-to-end-ipv6) | Dual-stack tenant Services (end-to-end IPv6) | P4 | Proposed 2026-08-10 — the residual from R13: globally-routable pod addressing + catalog images binding `::`. COUPLED and inert individually; both only become load-bearing if tenant Services stop being SingleStack IPv4. Needs a provider-delegated prefix |
 | [R28](#r28--make-email-aliases-and-auto-reply-real) | Make email aliases + auto-reply real (Stalwart-backed) | P2 | ✅ **CLOSED 2026-08-24** — auto-reply (vacation), aliases (Stalwart MailingList per alias, fan-out to local + external destinations) and the domain catch-all (native Domain.catchAllAddress) all enforced by the mail server, DB authoritative with boot reconcile |
-| [R29](#r29--schema-validate-the-rest-of-the-api-surface) | Schema-validate the rest of the API surface | **P2** | ✅ **R29a SHIPPED 2026-09-13** — 19 of 43 converted, 24 classified + frozen by a CI guard; R29b: the tenants routes check their own answers, CI compares every panel type with its route; moving the panels' own shapes is open |
+| [R29](#r29--schema-validate-the-rest-of-the-api-surface) | Schema-validate the rest of the API surface | **P2** | ✅ **R29a SHIPPED 2026-09-13** — 19 of 43 converted, 24 classified + frozen by a CI guard; ✅ **R29b**: the tenants routes check their own answers, CI compares the panels' types with the routes, and all named response types live in the contracts |
 | [R30](#r30--crowdsec-scenario-buckets-dilute-across-nodes) | CrowdSec scenario buckets dilute across nodes | P3 | Not started — **affects production** since it went 3-node with one A record per node (2026-10); needs measurement first |
 | [R31](#r31--per-node-identity-for-the-crowdsec-agents) | Per-node identity for the CrowdSec agents | P3 | Not started — prerequisite for R30; production's agents now share one machine identity across 3 nodes |
 | [R32](#r32--oauth2-proxy-401-dead-end--resolved-2026-09-05) | oauth2-proxy 401 dead-end | — | ✅ RESOLVED 2026-09-05 |
@@ -1502,36 +1502,21 @@ reporting success through exactly the change it exists to catch.
 
 ### R29b — Response contracts, backend-first
 
-**510 response types already exist in the contracts package. Exactly 4 of 707
-handlers validate or declare their response shape**; 527 return
-`success(<whatever the service produced>)`. Those 510 types are documentation, not
-contracts — nothing checks the backend against them.
+**Done.** A wrong response shape renders `undefined`: a blank field, a `NaN`, an empty list,
+with no error on either side.
 
-The panels additionally declare **127 response shapes of their own** across 49 files.
-A wrong response shape renders `undefined`: a blank field, a `NaN`, an empty list,
-with no error on either side — strictly harder to notice than the request-side
-failures, which at least 400.
+1. The backend can check its own answers: `config.apiResponse` on a route
+   (`backend/src/middleware/response-contract.ts`), a 500 in tests and local dev, a warning in the
+   log on a cluster. The tenants routes declare one.
+2. `scripts/audit-response-drift.cjs` compares what each handler returns with what the panel call
+   expects, through the type checker (642 of 805 calls, field by field). Its 200 mismatches are
+   fixed and the baseline is empty; CI refuses a new one.
+3. The panels' own response types are in `packages/api-contracts`, and the same CI check refuses a
+   new one. Small shapes written straight into `apiFetch<{ ... }>` stay where they are: the audit
+   compares them wherever it can read the route.
 
-**Do not start by pointing the frontend's 127 at the existing 510.** Authoring or
-adopting a response contract from what the frontend believes launders today's drift
-into the contracts package and then makes `tsc` enforce it, after which the audit
-reports itself clean. Sequence:
-
-1. **Done for tenants** (`config.apiResponse`, `backend/src/middleware/response-contract.ts`).
-   Pick one surface (tenants or deployments). Have the backend assert its own
-   responses against a contract — dev/test **throw**, production **warn**. Note that
-   Fastify `response` schemas *strip* unknown keys, so a careless rollout can silently
-   delete a field the UI needs; validate rather than serialize, or roll out per-route.
-2. **Done** with the type checker, no data needed: `scripts/audit-response-drift.cjs` compares what
-   each handler returns with what the panel call expects (642 of 805 calls, field by field). CI refuses a new
-   mismatch; the known ones are in `scripts/.response-drift-baseline.txt`, mostly backend types
-   that are looser than the panel's. Why it was needed: drift incidence was **unmeasured** — the
-   2026-09-05 sample could only compare two endpoints against live JSON (both clean),
-   because most DEV tables are empty and you cannot audit a shape against an empty
-   collection.
-3. Only once the backend is asserting its own output is it worth migrating the
-   frontend's 127 — at which point every misread field becomes a compile error
-   instead of a blank cell.
+Still open, when a surface is touched anyway: declare `apiResponse` on more routes, and give the
+calls the audit cannot compare (a handler answering `any`, a URL it cannot follow) a readable type.
 
 **Known gap in the audit tool:** it detects validation by grepping for `safeParse`,
 so a route validating via a Fastify JSON schema reads as unvalidated (`recycle-pod`

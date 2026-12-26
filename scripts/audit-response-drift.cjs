@@ -8,8 +8,14 @@
  * string), and asks the compiler whether it fits T.
  *
  *   node scripts/audit-response-drift.cjs [--json]
- *   node scripts/audit-response-drift.cjs --check             CI: fail on a new mismatch
+ *   node scripts/audit-response-drift.cjs --check             CI: fail on a new mismatch,
+ *                                                             or a response type a panel declares itself
  *   node scripts/audit-response-drift.cjs --update-baseline   after fixing one
+ *
+ * Response types belong in packages/api-contracts, where both sides read them.
+ * An alias of a contract type is fine, and so is a small shape written straight
+ * into `apiFetch<{ ... }>`. The check reads the argument of `apiFetch<...>` only:
+ * not a cast of the result, nor what a caller passes to a hook's own `<T>`.
  *
  * Needs the built packages/api-contracts and packages/ui-restore-cart.
  *
@@ -110,7 +116,9 @@ function backendRoutes() {
       if (!ts.isCallExpression(node) || !ts.isPropertyAccessExpression(node.expression)) return;
       const verb = node.expression.name.text;
       const [url] = node.arguments;
-      const handler = node.arguments[node.arguments.length - 1];
+      const last = node.arguments[node.arguments.length - 1];
+      const handler = last && ts.isIdentifier(last) ? initializerOf(last) : last;
+      if (!handler) return;
       if (!/^(get|post|put|patch|delete)$/.test(verb) || !url || !ts.isStringLiteralLike(url) || !url.text.startsWith('/')) return;
       if (!ts.isArrowFunction(handler) && !ts.isFunctionExpression(handler)) return;
       const answers = answersOf(checker, handler);
@@ -222,6 +230,43 @@ function mismatchesOf(checker, sent, wanted, where = '', depth = 0) {
   return found;
 }
 
+/** Named types with fields of their own that a panel declares for an answer. */
+function panelOwnedTypes(program, checker) {
+  const found = new Map();
+  const isPanelCode = (file) => /^(frontend|packages\/ui-)/.test(path.relative(ROOT, file)) && !file.includes('/node_modules/') && !isTest(file);
+  const isNull = (node) => ts.isLiteralTypeNode(node) && node.literal.kind === ts.SyntaxKind.NullKeyword;
+  const hasOwnShape = (node) => ts.isInterfaceDeclaration(node) || ts.isEnumDeclaration(node) || ts.isTypeLiteralNode(node)
+    || ts.isMappedTypeNode(node) || ts.isTypeQueryNode(node) || (ts.isLiteralTypeNode(node) && !isNull(node))
+    || [ts.SyntaxKind.StringKeyword, ts.SyntaxKind.NumberKeyword, ts.SyntaxKind.BooleanKeyword].includes(node.kind)
+    || ts.forEachChild(node, hasOwnShape) === true;
+  const follow = (node, at) => {
+    if (ts.isTypeReferenceNode(node)) {
+      let symbol = checker.getSymbolAtLocation(node.typeName);
+      if (symbol && symbol.flags & ts.SymbolFlags.Alias) symbol = checker.getAliasedSymbol(symbol);
+      const declaration = symbol?.declarations?.find((d) => ts.isInterfaceDeclaration(d) || ts.isTypeAliasDeclaration(d) || ts.isEnumDeclaration(d));
+      if (declaration && isPanelCode(declaration.getSourceFile().fileName)) {
+        const key = `${path.relative(ROOT, declaration.getSourceFile().fileName)}: ${declaration.name.text}`;
+        if (!found.has(key)) {
+          found.set(key, { at, own: hasOwnShape(declaration) });
+          ts.forEachChild(declaration, (child) => follow(child, at));
+        }
+      }
+    }
+    ts.forEachChild(node, (child) => follow(child, at));
+  };
+  for (const source of program.getSourceFiles()) {
+    if (!isPanelCode(source.fileName)) continue;
+    const visit = (node) => {
+      ts.forEachChild(node, visit);
+      if (ts.isCallExpression(node) && node.expression.getText() === 'apiFetch' && node.typeArguments) {
+        follow(node.typeArguments[0], path.relative(ROOT, source.fileName));
+      }
+    };
+    visit(source);
+  }
+  return [...found].filter(([, { own }]) => own).map(([type, { at }]) => ({ type, at }));
+}
+
 function auditPanel(panel, routes) {
   const root = path.join(ROOT, 'frontend', panel);
   const appConfig = path.join(root, 'tsconfig.app.json');
@@ -283,7 +328,7 @@ function auditPanel(panel, routes) {
       for (const mismatch of mismatchesOf(checker, sent, wanted)) mismatches.push({ ...checks[n], ...mismatch });
     }
   }
-  return { count, mismatches };
+  return { count, mismatches, owned: panelOwnedTypes(program, checker) };
 }
 
 const { routes, unread } = backendRoutes();
@@ -307,6 +352,12 @@ if (process.argv.includes('--update-baseline')) {
     console.error(`FAIL: only ${compared} of ${calls} panel calls could be compared; the audit no longer sees the code.`);
     process.exitCode = 1;
   }
+  const owned = new Map(panels.flatMap((p) => p.owned.map(({ type, at }) => [type, at])));
+  if (owned.size > 0) {
+    console.error('FAIL: a panel declares the type of an answer itself. Move it to packages/api-contracts and import it:');
+    for (const [type, at] of owned) console.error(`  ${type} (read in ${at})`);
+    process.exitCode = 1;
+  }
   if (added.length > 0) {
     console.error('FAIL: a panel expects something its route does not return. Correct the type (or the route):');
     for (const key of added) console.error(`  ${key}`);
@@ -321,9 +372,10 @@ if (process.argv.includes('--update-baseline')) {
 } else if (process.argv.includes('--json')) {
   console.log(JSON.stringify({ routesWithoutReadableAnswer: unread, panels }, null, 2));
 } else {
-  for (const { panel, count, mismatches } of panels) {
+  for (const { panel, count, mismatches, owned } of panels) {
     console.log(`\n── ${panel}: ${count.compared} of ${count.calls} calls compared, ${mismatches.length} do not fit`);
     console.log(`   not compared: ${count.untyped} void/unknown, ${count.urlUnclear} with an unclear URL, ${count.noRoute} without a readable route, ${count.anyAnswer} answering "any"`);
+    for (const { type, at } of owned) console.log(`declared in the panel: ${type} (read in ${at})`);
     for (const m of mismatches) console.log(`${m.route}\n   ${m.at}\n   ${m.where || 'the answer'} ${m.why}`);
   }
 }

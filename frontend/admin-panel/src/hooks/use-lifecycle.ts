@@ -1,8 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { LifecycleBulkOpResponse, LifecycleHookErrorEnvelope, LifecycleTransitionsResponse } from '@insula/api-contracts';
-
-interface Envelope<T> { readonly data: T }
+import type { ApiEnvelope, LifecycleBulkOpResponse, LifecycleTransitionsResponse } from '@insula/api-contracts';
 
 /** List recent transitions (cluster-wide or filtered by tenantId). */
 export function useLifecycleTransitions(opts: {
@@ -16,7 +14,7 @@ export function useLifecycleTransitions(opts: {
   const qs = params.toString();
   return useQuery({
     queryKey: ['lifecycle-transitions', opts.tenantId ?? 'all', opts.limit ?? 50],
-    queryFn: () => apiFetch<Envelope<LifecycleTransitionsResponse>>(`/api/v1/admin/lifecycle/transitions${qs ? `?${qs}` : ''}`),
+    queryFn: () => apiFetch<ApiEnvelope<LifecycleTransitionsResponse>>(`/api/v1/admin/lifecycle/transitions${qs ? `?${qs}` : ''}`),
     refetchInterval: opts.refetchInterval ?? undefined,
   });
 }
@@ -36,7 +34,7 @@ export function useTenantLifecycleTransitions(
 ) {
   return useQuery({
     queryKey: ['tenant-lifecycle-transitions', tenantId],
-    queryFn: () => apiFetch<Envelope<LifecycleTransitionsResponse>>(`/api/v1/admin/tenants/${encodeURIComponent(tenantId)}/lifecycle/transitions`),
+    queryFn: () => apiFetch<ApiEnvelope<LifecycleTransitionsResponse>>(`/api/v1/admin/tenants/${encodeURIComponent(tenantId)}/lifecycle/transitions`),
     refetchInterval: paused ? false : refetchIntervalMs,
     enabled: !!tenantId,
   });
@@ -50,7 +48,7 @@ export function useBulkOpProgress(
 ) {
   return useQuery({
     queryKey: ['lifecycle-bulk-op', bulkOpId],
-    queryFn: () => apiFetch<Envelope<LifecycleBulkOpResponse>>(`/api/v1/admin/lifecycle/bulk-ops/${encodeURIComponent(bulkOpId!)}`),
+    queryFn: () => apiFetch<ApiEnvelope<LifecycleBulkOpResponse>>(`/api/v1/admin/lifecycle/bulk-ops/${encodeURIComponent(bulkOpId!)}`),
     refetchInterval: paused ? false : refetchIntervalMs,
     enabled: !!bulkOpId,
   });
@@ -61,7 +59,7 @@ export function useRetryHookRun() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (runId: string) =>
-      apiFetch<Envelope<{ retryQueuedAt: string }>>(`/api/v1/admin/lifecycle/hook-runs/${encodeURIComponent(runId)}/retry`, {
+      apiFetch<ApiEnvelope<{ retryQueuedAt: string }>>(`/api/v1/admin/lifecycle/hook-runs/${encodeURIComponent(runId)}/retry`, {
         method: 'POST',
       }),
     onSuccess: () => {
@@ -76,7 +74,7 @@ export function useRetryHookRun() {
 export function useResetHookBreaker() {
   return useMutation({
     mutationFn: (hookName: string) =>
-      apiFetch<Envelope<{ hookName: string; wasOpen: boolean }>>(`/api/v1/admin/lifecycle/breakers/${encodeURIComponent(hookName)}/reset`, {
+      apiFetch<ApiEnvelope<{ hookName: string; wasOpen: boolean }>>(`/api/v1/admin/lifecycle/breakers/${encodeURIComponent(hookName)}/reset`, {
         method: 'POST',
       }),
   });

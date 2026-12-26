@@ -10,27 +10,21 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { useAuth } from '@/hooks/use-auth';
-import type { BundleSummary, CursorPageMeta, DatabaseBackupStatus, RestoreJobSummary } from '@insula/api-contracts';
-
-interface BundlesResponse { readonly data: readonly BundleSummary[] }
-interface RunNowResponse {
-  readonly data: {
-    readonly bundleId: string;
-    readonly status: string;
-    readonly message: string;
-  };
-}
+import type {
+  ApiEnvelope,
+  BackupRunNowResponse,
+  BundleSummary,
+  CursorPageMeta,
+  DatabaseBackupStatus,
+  PaginatedResponse,
+  RestoreJobSummary,
+} from '@insula/api-contracts';
 
 export function useTenantBundles() {
   return useQuery({
     queryKey: ['tenant-backups', 'bundles'],
-    queryFn: () => apiFetch<BundlesResponse>('/api/v1/tenant/backups/bundles'),
+    queryFn: () => apiFetch<ApiEnvelope<readonly BundleSummary[]>>('/api/v1/tenant/backups/bundles'),
   });
-}
-
-interface DatabaseBackupsPage {
-  readonly data: readonly DatabaseBackupStatus[];
-  readonly pagination: CursorPageMeta;
 }
 
 /**
@@ -40,11 +34,11 @@ interface DatabaseBackupsPage {
 export function useTenantDatabaseBackups() {
   return useInfiniteQuery({
     queryKey: ['tenant-backups', 'databases'],
-    queryFn: ({ pageParam }: { pageParam: string | null }) => apiFetch<DatabaseBackupsPage>(
+    queryFn: ({ pageParam }: { pageParam: string | null }) => apiFetch<PaginatedResponse<DatabaseBackupStatus, CursorPageMeta>>(
       pageParam ? `/api/v1/tenant/backups/databases?cursor=${encodeURIComponent(pageParam)}` : '/api/v1/tenant/backups/databases',
     ),
     initialPageParam: null as string | null,
-    getNextPageParam: (last: DatabaseBackupsPage) => (last.pagination?.has_more ? last.pagination.cursor : null),
+    getNextPageParam: (last: PaginatedResponse<DatabaseBackupStatus, CursorPageMeta>) => (last.pagination?.has_more ? last.pagination.cursor : null),
   });
 }
 
@@ -98,7 +92,7 @@ export function useRunBundleNow() {
   return useMutation({
     mutationFn: () => {
       if (!tenantId) throw new Error('No tenant id on session');
-      return apiFetch<RunNowResponse>(`/api/v1/tenants/${tenantId}/bundles/run-now`, {
+      return apiFetch<ApiEnvelope<BackupRunNowResponse>>(`/api/v1/tenants/${tenantId}/bundles/run-now`, {
         method: 'POST',
         body: JSON.stringify({}),
       });

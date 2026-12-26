@@ -17,6 +17,7 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiFetch, ensureFreshAccessToken } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   DrRecoverAllRequestInput,
   DrRecoverAllResponse,
   DrRecoverAllStarted,
@@ -29,16 +30,12 @@ import type {
   RestoreJobStatus,
 } from '@insula/api-contracts';
 
-interface DrRecoverAllEnvelope { readonly data: DrRecoverAllResponse }
-
 /**
  * A background recovery keeps using the token it was started with (forwarded
  * into its provision / restore sub-requests) for minutes after the start
  * request returns — start it with one that will outlive that.
  */
 const RECOVERY_TOKEN_MIN_VALIDITY_MS = 20 * 60_000;
-interface CartDetailEnvelope { readonly data: RestoreJobDetail }
-
 /** Cart statuses at which polling can stop — no further transitions expected. */
 const TERMINAL_CART_STATES: ReadonlySet<RestoreJobStatus> = new Set<RestoreJobStatus>([
   'done',
@@ -118,7 +115,7 @@ export function useLiveRestoreCart(cartId: string | null) {
     queryKey: ['restore-cart', cartId],
     enabled: !!cartId,
     queryFn: () =>
-      apiFetch<CartDetailEnvelope>(`/api/v1/admin/restores/carts/${cartId}`),
+      apiFetch<ApiEnvelope<RestoreJobDetail>>(`/api/v1/admin/restores/carts/${cartId}`),
     refetchInterval: (query) => {
       const status = query.state.data?.data.status;
       if (status && isTerminalCartStatus(status)) return false;

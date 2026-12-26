@@ -27,7 +27,7 @@ const { default: TotpStep } = await import('../components/auth/TotpStep');
 const { default: TotpSection } = await import('@insula/ui-shared/components/settings/TotpSection');
 const { default: TotpResetCell } = await import('../components/users/TotpResetCell');
 
-const user = { id: 'u1', email: 'ada@example.test', fullName: 'Ada', role: 'admin' };
+const user = { id: 'u1', email: 'ada@example.test', fullName: 'Ada', role: 'admin', panel: 'admin' as const, tenantId: null };
 const challengeResponse = { data: { requires_totp: true, pre_auth_token: 'pre-1', expires_in: 300, user } };
 
 beforeEach(() => {

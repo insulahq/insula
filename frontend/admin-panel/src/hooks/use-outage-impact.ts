@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   ClusterOutageImpact,
   TenantHealthEntry,
   TenantHealthFinding,
@@ -8,10 +9,6 @@ import type {
 } from '@insula/api-contracts';
 
 export type { ClusterOutageImpact, TenantHealthEntry, TenantHealthFinding, TenantHealthState };
-
-interface OutageImpactEnvelope {
-  readonly data: ClusterOutageImpact;
-}
 
 /**
  * Which nodes are down and which tenants that affects.
@@ -27,7 +24,7 @@ interface OutageImpactEnvelope {
 export function useOutageImpact() {
   return useQuery({
     queryKey: ['cluster', 'outage-impact'],
-    queryFn: () => apiFetch<OutageImpactEnvelope>('/api/v1/admin/cluster/outage-impact'),
+    queryFn: () => apiFetch<ApiEnvelope<ClusterOutageImpact>>('/api/v1/admin/cluster/outage-impact'),
     refetchInterval: 20_000,
   });
 }

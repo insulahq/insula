@@ -1,11 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { BundleSummary, PaginationMeta } from '@insula/api-contracts';
-
-interface BundleListEnvelope {
-  readonly data: readonly BundleSummary[];
-  readonly pagination?: PaginationMeta;
-}
+import type { BundleListResponse } from '@insula/api-contracts';
 
 /**
  * Off-site backup bundles (`backup_jobs`) for ONE tenant — the platform's only
@@ -21,7 +16,7 @@ export function useTenantBundles(tenantId: string | undefined) {
     queryKey: ['admin', 'tenant-bundles', tenantId],
     queryFn: () => {
       if (!tenantId) throw new Error('No tenant id');
-      return apiFetch<BundleListEnvelope>(
+      return apiFetch<BundleListResponse>(
         `/api/v1/admin/tenant-bundles?tenantId=${encodeURIComponent(tenantId)}`,
       );
     },

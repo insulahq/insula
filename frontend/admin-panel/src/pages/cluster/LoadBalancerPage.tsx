@@ -1,7 +1,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { Scale, Loader2, AlertCircle, CheckCircle, ShieldAlert, Info, Save } from 'lucide-react';
 import clsx from 'clsx';
-import { useLoadBalancer, useUpdateLoadBalancer, type LoadBalancerProvider } from '@/hooks/use-load-balancer';
+import { useLoadBalancer, useUpdateLoadBalancer, type LoadBalancerProviderName } from '@/hooks/use-load-balancer';
 import { useClusterHealth } from '@/hooks/use-cluster-health';
 
 export default function LoadBalancerSettings() {
@@ -10,7 +10,7 @@ export default function LoadBalancerSettings() {
   const status = data?.data;
 
   const [enabled, setEnabled] = useState(false);
-  const [provider, setProvider] = useState<LoadBalancerProvider>('null');
+  const [provider, setProvider] = useState<LoadBalancerProviderName>('null');
 
   // Seed local state ONCE when the query first resolves. Watching the
   // resolved fields in deps would clobber unsaved edits whenever a
@@ -121,7 +121,7 @@ export default function LoadBalancerSettings() {
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300">Provider</label>
             <select
               value={provider}
-              onChange={(e) => setProvider(e.target.value as LoadBalancerProvider)}
+              onChange={(e) => setProvider(e.target.value as LoadBalancerProviderName)}
               className="mt-1 w-full rounded-lg border border-gray-300 bg-white px-3 py-2 text-sm dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
               data-testid="lb-provider-select"
             >

@@ -209,7 +209,7 @@ export async function authRoutes(app: FastifyInstance) {
             fullName: user.fullName,
             role: user.role,
             panel: user.panel,
-            tenantId: user.tenantId,
+            tenantId: user.tenantId ?? null,
           },
         },
       });

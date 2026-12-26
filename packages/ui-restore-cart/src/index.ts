@@ -22,8 +22,6 @@
  */
 
 export type {
-  ComponentName,
-  ComponentStatus,
   BundleStatus,
   BundleComponent,
   BundleStatusResponse,

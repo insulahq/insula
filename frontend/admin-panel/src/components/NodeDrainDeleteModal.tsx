@@ -10,8 +10,8 @@ import {
   useDeleteNode,
   useClusterNodes,
 } from '@/hooks/use-cluster-nodes';
-import { useWorkerUsageSummary, type WorkerUsage } from '@/hooks/use-worker-usage';
-import type { ClusterNodeResponse, DrainImpact } from '@insula/api-contracts';
+import { useWorkerUsageSummary, } from '@/hooks/use-worker-usage';
+import type { ClusterNodeResponse, DrainImpact, WorkerUsageResponse } from '@insula/api-contracts';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 import NodeName from '@/components/nodes/NodeName';
@@ -36,7 +36,7 @@ const POD_SORT: SortAccessors<DrainImpact['nonSystemPods'][number]> = {
  * Returns "" when usage data isn't loaded yet (option still shows the
  * bare node name).
  */
-function formatNodeAvailability(usage: WorkerUsage | undefined): string {
+function formatNodeAvailability(usage: WorkerUsageResponse | undefined): string {
   if (!usage) return '';
   const parts: string[] = [];
   if (usage.cpuMillicoresAllocatable != null && usage.cpuMillicoresUsed != null) {

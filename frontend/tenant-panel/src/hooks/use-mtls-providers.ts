@@ -1,21 +1,18 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  MtlsProviderInput,
-  MtlsProviderUpdate,
-  MtlsProviderResponse,
-  MtlsIssueCertInput,
-  MtlsIssueCertResponse,
+  ApiEnvelope,
   CertificateResponse,
   CertificateStatus,
-  ListCertificatesResponse,
-  RevokeCertificateInput,
   CrlMetadataResponse,
+  ListCertificatesResponse,
+  MtlsIssueCertInput,
+  MtlsIssueCertResponse,
+  MtlsProviderInput,
+  MtlsProviderResponse,
+  MtlsProviderUpdate,
+  RevokeCertificateInput,
 } from '@insula/api-contracts';
-
-interface ApiEnvelope<T> {
-  readonly data: T;
-}
 
 const KEY = (cid: string) => ['mtls-providers', cid] as const;
 const CERTS_KEY = (cid: string, pid: string, status?: CertificateStatus | 'all') =>

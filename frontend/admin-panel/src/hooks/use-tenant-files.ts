@@ -1,3 +1,4 @@
+import type { ListDirectoryResponse } from '@insula/api-contracts';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 
@@ -9,16 +10,6 @@ import { apiFetch } from '@/lib/api-client';
  * writing files on a tenant's behalf is the file manager's job, in the tenant
  * panel, where the tenant can see what happened.
  */
-export interface TenantFileEntry {
-  readonly name: string;
-  readonly type: 'file' | 'directory';
-}
-
-interface TenantDirectoryListing {
-  readonly path: string;
-  readonly entries: readonly TenantFileEntry[];
-}
-
 export function useTenantDirectoryListing(
   tenantId: string | undefined,
   path: string,
@@ -26,7 +17,7 @@ export function useTenantDirectoryListing(
 ) {
   return useQuery({
     queryKey: ['admin-tenant-files', tenantId, path],
-    queryFn: () => apiFetch<{ data: TenantDirectoryListing }>(
+    queryFn: () => apiFetch<{ data: ListDirectoryResponse }>(
       `/api/v1/tenants/${tenantId}/files?path=${encodeURIComponent(path)}`,
     ),
     select: (res) => res.data,

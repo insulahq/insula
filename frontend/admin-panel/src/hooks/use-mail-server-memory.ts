@@ -1,10 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { MailServerMemoryResponse } from '@insula/api-contracts';
-
-interface Envelope {
-  readonly data: MailServerMemoryResponse;
-}
+import type { ApiEnvelope, MailServerMemoryResponse } from '@insula/api-contracts';
 
 export const MAIL_SERVER_MEMORY_KEY = ['mail', 'server', 'memory'] as const;
 
@@ -15,7 +11,7 @@ export const MAIL_SERVER_MEMORY_KEY = ['mail', 'server', 'memory'] as const;
 export function useMailServerMemory() {
   return useQuery({
     queryKey: MAIL_SERVER_MEMORY_KEY,
-    queryFn: () => apiFetch<Envelope>('/api/v1/admin/mail/server/memory'),
+    queryFn: () => apiFetch<ApiEnvelope<MailServerMemoryResponse>>('/api/v1/admin/mail/server/memory'),
     staleTime: 30_000,
     refetchInterval: 60_000,
     retry: false,

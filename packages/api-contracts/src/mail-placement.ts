@@ -242,3 +242,24 @@ export type MailPortExposureUpdate = z.infer<typeof mailPortExposureUpdateSchema
 export type MailPortExposureUpdateResponse = z.infer<typeof mailPortExposureUpdateResponseSchema>;
 export type MailPortExposureResponse = z.infer<typeof mailPortExposureResponseSchema>;
 export type NodeCandidate = z.infer<typeof nodeCandidateSchema>;
+
+export const mailRunStartedResponseSchema = z.object({
+  runId: z.string(),
+});
+export type MailRunStartedResponse = z.infer<typeof mailRunStartedResponseSchema>;
+
+export const mailRunCancelResponseSchema = z.object({
+  runId: z.string(),
+  alreadyCancelled: z.boolean(),
+  terminalState: z.string().nullable(),
+});
+export type MailRunCancelResponse = z.infer<typeof mailRunCancelResponseSchema>;
+
+export const mailFailoverReadinessResponseSchema = z.object({
+  systemTier: z.enum(['local', 'ha']),
+  autoFailoverEnabled: z.boolean(),
+  candidateCount: z.number(),
+  shouldWarn: z.boolean(),
+  reasons: z.array(z.string()),
+});
+export type MailFailoverReadinessResponse = z.infer<typeof mailFailoverReadinessResponseSchema>;

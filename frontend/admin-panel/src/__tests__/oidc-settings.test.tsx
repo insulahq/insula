@@ -53,12 +53,12 @@ function setupMockApi(providers: unknown[] = []) {
 beforeEach(() => {
   vi.clearAllMocks();
   // Changing sign-in providers is super_admin only; the page reads the role.
-  useAuth.setState({ user: { id: 'u1', email: 'root@example.test', fullName: 'Root', role: 'super_admin' } });
+  useAuth.setState({ user: { id: 'u1', email: 'root@example.test', fullName: 'Root', role: 'super_admin', panel: 'admin', tenantId: null } });
 });
 
 describe('OidcPage — read-only below super_admin', () => {
   it('shows an admin the providers and settings, but no way to change them', async () => {
-    useAuth.setState({ user: { id: 'u2', email: 'ops@example.test', fullName: 'Ops', role: 'admin' } });
+    useAuth.setState({ user: { id: 'u2', email: 'ops@example.test', fullName: 'Ops', role: 'admin', panel: 'admin', tenantId: null } });
     setupMockApi([{
       id: 'p1', displayName: 'Corp SSO', issuerUrl: 'https://idp.example.test', clientId: 'c',
       panelScope: 'admin', enabled: true, backchannelLogoutEnabled: false, displayOrder: 0,

@@ -11,8 +11,8 @@
  *   • only limits that changed are sent, so saving one limit cannot rewrite
  *     another that someone else changed meanwhile.
  */
+import type { HostingPlan } from '@insula/api-contracts';
 import type { Tenant } from '@/types/api';
-import type { Plan } from '@/hooks/use-plans';
 
 export type LimitId =
   | 'tier' | 'burst' | 'memory' | 'storage' | 'bandwidth'
@@ -74,7 +74,7 @@ const num = (v: unknown): string | null => {
   return Number.isFinite(n) ? String(n) : s;
 };
 
-export function buildLimitRows(tenant: Tenant, plan: Plan | undefined, currency: string): LimitRow[] {
+export function buildLimitRows(tenant: Tenant, plan: HostingPlan | undefined, currency: string): LimitRow[] {
   return [
     // CPU is the share and the ceiling; there is no cores row (ADR-062).
     { id: 'tier', group: 'Compute', label: 'CPU tier', kind: 'tier', unit: '', step: '', field: 'cpu_tier_override', override: str(tenant.cpuTierOverride), planValue: str(plan?.cpuTier) },

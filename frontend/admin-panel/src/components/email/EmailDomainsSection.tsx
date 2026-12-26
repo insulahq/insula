@@ -1,3 +1,4 @@
+import type { DkimSelectorInfo } from '@insula/api-contracts';
 import { useState } from 'react';
 import type { FormEvent } from 'react';
 import {
@@ -23,7 +24,6 @@ import {
   useTestSmtpRelay,
   useUpdateEmailDomain,
   useDkimStatus,
-  type DkimSelectorInfo,
 } from '@/hooks/use-email';
 import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';

@@ -23,3 +23,62 @@ export const updateResourceQuotaSchema = z.object({
   bandwidth_gb_limit: z.number().int().positive().optional(),
 }).strict();
 export type UpdateResourceQuota = z.infer<typeof updateResourceQuotaSchema>;
+
+export const tenantResourceAvailabilitySchema = z.object({
+  cpuLimit: z.number(),
+  memoryLimitGi: z.number(),
+  storageLimitGi: z.number(),
+  cpuUsed: z.number(),
+  memoryUsedGi: z.number(),
+  storageUsedGi: z.number(),
+  cpuAvailable: z.number(),
+  memoryAvailableGi: z.number(),
+  storageAvailableGi: z.number(),
+  /**
+   * ★ Which CPU model governs this tenant (ADR-062).
+   *
+   * Under `tiered` a tenant does not choose a CPU number — their
+   * applications take `cpuTier` and are bounded by `cpuBurstCores` — so
+   * every surface that offers a millicore box, gates a deploy on a CPU
+   * reservation, or prints "used / reserved" has to ask this first.
+   *
+   * Optional so the panel keeps working against an API that predates it.
+   */
+  cpuModel: z.enum(['legacy', 'tiered']).optional(),
+  cpuTier: z.enum(['normal', 'high', 'highest']).nullable().optional(),
+  cpuBurstCores: z.number().nullable().optional(),
+  cpuTierRequest: z.string().nullable().optional(),
+});
+export type TenantResourceAvailability = z.infer<typeof tenantResourceAvailabilitySchema>;
+
+export const deploymentResourceRangeSchema = z.object({
+  cpu: z.object({
+    min: z.string(),
+    max: z.string(),
+    current: z.string(),
+    planLimit: z.string(),
+  }),
+  memory: z.object({
+    min: z.string(),
+    max: z.string(),
+    current: z.string(),
+    planLimit: z.string(),
+  }),
+});
+export type DeploymentResourceRange = z.infer<typeof deploymentResourceRangeSchema>;
+
+export const tenantResourceUsageSchema = z.object({
+  cpu: z.object({
+    used: z.string(),
+    limit: z.string(),
+  }),
+  memory: z.object({
+    used: z.string(),
+    limit: z.string(),
+  }),
+  storage: z.object({
+    used: z.string(),
+    limit: z.string(),
+  }),
+});
+export type TenantResourceUsage = z.infer<typeof tenantResourceUsageSchema>;

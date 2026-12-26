@@ -1,18 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { AdminUserListItem, AdminUserResponse } from '@insula/api-contracts';
+import type { AdminUserListItem, AdminUserResponse, ApiEnvelope } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 /** A row of GET /admin/users — the contract type (sign-in facts included). */
 export type AdminUser = AdminUserListItem;
 
-interface AdminUsersResponse {
-  readonly data: readonly AdminUser[];
-}
-
 export function useAdminUsers() {
   return useQuery({
     queryKey: ['admin-users'],
-    queryFn: () => apiFetch<AdminUsersResponse>('/api/v1/admin/users'),
+    queryFn: () => apiFetch<ApiEnvelope<readonly AdminUser[]>>('/api/v1/admin/users'),
   });
 }
 

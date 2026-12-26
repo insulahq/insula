@@ -121,6 +121,7 @@ describe('domain verify / delete', () => {
       verified: true,
       domainId: 'd1',
       domainName: 'shop.example.test',
+      cached: false,
       checks: [{ type: 'ns', status: 'pass', detail: 'ok' }],
     })).toEqual({ status: 'succeeded', detail: 'Verified — 1/1 checks passed' });
   });

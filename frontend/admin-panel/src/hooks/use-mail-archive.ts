@@ -7,25 +7,22 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  MailArchiveMode,
-  MailArchiveStatusResponse,
+  ApiEnvelope,
   MailArchiveListResponse,
-  MailArchiveRun,
-  MailArchiveTriggerResponse,
+  MailArchiveMode,
   MailArchiveRestoreRequest,
   MailArchiveRestoreResponse,
+  MailArchiveRun,
   MailArchiveScheduleResponse,
   MailArchiveScheduleUpdate,
+  MailArchiveStatusResponse,
+  MailArchiveTriggerResponse,
 } from '@insula/api-contracts';
 
 const STATUS_KEY = ['mail', 'archive', 'status'] as const;
 const LIST_KEY = ['mail', 'archive', 'list'] as const;
 const SCHEDULE_KEY = ['mail', 'archive', 'schedule'] as const;
 const RUN_KEY = (id: string) => ['mail', 'archive', 'run', id] as const;
-
-interface Envelope<T> {
-  readonly data: T;
-}
 
 /**
  * Status summary for the Mail Archive card.
@@ -34,7 +31,7 @@ interface Envelope<T> {
 export function useMailArchiveStatus() {
   return useQuery({
     queryKey: STATUS_KEY,
-    queryFn: () => apiFetch<Envelope<MailArchiveStatusResponse>>('/api/v1/admin/mail/archive-status'),
+    queryFn: () => apiFetch<ApiEnvelope<MailArchiveStatusResponse>>('/api/v1/admin/mail/archive-status'),
     refetchInterval: (q) => (q.state.data?.data.current ? 5_000 : 30_000),
     retry: false,
   });
@@ -45,7 +42,7 @@ export function useMailArchiveList(limit = 20, offset = 0) {
   return useQuery({
     queryKey: [...LIST_KEY, limit, offset],
     queryFn: () =>
-      apiFetch<Envelope<MailArchiveListResponse>>(
+      apiFetch<ApiEnvelope<MailArchiveListResponse>>(
         `/api/v1/admin/mail/archive-runs?limit=${limit}&offset=${offset}`,
       ),
     staleTime: 15_000,
@@ -62,7 +59,7 @@ export function useMailArchiveRun(runId: string | null) {
     queryKey: runId ? RUN_KEY(runId) : ['mail', 'archive', 'run', 'none'],
     queryFn: () =>
       runId
-        ? apiFetch<Envelope<MailArchiveRun>>(`/api/v1/admin/mail/archive-runs/${runId}`)
+        ? apiFetch<ApiEnvelope<MailArchiveRun>>(`/api/v1/admin/mail/archive-runs/${runId}`)
         : Promise.reject(new Error('no run id')),
     enabled: Boolean(runId),
     refetchInterval: (q) => {
@@ -89,7 +86,7 @@ export function useTriggerMailArchive() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input?: { mode?: MailArchiveMode }) =>
-      apiFetch<Envelope<MailArchiveTriggerResponse>>('/api/v1/admin/mail/archive/trigger', {
+      apiFetch<ApiEnvelope<MailArchiveTriggerResponse>>('/api/v1/admin/mail/archive/trigger', {
         method: 'POST',
         body: JSON.stringify(input ?? {}),
       }),
@@ -108,7 +105,7 @@ export function useMailArchiveSchedule() {
   return useQuery({
     queryKey: SCHEDULE_KEY,
     queryFn: () =>
-      apiFetch<Envelope<MailArchiveScheduleResponse>>('/api/v1/admin/mail/archive/schedule'),
+      apiFetch<ApiEnvelope<MailArchiveScheduleResponse>>('/api/v1/admin/mail/archive/schedule'),
     refetchInterval: 30_000,
     retry: false,
   });
@@ -119,7 +116,7 @@ export function useUpdateMailArchiveSchedule() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: MailArchiveScheduleUpdate) =>
-      apiFetch<Envelope<MailArchiveScheduleResponse>>('/api/v1/admin/mail/archive/schedule', {
+      apiFetch<ApiEnvelope<MailArchiveScheduleResponse>>('/api/v1/admin/mail/archive/schedule', {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
@@ -138,7 +135,7 @@ export function useRestoreMailArchive() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: MailArchiveRestoreRequest) =>
-      apiFetch<Envelope<MailArchiveRestoreResponse>>('/api/v1/admin/mail/archive/restore', {
+      apiFetch<ApiEnvelope<MailArchiveRestoreResponse>>('/api/v1/admin/mail/archive/restore', {
         method: 'POST',
         body: JSON.stringify(input),
       }),

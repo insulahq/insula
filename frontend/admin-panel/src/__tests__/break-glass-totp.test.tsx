@@ -83,7 +83,7 @@ describe('the code step on the login page', () => {
     mockApiFetch.mockResolvedValue({ data: { localAuthEnabled: true, providers: [] } });
     useAuth.setState({
       error: 'That code is not right.',
-      totpChallenge: { preAuthToken: 'p', expiresIn: 300, user: { id: 'u1', email: 'ada@example.test', fullName: 'A', role: 'admin' } },
+      totpChallenge: { preAuthToken: 'p', expiresIn: 300, user: { id: 'u1', email: 'ada@example.test', fullName: 'A', role: 'admin', panel: 'admin', tenantId: null } },
     });
     const queryClient = new QueryClient({ defaultOptions: { queries: { retry: false } } });
     render(

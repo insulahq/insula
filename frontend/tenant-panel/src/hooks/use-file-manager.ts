@@ -1,6 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { MAX_BULK_PATHS, type DiskUsage } from '@insula/api-contracts';
-import type { FileManagerStatus } from '@insula/api-contracts';
+import type { FileContentResponse, FileEntry, FileManagerStatus, ListDirectoryResponse } from '@insula/api-contracts';
 import type * as React from 'react';
 import { useQuery, useMutation, useQueryClient, type UseMutationOptions } from '@tanstack/react-query';
 import { apiFetch, API_BASE } from '@/lib/api-client';
@@ -36,30 +36,6 @@ function useFmMutation<TData = unknown, TError = Error, TVariables = void, TCont
 
 
 // ─── Types ───────────────────────────────────────────────────────────────────
-
-interface FileEntry {
-  readonly name: string;
-  readonly type: 'file' | 'directory';
-  readonly size: number;
-  readonly modifiedAt: string | null;
-  readonly permissions: string;
-  readonly uid: number;
-  readonly gid: number;
-  readonly owner?: string;
-  readonly group?: string;
-}
-
-interface DirectoryListing {
-  readonly path: string;
-  readonly entries: readonly FileEntry[];
-}
-
-interface FileContent {
-  readonly path: string;
-  readonly content: string;
-  readonly size: number;
-  readonly modifiedAt: string;
-}
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 
@@ -112,7 +88,7 @@ export function useDirectoryListing(path: string, enabled = true) {
   const { tenantId } = useTenantContext();
   return useQuery({
     queryKey: ['files', tenantId, path],
-    queryFn: () => apiFetch<{ data: DirectoryListing }>(`/api/v1/tenants/${tenantId}/files?path=${encodeURIComponent(path)}`),
+    queryFn: () => apiFetch<{ data: ListDirectoryResponse }>(`/api/v1/tenants/${tenantId}/files?path=${encodeURIComponent(path)}`),
     select: (res) => res.data,
     enabled,
   });
@@ -122,7 +98,7 @@ export function useFileContent(path: string, enabled = true) {
   const { tenantId } = useTenantContext();
   return useQuery({
     queryKey: ['file-content', tenantId, path],
-    queryFn: () => apiFetch<{ data: FileContent }>(`/api/v1/tenants/${tenantId}/files/read?path=${encodeURIComponent(path)}`),
+    queryFn: () => apiFetch<{ data: FileContentResponse }>(`/api/v1/tenants/${tenantId}/files/read?path=${encodeURIComponent(path)}`),
     select: (res) => res.data,
     enabled,
   });
@@ -844,4 +820,4 @@ export function useFolderSize() {
   });
 }
 
-export type { FileEntry, DirectoryListing, FileContent, FileManagerStatus };
+export type { FileEntry, ListDirectoryResponse, FileContentResponse, FileManagerStatus };

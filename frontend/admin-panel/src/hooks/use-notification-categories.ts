@@ -10,11 +10,10 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   NotificationCategoryResponse,
   UpdateNotificationCategoryInput,
 } from '@insula/api-contracts';
-
-interface Envelope<T> { readonly data: T }
 
 export const NOTIFICATION_CATEGORIES_QUERY_KEY = ['notification-categories'] as const;
 
@@ -22,7 +21,7 @@ export const NOTIFICATION_CATEGORIES_QUERY_KEY = ['notification-categories'] as 
 export function useNotificationCategories() {
   return useQuery({
     queryKey: NOTIFICATION_CATEGORIES_QUERY_KEY,
-    queryFn: () => apiFetch<Envelope<NotificationCategoryResponse[]>>(
+    queryFn: () => apiFetch<ApiEnvelope<NotificationCategoryResponse[]>>(
       '/api/v1/admin/notifications/categories',
     ),
   });
@@ -33,7 +32,7 @@ export function useUpdateNotificationCategory() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (vars: { readonly id: string; readonly input: UpdateNotificationCategoryInput }) =>
-      apiFetch<Envelope<NotificationCategoryResponse>>(
+      apiFetch<ApiEnvelope<NotificationCategoryResponse>>(
         `/api/v1/admin/notifications/categories/${encodeURIComponent(vars.id)}`,
         {
           method: 'PATCH',

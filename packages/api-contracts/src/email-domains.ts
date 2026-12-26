@@ -184,3 +184,24 @@ export const mailDnsRepairResultSchema = z.object({
   check: mailDnsCheckSchema,
 });
 export type MailDnsRepairResult = z.infer<typeof mailDnsRepairResultSchema>;
+
+export const emailDnsRecordSchema = z.object({
+  type: z.string(),
+  name: z.string(),
+  value: z.string(),
+  ttl: z.number(),
+  priority: z.number().nullable(),
+  // Round-3: `purpose` lets the UI distinguish webmail / dkim /
+  // dmarc / mta_sts / srv / autoconfig rows without string-matching
+  // on the record name.
+  purpose: z.string().optional(),
+});
+export type EmailDnsRecord = z.infer<typeof emailDnsRecordSchema>;
+
+export const emailDnsRecordsResponseSchema = z.object({
+  dnsMode: z.string(),
+  manualRequired: z.boolean(),
+  mailServerHostname: z.string(),
+  records: z.array(emailDnsRecordSchema),
+});
+export type EmailDnsRecordsResponse = z.infer<typeof emailDnsRecordsResponseSchema>;

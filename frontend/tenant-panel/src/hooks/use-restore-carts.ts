@@ -14,6 +14,7 @@
  * so the shared `RestoreCartLayout` renders identically for tenants.
  */
 
+import type { ApiEnvelope, RestoreCartRef } from '@insula/api-contracts';
 import { useIsMutating, useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { useAuth } from '@/hooks/use-auth';
@@ -22,7 +23,6 @@ import type {
   AddRestoreItemInput,
   RestoreCartDetail,
   RestoreItemInfo,
-  RestoreCartStatus,
   BrowseConfigTablesData,
   BrowseDeploymentsData,
   BrowseDomainsData,
@@ -30,10 +30,6 @@ import type {
   BrowseDatabasesData,
   BrowseFilesData,
 } from '@insula/ui-restore-cart';
-
-interface CartDetailEnvelope { readonly data: RestoreCartDetail }
-interface CartSummaryEnvelope { readonly data: { id: string; tenantId: string; status: RestoreCartStatus } }
-interface CartItemEnvelope { readonly data: RestoreItemInfo }
 
 const useTenantId = () => useAuth((s) => s.user?.tenantId) ?? '';
 const tenantBase = (tenantId: string) => `/api/v1/tenants/${tenantId}`;
@@ -50,7 +46,7 @@ export function useRestoreCart(cartId: string | null) {
   return useQuery({
     queryKey: ['tenant-restore-cart', cartId],
     enabled: !!(tenantId && cartId),
-    queryFn: () => apiFetch<CartDetailEnvelope>(`${tenantBase(tenantId)}/restore-carts/${cartId}`),
+    queryFn: () => apiFetch<ApiEnvelope<RestoreCartDetail>>(`${tenantBase(tenantId)}/restore-carts/${cartId}`),
     refetchInterval: (q) => {
       const status = q?.state?.data?.data?.status;
       return executeInFlight || status === 'executing' ? 2000 : false;
@@ -63,7 +59,7 @@ export function useCreateRestoreCart() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { tenantId: string; description?: string }) =>
-      apiFetch<CartSummaryEnvelope>(`${tenantBase(input.tenantId)}/restore-carts`, {
+      apiFetch<ApiEnvelope<RestoreCartRef>>(`${tenantBase(input.tenantId)}/restore-carts`, {
         method: 'POST',
         body: JSON.stringify({
           tenantId: input.tenantId,
@@ -79,7 +75,7 @@ export function useAddRestoreItem(cartId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: AddRestoreItemInput & { bundleId: string; label?: string }) =>
-      apiFetch<CartItemEnvelope>(`${tenantBase(tenantId)}/restore-carts/${cartId}/items`, {
+      apiFetch<ApiEnvelope<RestoreItemInfo>>(`${tenantBase(tenantId)}/restore-carts/${cartId}/items`, {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -107,7 +103,7 @@ export function useExecuteRestoreCart(cartId: string) {
   return useMutation({
     mutationKey: executeKey(cartId),
     mutationFn: () =>
-      apiFetch<CartDetailEnvelope>(`${tenantBase(tenantId)}/restore-carts/${cartId}/execute`, {
+      apiFetch<ApiEnvelope<RestoreCartDetail>>(`${tenantBase(tenantId)}/restore-carts/${cartId}/execute`, {
         method: 'POST',
         body: '{}',
       }),
@@ -116,7 +112,7 @@ export function useExecuteRestoreCart(cartId: string) {
     // the task center once the server has enrolled the run's row.
     onMutate: async () => {
       await qc.cancelQueries({ queryKey: key });
-      qc.setQueryData<CartDetailEnvelope>(key, (old) => (old ? { ...old, data: { ...old.data, status: 'executing' } } : old));
+      qc.setQueryData<ApiEnvelope<RestoreCartDetail>>(key, (old) => (old ? { ...old, data: { ...old.data, status: 'executing' } } : old));
       setTimeout(refreshTasks, 1_500);
     },
     onSettled: () => qc.invalidateQueries({ queryKey: key }),
@@ -124,8 +120,6 @@ export function useExecuteRestoreCart(cartId: string) {
 }
 
 // ── Bundle browse ───────────────────────────────────────────────────
-
-interface BrowseEnvelope<T> { readonly data: T }
 
 const browseUrl = (tenantId: string, bundleId: string, sub: string) =>
   `${tenantBase(tenantId)}/bundles/${bundleId}/browse/${sub}`;
@@ -135,7 +129,7 @@ export function useBrowseConfigTables(bundleId: string | null) {
   return useQuery({
     queryKey: ['tenant-bundle-browse', 'config-tables', bundleId],
     enabled: !!(tenantId && bundleId),
-    queryFn: () => apiFetch<BrowseEnvelope<BrowseConfigTablesData>>(browseUrl(tenantId, bundleId!, 'config-tables')),
+    queryFn: () => apiFetch<ApiEnvelope<BrowseConfigTablesData>>(browseUrl(tenantId, bundleId!, 'config-tables')),
   });
 }
 
@@ -144,7 +138,7 @@ export function useBrowseDeployments(bundleId: string | null) {
   return useQuery({
     queryKey: ['tenant-bundle-browse', 'deployments', bundleId],
     enabled: !!(tenantId && bundleId),
-    queryFn: () => apiFetch<BrowseEnvelope<BrowseDeploymentsData>>(browseUrl(tenantId, bundleId!, 'deployments')),
+    queryFn: () => apiFetch<ApiEnvelope<BrowseDeploymentsData>>(browseUrl(tenantId, bundleId!, 'deployments')),
   });
 }
 
@@ -153,7 +147,7 @@ export function useBrowseDomains(bundleId: string | null) {
   return useQuery({
     queryKey: ['tenant-bundle-browse', 'domains', bundleId],
     enabled: !!(tenantId && bundleId),
-    queryFn: () => apiFetch<BrowseEnvelope<BrowseDomainsData>>(browseUrl(tenantId, bundleId!, 'domains')),
+    queryFn: () => apiFetch<ApiEnvelope<BrowseDomainsData>>(browseUrl(tenantId, bundleId!, 'domains')),
   });
 }
 
@@ -162,7 +156,7 @@ export function useBrowseDatabases(bundleId: string | null) {
   return useQuery({
     queryKey: ['tenant-bundle-browse', 'databases', bundleId],
     enabled: !!(tenantId && bundleId),
-    queryFn: () => apiFetch<BrowseEnvelope<BrowseDatabasesData>>(browseUrl(tenantId, bundleId!, 'databases')),
+    queryFn: () => apiFetch<ApiEnvelope<BrowseDatabasesData>>(browseUrl(tenantId, bundleId!, 'databases')),
   });
 }
 
@@ -171,7 +165,7 @@ export function useBrowseMailboxes(bundleId: string | null) {
   return useQuery({
     queryKey: ['tenant-bundle-browse', 'mailboxes', bundleId],
     enabled: !!(tenantId && bundleId),
-    queryFn: () => apiFetch<BrowseEnvelope<BrowseMailboxesData>>(browseUrl(tenantId, bundleId!, 'mailboxes')),
+    queryFn: () => apiFetch<ApiEnvelope<BrowseMailboxesData>>(browseUrl(tenantId, bundleId!, 'mailboxes')),
   });
 }
 
@@ -186,7 +180,7 @@ export function useBrowseFiles(bundleId: string | null, path: string | null) {
       const qs = new URLSearchParams();
       if (path) qs.set('path', path);
       const suffix = qs.toString() ? `?${qs.toString()}` : '';
-      return apiFetch<BrowseEnvelope<BrowseFilesData>>(
+      return apiFetch<ApiEnvelope<BrowseFilesData>>(
         `${browseUrl(tenantId, bundleId!, 'files/tree')}${suffix}`,
       );
     },

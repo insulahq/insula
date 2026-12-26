@@ -7,6 +7,7 @@
  * number of limits, see what each change will do, then save them together.
  * Only the limits that changed are sent.
  */
+import type { HostingPlan } from '@insula/api-contracts';
 import { useMemo, useState, type ReactNode } from 'react';
 import { Link } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
@@ -14,7 +15,7 @@ import { AlertCircle, AlertTriangle, Loader2, Pencil } from 'lucide-react';
 import clsx from 'clsx';
 import type { Tenant } from '@/types/api';
 import { useUpdateTenant } from '@/hooks/use-tenants';
-import { usePlans, type Plan } from '@/hooks/use-plans';
+import { usePlans, } from '@/hooks/use-plans';
 import { useSubscription, useUpdateSubscription } from '@/hooks/use-subscription';
 import { useSystemInfo } from '@insula/ui-shared/hooks/use-system-info';
 import { useTenantMetrics } from '@/hooks/use-resource-metrics';
@@ -519,20 +520,20 @@ function LimitStatus({ row, tenantId, cpuTiered, cpuPending, live }: {
 export function PlanCompare({ tenant, tenantId, plans, current, usage, currency, onStorageOperation }: {
   readonly tenant: Tenant;
   readonly tenantId: string;
-  readonly plans: readonly Plan[];
-  readonly current: Plan | undefined;
+  readonly plans: readonly HostingPlan[];
+  readonly current: HostingPlan | undefined;
   readonly usage: Partial<Record<LimitId, number>>;
   readonly currency: string;
   /** A storage resize the switch started, for the progress modal. */
   readonly onStorageOperation: (operationId: string, destructive: boolean) => void;
 }) {
   const updateSub = useUpdateSubscription(tenantId);
-  const [switching, setSwitching] = useState<Plan | null>(null);
+  const [switching, setSwitching] = useState<HostingPlan | null>(null);
   const [notify, setNotify] = useState(true);
   // Set when the API refused the switch because it shrinks the volume.
   const [shrink, setShrink] = useState<{ readonly currentGi: number; readonly targetGi: number } | null>(null);
-  const openSwitch = (p: Plan) => { setSwitching(p); setNotify(true); setShrink(null); updateSub.reset(); };
-  const moveTo = async (target: Plan) => {
+  const openSwitch = (p: HostingPlan) => { setSwitching(p); setNotify(true); setShrink(null); updateSub.reset(); };
+  const moveTo = async (target: HostingPlan) => {
     const confirmed = shrink !== null;
     try {
       const res = await updateSub.mutateAsync({
@@ -555,7 +556,7 @@ export function PlanCompare({ tenant, tenantId, plans, current, usage, currency,
   };
   const shown = plans.filter((p) => p.status === 'active' || p.id === current?.id);
   if (shown.length === 0) return null;
-  const rows: ReadonlyArray<{ readonly label: string; readonly id?: LimitId; readonly override: unknown; readonly value: (p: Plan) => string; readonly num?: (p: Plan) => number }> = [
+  const rows: ReadonlyArray<{ readonly label: string; readonly id?: LimitId; readonly override: unknown; readonly value: (p: HostingPlan) => string; readonly num?: (p: HostingPlan) => number }> = [
     { label: 'Price', override: tenant.monthlyPriceOverride, value: (p) => formatCurrency(Number(p.monthlyPriceUsd), currency) },
     { label: 'CPU', override: tenant.cpuTierOverride ?? tenant.cpuBurstCoresOverride, value: (p) => `${p.cpuTier ?? 'high'} share, bursts to ${Number(p.cpuBurstCores)} cores` },
     { label: 'Memory', override: tenant.memoryLimitOverride, value: (p) => `${p.memoryLimit} GB` },

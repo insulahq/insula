@@ -237,3 +237,14 @@ export const loginProviderResponseSchema = z.object({
   updatedAt: isoDateTime,
 });
 export type LoginProviderResponse = z.infer<typeof loginProviderResponseSchema>;
+
+export const oidcProviderTestResponseSchema = z.object({
+  issuer: z.string(),
+  authorization_endpoint: z.string(),
+  token_endpoint: z.string(),
+  jwks_uri: z.string(),
+  backchannel_logout_supported: z.boolean(),
+  keys_count: z.number(),
+  status: z.string(),
+});
+export type OidcProviderTestResponse = z.infer<typeof oidcProviderTestResponseSchema>;

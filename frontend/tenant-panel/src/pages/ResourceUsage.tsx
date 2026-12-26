@@ -113,7 +113,7 @@ export default function ResourceUsage({ embedded = false }: ResourceUsageProps =
             reserved={tieredCpu ? null : metrics.cpu.reserved}
             available={metrics.cpu.available}
             unit="cores"
-            formatValue={formatCpu}
+            formatValue={orDash(formatCpu)}
             testId="cpu-card"
             limitLabel={tieredCpu ? 'Ceiling' : 'Available'}
             note={tieredCpu
@@ -127,7 +127,7 @@ export default function ResourceUsage({ embedded = false }: ResourceUsageProps =
             reserved={metrics.memory.reserved}
             available={metrics.memory.available}
             unit="GB"
-            formatValue={formatBytes}
+            formatValue={orDash(formatBytes)}
             testId="memory-card"
           />
           <ResourceCard
@@ -137,7 +137,7 @@ export default function ResourceUsage({ embedded = false }: ResourceUsageProps =
             reserved={metrics.storage.reserved}
             available={metrics.storage.available}
             unit="GB"
-            formatValue={formatBytes}
+            formatValue={orDash(formatBytes)}
             testId="storage-card"
           />
           {mailboxUsage && (
@@ -171,6 +171,10 @@ export default function ResourceUsage({ embedded = false }: ResourceUsageProps =
   );
 }
 
+/** A reading the API could not take is shown as a dash, not as zero. */
+const orDash = (format: (value: number) => string) => (value: number | null): string =>
+  value === null ? '—' : format(value);
+
 function ResourceCard({
   icon,
   label,
@@ -185,12 +189,12 @@ function ResourceCard({
 }: {
   readonly icon: React.ReactNode;
   readonly label: string;
-  readonly inUse: number;
+  readonly inUse: number | null;
   /** Null hides the band and the column: the resource has no reservation. */
   readonly reserved: number | null;
-  readonly available: number;
+  readonly available: number | null;
   readonly unit: string;
-  readonly formatValue: (v: number) => string;
+  readonly formatValue: (v: number | null) => string;
   readonly testId: string;
   readonly limitLabel?: string;
   readonly note?: string;
@@ -222,7 +226,7 @@ function ResourceCard({
           / {formatValue(available)} {unit}
         </span>
         <span className="ml-auto text-sm font-medium text-gray-600 dark:text-gray-300">
-          {pct.toFixed(0)}%
+          {inUse === null || available === null ? '—' : `${pct.toFixed(0)}%`}
         </span>
       </div>
 

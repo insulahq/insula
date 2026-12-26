@@ -6,6 +6,8 @@
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
   CreateWafTrustedIpRequest,
+  CursorPageMeta,
+  PaginatedResponse,
   RouteWafLogEntry,
   RouteWafLogOutcome,
   RouteWafLogSortField,
@@ -29,11 +31,6 @@ export interface RouteWafLogSort {
   readonly direction: 'asc' | 'desc';
 }
 
-interface RouteWafLogPage {
-  readonly data: readonly RouteWafLogEntry[];
-  readonly pagination: { readonly cursor: string | null; readonly has_more: boolean; readonly total_count: number };
-}
-
 export const ROUTE_WAF_LOG_PAGE_SIZE = 50;
 
 export function useRouteWafLogPages(
@@ -51,7 +48,7 @@ export function useRouteWafLogPages(
       if (filters.ruleId) q.set('ruleId', filters.ruleId);
       if (filters.path) q.set('path', filters.path);
       if (pageParam) q.set('cursor', pageParam);
-      return apiFetch<RouteWafLogPage>(`${routeBase(tenantId!, routeId!)}/waf-logs?${q.toString()}`);
+      return apiFetch<PaginatedResponse<RouteWafLogEntry, CursorPageMeta & { total_count: number }>>(`${routeBase(tenantId!, routeId!)}/waf-logs?${q.toString()}`);
     },
     getNextPageParam: (last) => (last.pagination?.has_more ? last.pagination.cursor : null),
     enabled: Boolean(tenantId && routeId),

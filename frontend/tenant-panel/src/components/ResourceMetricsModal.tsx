@@ -133,11 +133,11 @@ function ResourceSection({
 }: {
   readonly icon: React.ReactNode;
   readonly label: string;
-  readonly inUse: number;
+  readonly inUse: number | null;
   /** Null hides the reservation band and row entirely. */
   readonly reserved: number | null;
-  readonly available: number;
-  readonly formatValue: (v: number) => string;
+  readonly available: number | null;
+  readonly formatValue: (v: number | null) => string;
   readonly inUseLabel: string;
   readonly reservedLabel: string;
   readonly availableLabel: string;
@@ -345,7 +345,7 @@ export default function ResourceMetricsModal({ open, onClose }: ResourceMetricsM
               </>
             )}
 
-            {(metrics.cpu.inUse === 0 && metrics.cpu.reserved > 0) || (metrics.memory.inUse === 0 && metrics.memory.reserved > 0) ? (
+            {(metrics.cpu.inUse === 0 && (metrics.cpu.reserved ?? 0) > 0) || (metrics.memory.inUse === 0 && (metrics.memory.reserved ?? 0) > 0) ? (
               <p className="text-xs text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20 rounded-lg px-3 py-2">
                 Exact resource usage will be available within 60 seconds after pod start.
               </p>

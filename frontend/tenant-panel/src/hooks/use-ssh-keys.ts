@@ -10,22 +10,14 @@
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { CreateSshKeyInput, UpdateSshKeyInput, SshKeyResponse } from '@insula/api-contracts';
+import type { ApiEnvelope, CreateSshKeyInput, SshKeyResponse, UpdateSshKeyInput } from '@insula/api-contracts';
 
 export type SshKey = SshKeyResponse;
-
-interface SshKeysResponse {
-  readonly data: readonly SshKey[];
-}
-
-interface SshKeyResponseEnvelope {
-  readonly data: SshKey;
-}
 
 export function useSshKeys(tenantId: string | undefined) {
   return useQuery({
     queryKey: ['ssh-keys', tenantId],
-    queryFn: () => apiFetch<SshKeysResponse>(`/api/v1/tenants/${tenantId}/ssh-keys`),
+    queryFn: () => apiFetch<ApiEnvelope<readonly SshKey[]>>(`/api/v1/tenants/${tenantId}/ssh-keys`),
     enabled: Boolean(tenantId),
   });
 }
@@ -34,7 +26,7 @@ export function useCreateSshKey(tenantId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreateSshKeyInput) =>
-      apiFetch<SshKeyResponseEnvelope>(
+      apiFetch<ApiEnvelope<SshKey>>(
         `/api/v1/tenants/${tenantId}/ssh-keys`,
         { method: 'POST', body: JSON.stringify(input) },
       ),
@@ -48,7 +40,7 @@ export function useUpdateSshKey(tenantId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ keyId, input }: { keyId: string; input: UpdateSshKeyInput }) =>
-      apiFetch<SshKeyResponseEnvelope>(
+      apiFetch<ApiEnvelope<SshKey>>(
         `/api/v1/tenants/${tenantId}/ssh-keys/${keyId}`,
         { method: 'PATCH', body: JSON.stringify(input) },
       ),
