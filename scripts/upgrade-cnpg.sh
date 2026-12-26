@@ -27,7 +27,7 @@
 # When bumping, edit BOTH files in the same commit.
 set -euo pipefail
 
-CNPG_CHART_VERSION="0.29.2"   # operator v1.30.2 — keep in sync with bootstrap.sh
+CNPG_CHART_VERSION="0.30.0"   # operator v1.31.0 — keep in sync with bootstrap.sh
 
 KUBECONFIG_PATH="${KUBECONFIG:-$HOME/.kube/config}"
 REMOTE_HOST=""
@@ -110,7 +110,7 @@ if [[ "$current" == "$CNPG_CHART_VERSION" && "$status" == "deployed" ]]; then
 fi
 
 if [[ -n "$current" ]]; then
-  log "Upgrading: chart ${current} (${status:-unknown}) → ${CNPG_CHART_VERSION} (operator v1.30.2)."
+  log "Upgrading: chart ${current} (${status:-unknown}) → ${CNPG_CHART_VERSION} (operator v1.31.0)."
   log "  Existing Cluster CRs get the new instance manager in place; Postgres keeps running unless the instance pod spec changes."
   cluster_count=$(kctl get cluster.postgresql.cnpg.io -A --no-headers 2>/dev/null | wc -l)
   log "  Affected clusters: ${cluster_count}"

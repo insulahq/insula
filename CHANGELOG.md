@@ -31,6 +31,20 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   `insula version` sees `insula <version>` instead of `platform-ops <version>`; `--json` output is
   unchanged except for the doctor check `insula version` (was `platform-ops version`).
 - The VM test tier installs its clusters the documented way, with `insula bootstrap`.
+- **k3s 1.36.7 → 1.36.8** for new servers and as the upgrade run's Kubernetes target (etcd 3.6.17,
+  containerd 2.3.8, runc 1.6.0). The kubectl image of the platform's CronJobs moves along.
+- **Traefik 3.8.1 → 3.8.2, in chart 43.3.1,** a bug-fix release. Host migration `2026.12.11/0002`
+  rolls it one server at a time; each server's sites are reachable through the other servers while
+  its Traefik restarts.
+- **cert-manager 1.21.3 → 1.22.0.** It fixes a controller crash on an invalid renewal window and
+  certificates that still read Ready after they expired. ECDSA keys default to P-384 now; the
+  platform's certificates name P-256 and stay as they are. Host migration `2026.12.11/0003`.
+- **CloudNativePG 1.30.2 → 1.31.0.** Failover and switchover follow the primary's lease, so a primary
+  that is cut off stops sooner. Host migration `2026.12.11/0004` restarts each platform database
+  instance once: 10 to 30 seconds of API errors on a one-server cluster.
+- **Longhorn 1.13.0 → 1.13.1.** It fixes lost writes while a replica rebuilds. Host migration
+  `2026.12.11/0005` rolls the manager and the CSI drivers; attached volumes keep serving, and keep
+  the engine version they run until that is upgraded in the Longhorn UI.
 
 ### Removed
 
@@ -66,6 +80,10 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Security
 
+- **Bulwark 1.22.2 → 1.22.4.** A mail with a crafted sender logo could stop the webmail for every
+  user (GHSA-8wj9-vc47-pc82), and a crafted subject could end up as code in a mail filter made from
+  that message (GHSA-r8v3-4qf2-r9vw). Bulwark 1.23 and later need Stalwart 1.0.3, so the platform
+  stays on the 1.22 security line until the mail server moves.
 - **The private-worker shared secret no longer leaves the server.** Reading or changing a tenant
   (`GET`/`PATCH /api/v1/tenants/:id`) and the admin export returned it to administrators and
   their API tokens, although nothing used it there.
