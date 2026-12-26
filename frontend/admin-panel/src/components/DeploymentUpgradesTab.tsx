@@ -1,5 +1,4 @@
-// Admin upgrades tab — replaces the old UpgradeHistoryTab (which targeted an
-// unbuilt /application-upgrades API). This one groups by catalog entry,
+// Admin upgrades tab — groups by catalog entry,
 // shows each customer's deployment with current/available versions, preview
 // URL, auto-upgrade toggle, and per-row action buttons.
 //

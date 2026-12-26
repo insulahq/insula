@@ -396,23 +396,6 @@ export const updateDeploymentResourcesSchema = z.object({
 
 // ─── Deployment Upgrades ─────────────────────────────────────────────────────
 
-export const deploymentUpgradeResponseSchema = z.object({
-  id: uuidField,
-  deploymentId: z.string(),
-  fromVersion: z.string(),
-  toVersion: z.string(),
-  status: z.string(),
-  triggeredBy: z.string(),
-  triggerType: z.string(),
-  backupId: z.string().nullable(),
-  progressPct: z.number(),
-  statusMessage: z.string().nullable(),
-  errorMessage: z.string().nullable(),
-  startedAt: z.string().nullable(),
-  completedAt: z.string().nullable(),
-  createdAt: z.string(),
-});
-
 export const triggerUpgradeSchema = z.object({
   target_version: z.string().min(1).max(50),
   /**
@@ -591,7 +574,6 @@ export type CreateDeploymentRequest = z.input<typeof createDeploymentSchema>;
 export type UpdateDeploymentInput = z.infer<typeof updateDeploymentSchema>;
 export type UpdateDeploymentRequest = z.input<typeof updateDeploymentSchema>;
 export type UpdateDeploymentResourcesInput = z.infer<typeof updateDeploymentResourcesSchema>;
-export type DeploymentUpgradeResponse = z.infer<typeof deploymentUpgradeResponseSchema>;
 export type TriggerUpgradeInput = z.infer<typeof triggerUpgradeSchema>;
 export type TriggerUpgradeRequest = z.input<typeof triggerUpgradeSchema>;
 export type BatchUpgradeInput = z.infer<typeof batchUpgradeSchema>;

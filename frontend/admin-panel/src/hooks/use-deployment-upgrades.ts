@@ -1,7 +1,4 @@
-// Hooks for the new deployment-version upgrade APIs introduced in PR 0095.
-// These replace the older `use-application-upgrades.ts` ApplicationUpgrade
-// flow (which targeted an unbuilt API). Both files coexist until the older
-// page sections are migrated; new code should use these.
+// Hooks for the deployment-version upgrade APIs.
 
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';

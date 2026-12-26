@@ -13,7 +13,6 @@ export type {
   ProtectedDirectoryUserResponse,
   CatalogEntryResponse as CatalogEntry,
   CatalogEntryVersionResponse,
-  DeploymentUpgradeResponse,
   Parameter,
   DeletePreviewResponse,
   DeletePreviewRoute,
