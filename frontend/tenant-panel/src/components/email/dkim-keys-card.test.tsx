@@ -33,8 +33,14 @@ const DOMAIN: EmailDomain = {
   domainId: 'domain-4',
   domainName: 'example.test',
   enabled: 1,
-  maxMailboxes: 0,
-  maxQuotaMb: 0,
+  tenantId: 't-1',
+  catchAllAddress: null,
+  mxProvisioned: 1,
+  spfProvisioned: 1,
+  dkimProvisioned: 1,
+  dmarcProvisioned: 1,
+  createdAt: '2026-01-01T00:00:00Z',
+  updatedAt: '2026-01-01T00:00:00Z',
 };
 
 const KEY = {

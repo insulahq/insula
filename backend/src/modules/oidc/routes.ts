@@ -1,3 +1,5 @@
+import { dataResponseSchema, loginProviderResponseSchema } from '@insula/api-contracts';
+import { presentOidcProvider } from './present.js';
 import crypto from 'node:crypto';
 import type { FastifyInstance } from 'fastify';
 import { authenticate, requireRole } from '../../middleware/auth.js';
@@ -23,6 +25,11 @@ import {
 } from './redirect-policy.js';
 
 import { pkceStore } from './pkce-store.js';
+
+/** Refusals the person reads on the login page, not as JSON at the callback's address. */
+const SIGN_IN_REFUSALS: ReadonlySet<string> = new Set([
+  'OIDC_USER_NOT_FOUND', 'OIDC_EMAIL_MISSING', 'OIDC_EMAIL_NOT_VERIFIED', 'OIDC_ACCOUNT_LINKED', 'EMAIL_IN_USE', 'NO_ACTIVE_PLAN',
+]);
 
 export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   // Periodically prune expired PKCE rows (DB-side TTL). Single-row
@@ -186,11 +193,11 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
     try {
       user = await service.findOrCreateOidcUser(app.db, idToken, provider);
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'OIDC_USER_NOT_FOUND') {
+      if (err instanceof ApiError && SIGN_IN_REFUSALS.has(err.code)) {
         const frontendRedirect = pkce.frontendRedirect;
         const sep = frontendRedirect.includes('?') ? '&' : '?';
         return reply.redirect(
-          `${frontendRedirect}${sep}error=oidc_user_not_found&message=${encodeURIComponent(err.message)}`,
+          `${frontendRedirect}${sep}error=${err.code.toLowerCase()}&message=${encodeURIComponent(err.message)}`,
         );
       }
       throw err;
@@ -311,10 +318,12 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   // ─── Admin: Provider CRUD ──────────────────────────────────────────────────
 
   app.get('/admin/oidc/providers', {
+    config: { apiResponse: dataResponseSchema(loginProviderResponseSchema.array()) },
     onRequest: [authenticate, requireRole('super_admin', 'admin')],
   }, async () => success(await service.listProviders(app.db)));
 
   app.post('/admin/oidc/providers', {
+    config: { apiResponse: dataResponseSchema(loginProviderResponseSchema) },
     // Sign-in providers decide who becomes an operator, and with what role:
     // super_admin only (an admin could otherwise mint a super_admin).
     onRequest: [authenticate, requireRole('super_admin')],
@@ -331,10 +340,11 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
       throw new ApiError('MISSING_REQUIRED_FIELD', detail, 400);
     }
     const provider = await service.createProvider(app.db, parsed.data, encryptionKey);
-    reply.status(201).send(success(provider));
+    return reply.status(201).send(success(presentOidcProvider(provider)));
   });
 
   app.patch('/admin/oidc/providers/:id', {
+    config: { apiResponse: dataResponseSchema(loginProviderResponseSchema) },
     // Sign-in providers decide who becomes an operator, and with what role:
     // super_admin only (an admin could otherwise mint a super_admin).
     onRequest: [authenticate, requireRole('super_admin')],
@@ -374,7 +384,7 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
           `The provider change could not be applied to its OAuth2 Proxy and was undone: ${err instanceof Error ? err.message : String(err)}`, 502);
       }
     }
-    return success(updated);
+    return success(presentOidcProvider(updated));
   });
 
   app.delete('/admin/oidc/providers/:id', {
@@ -384,7 +394,7 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   }, async (request, reply) => {
     const { id } = request.params as { id: string };
     await service.deleteProvider(app.db, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   app.post('/admin/oidc/providers/:id/test', {

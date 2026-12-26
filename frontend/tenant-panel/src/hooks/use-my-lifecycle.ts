@@ -13,7 +13,7 @@ import { apiFetch } from '@/lib/api-client';
 // Enum and notice types come from the shared contracts package so a change
 // to `statusEnum`, `storageLifecycleStateEnum` or the notice flows through
 // without silent drift in this hook.
-import type { TenantStatus, StorageLifecycleState, TenantStorageNotice } from '@insula/api-contracts';
+import type { ApiEnvelope, AuthMeResponse, StorageLifecycleState, TenantStatus, TenantStorageNotice } from '@insula/api-contracts';
 export type { TenantStatus, StorageLifecycleState, TenantStorageNotice };
 
 export interface MyLifecycleInfo {
@@ -28,17 +28,6 @@ export interface MyLifecycleInfo {
    * bare state; `null` means there is nothing to say.
    */
   readonly storageNotice?: TenantStorageNotice | null;
-}
-
-interface AuthMeResponse {
-  readonly data: {
-    readonly id: string;
-    readonly tenantId: string | null;
-    readonly tenantStatus?: TenantStatus | null;
-    readonly storageLifecycleState?: StorageLifecycleState | null;
-    readonly activeStorageOperation?: { readonly id: string; readonly isSnapshotRestore: boolean } | null;
-    readonly storageNotice?: TenantStorageNotice | null;
-  };
 }
 
 /**
@@ -56,7 +45,7 @@ export function lifecyclePollMs(state: StorageLifecycleState | null | undefined,
 export function useMyLifecycle(): { readonly data: MyLifecycleInfo | null; readonly isLoading: boolean } {
   const q = useQuery({
     queryKey: ['me-lifecycle'],
-    queryFn: () => apiFetch<AuthMeResponse>('/api/v1/auth/me'),
+    queryFn: () => apiFetch<ApiEnvelope<AuthMeResponse>>('/api/v1/auth/me'),
     refetchInterval: (query) => lifecyclePollMs(
       query.state.data?.data?.storageLifecycleState,
       query.state.data?.data?.tenantStatus,

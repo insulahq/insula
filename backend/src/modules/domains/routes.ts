@@ -6,7 +6,7 @@ import { domains, tenants } from '../../db/schema.js';
 import { createDomainSchema, updateDomainSchema } from './schema.js';
 import * as service from './service.js';
 import { bulkVerifyDomains, bulkDeleteDomains } from './bulk.js';
-import { verifyDomain, getPlatformConfig } from './verification.js';
+import { verifyDomain, getPlatformConfig, type VerificationResult } from './verification.js';
 import { success, paginated } from '../../shared/response.js';
 import { parseBody } from '../../shared/validate-body.js';
 import { parsePaginationParams } from '../../shared/pagination.js';
@@ -71,7 +71,7 @@ export async function domainRoutes(app: FastifyInstance): Promise<void> {
     const domain = await service.createDomain(app.db, tenantId, parsed.data, getK8s(), {
       allowCrossAccountOverlap: isPlatformStaff(request.user),
     });
-    reply.status(201).send(success(domain));
+    return reply.status(201).send(success(domain));
   });
 
   // GET /api/v1/tenants/:tenantId/domains
@@ -148,7 +148,7 @@ export async function domainRoutes(app: FastifyInstance): Promise<void> {
       { tenantId, domainId, deleted: result.deleted },
       'domains: deleteDomain cascaded deletions',
     );
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST /api/v1/tenants/:tenantId/domains/:domainId/verify
@@ -193,7 +193,7 @@ export async function domainRoutes(app: FastifyInstance): Promise<void> {
     const rawDomain = domain as Record<string, unknown>;
     const cacheAt = rawDomain.verificationCacheAt ? new Date(rawDomain.verificationCacheAt as string) : null;
     if (!force && cacheAt && (Date.now() - cacheAt.getTime()) < cacheAge) {
-      const cachedResult = rawDomain.verificationCacheResult as { verified: boolean; checks: Array<{ type: string; status: string; detail: string }> } | null;
+      const cachedResult = rawDomain.verificationCacheResult as VerificationResult | null;
       if (cachedResult) {
         return success({ ...cachedResult, domainId, domainName: domain.domainName, cached: true });
       }

@@ -12,6 +12,116 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Added
+
+- **`platform-ops` works again as a second name for `insula` on every server.** Servers
+  installed with `insula bootstrap` never got the link, so commands from older runbooks failed
+  with "command not found". Bootstrap creates it on every install path, and a host migration
+  (`2026.12.11/0001`) adds it to servers that are already installed.
+- **A tenant migration checks the encryption key before it imports anything.** The preview (System
+  Backup → Migration) opens the backup of every selected tenant with this cluster's key, marks the
+  tenants it cannot read and offers to leave them out. The import refuses a wrong key
+  (`409 MIGRATION_ENCRYPTION_KEY_MISMATCH`) before it creates a namespace, volume or quota. Before,
+  each tenant was created first and its files, mail and databases then failed to restore.
+
+### Changed
+
+- **The CLI calls itself `insula`** in its help, `version` output, `cluster doctor` and error
+  messages, and the runbooks and the manual use that name. A script that reads the first line of
+  `insula version` sees `insula <version>` instead of `platform-ops <version>`; `--json` output is
+  unchanged except for the doctor check `insula version` (was `platform-ops version`).
+- The VM test tier installs its clusters the documented way, with `insula bootstrap`.
+- **k3s 1.36.7 → 1.36.8** for new servers and as the upgrade run's Kubernetes target (etcd 3.6.17,
+  containerd 2.3.8, runc 1.6.0). The kubectl image of the platform's CronJobs moves along.
+- **Traefik 3.8.1 → 3.8.2, in chart 43.3.1,** a bug-fix release. Host migration `2026.12.11/0002`
+  rolls it one server at a time; each server's sites are reachable through the other servers while
+  its Traefik restarts.
+- **cert-manager 1.21.3 → 1.22.0.** It fixes a controller crash on an invalid renewal window and
+  certificates that still read Ready after they expired. ECDSA keys default to P-384 now; the
+  platform's certificates name P-256 and stay as they are. Host migration `2026.12.11/0003`.
+- **CloudNativePG 1.30.2 → 1.31.0.** Failover and switchover follow the primary's lease, so a primary
+  that is cut off stops sooner. Host migration `2026.12.11/0004` restarts each platform database
+  instance once: 10 to 30 seconds of API errors on a one-server cluster.
+- **Longhorn 1.13.0 → 1.13.1.** It fixes lost writes while a replica rebuilds. Host migration
+  `2026.12.11/0005` rolls the manager and the CSI drivers; attached volumes keep serving.
+- **Volumes follow Longhorn updates to the new engine by themselves.** Longhorn left every existing
+  volume on the engine it was created with, so fixes in the engine never reached it. Host migration
+  `2026.12.11/0006` sets `concurrent-automatic-engine-upgrade-per-node-limit` to 1: each healthy volume
+  is switched while it is in use, one at a time per server. A value you set yourself is kept. If a
+  volume in use still runs an engine older than 1.12, the setting stays off and the migration names
+  that volume: upgrade its engine in the Longhorn UI while it is detached.
+
+### Removed
+
+- Leftover admin-panel code for an application upgrade list whose API no longer exists. The
+  Upgrades tab is unchanged.
+- **Releases no longer carry `platform-ops-linux-*` files**, only `insula-linux-*` (the same
+  program). Every CLI since 2026.7.4 downloads the new name. A server still on an older one
+  cannot upgrade itself any more: install `insula` by hand as in the README.
+- The security probe no longer mounts `/etc/hosting-platform/firewall.conf`, the location used
+  before 2026.10.7. When upgrading from a release older than that, Security Hardening may show
+  SSH as public on a server until its host migrations have run.
+
+### Fixed
+
+- **Webmail keeps your settings in step between browsers again.** At almost every sign-in, webmail's
+  calendar request met the admin gate on the Stalwart host. Webmail took that for a refused password
+  and stopped reading and saving the user's settings for an hour. Listing and creating calendars
+  (`PROPFIND` and `MKCALENDAR` under `/dav/cal/`) now reach Stalwart, which checks the mailbox
+  password itself; everything else under `/dav` stays behind the gate. Creating a calendar in webmail
+  was refused for the same reason.
+- **While a database restore is running, changes are really refused.** They were answered with
+  `503 RESTORE_IN_PROGRESS` but could still be carried out.
+- Many API routes no longer log "Cannot write headers" and count a 500 for requests that worked.
+- **"Mailbox full" on the tenant page shows the right age.** It was off by the viewer's UTC offset.
+- **Editing a sign-in provider keeps its client ID.** The form opened with that required field empty.
+- **A failed import says which row failed and why.** The panel showed only a colon per error. In the
+  API, each entry of `errors` of `POST /api/v1/admin/import` is now an object with `resource`, `id`
+  and `error` (it was a text).
+- **An expired backup bundle no longer keeps its window polling.** The progress window asked the
+  server every 2 seconds for as long as it stayed open.
+- The mail certificate window names the POP3S row (port 995); its label was empty.
+- `GET /api/v1/admin/nodes/:name` says whether the server is cordoned, drained and still in
+  Kubernetes, as the list and the update already do. Changing an email domain answers with its
+  `domainName`, and creating or changing a DNS provider group with `isDefault` as true or false.
+- **The restore cart names the domains of a backup.** Its domain picker listed them without a name,
+  for operators and tenants.
+- **A tenant who signs up through SSO gets a real plan.** Such tenants were stored with a plan and a
+  region that do not exist: no limits, no price, and provisioning failed. They now get the cheapest
+  active plan and the platform's region, and an operator provisions them as before. An update repairs
+  the tenants that already have this.
+- **Security: a tenant-panel SSO provider can no longer create an administrator.** With automatic
+  creation on, a sign-in without an email address became an admin-panel account in the provider's
+  default role. It is now refused. If you use such a provider, look through the admin users for addresses
+  ending in `@oidc` that you do not expect.
+- Creating a tenant with a name longer than about 47 characters no longer fails.
+- A refused SSO sign-in (unverified address, account linked to another provider, address in use) shows its
+  reason on the login page instead of raw JSON.
+- Screen readers get the mail health details in the right heading order: no level is skipped.
+- **The API refuses a deployment that lacks a required parameter** and names what is missing
+  (`MISSING_REQUIRED_PARAMETERS`). Until now only the tenant panel checked, so a request to the API
+  could deploy an application without its administrator password. A required parameter with a default
+  in the catalog takes that default, and the panel no longer asks for it.
+- Loading the application catalog no longer writes a "Cannot write headers" error to the API log
+  for every icon.
+- The operators' workload list marks custom containers with "custom" again.
+- The tenant panel shows a dash for a CPU, memory or storage reading the server could not take. The
+  page could crash on it.
+- **The tenant selection is locked while a tenant migration runs.** Changing it during an import
+  hid the running import and allowed a second one to start.
+
+### Security
+
+- **Bulwark 1.22.2 → 1.22.4.** A mail with a crafted sender logo could stop the webmail for every
+  user (GHSA-8wj9-vc47-pc82), and a crafted subject could end up as code in a mail filter made from
+  that message (GHSA-r8v3-4qf2-r9vw). Bulwark 1.23 and later need Stalwart 1.0.3, so the platform
+  stays on the 1.22 security line until the mail server moves.
+- **The private-worker shared secret no longer leaves the server.** Reading or changing a tenant
+  (`GET`/`PATCH /api/v1/tenants/:id`) and the admin export returned it to administrators and
+  their API tokens, although nothing used it there.
+- **Stored credentials stay out of the answer to a change.** Creating or editing a sign-in provider
+  or a DNS server returned its credentials in encrypted form.
+
 ## [2026.12.10] - 2026-12-19
 
 > **Measured on lab staging** (three servers, 2026.12.9 → 2026.12.10-rc.1, applied from the

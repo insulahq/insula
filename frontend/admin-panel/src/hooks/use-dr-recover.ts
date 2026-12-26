@@ -17,18 +17,18 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiFetch, ensureFreshAccessToken } from '@/lib/api-client';
 import type {
-  DrRecoverRequest,
-  DrRecoverStarted,
+  ApiEnvelope,
   DrRecoverAllRequestInput,
   DrRecoverAllResponse,
   DrRecoverAllStarted,
+  DrRecoverRequest,
+  DrRecoverResponse,
+  DrRecoverStarted,
   DrRecoveryInfo,
   RecoverableTenant,
   RestoreJobDetail,
   RestoreJobStatus,
 } from '@insula/api-contracts';
-
-interface DrRecoverAllEnvelope { readonly data: DrRecoverAllResponse }
 
 /**
  * A background recovery keeps using the token it was started with (forwarded
@@ -36,8 +36,6 @@ interface DrRecoverAllEnvelope { readonly data: DrRecoverAllResponse }
  * request returns — start it with one that will outlive that.
  */
 const RECOVERY_TOKEN_MIN_VALIDITY_MS = 20 * 60_000;
-interface CartDetailEnvelope { readonly data: RestoreJobDetail }
-
 /** Cart statuses at which polling can stop — no further transitions expected. */
 const TERMINAL_CART_STATES: ReadonlySet<RestoreJobStatus> = new Set<RestoreJobStatus>([
   'done',
@@ -57,13 +55,15 @@ export function useStartTenantRecovery() {
   return useMutation({
     mutationFn: async ({ tenantId, input }: { tenantId: string; input: Omit<DrRecoverRequest, 'background'> }) => {
       await ensureFreshAccessToken(RECOVERY_TOKEN_MIN_VALIDITY_MS);
-      return apiFetch<{ readonly data: DrRecoverStarted }>(
+      const res = await apiFetch<{ readonly data: DrRecoverStarted | DrRecoverResponse }>(
         `/api/v1/admin/dr/tenants/${encodeURIComponent(tenantId)}/recover`,
         {
           method: 'POST',
           body: JSON.stringify({ ...input, background: true }),
         },
       );
+      if (!('taskId' in res.data)) throw new Error('The recovery did not start in the background');
+      return { data: res.data };
     },
   });
 }
@@ -75,11 +75,14 @@ export function useStartTenantRecovery() {
  */
 export function useDrRecoverAllPreview() {
   return useMutation({
-    mutationFn: (input: Omit<DrRecoverAllRequestInput, 'dryRun' | 'background'>) =>
-      apiFetch<DrRecoverAllEnvelope>('/api/v1/admin/dr/tenants/recover-all', {
+    mutationFn: async (input: Omit<DrRecoverAllRequestInput, 'dryRun' | 'background'>) => {
+      const res = await apiFetch<{ readonly data: DrRecoverAllResponse | DrRecoverAllStarted }>('/api/v1/admin/dr/tenants/recover-all', {
         method: 'POST',
         body: JSON.stringify({ ...input, dryRun: true }),
-      }),
+      });
+      if ('taskId' in res.data) throw new Error('The preview started a recovery instead');
+      return { data: res.data };
+    },
   });
 }
 
@@ -93,10 +96,12 @@ export function useStartRecoverAll() {
   return useMutation({
     mutationFn: async (input: Omit<DrRecoverAllRequestInput, 'dryRun' | 'background'>) => {
       await ensureFreshAccessToken(RECOVERY_TOKEN_MIN_VALIDITY_MS);
-      return apiFetch<{ readonly data: DrRecoverAllStarted }>('/api/v1/admin/dr/tenants/recover-all', {
+      const res = await apiFetch<{ readonly data: DrRecoverAllStarted | DrRecoverAllResponse }>('/api/v1/admin/dr/tenants/recover-all', {
         method: 'POST',
         body: JSON.stringify({ ...input, dryRun: false, background: true }),
       });
+      if (!('taskId' in res.data)) throw new Error('The recovery did not start in the background');
+      return { data: res.data };
     },
   });
 }
@@ -110,7 +115,7 @@ export function useLiveRestoreCart(cartId: string | null) {
     queryKey: ['restore-cart', cartId],
     enabled: !!cartId,
     queryFn: () =>
-      apiFetch<CartDetailEnvelope>(`/api/v1/admin/restores/carts/${cartId}`),
+      apiFetch<ApiEnvelope<RestoreJobDetail>>(`/api/v1/admin/restores/carts/${cartId}`),
     refetchInterval: (query) => {
       const status = query.state.data?.data.status;
       if (status && isTerminalCartStatus(status)) return false;

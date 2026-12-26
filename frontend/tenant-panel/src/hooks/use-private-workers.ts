@@ -2,11 +2,12 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { applicationUsageKey } from '@/hooks/use-application-usage';
 import type {
+  ApiEnvelope,
   CreatePrivateWorkerInput,
+  PrivateWorkerAuditListResponse,
+  PrivateWorkerListResponse,
   PrivateWorkerResponse,
   PrivateWorkerSecretResponse,
-  PrivateWorkerListResponse,
-  PrivateWorkerAuditListResponse,
 } from '@insula/api-contracts';
 
 // All envelopes follow the platform `{ data, error }` convention. The
@@ -14,27 +15,11 @@ import type {
 // shape inside `data`, mirroring how the backend service layer wraps
 // arrays elsewhere.
 
-interface PrivateWorkerListEnvelope {
-  readonly data: PrivateWorkerListResponse;
-}
-
-interface PrivateWorkerEnvelope {
-  readonly data: PrivateWorkerResponse;
-}
-
-interface PrivateWorkerSecretEnvelope {
-  readonly data: PrivateWorkerSecretResponse;
-}
-
-interface PrivateWorkerAuditEnvelope {
-  readonly data: PrivateWorkerAuditListResponse;
-}
-
 export function usePrivateWorkers(tenantId: string | undefined) {
   return useQuery({
     queryKey: ['private-workers', tenantId],
     queryFn: () =>
-      apiFetch<PrivateWorkerListEnvelope>(
+      apiFetch<ApiEnvelope<PrivateWorkerListResponse>>(
         `/api/v1/tenants/${tenantId}/private-workers`,
       ),
     enabled: Boolean(tenantId),
@@ -48,7 +33,7 @@ export function usePrivateWorker(
   return useQuery({
     queryKey: ['private-workers', tenantId, workerId],
     queryFn: () =>
-      apiFetch<PrivateWorkerEnvelope>(
+      apiFetch<ApiEnvelope<PrivateWorkerResponse>>(
         `/api/v1/tenants/${tenantId}/private-workers/${workerId}`,
       ),
     enabled: Boolean(tenantId) && Boolean(workerId),
@@ -63,7 +48,7 @@ export function usePrivateWorkerAudit(
   return useQuery({
     queryKey: ['private-workers', tenantId, workerId, 'audit', limit],
     queryFn: () =>
-      apiFetch<PrivateWorkerAuditEnvelope>(
+      apiFetch<ApiEnvelope<PrivateWorkerAuditListResponse>>(
         `/api/v1/tenants/${tenantId}/private-workers/${workerId}/audit?limit=${limit}`,
       ),
     enabled: Boolean(tenantId) && Boolean(workerId),
@@ -74,7 +59,7 @@ export function useCreatePrivateWorker(tenantId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: CreatePrivateWorkerInput) =>
-      apiFetch<PrivateWorkerSecretEnvelope>(
+      apiFetch<ApiEnvelope<PrivateWorkerSecretResponse>>(
         `/api/v1/tenants/${tenantId}/private-workers`,
         {
           method: 'POST',
@@ -93,7 +78,7 @@ export function useRotatePrivateWorker(tenantId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (workerId: string) =>
-      apiFetch<PrivateWorkerSecretEnvelope>(
+      apiFetch<ApiEnvelope<PrivateWorkerSecretResponse>>(
         `/api/v1/tenants/${tenantId}/private-workers/${workerId}/rotate`,
         {
           method: 'POST',
@@ -111,7 +96,7 @@ export function useRevokePrivateWorker(tenantId: string | undefined) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (workerId: string) =>
-      apiFetch<PrivateWorkerEnvelope>(
+      apiFetch<ApiEnvelope<PrivateWorkerResponse>>(
         `/api/v1/tenants/${tenantId}/private-workers/${workerId}/revoke`,
         {
           method: 'POST',

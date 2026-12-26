@@ -33,7 +33,7 @@ migration during a rolling upgrade) treats it the same. Nobody is required to en
 - `/auth/login` returns `requires_totp` + `pre_auth_token` instead of a session when TOTP is on. Its
   200 response schema must name those fields — Fastify drops unnamed ones.
 - Admin: `DELETE /admin/users/:userId/totp` (super_admin) and `totpEnabled` on both user lists.
-- Recovery: `platform-ops admin reset-password` (`cli/admin-reset-password.ts`) and
+- Recovery: `insula admin reset-password` (`cli/admin-reset-password.ts`) and
   `scripts/admin-password-reset.sh` remove TOTP with the password reset.
 - Break-glass (`POST /auth/break-glass`, `oidc/routes.ts`) is a password sign-in too: a TOTP user must
   send `code` or `backup_code` (else `TOTP_REQUIRED`), checked by the same `verifyTotpFactor`. Disabled

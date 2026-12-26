@@ -1,38 +1,21 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { deploymentListPollMs } from '@/lib/deployment-polling';
-import type { ReplaceCustomDeploymentComposeInput,
+import type {
+  CheckUpdatesBatchResult,
+  CreateCustomDeploymentComposeInput,
   CreateCustomDeploymentInput,
   CreateCustomDeploymentSimpleInput,
-  CreateCustomDeploymentComposeInput,
-  UpdateCustomDeploymentInput,
-  ValidateCustomDeploymentResult,
-  CheckUpdatesBatchResult,
+  DeploymentResponse,
   PullCredentialResponse,
+  ReplaceCustomDeploymentComposeInput,
   SubmitPullCredentialInput,
-  CustomDeploymentSpec,
+  UpdateCustomDeploymentInput,
   UpdateNowResult,
+  ValidateCustomDeploymentResult,
 } from '@insula/api-contracts';
 
-/**
- * Server response row for a custom deployment. The backend's
- * `CustomDeploymentRow` is not exposed in api-contracts (it's a
- * service-internal type), so we mirror its shape here for the
- * tenant. Keep in sync with `backend/src/modules/custom-deployments/service.ts:CustomDeploymentRow`.
- */
-export interface CustomDeploymentRow {
-  readonly id: string;
-  readonly tenantId: string;
-  readonly name: string;
-  readonly status: string;
-  readonly customSpec: CustomDeploymentSpec;
-  readonly storagePath: string | null;
-  readonly currentNodeName: string | null;
-  readonly statusMessage: string | null;
-  readonly lastError: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
+export type CustomDeploymentRow = DeploymentResponse;
 
 const BASE = (tenantId: string) => `/api/v1/tenants/${tenantId}/custom-deployments`;
 

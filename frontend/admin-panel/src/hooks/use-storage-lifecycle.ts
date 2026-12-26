@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { RetainedVolume, RestoreRetainedRequest } from '@insula/api-contracts';
+import type { CancelStorageOperationResponse, RestoreRetainedRequest, RetainedVolume, TenantStoragePlacementRow } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 export interface StorageSnapshot {
@@ -212,17 +212,11 @@ export function useClearFailedState() {
  * state. Useful when the operation is wedged on quota / image-pull /
  * orphaned-Job conditions.
  */
-export interface CancelStorageResult {
-  readonly previousState: string;
-  readonly deletedJobs: number;
-  readonly cancelledOpId: string | null;
-}
-
 export function useCancelStorageOperation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: async (tenantId: string): Promise<CancelStorageResult> => {
-      const res = await apiFetch<{ data: CancelStorageResult }>(
+    mutationFn: async (tenantId: string): Promise<CancelStorageOperationResponse> => {
+      const res = await apiFetch<{ data: CancelStorageOperationResponse }>(
         `/api/v1/admin/tenants/${tenantId}/storage/cancel`,
         { method: 'POST' },
       );
@@ -238,39 +232,12 @@ export function useCancelStorageOperation() {
 // to surface which node currently holds the data. Refreshes on the
 // same cadence as the rest of the lifecycle UI.
 
-export interface TenantPvcPlacement {
-  readonly namespace: string;
-  readonly pvcName: string;
-  readonly volumeName: string;
-  readonly sizeBytes: number;
-  /** Filesystem-level user-file usage from kubelet stats. */
-  readonly usedBytes: number;
-  /** Longhorn block-level allocation including filesystem metadata
-   *  + Longhorn overhead (~230 MiB on ext4, ~40 MiB on XFS). */
-  readonly allocatedBytes: number;
-  readonly state: string | null;
-  readonly robustness: string | null;
-  readonly replicaNodes: readonly string[];
-  /** Abnormal Longhorn Volume conditions (status===True, filtered to
-   *  exclude the always-True "Scheduled" healthy case). */
-  readonly engineConditions: ReadonlyArray<{
-    readonly type: string;
-    readonly reason: string | null;
-    readonly message: string | null;
-  }>;
-  readonly replicasHealthy: number;
-  readonly replicasExpected: number;
-  readonly lastBackupAt: string | null;
-  readonly fsType: string | null;
-  readonly frontendState: string | null;
-}
-
 export function useTenantStoragePlacement(tenantId: string | undefined) {
   return useQuery({
     queryKey: ['tenant-storage-placement', tenantId],
     queryFn: async () => {
       if (!tenantId) throw new Error('useTenantStoragePlacement called without a tenantId');
-      return apiFetch<{ data: { pvcs: TenantPvcPlacement[] } }>(
+      return apiFetch<{ data: { pvcs: TenantStoragePlacementRow[] } }>(
         `/api/v1/tenants/${encodeURIComponent(tenantId)}/storage-placement`,
       );
     },

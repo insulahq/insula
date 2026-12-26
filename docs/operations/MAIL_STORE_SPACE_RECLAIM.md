@@ -70,7 +70,7 @@ them, `expires 4200 / total 21`.
 
 **Existing clusters** are converged automatically by host-migration
 `2026.8.3/0001-stalwart-spam-sample-retention` on the next daily
-`platform-ops host-config apply` — `bootstrap.sh` reaches fresh installs only.
+`insula host-config apply` — `bootstrap.sh` reaches fresh installs only.
 The migration reads the current value first and moves **only** the upstream
 180 d default, so an install you tuned on purpose keeps its setting.
 

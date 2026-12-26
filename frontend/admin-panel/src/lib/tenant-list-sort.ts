@@ -1,6 +1,5 @@
-import type { TenantResponse } from '@insula/api-contracts';
+import type { TenantResourceMetrics, TenantResponse } from '@insula/api-contracts';
 import type { SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
-import type { ResourceMetrics } from '@/hooks/use-resource-metrics';
 import { isMetricValue } from '@/lib/format-metrics';
 import { autoCurrentNodes } from '@/lib/tenant-placement';
 
@@ -31,7 +30,7 @@ const METRICS_HIDDEN_STATUSES: ReadonlySet<string> = new Set(['suspended', 'arch
 
 /** The in-use number a metrics cell shows, or null when it shows a dash. */
 export function metricSortValue(
-  metrics: ResourceMetrics | null | undefined,
+  metrics: TenantResourceMetrics | null | undefined,
   resource: MetricResource,
   tenantStatus: string | undefined,
 ): number | null {
@@ -73,7 +72,7 @@ export function instantSortValue(iso: string | null | undefined): number | null 
 }
 
 export function tenantSortAccessors<T extends SortableTenant>(
-  metricsById: Readonly<Record<string, ResourceMetrics | null | undefined>>,
+  metricsById: Readonly<Record<string, TenantResourceMetrics | null | undefined>>,
   nodeLabel: (name: string) => string,
 ): SortAccessors<T> {
   const metric = (resource: MetricResource) => (t: T) => metricSortValue(metricsById[t.id], resource, t.status);

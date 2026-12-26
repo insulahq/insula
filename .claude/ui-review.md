@@ -12,9 +12,9 @@ For agents that screenshot and check changed screens (e.g. `ui-reviewer`). Front
 
 **Lab DEV** (the default backend) is a VM in the local lab (`docs/development/LOCAL_VM_LAB.md`)
 that Flux keeps on the `development` branch. `<lab-apex>` is `LAB_APEX` in
-`~/.config/insula/lab.env`. Start and stop it with `LAB_CONFIG=~/.config/insula/lab.env` and
-`VMTEST_CONFIG=<main checkout>/scripts/vm-integration-tests/config.env` (git-ignored, so a fresh
-worktree has none; template `config.example.env`):
+`<main checkout>/scripts/vm-integration-tests/lab.env`. From a worktree, start and stop it with
+`LAB_CONFIG` and `VMTEST_CONFIG` set to the main checkout's `lab.env` and `config.env` (both
+git-ignored, so a fresh worktree has none; templates `lab.example.env`, `config.example.env`):
 
 ```bash
 scripts/vm-integration-tests/lab.sh status        # what runs; another session may be using it
@@ -42,7 +42,9 @@ Stop the dev server and the tunnel when done.
 ## Signing in
 
 - **Admin panel:** the DEV admin is `admin@dev.<lab-apex>`; its password is `LAB_DEV_ADMIN_PASSWORD`
-  in `~/.config/insula/lab-state.env` (0600). Source the file and never print the value. If it is
+  in the lab's secret store: run the command that signs in through `LAB_SECRETS_RUN` (in `lab.env`),
+  e.g. `runway secret run INSULA_LAB -- sh -c 'E2E_ADMIN_PASSWORD="$LAB_DEV_ADMIN_PASSWORD" npm run test:e2e:smoke'`.
+  Without a store it is in `LAB_STATE_FILE` (0600). Never print the value. If it is
   missing or wrong, reset it with `scripts/admin-password-reset.sh --email <addr> --random` against
   DEV, and capture the output to a 0600 file rather than the transcript.
 - **Tenant panel:** no tenant user is seeded. Open a tenant in the admin panel and use

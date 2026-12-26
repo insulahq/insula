@@ -170,7 +170,7 @@ async function captureCommand(req: SnapshotCaptureRequest, json: boolean, deps: 
   } else if (outcome.backup) {
     const b = outcome.backup;
     deps.out(`Backup CR '${b.backupName}' created for ${b.namespace}/${b.clusterName} (${b.createdAt}).`);
-    deps.out('The upload runs asynchronously — track it with `platform-ops snapshot list`.');
+    deps.out('The upload runs asynchronously — track it with `insula snapshot list`.');
   }
   return 0;
 }

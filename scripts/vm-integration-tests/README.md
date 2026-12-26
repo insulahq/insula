@@ -1,6 +1,6 @@
 # `scripts/vm-integration-tests/` — ephemeral VM integration-test tier
 
-Throw-away KVM cluster per run, `bootstrap.sh` verbatim, then the full
+Throw-away KVM cluster per run, installed with `insula bootstrap`, then the full
 `integration-all.sh`. Design: [`docs/development/EPHEMERAL_VM_INTEGRATION_TESTING.md`](../../docs/development/EPHEMERAL_VM_INTEGRATION_TESTING.md).
 
 > **Status: scaffolded, NOT wired to live orchestration.** These scripts are
@@ -47,7 +47,10 @@ $EDITOR scripts/vm-integration-tests/config.env          # set VMTEST_DRIVER + e
 VMTEST_TIER=release /path/to/rel/scripts/vm-integration-tests/run.sh   # release tier
 ```
 
-**branch** — installs from the working tree. Fast, pre-merge, catches installer
+**branch** — builds the `insula` binary from the working tree
+(`scripts/build-platform-ops.sh`), copies it to every node and runs `insula bootstrap`. The checkout needs its own
+`npm ci`: with `node_modules` symlinked from another checkout the build takes that one's
+`@insula/*` packages and fails. Fast, pre-merge, catches installer
 regressions before they can be released. Everything runs *except* the
 release-machinery assertion, for a structural reason rather than a strictness
 one: `integration-all` resolves the "deployed release" from the platform-api
@@ -59,8 +62,8 @@ CalVer release directories. The branch tier therefore declines to assert
 something it cannot express, and **says so on every run** rather than passing
 quietly.
 
-**release** — installs from a **release-tag checkout**, exactly what an operator
-downloads: `platform/VERSION` equals the tag, the signed binary resolves, image
+**release** — every node downloads the signed `insula` binary of the checkout's **release
+tag**, verifies it and runs `insula bootstrap`, exactly what an operator does: `platform/VERSION` equals the tag, the signed binary resolves, image
 tags *are* the version, and host-config converge becomes a real test of the
 machinery that upgrades production hosts.
 
@@ -121,7 +124,8 @@ storage paths. Two path classes:
 | `lib/waitfor.sh` | bounded ssh / cloud-init / k3s-Ready waits (fail-fast) |
 | `os-images.sh` | fetch + cache golden cloud images (`list` \| `<os>` \| `all`=pool) |
 | `net-services.sh` | per-run NAT net + a throw-away **services VM** whose own Docker runs PowerDNS/Pebble/versitygw (S3) (no host Docker) |
-| `spawn-cluster.sh` | draw a **random OS per node**, overlay-clone, `bootstrap.sh --remote`, wait Ready |
+| `spawn-cluster.sh` | draw a **random OS per node**, overlay-clone, `insula bootstrap`, wait Ready |
+| `lib/insula-bootstrap.sh` | put the `insula` binary on a node (built, or downloaded and verified) and run `insula bootstrap` detached. `VMTEST_PLATFORM_OPS_BIN=<file>` installs that binary; `VMTEST_BOOTSTRAP_SH=<path>` installs with another release's `bootstrap.sh --remote` instead (the "before" of an upgrade test) |
 | `run.sh` | one run (random-OS cluster; `--os`/`--seed` to pin/replay); calls `integration-all.sh` unchanged |
 | `stop.sh <run>` | power the run's VMs **off and keep them** (disks, OS, platform, services VM, network); pins each VM's IP first. The default way to put a run away |
 | `start.sh <run>` | power a stopped run back on; waits for SSH and every k3s node Ready; prints the run's coordinates |

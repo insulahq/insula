@@ -21,7 +21,7 @@ import { useTenantBundles } from '@/hooks/use-tenant-bundles';
 import { useTenantSnapshots } from '@/hooks/use-tenant-snapshots';
 import { useEmailDomains, useMailboxes, useEmailAliases, useImapSyncJobs } from '@/hooks/use-email';
 import { useAdminSubUsers } from '@/hooks/use-sub-users';
-import { useSftpUsers } from '@/hooks/use-sftp-users';
+import { useTenantSftpUsers } from '@/hooks/use-sftp-users';
 import { useAuditLogs } from '@/hooks/use-audit-logs';
 import { useCpuMigrationPreview } from '@/hooks/use-cpu-migration';
 import { useNodeLabel } from '@/hooks/use-node-labels';
@@ -552,7 +552,7 @@ function EmailSummaryCard({ tenantId, outboundSuspended }: { readonly tenantId: 
 
 function UsersCard({ tenantId }: { readonly tenantId: string }) {
   const { data: subUsers } = useAdminSubUsers(tenantId);
-  const { data: sftp } = useSftpUsers({ tenantId });
+  const { data: sftp } = useTenantSftpUsers(tenantId);
   return (
     <Card
       title="Users & access"

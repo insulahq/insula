@@ -368,7 +368,7 @@ async function runLocked(
         .set({
           state: 'failed',
           completedAt,
-          lastError: (result.envelope ?? null) as Record<string, unknown> | null,
+          lastError: result.envelope ?? null,
           nextAttemptAt: isRetryable ? new Date(Date.now() + backoff(attempt)) : null,
         })
         .where(eq(tenantLifecycleHookRuns.id, runRow.id));

@@ -1,29 +1,10 @@
+import type { FileEntry, SqlColumnInfo, SqlExportResult, SqlQueryResult } from '@insula/api-contracts';
 import { useQuery, useMutation } from '@tanstack/react-query';
 import { apiFetch, API_BASE } from '@/lib/api-client';
 
+export type PvcFileEntry = FileEntry;
+
 // ─── Types ──────────────────────────────────────────────────────────────────
-
-export interface QueryResult {
-  readonly columns: string[];
-  readonly rows: string[][];
-  readonly rowCount: number;
-  /**
-   * Rows the statement wrote, when it returned no result set. MariaDB/MySQL
-   * count only rows whose value changed; PostgreSQL and SQLite count every
-   * row matched. Absent when the engine reported none.
-   */
-  readonly affectedRows?: number;
-  readonly executionTimeMs: number;
-  readonly error?: string;
-}
-
-export interface ColumnInfo {
-  readonly name: string;
-  readonly type: string;
-  readonly nullable: boolean;
-  readonly defaultValue: string | null;
-  readonly key: string;
-}
 
 interface TableDataOptions {
   readonly page?: number;
@@ -47,7 +28,7 @@ export function useExecuteQuery(tenantId: string | null | undefined, deploymentI
   return useMutation({
     mutationFn: ({ database, query }: { readonly database: string; readonly query: string }) => {
       if (!tenantId || !deploymentId) throw new Error('Missing tenant or deployment');
-      return apiFetch<{ data: QueryResult }>(
+      return apiFetch<{ data: SqlQueryResult }>(
         `/api/v1/tenants/${tenantId}/deployments/${deploymentId}/query`,
         { method: 'POST', headers: RAW_JSON_HEADERS, body: JSON.stringify({ database, query }) },
       );
@@ -97,7 +78,7 @@ export function useTableStructure(
   return useQuery({
     queryKey: ['sql-structure', tenantId, deploymentId, database, table],
     queryFn: () =>
-      apiFetch<{ data: readonly ColumnInfo[] }>(
+      apiFetch<{ data: readonly SqlColumnInfo[] }>(
         `/api/v1/tenants/${tenantId}/deployments/${deploymentId}/table-structure?database=${encodeURIComponent(database!)}&table=${encodeURIComponent(table!)}`,
       ),
     enabled: Boolean(tenantId) && Boolean(deploymentId) && Boolean(database) && Boolean(table),
@@ -126,7 +107,7 @@ export function useTableData(
       if (orderBy) params.set('orderBy', orderBy);
       if (orderDir) params.set('orderDir', orderDir);
 
-      return apiFetch<{ data: QueryResult }>(
+      return apiFetch<{ data: SqlQueryResult }>(
         `/api/v1/tenants/${tenantId}/deployments/${deploymentId}/table-data?${params}`,
       );
     },
@@ -150,19 +131,12 @@ export function useRowCount(
   });
 }
 
-export interface ExportResult {
-  readonly pvcPath: string;
-  readonly sizeBytes: number;
-  readonly fileName: string;
-  readonly message: string;
-}
-
 export function useExportDatabase(tenantId: string | null | undefined) {
   return useMutation({
     mutationFn: async ({ deploymentId, database }: { readonly deploymentId: string; readonly database: string }) => {
       if (!tenantId) throw new Error('No tenant selected');
       // Export to PVC — returns { pvcPath, sizeBytes, fileName, message }
-      return apiFetch<{ data: ExportResult }>(
+      return apiFetch<{ data: SqlExportResult }>(
         `/api/v1/tenants/${tenantId}/deployments/${deploymentId}/export?database=${encodeURIComponent(database)}`,
         { method: 'POST' },
       );
@@ -276,14 +250,6 @@ export function useImportSql(tenantId: string | null | undefined) {
   });
 }
 
-export interface PvcFileEntry {
-  readonly name: string;
-  readonly type: 'file' | 'directory';
-  readonly size: number;
-  readonly modifiedAt: string | null;
-  readonly permissions: string;
-}
-
 export function useListPvcFiles(
   tenantId: string | null | undefined,
   path: string,
@@ -334,7 +300,7 @@ export function useSqliteQuery(tenantId: string | null | undefined) {
   return useMutation({
     mutationFn: ({ filePath, query }: { readonly filePath: string; readonly query: string }) => {
       if (!tenantId) throw new Error('No tenant selected');
-      return apiFetch<{ data: QueryResult }>(
+      return apiFetch<{ data: SqlQueryResult }>(
         `/api/v1/tenants/${tenantId}/sqlite/query`,
         { method: 'POST', headers: RAW_JSON_HEADERS, body: JSON.stringify({ file_path: filePath, query }) },
       );
@@ -367,7 +333,7 @@ export function useSqliteTableStructure(
   return useQuery({
     queryKey: ['sqlite-structure', tenantId, filePath, table],
     queryFn: () =>
-      apiFetch<{ data: readonly ColumnInfo[] }>(
+      apiFetch<{ data: readonly SqlColumnInfo[] }>(
         `/api/v1/tenants/${tenantId}/sqlite/table-structure?file_path=${encodeURIComponent(filePath!)}&table=${encodeURIComponent(table!)}`,
       ),
     enabled: Boolean(tenantId) && Boolean(filePath) && Boolean(table),
@@ -395,7 +361,7 @@ export function useSqliteTableData(
       if (orderBy) params.set('orderBy', orderBy);
       if (orderDir) params.set('orderDir', orderDir);
 
-      return apiFetch<{ data: QueryResult }>(
+      return apiFetch<{ data: SqlQueryResult }>(
         `/api/v1/tenants/${tenantId}/sqlite/table-data?${params}`,
       );
     },

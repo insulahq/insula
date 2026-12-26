@@ -1078,7 +1078,7 @@ sudo k3s etcd-snapshot delete --name snapshot-name
 sudo k3s server --cluster-reset \
   --cluster-reset-restore-path=/var/lib/rancher/k3s/server/db/snapshots/<snapshot>
 # In practice use the wrapper, which stops/starts k3s + verifies for you:
-sudo ./scripts/restore-etcd-local.sh --latest    # or: platform-ops dr restore-component etcd --local --latest
+sudo ./scripts/restore-etcd-local.sh --latest    # or: insula dr restore-component etcd --local --latest
 
 # Node management
 kubectl get nodes
@@ -1496,7 +1496,7 @@ manager was timed out after 5 attempts waiting for logind InhibitDelayMaxSec
 to update to 1m0s (ShutdownGracePeriod), current value is 30s"
 ```
 
-Fix by re-running the host-migration (`platform-ops host-config --mode enforce`),
+Fix by re-running the host-migration (`insula host-config --mode enforce`),
 which restarts `systemd-logind` *before* restarting k3s — that ordering is what
 kubelet's own self-heal attempt gets wrong.
 

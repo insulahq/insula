@@ -1,8 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { CpuMigrationPreview } from '@insula/api-contracts';
-
-interface Envelope<T> { readonly data: T }
+import type { ApiEnvelope, CpuMigrationPreview } from '@insula/api-contracts';
 
 /**
  * The CPU migration dry run (ADR-062 R1). Read-only — there is no mutation
@@ -18,7 +16,7 @@ interface Envelope<T> { readonly data: T }
 export function useCpuMigrationPreview() {
   return useQuery({
     queryKey: ['cpu-migration-preview'],
-    queryFn: () => apiFetch<Envelope<CpuMigrationPreview>>('/api/v1/admin/cpu-migration/preview'),
+    queryFn: () => apiFetch<ApiEnvelope<CpuMigrationPreview>>('/api/v1/admin/cpu-migration/preview'),
     // The underlying reads list every pod in the cluster twice. This is an
     // operator opening a planning page, not a live dashboard — refetching it
     // on every window focus would be a real load for no new information.

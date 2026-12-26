@@ -1,20 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  StalwartCredentialsResponse,
+  ApiEnvelope,
   RotateStalwartPasswordResponse,
   RotateWebmailMasterPasswordResponse,
+  StalwartCredentialsResponse,
 } from '@insula/api-contracts';
-
-interface CredentialsEnvelope {
-  readonly data: StalwartCredentialsResponse;
-}
-interface RotateEnvelope {
-  readonly data: RotateStalwartPasswordResponse;
-}
-interface RotateWebmailEnvelope {
-  readonly data: RotateWebmailMasterPasswordResponse;
-}
 
 const CREDS_KEY = ['stalwart-credentials'] as const;
 
@@ -30,7 +21,7 @@ const CREDS_KEY = ['stalwart-credentials'] as const;
 export function useStalwartCredentials(enabled: boolean) {
   return useQuery({
     queryKey: CREDS_KEY,
-    queryFn: () => apiFetch<CredentialsEnvelope>('/api/v1/admin/mail/stalwart-credentials'),
+    queryFn: () => apiFetch<ApiEnvelope<StalwartCredentialsResponse>>('/api/v1/admin/mail/stalwart-credentials'),
     enabled,
     staleTime: 0,
     refetchOnMount: 'always',
@@ -50,9 +41,9 @@ export function useRotateStalwartPassword() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiFetch<RotateEnvelope>('/api/v1/admin/mail/rotate-stalwart-password', { method: 'POST' }),
+      apiFetch<ApiEnvelope<RotateStalwartPasswordResponse>>('/api/v1/admin/mail/rotate-stalwart-password', { method: 'POST' }),
     onSuccess: (resp) => {
-      qc.setQueryData<CredentialsEnvelope>(CREDS_KEY, {
+      qc.setQueryData<ApiEnvelope<StalwartCredentialsResponse>>(CREDS_KEY, {
         data: { username: resp.data.username, password: resp.data.password },
       });
     },
@@ -80,7 +71,7 @@ export function useRotateWebmailMasterPassword() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiFetch<RotateWebmailEnvelope>('/api/v1/admin/mail/rotate-webmail-master-password', { method: 'POST' }),
+      apiFetch<ApiEnvelope<RotateWebmailMasterPasswordResponse>>('/api/v1/admin/mail/rotate-webmail-master-password', { method: 'POST' }),
     // Rotating recreates the Stalwart master principal, which is exactly what a
     // "missing master user" drift row reports. Without these invalidations the
     // call succeeded and the drift row stayed on screen, so from the operator's

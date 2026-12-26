@@ -19,18 +19,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  MigrationListRequest,
-  MigrationListResponse,
+  ApiEnvelope,
   MigrationImportRequest,
   MigrationImportResponse,
+  MigrationListRequest,
+  MigrationListResponse,
 } from '@insula/api-contracts';
-
-interface MigrationListEnvelope {
-  readonly data: MigrationListResponse;
-}
-interface MigrationImportEnvelope {
-  readonly data: MigrationImportResponse;
-}
 
 /**
  * Scan a mounted (read-only) SOURCE backup target for importable tenants.
@@ -39,7 +33,7 @@ interface MigrationImportEnvelope {
 export function useMigrationListTenants() {
   return useMutation({
     mutationFn: (input: MigrationListRequest) =>
-      apiFetch<MigrationListEnvelope>('/api/v1/admin/migration/list-tenants', {
+      apiFetch<ApiEnvelope<MigrationListResponse>>('/api/v1/admin/migration/list-tenants', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -56,7 +50,7 @@ export function useMigrationImport() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: MigrationImportRequest) =>
-      apiFetch<MigrationImportEnvelope>('/api/v1/admin/migration/import', {
+      apiFetch<ApiEnvelope<MigrationImportResponse>>('/api/v1/admin/migration/import', {
         method: 'POST',
         body: JSON.stringify(input),
       }),

@@ -35,6 +35,7 @@
  *   GET  /admin/mail/migrate/:runId → getMailMigrationStatus
  */
 
+import type { MailMigrationState } from '@insula/api-contracts';
 import { randomUUID } from 'node:crypto';
 import { eq, sql, isNotNull, count } from 'drizzle-orm';
 import { ApiError } from '../../shared/errors.js';
@@ -134,7 +135,7 @@ type MigrationRunRow = Record<string, unknown> & {
   id: string;
   source_node: string;
   target_node: string;
-  state: string;
+  state: MailMigrationState;
   current_step: string | null;
   progress_bytes: string | null;
   started_at: Date | string;
@@ -467,7 +468,7 @@ export async function getMailMigrationStatus(
   runId: string;
   sourceNode: string;
   targetNode: string;
-  state: string;
+  state: MailMigrationState;
   currentStep: string | null;
   progressBytes: number | null;
   startedAt: string;
@@ -1951,7 +1952,7 @@ async function runMigrationStateMachine(
           log.warn(
             `[migration] skipping auto-rotate: Secret-recorded Domain '${rotatePrincipalDomain}' ` +
             `is not the master sentinel '${MASTER_SENTINEL_DOMAIN}'. ` +
-            `Operator should run 'platform-ops mail rotate-master' to migrate.`,
+            `Operator should run 'insula mail rotate-master' to migrate.`,
           );
         } else {
           log.info(

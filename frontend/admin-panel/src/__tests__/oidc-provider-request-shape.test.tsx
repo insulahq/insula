@@ -50,7 +50,7 @@ const PROVIDER = {
   id: 'p1',
   displayName: 'Corporate SSO',
   issuerUrl: 'https://idp.example.test',
-  tenantId: 'existing-client-id',
+  clientId: 'existing-client-id',
   panelScope: 'admin',
   enabled: true,
   backchannelLogoutEnabled: false,
@@ -62,7 +62,7 @@ const PROVIDER = {
 
 beforeEach(() => {
   sentBodies.length = 0;
-  useAuth.setState({ user: { id: 'u1', email: 'root@example.test', fullName: 'Root', role: 'super_admin' } });
+  useAuth.setState({ user: { id: 'u1', email: 'root@example.test', fullName: 'Root', role: 'super_admin', panel: 'admin', tenantId: null } });
   mockApiFetch.mockImplementation((url: string, init?: RequestInit) => {
     const method = init?.method ?? 'GET';
     if (url.includes('/oidc/providers') && method !== 'GET') {

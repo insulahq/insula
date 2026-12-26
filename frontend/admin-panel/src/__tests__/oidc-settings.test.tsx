@@ -53,14 +53,14 @@ function setupMockApi(providers: unknown[] = []) {
 beforeEach(() => {
   vi.clearAllMocks();
   // Changing sign-in providers is super_admin only; the page reads the role.
-  useAuth.setState({ user: { id: 'u1', email: 'root@example.test', fullName: 'Root', role: 'super_admin' } });
+  useAuth.setState({ user: { id: 'u1', email: 'root@example.test', fullName: 'Root', role: 'super_admin', panel: 'admin', tenantId: null } });
 });
 
 describe('OidcPage — read-only below super_admin', () => {
   it('shows an admin the providers and settings, but no way to change them', async () => {
-    useAuth.setState({ user: { id: 'u2', email: 'ops@example.test', fullName: 'Ops', role: 'admin' } });
+    useAuth.setState({ user: { id: 'u2', email: 'ops@example.test', fullName: 'Ops', role: 'admin', panel: 'admin', tenantId: null } });
     setupMockApi([{
-      id: 'p1', displayName: 'Corp SSO', issuerUrl: 'https://idp.example.test', tenantId: 'c',
+      id: 'p1', displayName: 'Corp SSO', issuerUrl: 'https://idp.example.test', clientId: 'c',
       panelScope: 'admin', enabled: true, backchannelLogoutEnabled: false, displayOrder: 0,
       discoveryMetadata: null, autoProvision: false, defaultRole: 'read_only', additionalClaims: null,
       createdAt: '', updatedAt: '',
@@ -142,7 +142,7 @@ describe('OidcPage', () => {
         id: 'prov-1',
         displayName: 'Corporate SSO',
         issuerUrl: 'https://dex.example.com',
-        tenantId: 'my-tenant',
+        clientId: 'my-client',
         panelScope: 'admin',
         enabled: true,
         backchannelLogoutEnabled: false,
@@ -157,6 +157,18 @@ describe('OidcPage', () => {
       expect(screen.getByTestId('provider-prov-1')).toBeInTheDocument();
     });
     expect(screen.getByText('Corporate SSO')).toBeInTheDocument();
+  });
+
+  it('opens Edit with the saved client ID', async () => {
+    setupMockApi([{
+      id: 'p1', displayName: 'Corp SSO', issuerUrl: 'https://idp.example.test', clientId: 'panel-client',
+      panelScope: 'admin', enabled: true, backchannelLogoutEnabled: false, displayOrder: 0,
+      discoveryMetadata: null, autoProvision: false, defaultRole: 'read_only', trustUnverifiedEmail: false, additionalClaims: [],
+      createdAt: '2026-01-01T00:00:00Z', updatedAt: '2026-01-01T00:00:00Z',
+    }]);
+    render(<OidcPage />, { wrapper: createWrapper() });
+    fireEvent.click(await screen.findByTestId('edit-provider-p1'));
+    expect(await screen.findByDisplayValue('panel-client')).toBeInTheDocument();
   });
 });
 

@@ -37,7 +37,7 @@ export async function emailAliasRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const alias = await service.createAlias(app.db, tenantId, emailDomainId, parsed.data);
-    reply.status(201).send(success(alias));
+    return reply.status(201).send(success(alias));
   });
 
   // PATCH /api/v1/tenants/:tenantId/email/aliases/:id
@@ -62,6 +62,6 @@ export async function emailAliasRoutes(app: FastifyInstance): Promise<void> {
   app.delete('/tenants/:tenantId/email/aliases/:id', async (request, reply) => {
     const { tenantId, id } = request.params as { tenantId: string; id: string };
     await service.deleteAlias(app.db, tenantId, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

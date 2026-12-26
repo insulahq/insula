@@ -511,7 +511,7 @@ export async function mailAdminRoutes(app: FastifyInstance): Promise<void> {
         }, 'mail-admin: refusing to rotate webmail master — Secret-recorded Domain is not the master sentinel (possible Secret tampering OR pre-sentinel legacy install)');
         throw new ApiError(
           'WEBMAIL_MASTER_DOMAIN_MISMATCH',
-          `Refusing to rotate — mail-secrets STALWART_MASTER_USER points at Domain '${principalDomain}' but the master sentinel is '${MASTER_SENTINEL_DOMAIN}'. Run 'platform-ops mail rotate-master' in the platform-api pod to migrate, then retry.`,
+          `Refusing to rotate — mail-secrets STALWART_MASTER_USER points at Domain '${principalDomain}' but the master sentinel is '${MASTER_SENTINEL_DOMAIN}'. Run 'insula mail rotate-master' in the platform-api pod to migrate, then retry.`,
           409,
         );
       }

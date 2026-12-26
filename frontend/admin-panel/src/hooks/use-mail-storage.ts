@@ -1,10 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { MailPvcStorageResponse } from '@insula/api-contracts';
-
-interface StorageEnvelope {
-  readonly data: MailPvcStorageResponse;
-}
+import type { ApiEnvelope, MailPvcStorageResponse } from '@insula/api-contracts';
 
 const STORAGE_KEY = ['mail', 'pvc', 'storage'] as const;
 
@@ -18,7 +14,7 @@ const STORAGE_KEY = ['mail', 'pvc', 'storage'] as const;
 export function useMailPvcStorage() {
   return useQuery({
     queryKey: STORAGE_KEY,
-    queryFn: () => apiFetch<StorageEnvelope>('/api/v1/admin/mail/pvc/storage'),
+    queryFn: () => apiFetch<ApiEnvelope<MailPvcStorageResponse>>('/api/v1/admin/mail/pvc/storage'),
     staleTime: 5_000,
     retry: false,
   });

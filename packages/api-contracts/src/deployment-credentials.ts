@@ -80,3 +80,15 @@ export const repairDatabaseAccessResponseSchema = z.object({
   redeployed: z.literal(true),
 });
 export type RepairDatabaseAccessResponse = z.infer<typeof repairDatabaseAccessResponseSchema>;
+
+export const deploymentDatabaseSchema = z.object({
+  name: z.string(),
+});
+export type DeploymentDatabase = z.infer<typeof deploymentDatabaseSchema>;
+
+export const deploymentDatabaseUserSchema = z.object({
+  username: z.string(),
+  host: z.string(),
+  databases: z.array(z.string()).optional(),
+});
+export type DeploymentDatabaseUser = z.infer<typeof deploymentDatabaseUserSchema>;

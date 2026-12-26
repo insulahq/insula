@@ -1,32 +1,8 @@
+import type { ActiveTasksSummary, ProvisioningStep, ProvisioningTaskResponse, ProvisioningTriggerResponse } from '@insula/api-contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
-
-interface ProvisioningStep {
-  readonly name: string;
-  readonly status: 'pending' | 'running' | 'completed' | 'failed' | 'skipped';
-  readonly startedAt: string | null;
-  readonly completedAt: string | null;
-  readonly error?: string | null;
-}
-
-interface ProvisioningTask {
-  readonly id: string;
-  readonly tenantId: string;
-  readonly type: string;
-  readonly status: 'pending' | 'running' | 'completed' | 'failed';
-  readonly currentStep: string | null;
-  readonly totalSteps: number;
-  readonly completedSteps: number;
-  readonly stepsLog: readonly ProvisioningStep[] | null;
-  readonly errorMessage: string | null;
-  readonly startedBy: string | null;
-  readonly startedAt: string | null;
-  readonly completedAt: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
 
 interface ActiveTask {
   readonly id: string;
@@ -36,18 +12,6 @@ interface ActiveTask {
   readonly status: 'pending' | 'running' | 'completed' | 'failed';
   readonly currentStep: string | null;
   readonly completedSteps: number;
-  readonly totalSteps: number;
-}
-
-interface ActiveTasksSummary {
-  readonly count: number;
-  readonly tasks: readonly ActiveTask[];
-}
-
-interface TriggerResponse {
-  readonly taskId: string;
-  readonly tenantId: string;
-  readonly status: string;
   readonly totalSteps: number;
 }
 
@@ -67,7 +31,7 @@ export function useActiveTasks() {
 export function useProvisioningStatus(tenantId: string, enabled = true) {
   return useQuery({
     queryKey: ['provisioning-status', tenantId],
-    queryFn: () => apiFetch<{ data: ProvisioningTask }>(`/api/v1/admin/tenants/${tenantId}/provision/status`),
+    queryFn: () => apiFetch<{ data: ProvisioningTaskResponse }>(`/api/v1/admin/tenants/${tenantId}/provision/status`),
     refetchInterval: 2_000, // Poll every 2s during provisioning
     enabled,
     select: (res) => res.data,
@@ -80,7 +44,7 @@ export function useTriggerProvisioning() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ tenantId, overrides }: { tenantId: string; overrides?: Record<string, string> }) =>
-      apiFetch<{ data: TriggerResponse }>(`/api/v1/admin/tenants/${tenantId}/provision`, {
+      apiFetch<{ data: ProvisioningTriggerResponse }>(`/api/v1/admin/tenants/${tenantId}/provision`, {
         method: 'POST',
         body: JSON.stringify({ overrides }),
       }),
@@ -97,7 +61,7 @@ export function useTriggerDecommission() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (tenantId: string) =>
-      apiFetch<{ data: TriggerResponse }>(`/api/v1/admin/tenants/${tenantId}/decommission`, {
+      apiFetch<{ data: ProvisioningTriggerResponse }>(`/api/v1/admin/tenants/${tenantId}/decommission`, {
         method: 'POST',
         body: JSON.stringify({}),
       }),
@@ -109,4 +73,4 @@ export function useTriggerDecommission() {
   });
 }
 
-export type { ProvisioningTask, ProvisioningStep, ActiveTask, ActiveTasksSummary };
+export type { ProvisioningTaskResponse, ProvisioningStep, ActiveTask, ActiveTasksSummary };

@@ -1,13 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  SystemSnapshotsResponse,
+  ApiEnvelope,
   SystemRecurringJobsResponse,
-  SystemSnapshotsListResponse,
   SystemSnapshotPruneResponse,
+  SystemSnapshotsListResponse,
+  SystemSnapshotsResponse,
 } from '@insula/api-contracts';
-
-interface Envelope<T> { readonly data: T }
 
 /**
  * Inventory of platform/system PVCs with snapshot counters. Drives the
@@ -16,7 +15,7 @@ interface Envelope<T> { readonly data: T }
 export function useSystemSnapshots() {
   return useQuery({
     queryKey: ['system-snapshots'],
-    queryFn: () => apiFetch<Envelope<SystemSnapshotsResponse>>('/api/v1/admin/system-snapshots'),
+    queryFn: () => apiFetch<ApiEnvelope<SystemSnapshotsResponse>>('/api/v1/admin/system-snapshots'),
     staleTime: 30_000,
   });
 }
@@ -24,7 +23,7 @@ export function useSystemSnapshots() {
 export function useRecurringJobs(opts: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['system-snapshots', 'recurring-jobs'],
-    queryFn: () => apiFetch<Envelope<SystemRecurringJobsResponse>>('/api/v1/admin/system-snapshots/recurring-jobs'),
+    queryFn: () => apiFetch<ApiEnvelope<SystemRecurringJobsResponse>>('/api/v1/admin/system-snapshots/recurring-jobs'),
     enabled: opts.enabled ?? true,
     staleTime: 60_000,
   });
@@ -37,7 +36,7 @@ export function useUpdateRecurringJob() {
       const body: Record<string, unknown> = {};
       if (input.cron !== undefined) body.cron = input.cron;
       if (input.retain !== undefined) body.retain = input.retain;
-      return apiFetch<Envelope<{ ok: true }>>(
+      return apiFetch<ApiEnvelope<{ ok: true }>>(
         `/api/v1/admin/system-snapshots/recurring-jobs/${encodeURIComponent(input.jobName)}`,
         { method: 'PATCH', body: JSON.stringify(body) },
       );
@@ -51,7 +50,7 @@ export function useUpdateRecurringJob() {
 export function useVolumeSnapshots(volumeName: string | null) {
   return useQuery({
     queryKey: ['system-snapshots', volumeName],
-    queryFn: () => apiFetch<Envelope<SystemSnapshotsListResponse>>(
+    queryFn: () => apiFetch<ApiEnvelope<SystemSnapshotsListResponse>>(
       `/api/v1/admin/system-snapshots/${encodeURIComponent(volumeName!)}/snapshots`,
     ),
     enabled: Boolean(volumeName),
@@ -63,7 +62,7 @@ export function useTakeSnapshot() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { volumeName: string; label?: string }) =>
-      apiFetch<Envelope<{ snapshotName: string }>>(
+      apiFetch<ApiEnvelope<{ snapshotName: string }>>(
         `/api/v1/admin/system-snapshots/${encodeURIComponent(input.volumeName)}/snapshots`,
         { method: 'POST', body: JSON.stringify({ label: input.label }) },
       ),
@@ -78,7 +77,7 @@ export function useDeleteSystemSnapshot() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { volumeName: string; snapshotName: string }) =>
-      apiFetch<Envelope<{ ok: true }>>(
+      apiFetch<ApiEnvelope<{ ok: true }>>(
         `/api/v1/admin/system-snapshots/${encodeURIComponent(input.volumeName)}/snapshots/${encodeURIComponent(input.snapshotName)}`,
         { method: 'DELETE' },
       ),
@@ -94,7 +93,7 @@ export function usePruneSystemSnapshots() {
   return useMutation({
     mutationFn: (input: { volumeName: string; keepNewest?: number }) => {
       const qs = input.keepNewest !== undefined ? `?keepNewest=${input.keepNewest}` : '';
-      return apiFetch<Envelope<SystemSnapshotPruneResponse>>(
+      return apiFetch<ApiEnvelope<SystemSnapshotPruneResponse>>(
         `/api/v1/admin/system-snapshots/${encodeURIComponent(input.volumeName)}/snapshots${qs}`,
         { method: 'DELETE' },
       );
@@ -110,7 +109,7 @@ export function useRestoreSystemSnapshot() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { volumeName: string; snapshotName: string; pvcNamespace: string; pvcName: string }) =>
-      apiFetch<Envelope<{
+      apiFetch<ApiEnvelope<{
         volumeName: string;
         snapshotName: string;
         consumer: { kind: 'CnpgCluster' | 'StatefulSet' | 'Deployment'; namespace: string; name: string; replicaField: string; originalCount: number };

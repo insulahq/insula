@@ -1,6 +1,7 @@
 import type { FastifyInstance } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { authenticate, requireRole } from '../../middleware/auth.js';
+import type { PodEntry } from '@insula/api-contracts';
 import { success } from '../../shared/response.js';
 import { ApiError } from '../../shared/errors.js';
 import { runAllChecks } from './service.js';
@@ -122,7 +123,7 @@ export async function healthRoutes(app: FastifyInstance): Promise<void> {
         ?.find((cs) => cs.state?.waiting)
         ?.state?.waiting?.reason ?? null;
 
-      let classification: string;
+      let classification: PodEntry['classification'];
       if (isOrphaned) {
         classification = 'orphaned';
       } else if (phase === 'Running' && isReady) {

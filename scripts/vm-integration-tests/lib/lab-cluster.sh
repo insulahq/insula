@@ -267,7 +267,8 @@ lab_cluster_up() {
       wait_ssh "${CL_PREFIX}.${host}" 600 >&2 || return 1
     fi
   fi
-  echo "${CL_NAME} cluster up: https://admin.${CL_APEX}  (${#CL_NODES[@]} node(s), first @ ${s1}; admin@${CL_APEX}, password in ${LAB_STATE_FILE})"
+  local where="$LAB_STATE_FILE"; [[ -z "${LAB_SECRETS_RUN:-}" ]] || where="the secret store"
+  echo "${CL_NAME} cluster up: https://admin.${CL_APEX}  (${#CL_NODES[@]} node(s), first @ ${s1}; admin@${CL_APEX}, password LAB_${CL_NAME^^}_ADMIN_PASSWORD in ${where})"
 }
 
 # _lab_wait_platform <first-server-ip> <timeout-s> — until the platform API answers through

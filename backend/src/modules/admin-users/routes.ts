@@ -260,7 +260,7 @@ export async function adminUserRoutes(app: FastifyInstance): Promise<void> {
     await recordSessionRevokeAudit(
       app, request, request.user.sub, userId, sessionId,
     );
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // DELETE /api/v1/admin/users/:userId/totp — remove a user's authenticator-app
@@ -317,7 +317,7 @@ export async function adminUserRoutes(app: FastifyInstance): Promise<void> {
     await recordSessionRevokeAudit(
       app, request, request.user.sub, userId, 'bulk', { exceptSessionId },
     );
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST /api/v1/admin/users — create admin user
@@ -374,7 +374,7 @@ export async function adminUserRoutes(app: FastifyInstance): Promise<void> {
       .from(users)
       .where(eq(users.id, id));
 
-    reply.status(201).send(success(created));
+    return reply.status(201).send(success(created));
   });
 
   // PATCH /api/v1/admin/users/:id — update admin user
@@ -541,6 +541,6 @@ export async function adminUserRoutes(app: FastifyInstance): Promise<void> {
     // GDPR Article 17 — see comment in bulk delete above.
     await eraseUserNotifications(app.db, id);
     await app.db.delete(users).where(eq(users.id, id));
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

@@ -1,9 +1,15 @@
 import { useCallback } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { BulkTenantResult, MigrateToWorkerResult, SubscriptionResponse, TenantMoveOperation, UnpinTenantResult } from '@insula/api-contracts';
+import type {
+  BulkTenantResult,
+  LifecycleBulkOpResponse,
+  MigrateToWorkerResult,
+  SubscriptionResponse,
+  TenantMoveOperation,
+  UnpinTenantResult,
+} from '@insula/api-contracts';
 import { apiFetch, ApiError } from '@/lib/api-client';
 import { plural, type BulkItemOutcome, type BulkRunItem } from '@/lib/bulk-run';
-import type { BulkOpResponse } from '@/hooks/use-lifecycle';
 
 /**
  * Per-tenant steps for the Tenants list bulk bar. Each sends ONE id through
@@ -41,9 +47,9 @@ export async function runTenantBulkItem(action: TenantBulkAction, item: BulkRunI
 }
 
 async function readTransition(done: string, bulkOpId: string): Promise<BulkItemOutcome> {
-  let progress: BulkOpResponse;
+  let progress: LifecycleBulkOpResponse;
   try {
-    const res = await apiFetch<{ data: BulkOpResponse }>(
+    const res = await apiFetch<{ data: LifecycleBulkOpResponse }>(
       `/api/v1/admin/lifecycle/bulk-ops/${encodeURIComponent(bulkOpId)}`,
     );
     progress = res.data;
@@ -54,7 +60,7 @@ async function readTransition(done: string, bulkOpId: string): Promise<BulkItemO
   return describeTransition(done, progress);
 }
 
-export function describeTransition(done: string, progress: BulkOpResponse): BulkItemOutcome {
+export function describeTransition(done: string, progress: LifecycleBulkOpResponse): BulkItemOutcome {
   const transition = progress.transitions[0];
   if (!transition) return { status: 'succeeded', detail: `${done}. No lifecycle transition was recorded.` };
 

@@ -409,7 +409,7 @@ export async function notificationAdminRoutes(app: FastifyInstance): Promise<voi
   app.delete('/admin/notifications/providers/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     await providerService.deleteProvider(app.db, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // Read-only and provider-independent: the editor wraps this sample with the

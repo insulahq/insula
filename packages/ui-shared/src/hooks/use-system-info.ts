@@ -1,23 +1,7 @@
+import type { ApiEnvelope, SystemInfoResponse } from '@insula/api-contracts';
 import { useQuery } from '@tanstack/react-query';
 import { useEffect } from 'react';
 import { apiFetch } from '@insula/panel-api';
-
-export interface SystemInfo {
-  readonly platformName: string;
-  readonly supportEmail: string | null;
-  readonly supportUrl: string | null;
-  readonly adminPanelUrl: string | null;
-  readonly tenantPanelUrl: string | null;
-  // ISO 4217 currency code used for any monetary amount display.
-  readonly currency: string;
-  // Platform timezone (IANA). Scheduled tasks with no zone of their own are
-  // read on this clock.
-  readonly timezone?: string;
-}
-
-interface SystemInfoResponse {
-  readonly data: SystemInfo;
-}
 
 /**
  * Fetches public platform branding from /api/v1/system-info (no auth).
@@ -27,7 +11,7 @@ interface SystemInfoResponse {
 export function useSystemInfo() {
   return useQuery({
     queryKey: ['system-info'],
-    queryFn: () => apiFetch<SystemInfoResponse>('/api/v1/system-info'),
+    queryFn: () => apiFetch<ApiEnvelope<SystemInfoResponse>>('/api/v1/system-info'),
     staleTime: 5 * 60_000,
     // `/system-info` is public — skip the auth header and let the browser
     // cache respect the long staleTime.

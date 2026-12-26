@@ -85,7 +85,7 @@ function renderList() {
 const repairCalls = () => mockApiFetch.mock.calls.filter(([path, init]) => path === REPAIR_PATH && (init as { method?: string } | undefined)?.method === 'POST');
 
 function signIn(role: string): void {
-  useAuth.setState({ user: { id: 'u1', email: 'ops@example.test', fullName: 'Ops', role } });
+  useAuth.setState({ user: { id: 'u1', email: 'ops@example.test', fullName: 'Ops', role, panel: 'admin', tenantId: null } });
 }
 
 describe('Repair database access', () => {

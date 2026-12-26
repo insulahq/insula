@@ -5,8 +5,8 @@
  * fields); this names it. Anything not recognised falls back to the resource
  * and action as recorded, so nothing is dropped — only described less well.
  */
+import type { AuditLogEntry } from '@insula/api-contracts';
 import type { ReactNode } from 'react';
-import type { AuditLogEntry } from '@/hooks/use-audit-logs';
 import UserLabel from '@/components/ui/UserLabel';
 
 const PATH_PHRASES: ReadonlyArray<readonly [RegExp, string]> = [

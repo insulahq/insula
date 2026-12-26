@@ -35,8 +35,8 @@ export type ResourceStatus = 'ok' | 'warning' | 'critical';
  * 0 or unknown — an unknown limit must never render as "critical", which is
  * what `x / 0 = Infinity` would do.
  */
-export function resourceRatio(inUse: number, available: number): number {
-  if (!Number.isFinite(inUse) || !Number.isFinite(available) || available <= 0) return 0;
+export function resourceRatio(inUse: number | null, available: number | null): number {
+  if (inUse === null || available === null || !Number.isFinite(inUse) || !Number.isFinite(available) || available <= 0) return 0;
   return inUse / available;
 }
 
@@ -56,7 +56,7 @@ export function resourceBarColor(ratio: number): string {
 }
 
 /** Width percentage for a bar segment, clamped to [0, 100]. */
-export function resourcePercent(value: number, available: number): number {
+export function resourcePercent(value: number | null, available: number | null): number {
   return Math.min(100, Math.max(0, resourceRatio(value, available) * 100));
 }
 

@@ -17,6 +17,7 @@
  * pushes a name change through the JMAP API.
  */
 
+import type { WebmailSettingsResponse } from '@insula/api-contracts';
 import { eq, sql } from 'drizzle-orm';
 import { ApiError } from '../../shared/errors.js';
 import {
@@ -265,7 +266,7 @@ export async function getWebmailFeatureVisibility(
   };
 }
 
-export async function getWebmailSettings(db: Database) {
+export async function getWebmailSettings(db: Database): Promise<WebmailSettingsResponse> {
   const defaultWebmailUrlStored = await getSetting(db, 'default_webmail_url');
   const mailServerHostnameStored = await getSetting(db, 'mail_server_hostname');
   const visibility = await getWebmailFeatureVisibility(db);

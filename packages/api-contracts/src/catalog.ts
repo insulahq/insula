@@ -14,7 +14,7 @@ export const catalogRepoResponseSchema = z.object({
   /** Synced once a day while on. */
   autoSyncEnabled: z.boolean(),
   lastSyncedAt: z.string().nullable(),
-  status: z.string(),
+  status: z.enum(['active', 'error', 'syncing']),
   lastError: z.string().nullable(),
   createdAt: z.string(),
   updatedAt: z.string(),
@@ -396,23 +396,6 @@ export const updateDeploymentResourcesSchema = z.object({
 
 // ─── Deployment Upgrades ─────────────────────────────────────────────────────
 
-export const deploymentUpgradeResponseSchema = z.object({
-  id: uuidField,
-  deploymentId: z.string(),
-  fromVersion: z.string(),
-  toVersion: z.string(),
-  status: z.string(),
-  triggeredBy: z.string(),
-  triggerType: z.string(),
-  backupId: z.string().nullable(),
-  progressPct: z.number(),
-  statusMessage: z.string().nullable(),
-  errorMessage: z.string().nullable(),
-  startedAt: z.string().nullable(),
-  completedAt: z.string().nullable(),
-  createdAt: z.string(),
-});
-
 export const triggerUpgradeSchema = z.object({
   target_version: z.string().min(1).max(50),
   /**
@@ -544,11 +527,16 @@ export const storageFolderSchema = z.object({
   name: z.string(),
   path: z.string(),
   isEmpty: z.boolean(),
+  /** Whether drilling into this folder would show anything. */
+  hasSubfolders: z.boolean(),
   usedByDeployment: z.string().nullable(),
 });
 
 export const storageFolderListResponseSchema = z.object({
+  /** Directory being listed, relative to the PVC root. '' is the root. */
   basePath: z.string(),
+  /** One level up, or null when already at the root. */
+  parentPath: z.string().nullable(),
   folders: z.array(storageFolderSchema),
 });
 
@@ -584,10 +572,12 @@ export type CreateDeploymentInput = z.infer<typeof createDeploymentSchema>;
 export type CreateDeploymentRequest = z.input<typeof createDeploymentSchema>;
 
 export type UpdateDeploymentInput = z.infer<typeof updateDeploymentSchema>;
+export type UpdateDeploymentRequest = z.input<typeof updateDeploymentSchema>;
 export type UpdateDeploymentResourcesInput = z.infer<typeof updateDeploymentResourcesSchema>;
-export type DeploymentUpgradeResponse = z.infer<typeof deploymentUpgradeResponseSchema>;
 export type TriggerUpgradeInput = z.infer<typeof triggerUpgradeSchema>;
+export type TriggerUpgradeRequest = z.input<typeof triggerUpgradeSchema>;
 export type BatchUpgradeInput = z.infer<typeof batchUpgradeSchema>;
+export type BatchUpgradeRequest = z.input<typeof batchUpgradeSchema>;
 export type EnvChange = z.infer<typeof envChangeSchema>;
 export type Component = z.infer<typeof componentSchema>;
 export type Volume = z.infer<typeof volumeSchema>;
@@ -612,3 +602,55 @@ export const updateCatalogBadgesSchema = z.object({
   disabled: z.boolean().optional(),
 }).strict();
 export type UpdateCatalogBadges = z.infer<typeof updateCatalogBadgesSchema>;
+export type UpdateCatalogBadgesRequest = z.input<typeof updateCatalogBadgesSchema>;
+
+/** POST /admin/catalog-repos/:id/sync */
+export const catalogSyncResultSchema = z.object({
+  synced: z.number(),
+  skipped: z.number(),
+  errors: z.array(z.string()),
+  /** Codes of entries this sync found no longer listed (hidden from tenants). */
+  removed: z.array(z.string()),
+  message: z.string(),
+});
+export type CatalogSyncResult = z.infer<typeof catalogSyncResultSchema>;
+
+/** One row of GET /admin/deployments: a deployment with its tenant and catalog entry. */
+export const adminDeploymentResponseSchema = deploymentResponseSchema.pick({
+  id: true,
+  name: true,
+  tenantId: true,
+  source: true,
+  catalogEntryId: true,
+  status: true,
+  statusMessage: true,
+  lastError: true,
+  cpuRequest: true,
+  memoryRequest: true,
+  storagePath: true,
+  installedVersion: true,
+  replicaCount: true,
+  currentNodeName: true,
+  createdAt: true,
+  updatedAt: true,
+}).extend({
+  tenantName: z.string().nullable(),
+  catalogEntryName: z.string().nullable(),
+  catalogEntryCode: z.string().nullable(),
+  catalogEntryType: z.string().nullable(),
+  /** A database instance: how the platform reaches its administrator login (`locked` = lost; null = not checked yet). */
+  databaseAccessMode: z.string().nullable().optional(),
+});
+export type AdminDeploymentResponse = z.infer<typeof adminDeploymentResponseSchema>;
+
+export const bulkDeploymentUpgradeResponseSchema = z.object({
+  succeeded: z.number(),
+  failed: z.number(),
+  total: z.number(),
+  errors: z.array(z.object({
+    deploymentId: z.string(),
+    error: z.string(),
+    code: z.string().optional(),
+  })),
+});
+export type BulkDeploymentUpgradeResponse = z.infer<typeof bulkDeploymentUpgradeResponseSchema>;

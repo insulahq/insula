@@ -58,7 +58,7 @@ function specToState(spec: CustomDeploymentSpec, depName: string) {
 
 export function SimpleContainerWizard({ tenantId, existingNames, onClose, onCreated, existingDeployment }: Props) {
   const isEdit = Boolean(existingDeployment);
-  const initState = existingDeployment
+  const initState = existingDeployment?.customSpec
     ? specToState(existingDeployment.customSpec, existingDeployment.name)
     : { image: '', ports: [{ containerPort: 80, name: 'http', protocol: 'TCP' as const, exposeAsService: true, ingressEligible: true }], volumes: [], env: [], cpuRequest: '100m', memoryRequest: '128Mi' };
 

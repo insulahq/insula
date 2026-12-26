@@ -1,14 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   TunnelSettingsResponse,
   TunnelStatusResponse,
   UpdateTunnelSettingsInput,
 } from '@insula/api-contracts';
-
-interface ApiEnvelope<T> {
-  readonly data: T;
-}
 
 const SETTINGS_KEY = ['private-worker-tunnel-settings'] as const;
 const STATUS_KEY = ['private-worker-tunnel-status'] as const;

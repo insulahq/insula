@@ -252,14 +252,14 @@ sudo ./scripts/restore-etcd-local.sh --list
 sudo ./scripts/restore-etcd-local.sh --latest        # k3s server --cluster-reset
 sudo ./scripts/restore-etcd-local.sh --dry-run --latest
 # or via the CLI:
-platform-ops dr restore-component etcd --local --latest
+insula dr restore-component etcd --local --latest
 ```
 
 **Tier 1 — off-site, OFFLINE (fresh node / cluster down, no kubectl).** When the
 local snapshots are gone too, pull the off-site copy **directly from the real
 upstream** (bypassing the shim AND kubectl). It reads the decrypted `system`
 target from `dr-system-target.json`, carried inside the age-encrypted secrets
-bundle that `platform-ops dr verify/restore` consumes (produced by
+bundle that `insula dr verify/restore` consumes (produced by
 `/admin/system-backup/export-secrets-bundle` once a SYSTEM target is bound):
 
 ```bash
@@ -282,7 +282,7 @@ and never writes it to disk.
 > Offline restore pulls *directly* from the upstream with no cluster, so an
 > in-cluster backup target (e.g. a `*.svc.cluster.local` MinIO, or a pod/cluster
 > IP) is unreachable from a fresh node and the offline tier cannot work — the
-> backup also died with the cluster. `platform-ops dr preflight` flags an
+> backup also died with the cluster. `insula dr preflight` flags an
 > in-cluster endpoint (it recognises both S3 `endpoint =` and SFTP/SMB `host =`).
 > Point the SYSTEM target at a genuinely off-site store (Hetzner S3/SFTP/CIFS,
 > AWS, an external MinIO/NAS) for real DR.
@@ -297,10 +297,10 @@ sudo ./scripts/restore-etcd-from-shim.sh --latest          # scoped to this clus
 sudo ./scripts/restore-etcd-from-shim.sh --name <host>-<ts>.db
 sudo ./scripts/restore-etcd-from-shim.sh --cluster-id <uuid> --latest   # bare-metal rebuild
 # via the CLI:
-platform-ops dr restore-component etcd --latest
+insula dr restore-component etcd --latest
 ```
 
-**Check readiness BEFORE a disaster:** `platform-ops dr preflight` reports, per
+**Check readiness BEFORE a disaster:** `insula dr preflight` reports, per
 tier, whether the restore would actually work (local snapshots present, SYSTEM
 target bound so the bundle carries the descriptor, shim reachable, postgres
 ObjectStore + mail restic repo present).

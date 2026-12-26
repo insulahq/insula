@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import type { TenantIssue, TenantIssuesByTenant } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 /**
@@ -9,15 +10,7 @@ import { apiFetch } from '@/lib/api-client';
  * badge on every row it renders, and the backend answers with a single query
  * per source across all tenants.
  */
-export interface TenantIssue {
-  readonly tenantId: string;
-  readonly kind: string;
-  readonly severity: 'warning' | 'critical';
-  readonly objectLabel: string;
-  readonly detail: string;
-  readonly actionPath: string;
-  readonly since: string | null;
-}
+export type { TenantIssue };
 
 /**
  * NOTE the path: the tenants module is mounted at `/api/v1`, NOT `/api/v1/admin`
@@ -30,7 +23,7 @@ export interface TenantIssue {
 export function useTenantIssues() {
   return useQuery({
     queryKey: ['tenant-issues'],
-    queryFn: () => apiFetch<{ data: Record<string, TenantIssue[]> }>('/api/v1/tenants/issues'),
+    queryFn: () => apiFetch<{ data: TenantIssuesByTenant }>('/api/v1/tenants/issues'),
     staleTime: 60_000,
   });
 }

@@ -1,12 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { FailbackReview, FailbackReviewItem, FailbackRecommendation } from '@insula/api-contracts';
+import type { ApiEnvelope, FailbackRecommendation, FailbackReview, FailbackReviewItem } from '@insula/api-contracts';
 
 export type { FailbackReview, FailbackReviewItem, FailbackRecommendation };
-
-interface FailbackReviewEnvelope {
-  readonly data: FailbackReview;
-}
 
 /**
  * Tenants still displaced from a node that has come back.
@@ -19,7 +15,7 @@ interface FailbackReviewEnvelope {
 export function useFailbackReview() {
   return useQuery({
     queryKey: ['cluster', 'failback-review'],
-    queryFn: () => apiFetch<FailbackReviewEnvelope>('/api/v1/admin/cluster/failback-review'),
+    queryFn: () => apiFetch<ApiEnvelope<FailbackReview>>('/api/v1/admin/cluster/failback-review'),
     refetchInterval: 120_000,
   });
 }

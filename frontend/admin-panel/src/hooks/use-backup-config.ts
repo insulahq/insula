@@ -1,73 +1,19 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { TargetUsageResponse } from '@insula/api-contracts';
-
-interface BackupConfig {
-  readonly id: string;
-  readonly name: string;
-  readonly storageType: 'ssh' | 's3' | 'cifs';
-  readonly sshHost: string | null;
-  readonly sshPort: number | null;
-  readonly sshUser: string | null;
-  readonly sshPath: string | null;
-  readonly s3Endpoint: string | null;
-  readonly s3Bucket: string | null;
-  readonly s3Region: string | null;
-  readonly s3Prefix: string | null;
-  // R-X17 follow-up: path-style addressing toggle. Always present
-  // (DB column is NOT NULL DEFAULT true). False = virtual-hosted
-  // (AWS S3 with newer regions).
-  readonly s3UsePathStyle: boolean;
-  // Phase 9: CIFS/SMB fields. Password is never returned.
-  readonly cifsHost: string | null;
-  readonly cifsPort: number | null;
-  readonly cifsShare: string | null;
-  readonly cifsUser: string | null;
-  readonly cifsDomain: string | null;
-  readonly cifsPath: string | null;
-  readonly enabled: number;
-  readonly lastTestedAt: string | null;
-  readonly lastTestStatus: string | null;
-  // Phase 10: speedtest results. NULL until first run.
-  readonly lastSpeedtestAt: string | null;
-  readonly lastSpeedtestUploadMbps: number | null;
-  readonly lastSpeedtestDownloadMbps: number | null;
-  readonly lastSpeedtestLatencyMs: number | null;
-  readonly lastSpeedtestPayloadBytes: number | null;
-  readonly lastSpeedtestError: string | null;
-  // DR safety flag (migration 0029). True = backup target is frozen,
-  // refuses all platform-driven writes/deletes. Flipped to false via
-  // POST /admin/backup-configs/:id/mark-writable after the operator
-  // confirms data integrity post-DR.
-  readonly readOnly: boolean;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
-
-interface BackupConfigsResponse {
-  readonly data: readonly BackupConfig[];
-}
-
-interface BackupConfigResponse {
-  readonly data: BackupConfig;
-}
-
-// Response shape of POST /admin/backup-configs/:id/test and
-// /admin/backup-configs/test-draft. Mirrors the backend
-// TestConnectionResult type (service.ts) so UI components can display
-// both latency and structured error codes in a consistent way.
-interface TestResult {
-  readonly data: {
-    readonly ok: boolean;
-    readonly latencyMs: number;
-    readonly error?: { readonly code: string; readonly message: string };
-  };
-}
+import type {
+  ApiEnvelope,
+  BackupConfigResponse,
+  BackupTargetTestResponse,
+  MarkBackupTargetWritableRequest,
+  MarkBackupTargetWritableResponse,
+  SpeedtestResult,
+  TargetUsageResponse,
+} from '@insula/api-contracts';
 
 export function useBackupConfigs() {
   return useQuery({
     queryKey: ['backup-configs'],
-    queryFn: () => apiFetch<BackupConfigsResponse>('/api/v1/admin/backup-configs'),
+    queryFn: () => apiFetch<ApiEnvelope<readonly BackupConfigResponse[]>>('/api/v1/admin/backup-configs'),
   });
 }
 
@@ -75,7 +21,7 @@ export function useCreateBackupConfig() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: Record<string, unknown>) =>
-      apiFetch<BackupConfigResponse>('/api/v1/admin/backup-configs', {
+      apiFetch<ApiEnvelope<BackupConfigResponse>>('/api/v1/admin/backup-configs', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -90,7 +36,7 @@ export function useUpdateBackupConfig() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: Record<string, unknown> }) =>
-      apiFetch<BackupConfigResponse>(`/api/v1/admin/backup-configs/${id}`, {
+      apiFetch<ApiEnvelope<BackupConfigResponse>>(`/api/v1/admin/backup-configs/${id}`, {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
@@ -111,7 +57,7 @@ export function useTestBackupConfig() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
-      apiFetch<TestResult>(`/api/v1/admin/backup-configs/${id}/test`, { method: 'POST' }),
+      apiFetch<ApiEnvelope<BackupTargetTestResponse>>(`/api/v1/admin/backup-configs/${id}/test`, { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['backup-configs'] }),
   });
 }
@@ -122,7 +68,7 @@ export function useTestBackupConfig() {
 export function useTestBackupDraft() {
   return useMutation({
     mutationFn: (input: Record<string, unknown>) =>
-      apiFetch<TestResult>('/api/v1/admin/backup-configs/test-draft', {
+      apiFetch<ApiEnvelope<BackupTargetTestResponse>>('/api/v1/admin/backup-configs/test-draft', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -134,30 +80,13 @@ export function useTestBackupDraft() {
 // the backend rejects with CONFIRMATION_MISMATCH if the operator typed
 // the name wrong. Response surfaces per-cluster CNPG resume outcomes so
 // the modal can show the operator which clusters resumed archiving.
-export interface MarkWritablePayload {
-  readonly targetId: string;
-  readonly targetName: string;
-  readonly cnpgArchivingResumed: ReadonlyArray<{
-    readonly namespace: string;
-    readonly clusterName: string;
-    readonly wasAlreadyAttached: boolean;
-  }>;
-  readonly mailReconcilerTriggered: boolean;
-}
-
-// Server-side response envelope — apiFetch returns the raw JSON shape,
-// matching the convention used by TestResult / SpeedtestResult above.
-export interface MarkWritableResponse {
-  readonly data: MarkWritablePayload;
-}
-
 export function useMarkBackupTargetWritable() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, confirmation }: { id: string; confirmation: string }) =>
-      apiFetch<MarkWritableResponse>(`/api/v1/admin/backup-configs/${id}/mark-writable`, {
+      apiFetch<ApiEnvelope<MarkBackupTargetWritableResponse>>(`/api/v1/admin/backup-configs/${id}/mark-writable`, {
         method: 'POST',
-        body: JSON.stringify({ confirmation, acknowledgeIntegrity: true }),
+        body: JSON.stringify({ confirmation, acknowledgeIntegrity: true } satisfies MarkBackupTargetWritableRequest),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['backup-configs'] }),
   });
@@ -168,28 +97,11 @@ export function useMarkBackupTargetWritable() {
 // backend wiring — the UI opens a progress modal on click and closes
 // it when this mutation resolves.
 
-interface SpeedtestResponse {
-  readonly data: {
-    readonly targetId: string;
-    readonly targetName: string;
-    readonly payloadBytes: number;
-    readonly uploadMbps: number | null;
-    readonly downloadMbps: number | null;
-    readonly latencyMs: number | null;
-    readonly durationSeconds: number | null;
-    readonly taskId: string | null;
-    readonly operationId: string | null;
-    readonly ok: boolean;
-    readonly error: string | null;
-    readonly completedAt: string | null;
-  };
-}
-
 export function useSpeedtest() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ configId, payloadBytes }: { configId: string; payloadBytes?: number }) =>
-      apiFetch<SpeedtestResponse>(`/api/v1/admin/backup-configs/${configId}/speedtest`, {
+      apiFetch<ApiEnvelope<SpeedtestResult>>(`/api/v1/admin/backup-configs/${configId}/speedtest`, {
         method: 'POST',
         body: JSON.stringify(payloadBytes ? { payloadBytes } : {}),
       }),

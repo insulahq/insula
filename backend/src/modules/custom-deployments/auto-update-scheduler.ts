@@ -121,7 +121,7 @@ async function processOne(
   // Stash the rollback target BEFORE mutating anything, so a crash between
   // here and the roll leaves a recoverable spec.
   await db.update(deployments)
-    .set({ customSpec: { ...spec, rollbackDigest: runningDigest ?? undefined } as unknown as Record<string, unknown> })
+    .set({ customSpec: { ...spec, rollbackDigest: runningDigest ?? undefined } })
     .where(eq(deployments.id, row.id));
 
   await pullAndRedeploy(db, k8s, row.tenantId, row.id, deps.now);
@@ -135,7 +135,7 @@ async function processOne(
     const freshSpec = fresh?.customSpec as unknown as CustomDeploymentSpec | undefined;
     if (freshSpec) {
       await db.update(deployments)
-        .set({ customSpec: { ...freshSpec, rollbackDigest: undefined } as unknown as Record<string, unknown> })
+        .set({ customSpec: { ...freshSpec, rollbackDigest: undefined } })
         .where(eq(deployments.id, row.id));
     }
     return true;
@@ -180,7 +180,7 @@ async function rollBack(
         services: { ...spec.services, [serviceName]: { ...service, image: pinned } },
       };
       await db.update(deployments)
-        .set({ customSpec: restored as unknown as Record<string, unknown> })
+        .set({ customSpec: restored })
         .where(eq(deployments.id, row.id));
       try {
         await pullAndRedeploy(db, k8s, row.tenantId, row.id, deps.now);

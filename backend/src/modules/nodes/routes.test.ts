@@ -146,6 +146,20 @@ describe('Nodes routes', () => {
       expect(res.statusCode).toBe(404);
     });
 
+    it('says whether the server is cordoned, as the list does', async () => {
+      const { app, mockDb, adminToken } = await setupApp();
+      mockDb.select.mockReturnValue(makeSelectChain([
+        { name: 'staging', role: 'server', canHostTenantWorkloads: true, labels: {}, taints: [] },
+      ]));
+      mockListNode.mockResolvedValue({ items: [{ metadata: { name: 'staging' }, spec: { unschedulable: true } }] });
+      const res = await app.inject({
+        method: 'GET',
+        url: '/api/v1/admin/nodes/staging',
+        headers: { authorization: `Bearer ${adminToken}` },
+      });
+      expect(res.json().data).toMatchObject({ name: 'staging', cordoned: true, existsInKubernetes: true });
+    });
+
     it('returns the node row on success', async () => {
       const { app, mockDb, adminToken } = await setupApp();
       mockDb.select.mockReturnValue(makeSelectChain([

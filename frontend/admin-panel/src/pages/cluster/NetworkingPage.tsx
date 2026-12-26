@@ -1,11 +1,8 @@
+import type { ApiEnvelope, PlatformDomainResponse } from '@insula/api-contracts';
 import { useState, useEffect } from 'react';
 import { Loader2, Save, CheckCircle, AlertCircle } from 'lucide-react';
 import { useSystemSettings, useUpdateSystemSettings } from '@/hooks/use-system-settings';
 import { apiFetch } from '@/lib/api-client';
-
-interface PlatformDomainResponse {
-  data: { platformDomain: string | null; hostnames: { admin: string; tenant: string; webmail: string; mail: string } | null };
-}
 
 const INPUT_CLASS =
   'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
@@ -35,7 +32,7 @@ export default function NetworkingPage() {
   const [renameMsg, setRenameMsg] = useState<string | null>(null);
 
   const loadPlatformDomain = () => {
-    apiFetch<PlatformDomainResponse>('/api/v1/admin/platform-domain')
+    apiFetch<ApiEnvelope<PlatformDomainResponse>>('/api/v1/admin/platform-domain')
       .then((r) => setPlatformApex(r.data.platformDomain))
       .catch(() => setPlatformApex(null));
   };

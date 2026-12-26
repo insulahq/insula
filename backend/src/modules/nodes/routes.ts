@@ -5,7 +5,7 @@ import { success } from '../../shared/response.js';
 import { ApiError } from '../../shared/errors.js';
 import { withDbRetry } from '../../shared/db-retry.js';
 import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
-import { listNodes, listNodesEnriched, getNode, updateNode, buildDrainImpact, drainNode, deleteNode } from './service.js';
+import { listNodes, listNodesEnriched, updateNode, buildDrainImpact, drainNode, deleteNode } from './service.js';
 import { JSON_PATCH } from '../../shared/k8s-patch.js';
 import { tenantHostingOf } from './tenant-hosting.js';
 import { appliedReserves } from '../system-pod-placement/disk-reserve.js';
@@ -82,9 +82,12 @@ export async function nodeRoutes(app: FastifyInstance): Promise<void> {
   }, async (request) => {
     const { name } = request.params as { name: string };
     validateNodeName(name);
-    const row = await getNode(app.db, name);
-    if (!row) throw new ApiError('NODE_NOT_FOUND', `Node '${name}' not found`, 404, { node_name: name });
-    return success({ ...row, tenantHosting: tenantHostingOf(row) });
+    const kubeconfigPath = (app.config as Record<string, unknown>).KUBECONFIG_PATH as string | undefined;
+    let k8s: ReturnType<typeof createK8sClients> | null = null;
+    try { k8s = createK8sClients(kubeconfigPath); } catch { /* answered without live state, like the list */ }
+    const node = (await listNodesEnriched(app.db, k8s)).find((n) => n.name === name);
+    if (!node) throw new ApiError('NODE_NOT_FOUND', `Node '${name}' not found`, 404, { node_name: name });
+    return success(node);
   });
 
   // PATCH /api/v1/admin/nodes/:name

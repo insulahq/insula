@@ -335,7 +335,7 @@ export async function createSimpleDeployment(
     tenantId,
     catalogEntryId: null,
     source: 'custom',
-    customSpec: spec as unknown as Record<string, unknown>,
+    customSpec: spec,
     name: input.name,
     replicaCount: 1,
     cpuRequest: spec.services[input.name].resources.cpuRequest,
@@ -510,7 +510,7 @@ export async function createComposeDeployment(
     tenantId,
     catalogEntryId: null,
     source: 'custom',
-    customSpec: finalSpec as unknown as Record<string, unknown>,
+    customSpec: finalSpec,
     name: stackName,
     replicaCount: 1,
     cpuRequest: totals.cpuRequest,
@@ -677,7 +677,7 @@ export async function updateCustomDeployment(
   await db.transaction(async (tx) => {
     await tx.update(deployments)
       .set({
-        customSpec: nextSpec as unknown as Record<string, unknown>,
+        customSpec: nextSpec,
         cpuRequest: totals.cpuRequest,
         memoryRequest: totals.memoryRequest,
         status: 'deploying',
@@ -880,7 +880,7 @@ export async function pullAndRedeploy(
 
   await db.update(deployments)
     .set({
-      customSpec: nextSpec as unknown as Record<string, unknown>,
+      customSpec: nextSpec,
       status: 'deploying',
       statusMessage: null,
       lastError: null,
@@ -1007,7 +1007,7 @@ export async function setAutoUpdate(
     ...(enabled ? {} : { rollbackDigest: undefined }),
   };
   await db.update(deployments)
-    .set({ customSpec: nextSpec as unknown as Record<string, unknown> })
+    .set({ customSpec: nextSpec })
     .where(eq(deployments.id, id));
   return getCustomDeployment(db, tenantId, id);
 }
@@ -1134,7 +1134,7 @@ export async function setAllowRoot(
   const nextSpec: CustomDeploymentSpec = { ...current.customSpec, allowRoot };
   const [updated] = await db
     .update(deployments)
-    .set({ customSpec: nextSpec as unknown as Record<string, unknown> })
+    .set({ customSpec: nextSpec })
     .where(and(eq(deployments.id, deploymentId), eq(deployments.tenantId, tenantId), eq(deployments.source, 'custom')))
     .returning();
   if (!updated) {

@@ -66,14 +66,12 @@ export async function emailAutodiscoverRoutes(app: FastifyInstance): Promise<voi
   app.get('/.well-known/autoconfig/mail/config-v1.1.xml', async (request, reply) => {
     const { emailaddress } = request.query as { emailaddress?: string };
     if (!emailaddress) {
-      reply.code(400).type('text/plain').send('Missing emailaddress query parameter');
-      return;
+      return reply.code(400).type('text/plain').send('Missing emailaddress query parameter');
     }
 
     const resolved = await resolveDomainForEmail(app.db, emailaddress);
     if (!resolved) {
-      reply.code(404).type('text/plain').send('Domain not configured');
-      return;
+      return reply.code(404).type('text/plain').send('Domain not configured');
     }
 
     const host = await getMailServerHostname(app.db);
@@ -83,7 +81,7 @@ export async function emailAutodiscoverRoutes(app: FastifyInstance): Promise<voi
       displayName: resolved.displayName,
     });
 
-    reply.type('application/xml').send(xml);
+    return reply.type('application/xml').send(xml);
   });
 
   // ─── Microsoft Autodiscover (Outlook) ─────────────────────────────
@@ -95,20 +93,18 @@ export async function emailAutodiscoverRoutes(app: FastifyInstance): Promise<voi
     reply: FastifyReply,
   ) {
     if (!emailAddress) {
-      reply.code(400).type('text/plain').send('Missing EMailAddress');
-      return;
+      return reply.code(400).type('text/plain').send('Missing EMailAddress');
     }
     const resolved = await resolveDomainForEmail(app.db, emailAddress);
     if (!resolved) {
-      reply.code(404).type('text/plain').send('Domain not configured');
-      return;
+      return reply.code(404).type('text/plain').send('Domain not configured');
     }
     const host = await getMailServerHostname(app.db);
     const xml = renderOutlookAutodiscoverXml({
       emailAddress,
       mailServerHostname: host,
     });
-    reply.type('application/xml').send(xml);
+    return reply.type('application/xml').send(xml);
   }
 
   app.post('/Autodiscover/Autodiscover.xml', async (request, reply) => {
@@ -117,13 +113,13 @@ export async function emailAutodiscoverRoutes(app: FastifyInstance): Promise<voi
     const body = typeof request.body === 'string' ? request.body : JSON.stringify(request.body ?? '');
     const match = /<EMailAddress[^>]*>([^<]+)<\/EMailAddress>/i.exec(body);
     const emailAddress = match?.[1]?.trim();
-    await handleAutodiscover(emailAddress, reply);
+    return handleAutodiscover(emailAddress, reply);
   });
 
   // Lowercase + GET variant for forgiving tenants
   app.get('/autodiscover/autodiscover.xml', async (request, reply) => {
     const { email } = request.query as { email?: string };
-    await handleAutodiscover(email, reply);
+    return handleAutodiscover(email, reply);
   });
 
   // ─── MTA-STS policy ───────────────────────────────────────────────
@@ -156,6 +152,6 @@ export async function emailAutodiscoverRoutes(app: FastifyInstance): Promise<voi
       mode: 'testing',
       maxAge: 86400,
     });
-    reply.type('text/plain').send(text);
+    return reply.type('text/plain').send(text);
   });
 }

@@ -1,15 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { config as runtimeConfig } from '@/lib/runtime-config';
-import type { PlatformUrlsResponse, UpdatePlatformUrlsInput } from '@insula/api-contracts';
+import type { ApiEnvelope, PlatformUrlsResponse, UpdatePlatformUrlsInput } from '@insula/api-contracts';
 
 // TanStack Query key — a single cache entry shared by every consumer so
 // a PATCH invalidation refreshes all pages at once.
 const KEY = ['platform-urls'] as const;
-
-interface ApiEnvelope {
-  readonly data: PlatformUrlsResponse;
-}
 
 /**
  * Fetch the resolved platform URLs. While loading OR if the endpoint
@@ -28,7 +24,7 @@ export function usePlatformUrls() {
   return useQuery({
     queryKey: KEY,
     queryFn: async () => {
-      const res = await apiFetch<ApiEnvelope>('/api/v1/admin/platform-urls');
+      const res = await apiFetch<ApiEnvelope<PlatformUrlsResponse>>('/api/v1/admin/platform-urls');
       return res.data;
     },
     staleTime: 60_000,
@@ -39,7 +35,7 @@ export function useUpdatePlatformUrls() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdatePlatformUrlsInput) =>
-      apiFetch<ApiEnvelope>('/api/v1/admin/platform-urls', {
+      apiFetch<ApiEnvelope<PlatformUrlsResponse>>('/api/v1/admin/platform-urls', {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),

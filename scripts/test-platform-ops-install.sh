@@ -273,6 +273,43 @@ mkdir -p "$TREE/v2026.6.1"   # empty: installing from it would fail
 yes "release base + tree → the base wins" "[ $rc -eq 0 ] && [ -x '$SB/bin/platform-ops' ]"
 rm -rf "$SB"
 
+# 4i. COMPAT LINK (ADR-055): `platform-ops` → `insula` on every path that leaves a
+#     working binary: fetched, already in place, installing itself, dormant fetch.
+link_ok() { [ "$(readlink "$1/platform-ops" 2>/dev/null)" = insula ] && "$1/platform-ops" version >/dev/null; }
+link_phase() { # <sandbox> [VAR=value…]
+  local sb="$1"; shift
+  ( export PLATFORM_OPS_BIN="$sb/bin/insula" PLATFORM_OPS_COSIGN_PUB_SRC="$sb/repo/platform/cosign.pub" \
+      PLATFORM_OPS_COSIGN_PUB_DST="$sb/etc/cosign.pub" PLATFORM_OPS_RELEASE_BASE="$sb/rel" \
+      PLATFORM_OPS_SYSTEMD_DIR="$sb/sysd" PLATFORM_OPS_SKIP_SYSTEMCTL=1 "$@"
+    phase_platform_ops "$sb/repo" ) >/dev/null 2>&1
+}
+SB=$(sandbox); mkdir -p "$SB/bin" "$SB/rel"; cp "$KEYDIR/pub.pem" "$SB/repo/platform/cosign.pub"
+make_signed_release "$SB/rel" 2026.6.1 "$KEYDIR/priv.pem"
+link_phase "$SB";                         yes "fetched release → compat link" "link_ok '$SB/bin'"
+rm -f "$SB/bin/platform-ops"
+link_phase "$SB";                         yes "binary already in place (insula bootstrap) → compat link" "link_ok '$SB/bin'"
+rm -f "$SB/bin/platform-ops"; make_fake_binary "$SB/bin/insula" 2026.5.1; make_fake_binary "$SB/self" 2026.6.1
+link_phase "$SB" PLATFORM_OPS_SELF_BIN="$SB/self"
+yes "self-install of the running binary → compat link" "link_ok '$SB/bin' && [ \"\$('$SB/bin/insula' version)\" = 2026.6.1 ]"
+rm -f "$SB/bin/platform-ops" "$SB"/rel/*; make_fake_binary "$SB/bin/insula" 2026.5.1
+link_phase "$SB";                         yes "no asset, older binary present → compat link" "link_ok '$SB/bin'"
+rm -f "$SB/bin/platform-ops"; echo old > "$SB/bin/platform-ops"
+link_phase "$SB";                         yes "a real platform-ops file is left alone" "[ ! -L '$SB/bin/platform-ops' ] && [ \"\$(cat '$SB/bin/platform-ops')\" = old ]"
+rm -f "$SB/bin/platform-ops"
+
+# The same link for nodes that are already installed: host-migration 2026.12.11/0001.
+MIGSRC="$REPO_ROOT/platform/host-migrations/2026.12.11/0001-platform-ops-compat-link.sh"
+sed "s#/usr/local/bin/#$SB/bin/#g" "$MIGSRC" > "$SB/mig.sh"
+bash "$SB/mig.sh" >/dev/null;             yes "migration → compat link" "link_ok '$SB/bin'"
+yes "migration re-run → no change" "bash '$SB/mig.sh' | grep -q 'nothing to do' && link_ok '$SB/bin'"
+rm -f "$SB/bin/platform-ops"; ln -s /nonexistent "$SB/bin/platform-ops"
+bash "$SB/mig.sh" >/dev/null;             yes "migration replaces a dangling link" "link_ok '$SB/bin'"
+rm -f "$SB/bin/platform-ops"; echo old > "$SB/bin/platform-ops"
+bash "$SB/mig.sh" >/dev/null;             yes "migration leaves a real file alone" "[ ! -L '$SB/bin/platform-ops' ]"
+rm -f "$SB/bin/platform-ops" "$SB/bin/insula"
+yes "migration without insula → clean no-op" "bash '$SB/mig.sh' >/dev/null && [ ! -e '$SB/bin/platform-ops' ] && [ ! -L '$SB/bin/platform-ops' ]"
+rm -rf "$SB"
+
 # ── 5. Real-repo guard: phase_platform_ops on the actual checkout returns 0
 #      without installing anything. platform/cosign.pub now ships in the repo, so
 #      the dormancy gate no longer applies; point RELEASE_BASE at an EMPTY local

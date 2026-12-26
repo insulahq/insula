@@ -7,6 +7,7 @@
 // backend speedtest service — this modal renders that, plus does its
 // own polling of the parent task row for the most up-to-date state.
 
+import type { BackupConfigResponse, TaskRow } from '@insula/api-contracts';
 import { useEffect, useState } from 'react';
 import { Gauge, Loader2, CheckCircle, AlertCircle, X, Upload, Download, Trash2, Database } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
@@ -18,30 +19,6 @@ interface SpeedtestProgressModalProps {
   readonly targetName: string;
   readonly payloadBytes: number;
   readonly onClose: () => void;
-}
-
-interface TaskRow {
-  readonly id: string;
-  readonly kind: string;
-  readonly refId: string | null;
-  readonly status: 'running' | 'succeeded' | 'failed' | 'cancelled';
-  readonly progressPct: number | null;
-  readonly progressText: string | null;
-  readonly errorMessage: string | null;
-  readonly details: Record<string, unknown> | null;
-  readonly startedAt: string;
-  readonly finishedAt: string | null;
-}
-
-interface BackupConfigRow {
-  readonly id: string;
-  readonly name: string;
-  readonly lastSpeedtestAt: string | null;
-  readonly lastSpeedtestUploadMbps: number | null;
-  readonly lastSpeedtestDownloadMbps: number | null;
-  readonly lastSpeedtestLatencyMs: number | null;
-  readonly lastSpeedtestPayloadBytes: number | null;
-  readonly lastSpeedtestError: string | null;
 }
 
 const STAGES = [
@@ -59,7 +36,7 @@ export default function SpeedtestProgressModal({
   onClose,
 }: SpeedtestProgressModalProps) {
   const [task, setTask] = useState<TaskRow | null>(null);
-  const [config, setConfig] = useState<BackupConfigRow | null>(null);
+  const [config, setConfig] = useState<BackupConfigResponse | null>(null);
 
   useEffect(() => {
     let stopped = false;
@@ -87,7 +64,7 @@ export default function SpeedtestProgressModal({
         if (!stopped) setTask(row);
 
         // Also refresh the backup-config row to surface persisted results.
-        const cfgs = await apiFetch<{ data: BackupConfigRow[] }>('/api/v1/admin/backup-configs');
+        const cfgs = await apiFetch<{ data: BackupConfigResponse[] }>('/api/v1/admin/backup-configs');
         const cfg = cfgs?.data?.find((c) => c.id === targetId) ?? null;
         if (!stopped) setConfig(cfg);
       } catch {

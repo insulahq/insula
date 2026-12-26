@@ -61,7 +61,7 @@ components:
     name: k3s (Kubernetes distribution / kube-apiserver, kubelet, etcd, kube-proxy)
     tier: "0"
     kind: binary
-    pinned: "v1.36.7+k3s1"
+    pinned: "v1.36.8+k3s1"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     repos: [rancher/k3s]
@@ -102,8 +102,8 @@ components:
     name: Traefik (ingress / TLS termination / WAF plugin host)
     tier: "0"
     kind: chart
-    pinned: "43.2.0"
-    app_version: "v3.8.1"
+    pinned: "43.3.1"
+    app_version: "v3.8.2"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     watch: { type: github_releases, repo: traefik/traefik-helm-chart, advisories: traefik/traefik }
@@ -119,7 +119,7 @@ components:
     name: cert-manager (ACME / all platform TLS)
     tier: "0"
     kind: chart
-    pinned: "v1.21.3"
+    pinned: "v1.22.0"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     watch: { type: github_releases, repo: cert-manager/cert-manager, advisories: cert-manager/cert-manager }
@@ -131,8 +131,8 @@ components:
     name: CloudNativePG operator (platform Postgres lifecycle)
     tier: "0"
     kind: chart
-    pinned: "0.29.2"
-    app_version: "v1.30.2"
+    pinned: "0.30.0"
+    app_version: "v1.31.0"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     watch: { type: github_releases, repo: cloudnative-pg/cloudnative-pg, advisories: cloudnative-pg/cloudnative-pg, version_repo: cloudnative-pg/charts, tag_regex: '^cloudnative-pg-v(\d+\.\d+\.\d+)$' }
@@ -320,11 +320,11 @@ components:
     name: Bulwark webmail (JMAP-native SPA)
     tier: "0"
     kind: image
-    pinned: "sha256:707097284fdb66163c6fc4a6349fb0b82029054097063eb257b017eee2832e83"
+    pinned: "sha256:510159cf9ab11413890d9a7abc623b7346a51f96fc78990e84d2d6adb262358e"
     pin_source: k8s/base/bulwark/deployment.yaml
     pin_check: true
     repos: [bulwarkmail/webmail]
-    watch: { type: github_releases, repo: bulwarkmail/webmail, advisories: bulwarkmail/webmail, pinned_version: "1.22.2" }
+    watch: { type: github_releases, repo: bulwarkmail/webmail, advisories: bulwarkmail/webmail, pinned_version: "1.22.4", hold: { below: "1.23", reason: "1.23 and later need Stalwart 1.0.3 or newer; the platform runs 0.16 until the ADR-065 migration. Take 1.22.x security releases." } }
     scan: trivy
     owner: platform
     notes: Internet-facing webmail, handles mail creds/content. Digest-pinned (good). Upstream advisories sparse → also watch manually.
@@ -363,7 +363,7 @@ components:
     name: Longhorn (distributed block storage — all PVs)
     tier: "1"
     kind: chart
-    pinned: "v1.13.0"
+    pinned: "v1.13.1"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     watch: { type: github_releases, repo: longhorn/longhorn, advisories: longhorn/longhorn }
@@ -876,7 +876,7 @@ components:
     name: alpine/k8s (kubectl utility image for CronJobs)
     tier: "2"
     kind: image
-    pinned: "1.36.7"
+    pinned: "1.36.8"
     pin_source: k8s/base/job-gc-cronjob.yaml
     pin_check: true
     repos: [alpine/k8s]

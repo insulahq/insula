@@ -25,6 +25,7 @@ import {
   bundleImportStartInputSchema,
   BUNDLE_IMPORT_UPLOAD_DIR,
 } from '@insula/api-contracts';
+import type { BundleImportPreflight, BundleImportResult } from '@insula/api-contracts';
 import { authenticate, requirePanel, requireRole } from '../../middleware/auth.js';
 import { success } from '../../shared/response.js';
 import { ApiError } from '../../shared/errors.js';
@@ -275,7 +276,7 @@ async function runPreflight(
   tenantId: string,
   scope: ImportScope,
   body: unknown,
-): Promise<Record<string, unknown>> {
+): Promise<BundleImportPreflight> {
   const parsed = bundleImportPreflightInputSchema.safeParse(body);
   if (!parsed.success) throw new ApiError('VALIDATION_ERROR', parsed.error.issues[0]!.message, 400);
   const { importId, extension, passphrase } = parsed.data;
@@ -305,7 +306,7 @@ async function runPreflight(
   const stream = await openUploadedArchive(app, namespace, relPath);
 
   let meta: Record<string, unknown>;
-  let format: string;
+  let format: BundleImportPreflight['format'];
   try {
     const read = await readArchiveMeta({ stream, passphrase });
     meta = read.meta;
@@ -328,7 +329,7 @@ async function startImport(
   scope: ImportScope,
   initiator: 'admin' | 'tenant',
   body: unknown,
-): Promise<Record<string, unknown>> {
+): Promise<BundleImportResult> {
   const parsed = bundleImportStartInputSchema.safeParse(body);
   if (!parsed.success) throw new ApiError('VALIDATION_ERROR', parsed.error.issues[0]!.message, 400);
   const { importId, extension, passphrase, label, retentionDays } = parsed.data;

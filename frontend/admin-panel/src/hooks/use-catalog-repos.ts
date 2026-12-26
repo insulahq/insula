@@ -1,23 +1,6 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CatalogRepoSettingsResponse, CreateCatalogRepoRequest } from '@insula/api-contracts';
+import type { ApiEnvelope, CatalogRepoResponse, CatalogRepoSettingsResponse, CatalogSyncResult, CreateCatalogRepoRequest } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
-
-export interface CatalogRepo {
-  readonly id: string;
-  readonly name: string;
-  readonly url: string;
-  readonly branch: string;
-  /** Synced once a day while on. */
-  readonly autoSyncEnabled: boolean;
-  readonly lastSyncedAt: string | null;
-  readonly status: 'active' | 'error' | 'syncing';
-  readonly lastError: string | null;
-  readonly createdAt: string;
-}
-
-interface CatalogReposResponse {
-  readonly data: readonly CatalogRepo[];
-}
 
 /** Shared contract — createCatalogRepoSchema is what the backend parses with. */
 type AddCatalogRepoInput = CreateCatalogRepoRequest;
@@ -25,7 +8,7 @@ type AddCatalogRepoInput = CreateCatalogRepoRequest;
 export function useCatalogRepos() {
   return useQuery({
     queryKey: ['catalog-repos'],
-    queryFn: () => apiFetch<CatalogReposResponse>('/api/v1/admin/catalog-repos'),
+    queryFn: () => apiFetch<ApiEnvelope<readonly CatalogRepoResponse[]>>('/api/v1/admin/catalog-repos'),
     staleTime: 60_000,
   });
 }
@@ -35,7 +18,7 @@ export function useRestoreDefaultCatalogRepo() {
 
   return useMutation({
     mutationFn: () =>
-      apiFetch<{ data: CatalogRepo }>('/api/v1/admin/catalog-repos/restore-default', {
+      apiFetch<{ data: CatalogRepoResponse }>('/api/v1/admin/catalog-repos/restore-default', {
         method: 'POST',
       }),
     onSuccess: () => {
@@ -50,7 +33,7 @@ export function useAddCatalogRepo() {
 
   return useMutation({
     mutationFn: (input: AddCatalogRepoInput) =>
-      apiFetch<{ data: CatalogRepo }>('/api/v1/admin/catalog-repos', {
+      apiFetch<{ data: CatalogRepoResponse }>('/api/v1/admin/catalog-repos', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -78,7 +61,7 @@ export function useSyncCatalogRepo() {
 
   return useMutation({
     mutationFn: (id: string) =>
-      apiFetch<{ data: CatalogRepo }>(`/api/v1/admin/catalog-repos/${id}/sync`, {
+      apiFetch<{ data: CatalogSyncResult }>(`/api/v1/admin/catalog-repos/${id}/sync`, {
         method: 'POST',
       }),
     onSuccess: () => {
@@ -93,7 +76,7 @@ export function useSetCatalogRepoAutoSync() {
 
   return useMutation({
     mutationFn: ({ id, enabled }: { readonly id: string; readonly enabled: boolean }) =>
-      apiFetch<{ data: CatalogRepo }>(`/api/v1/admin/catalog-repos/${id}`, {
+      apiFetch<{ data: CatalogRepoResponse }>(`/api/v1/admin/catalog-repos/${id}`, {
         method: 'PATCH',
         body: JSON.stringify({ auto_sync_enabled: enabled }),
       }),

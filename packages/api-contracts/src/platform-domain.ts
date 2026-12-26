@@ -19,3 +19,14 @@ export const renamePlatformDomainSchema = z.object({
 });
 
 export type RenamePlatformDomainInput = z.infer<typeof renamePlatformDomainSchema>;
+
+export const platformDomainResponseSchema = z.object({
+  platformDomain: z.string().nullable(),
+  hostnames: z.object({
+    admin: z.string(),
+    tenant: z.string(),
+    webmail: z.string(),
+    mail: z.string(),
+  }).nullable(),
+});
+export type PlatformDomainResponse = z.infer<typeof platformDomainResponseSchema>;

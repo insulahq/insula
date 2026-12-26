@@ -10,6 +10,7 @@
 import { useQuery } from '@tanstack/react-query';
 import type {
   AbuseReportsOverview,
+  ApiEnvelope,
   DmarcOverview,
   MailDailyResponse,
   MailDomainStatsResponse,
@@ -20,12 +21,10 @@ import type {
 } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
-interface Envelope<T> { readonly data: T }
-
 function tenantQuery<T>(key: string, tenantId: string | undefined, path: string, staleTime = 60_000) {
   return {
     queryKey: [key, tenantId],
-    queryFn: () => apiFetch<Envelope<T>>(`/api/v1/${path}`),
+    queryFn: () => apiFetch<ApiEnvelope<T>>(`/api/v1/${path}`),
     enabled: Boolean(tenantId),
     staleTime,
   } as const;

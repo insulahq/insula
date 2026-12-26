@@ -9,10 +9,13 @@ import { z } from 'zod';
  * GET /admin/mail/storage/per-node
  */
 
+export const mailNodeRoleSchema = z.enum(['active', 'primary', 'secondary', 'tertiary', 'standby']);
+export type MailNodeRole = z.infer<typeof mailNodeRoleSchema>;
+
 export const mailNodeStorageSchema = z.object({
   nodeName: z.string(),
   /** Role tags for this node; one node may carry multiple (e.g. ['active','primary']). */
-  roles: z.array(z.enum(['active', 'primary', 'secondary', 'tertiary', 'standby'])),
+  roles: z.array(mailNodeRoleSchema),
   isActive: z.boolean(),
   isStandby: z.boolean(),
   /** Node allocatable ephemeral-storage capacity (total disk headroom kubelet reports). */

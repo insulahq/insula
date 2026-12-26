@@ -24,7 +24,6 @@ import {
   type BundleComponent,
   type BundleStatus,
   type BundleStatusResponse,
-  type ComponentStatus,
 } from '@insula/ui-restore-cart';
 
 function componentIcon(c: BundleComponent['component']) {
@@ -34,7 +33,7 @@ function componentIcon(c: BundleComponent['component']) {
   return <Database className="h-4 w-4" />;
 }
 
-function statusBadge(status: ComponentStatus | BundleStatus): ReactElement {
+function statusBadge(status: BundleComponent['status'] | BundleStatus): ReactElement {
   const map: Record<string, string> = {
     pending: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
     running: 'bg-blue-100 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300',

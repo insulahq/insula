@@ -38,9 +38,9 @@ import { operatorKeyCommand } from './operator-key-ops.js';
 import { releaseCommand } from './release.js';
 import { platformSourceCommand } from './platform-source/index.js';
 
-const HELP = `platform-ops — Insula operator CLI
+const HELP = `insula — Insula operator CLI
 
-Usage: platform-ops <command> [args]
+Usage: insula <command> [args]
 
 Commands:
   bootstrap [flags]       Prepare this node (single-binary, no repo clone):

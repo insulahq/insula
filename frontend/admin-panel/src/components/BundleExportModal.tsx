@@ -22,34 +22,13 @@
  * finishing one second later would have the UI denying an export that works. So
  * the operator is told what they are walking into and decides.
  */
+import type { BundleExportPreflightResponse } from '@insula/api-contracts';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { AlertTriangle, CheckCircle2, Download, FileText, Loader2, Lock, Mail, Database, X } from 'lucide-react';
 
 import { apiFetch } from '@/lib/api-client';
 import { downloadBundleExport } from '@/hooks/use-backup-bundles';
 import { formatBytes } from '@/lib/format-bytes';
-
-/** Mirrors `ExportPreflight` in backend/src/modules/tenant-bundles/export-preflight.ts. */
-interface ExportPreflight {
-  readonly bundleId: string;
-  readonly bundleStatus: string;
-  readonly components: ReadonlyArray<{
-    readonly component: string;
-    readonly artifactName: string;
-    readonly sizeBytes: number;
-    readonly source: 'restic' | 'object';
-  }>;
-  readonly totalBytes: number;
-  readonly needsRestic: boolean;
-  readonly capture: {
-    readonly inFlight: number;
-    readonly cap: number;
-    readonly slotsFree: number;
-    readonly thisBundleCapturing: boolean;
-  };
-  readonly blocked: boolean;
-  readonly warnings: ReadonlyArray<string>;
-}
 
 type Phase = 'checking' | 'awaiting-confirm' | 'minting' | 'handoff' | 'started' | 'error';
 
@@ -78,7 +57,7 @@ export interface BundleExportModalProps {
 
 export function BundleExportModal({ bundleId, format = 'tar', password = null, onClose }: BundleExportModalProps) {
   const [phase, setPhase] = useState<Phase>('checking');
-  const [pre, setPre] = useState<ExportPreflight | null>(null);
+  const [pre, setPre] = useState<BundleExportPreflightResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   // Guards React 18 StrictMode's double-effect: without it the preflight fires
   // twice and, worse, the auto-advance mints two download tokens.
@@ -106,7 +85,7 @@ export function BundleExportModal({ bundleId, format = 'tar', password = null, o
     startedRef.current = true;
     void (async () => {
       try {
-        const r = await apiFetch<{ data: ExportPreflight }>(
+        const r = await apiFetch<{ data: BundleExportPreflightResponse }>(
           `/api/v1/admin/tenant-bundles/${bundleId}/export-preflight`,
         );
         setPre(r.data);

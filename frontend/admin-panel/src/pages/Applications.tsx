@@ -1,7 +1,7 @@
 import { useState, useMemo, useCallback } from 'react';
 import { API_BASE } from '@/lib/api-client';
 import { useNavigate } from 'react-router-dom';
-import { AppWindow, Search, Loader2, AlertCircle, AlertTriangle, X, Globe, HardDrive, Cpu, Heart, Settings2, Network, Box, ExternalLink, Star, Flame, ChevronDown, RotateCcw, History, LayoutGrid, Tag, Play, Square, RefreshCw, Trash2, CheckSquare, ChevronLeft, ChevronRight, Eye, EyeOff, Archive } from 'lucide-react';
+import { AppWindow, Search, Loader2, AlertCircle, AlertTriangle, X, Globe, HardDrive, Cpu, Heart, Settings2, Network, Box, ExternalLink, Star, Flame, ChevronDown, LayoutGrid, Tag, Play, Square, RefreshCw, Trash2, CheckSquare, ChevronLeft, ChevronRight, Eye, EyeOff, Archive } from 'lucide-react';
 import AppPreviewModal from '@insula/ui-shared/components/AppPreviewModal';
 import clsx from 'clsx';
 import CatalogRepoSettings from '@/components/CatalogRepoSettings';
@@ -14,8 +14,6 @@ import {
   useBulkStartDeployments,
   useBulkStopDeployments,
   useBulkDeleteDeployments,
-  useApplicationUpgrades,
-  useRollbackUpgrade,
 } from '@/hooks/use-application-upgrades';
 import { useBulkRestartDeployments } from '@/hooks/use-deployments';
 import StatusBadge from '@/components/ui/StatusBadge';
@@ -1484,141 +1482,6 @@ function InstalledTab() {
           deploymentName={previewDeployment.name}
           onClose={() => setPreviewDeployment(null)}
         />
-      )}
-    </div>
-  );
-}
-
-// ─── Upgrade History Tab ────────────────────────────────────────────────────
-
-function UpgradeHistoryTab() {
-  const [statusFilter, setStatusFilter] = useState('');
-  const { data: response, isLoading, isError, error } = useApplicationUpgrades(
-    statusFilter ? { status: statusFilter } : undefined,
-  );
-  const rollback = useRollbackUpgrade();
-
-  const upgrades = response?.data ?? [];
-
-  return (
-    <div className="space-y-4" data-testid="upgrades-tab">
-      <div className="flex items-center gap-3">
-        <select
-          value={statusFilter}
-          onChange={(e) => setStatusFilter(e.target.value)}
-          className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 py-2 pl-3 pr-8 text-sm text-gray-700 dark:text-gray-300 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
-          data-testid="status-filter"
-        >
-          <option value="">All statuses</option>
-          <option value="pending">Pending</option>
-          <option value="upgrading">In Progress</option>
-          <option value="completed">Completed</option>
-          <option value="failed">Failed</option>
-          <option value="rolled_back">Rolled Back</option>
-        </select>
-      </div>
-
-      {isLoading && (
-        <div className="flex items-center justify-center py-12">
-          <Loader2 size={24} className="animate-spin text-brand-500" />
-          <span className="ml-2 text-sm text-gray-500 dark:text-gray-400">Loading upgrade history...</span>
-        </div>
-      )}
-
-      {isError && (
-        <div className="flex items-center gap-2 rounded-lg border border-red-200 bg-red-50 dark:bg-red-900/20 px-4 py-3 text-sm text-red-700 dark:text-red-400">
-          <AlertCircle size={16} />
-          <span>Failed to load upgrade history: {error?.message ?? 'Unknown error'}</span>
-        </div>
-      )}
-
-      {!isLoading && !isError && (
-        <>
-          {upgrades.length === 0 ? (
-            <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-5 py-10 text-center text-sm text-gray-500 dark:text-gray-400">
-              <History size={32} className="mx-auto mb-2 text-gray-400" />
-              No upgrade records found.
-            </div>
-          ) : (
-            <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
-              <table className="w-full text-sm" data-testid="upgrades-table">
-                <thead>
-                  <tr className="border-b border-gray-100 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 text-left text-xs font-medium uppercase tracking-wider text-gray-500 dark:text-gray-400">
-                    <th className="px-4 py-3">Instance</th>
-                    <th className="px-4 py-3">From</th>
-                    <th className="px-4 py-3">To</th>
-                    <th className="px-4 py-3">Status</th>
-                    <th className="px-4 py-3">Progress</th>
-                    <th className="px-4 py-3">Trigger</th>
-                    <th className="px-4 py-3">Started</th>
-                    <th className="px-4 py-3">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
-                  {upgrades.map((u) => (
-                    <tr key={u.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
-                      <td className="px-4 py-3 font-mono text-xs text-gray-600 dark:text-gray-400">
-                        {u.deploymentId.slice(0, 8)}...
-                      </td>
-                      <td className="px-4 py-3 text-gray-900 dark:text-gray-100">v{u.fromVersion}</td>
-                      <td className="px-4 py-3 text-gray-900 dark:text-gray-100">v{u.toVersion}</td>
-                      <td className="px-4 py-3">
-                        <StatusBadge status={u.status as Parameters<typeof StatusBadge>[0]['status']} />
-                      </td>
-                      <td className="px-4 py-3">
-                        {u.progressPct >= 0 ? (
-                          <div className="flex items-center gap-2">
-                            <div className="h-1.5 w-16 overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
-                              <div
-                                className={clsx(
-                                  'h-full rounded-full',
-                                  u.status === 'failed' ? 'bg-red-500' : u.status === 'completed' ? 'bg-green-500' : 'bg-brand-500',
-                                )}
-                                style={{ width: `${u.progressPct}%` }}
-                              />
-                            </div>
-                            <span className="text-xs text-gray-500">{u.progressPct}%</span>
-                          </div>
-                        ) : (
-                          <span className="text-xs text-gray-400">-</span>
-                        )}
-                      </td>
-                      <td className="px-4 py-3">
-                        <span className={clsx(
-                          'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
-                          u.triggerType === 'forced' ? 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300' :
-                          u.triggerType === 'batch' ? 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-300' :
-                          'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400',
-                        )}>
-                          {u.triggerType}
-                        </span>
-                      </td>
-                      <td className="px-4 py-3 text-xs text-gray-500 dark:text-gray-400">
-                        {u.startedAt ? new Date(u.startedAt).toLocaleString() : '-'}
-                      </td>
-                      <td className="px-4 py-3">
-                        {u.status === 'failed' && (
-                          <button
-                            type="button"
-                            onClick={() => rollback.mutate(u.id)}
-                            disabled={rollback.isPending}
-                            className="inline-flex items-center gap-1 rounded-md bg-orange-50 dark:bg-orange-900/20 px-2.5 py-1 text-xs font-medium text-orange-700 dark:text-orange-300 hover:bg-orange-100 dark:hover:bg-orange-800/50 transition-colors"
-                            data-testid={`rollback-btn-${u.id}`}
-                          >
-                            <RotateCcw size={10} /> Rollback
-                          </button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
-          )}
-          <div className="text-sm text-gray-500 dark:text-gray-400">
-            {upgrades.length} upgrade record{upgrades.length !== 1 ? 's' : ''}
-          </div>
-        </>
       )}
     </div>
   );

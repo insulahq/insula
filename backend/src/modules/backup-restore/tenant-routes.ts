@@ -54,6 +54,7 @@ import { createK8sClients } from '../k8s-provisioner/k8s-client.js';
 import {
   loadBundle,
   resolveStoreForBundle,
+  domainsInDump,
   readConfigDump,
   readMailboxAddresses,
   dispatchExecutor,
@@ -259,10 +260,9 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
     const bundle = await loadBundle(app, bundleId);
     assertOwnership(bundle.tenantId, tenantId, 'Bundle');
     const dump = await readConfigDump(app, bundleId);
-    const rows = (dump.tables?.domains ?? []) as Array<{ id: string; hostname: string }>;
     return success({
       bundleId,
-      domains: rows.map((d) => ({ id: d.id, hostname: d.hostname })),
+      domains: domainsInDump(dump),
     });
   });
 
@@ -303,7 +303,7 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
       description: input.description ?? null,
     };
     await app.db.insert(restoreJobs).values(row);
-    reply.status(201).send(success({ id, tenantId, status: 'draft' }));
+    return reply.status(201).send(success({ id, tenantId, status: 'draft' }));
   });
 
   // ── GET /api/v1/tenants/:tenantId/restore-carts ────────────────────
@@ -453,7 +453,7 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
       await tx.insert(restoreItems).values({ ...newRow, seq: nextSeq });
     });
     const [item] = await app.db.select().from(restoreItems).where(eq(restoreItems.id, itemId)).limit(1);
-    reply.status(201).send(success(toItemInfo(item!)));
+    return reply.status(201).send(success(toItemInfo(item!)));
   });
 
   // ── DELETE /api/v1/tenants/:tenantId/restore-carts/:id/items/:itemId ──
@@ -467,7 +467,7 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
     }
     await app.db.delete(restoreItems)
       .where(and(eq(restoreItems.restoreJobId, cartId), eq(restoreItems.id, itemId)));
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // ── POST /api/v1/tenants/:tenantId/restore-carts/:id/execute ──────
@@ -844,7 +844,7 @@ export async function tenantRestoreRoutes(app: FastifyInstance): Promise<void> {
       },
     );
 
-    reply.status(202).send(success({
+    return reply.status(202).send(success({
       bundleId,
       status: 'running',
       message: 'Bundle started. Poll /tenants/:tenantId/bundles to watch progress.',

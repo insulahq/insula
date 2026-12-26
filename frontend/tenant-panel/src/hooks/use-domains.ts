@@ -1,7 +1,17 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type { Domain, PaginatedResponse } from '@/types/api';
-import type { DomainDeletePreview, CreateDomainRequest} from '@insula/api-contracts';
+import type {
+  CreateDomainRequest,
+  DnsProviderGroupResponse,
+  DomainDeletePreview,
+  VerificationCheck,
+  VerificationResultResponse,
+} from '@insula/api-contracts';
+
+export type VerificationResult = VerificationResultResponse;
+export type { VerificationCheck };
+export type DnsProviderGroup = DnsProviderGroupResponse;
 
 // Re-export so existing imports from `use-domains.ts` keep working.
 export type { DomainDeletePreview };
@@ -67,19 +77,6 @@ export function useCreateDomain(tenantId: string | undefined) {
       queryClient.invalidateQueries({ queryKey: ['dns-records'] });
     },
   });
-}
-
-export interface VerificationCheck {
-  readonly type: string;
-  readonly status: 'pass' | 'fail';
-  readonly detail: string;
-}
-
-export interface VerificationResult {
-  readonly verified: boolean;
-  readonly checks: readonly VerificationCheck[];
-  readonly domainId: string;
-  readonly domainName: string;
 }
 
 export function useDeleteDomain(tenantId: string | undefined) {
@@ -151,17 +148,6 @@ export function useIngressBaseDomain() {
 }
 
 // ─── DNS Provider Groups ────────────────────────────────────────────────────
-
-export interface DnsProviderGroup {
-  readonly id: string;
-  readonly name: string;
-  readonly isDefault: boolean;
-  readonly nsHostnames: readonly string[] | null;
-  readonly serverCount?: number;
-  readonly domainCount?: number;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
 
 export function useDnsProviderGroups() {
   return useQuery({

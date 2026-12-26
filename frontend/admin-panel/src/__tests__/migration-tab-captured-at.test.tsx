@@ -97,6 +97,7 @@ describe('MigrationTab — column sorting', () => {
       data: {
         data: {
           targetConfigId: 'cfg-1', total: 3, imported: 2, failed: 1, skipped: 0, dryRun: false,
+          encryptionKey: { verdict: 'ok', probed: 3, ok: 3, failed: 0, probes: [], summary: 'fine', remedy: null },
           results: [
             result({ tenantId: 'r1', tenantName: 'Acme', status: 'completed' }),
             result({ tenantId: 'r2', tenantName: 'Bravo', ok: false, status: 'failed', error: 'restore failed' }),
@@ -113,5 +114,70 @@ describe('MigrationTab — column sorting', () => {
     expect(names()).toEqual(['Charlie', 'Acme', 'Bravo']);
     fireEvent.click(screen.getByTestId('sort-result'));
     expect(names()).toEqual(['Bravo', 'Acme', 'Charlie']);
+  });
+});
+
+describe('MigrationTab — encryption-key check on the preview', () => {
+  afterEach(() => { importState.current = undefined; });
+
+  const ACME = '11111111-1111-4111-8111-111111111111';
+  const preview = (verdict: 'ok' | 'mismatch' | 'unverified') => {
+    importState.current = {
+      ...idle,
+      data: {
+        data: {
+          targetConfigId: 'cfg-1', total: 1, imported: 0, failed: 0, skipped: 0, dryRun: true,
+          results: [{
+            tenantId: ACME, tenantName: 'Acme', bundleId: 'b', ok: true, status: 'dry-run', recreated: false,
+            alreadyPresent: false, cartId: null, residualGaps: [], error: null,
+          }],
+          encryptionKey: {
+            verdict, probed: 1, ok: verdict === 'ok' ? 1 : 0, failed: verdict === 'mismatch' ? 1 : 0,
+            summary: 'Why it says so.', remedy: verdict === 'mismatch' ? 'Leave them out.' : null,
+            probes: [{ source: 'bundle_repository', ref: ACME, label: 'Acme', verdict: verdict === 'mismatch' ? 'wrong_key' : 'ok' }],
+          },
+        },
+      },
+    };
+  };
+
+  // Preview and import share one mock, so the import section renders instead of
+  // the preview unless the second hook call is idle.
+  const asPreviewOnly = () => {
+    const state = importState.current;
+    let call = 0;
+    Object.defineProperty(importState, 'current', {
+      configurable: true, get: () => (call++ % 2 === 0 ? state : idle), set: () => undefined,
+    });
+  };
+  afterEach(() => {
+    Object.defineProperty(importState, 'current', { configurable: true, writable: true, value: undefined });
+  });
+
+  it('★ blocks the import on a wrong key, and says whose backups it concerns', () => {
+    preview('mismatch'); asPreviewOnly();
+    render(<MigrationTab />);
+    expect(screen.getByText(/does not open the backups of 1 tenant/)).toBeInTheDocument();
+    expect(screen.getByText('other encryption key')).toBeInTheDocument();
+    expect(screen.queryByText('would import')).toBeNull();
+    expect(screen.getByText(/^Blocked: 1 tenant/)).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /for real/ })).toBeDisabled();
+    expect(screen.queryByRole('checkbox', { name: /anyway/ })).toBeNull();
+  });
+
+  it('leaves out the tenants with another key in one click', () => {
+    preview('mismatch'); asPreviewOnly();
+    render(<MigrationTab />);
+    // "All discovered" covers Acme (another key) and Legacy.
+    fireEvent.click(screen.getByRole('radio', { name: /All discovered/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Leave them out, keep the other 1' }));
+    expect(screen.getByRole('radio', { name: /Selected tenants.*import the 1 checked/ })).toBeChecked();
+  });
+
+  it.each(['ok', 'unverified'] as const)('leaves the import open on "%s"', (verdict) => {
+    preview(verdict); asPreviewOnly();
+    render(<MigrationTab />);
+    expect(screen.getByText('Why it says so.', { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /for real/ })).toBeEnabled();
   });
 });

@@ -4,7 +4,7 @@ import {
   startAuthentication,
   browserSupportsWebAuthn,
 } from '@simplewebauthn/browser';
-import type { PasskeySummary, PasskeyMode } from '@insula/api-contracts';
+import type { ApiEnvelope, PasskeyMode, PasskeySummary, SessionResponseData } from '@insula/api-contracts';
 import { apiFetch } from '@insula/panel-api';
 
 /**
@@ -46,16 +46,7 @@ export function usePasskey(panel: 'admin' | 'tenant') {
     });
     // eslint-disable-next-line @typescript-eslint/no-explicit-any
     const assertion = await startAuthentication({ optionsJSON: optionsResp.data as any });
-    const verifyResp = await apiFetch<{
-      data: {
-        token: string;
-        refreshToken: string;
-        user: {
-          id: string; email: string; fullName: string; role: string;
-          panel?: string; tenantId?: string | null;
-        };
-      };
-    }>('/api/v1/auth/passkey/login/verify', {
+    const verifyResp = await apiFetch<ApiEnvelope<SessionResponseData>>('/api/v1/auth/passkey/login/verify', {
       method: 'POST',
       body: JSON.stringify({ panel, response: assertion }),
     });

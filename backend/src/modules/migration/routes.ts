@@ -62,7 +62,7 @@ export async function migrationRoutes(app: FastifyInstance): Promise<void> {
       throw new ApiError('VALIDATION_ERROR', "scope 'selected' requires a non-empty tenantIds", 400);
     }
 
-    const { results } = await importMigrationTenants(app, parsed.data, authHeader);
+    const { results, encryptionKey } = await importMigrationTenants(app, parsed.data, authHeader);
     const imported = results.filter((r) => r.ok && r.status !== 'dry-run' && r.status !== 'skipped').length;
     const failed = results.filter((r) => r.status === 'failed').length;
     const skipped = results.filter((r) => r.status === 'skipped').length;
@@ -74,6 +74,7 @@ export async function migrationRoutes(app: FastifyInstance): Promise<void> {
       skipped,
       dryRun: parsed.data.dryRun,
       results,
+      encryptionKey,
     });
   });
 }

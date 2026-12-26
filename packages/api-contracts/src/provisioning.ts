@@ -100,3 +100,21 @@ export const activeTasksSummarySchema = z.object({
 });
 
 export type ActiveTasksSummary = z.infer<typeof activeTasksSummarySchema>;
+
+export const provisioningTriggerResponseSchema = z.object({
+  taskId: z.string(),
+  tenantId: z.string(),
+  status: z.string(),
+  totalSteps: z.number(),
+});
+export type ProvisioningTriggerResponse = z.infer<typeof provisioningTriggerResponseSchema>;
+
+/** A tenant namespace that has been Terminating for more than an hour. */
+export const stuckDeprovisionSchema = z.object({
+  name: z.string(),
+  deletionTimestamp: z.string().nullable(),
+  finalizers: z.array(z.string()),
+  tenantId: z.string().nullable(),
+  stuckForMs: z.number(),
+});
+export type StuckDeprovision = z.infer<typeof stuckDeprovisionSchema>;

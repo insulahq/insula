@@ -274,14 +274,19 @@ OS_SEED="$(grep -E '^VMTEST_OS_SEED=' <<<"$SPAWN_OUT" | cut -d= -f2)"
 OS_ASSIGN="$(grep -E '^VMTEST_OS_ASSIGN=' <<<"$SPAWN_OUT" | cut -d= -f2-)"
 echo "  cluster OS assignment: ${OS_ASSIGN}  (os-seed=${OS_SEED})"
 # Save what a later start.sh / rebootstrap.sh needs (0600: carries service credentials).
-( umask 077; mkdir -p "$VMTEST_STATE_DIR"
+# The redirection sits inside the subshell: outside, it opens the file before the
+# directory exists and before the umask applies.
+save_run_state() (
+  umask 077; mkdir -p "$VMTEST_STATE_DIR"
+  rm -f "$STATE_FILE"; exec > "$STATE_FILE"
   for _v in VMTEST_DNS_IP VMTEST_PEBBLE_IP VMTEST_MINIO_IP VMTEST_MINIO_USER VMTEST_MINIO_PW VMTEST_MINIO_BUCKET \
             VMTEST_PDNS_API_KEY VMTEST_SFTP_IP VMTEST_SFTP_PORT VMTEST_SFTP_USER VMTEST_SFTP_PW VMTEST_SFTP_PATH \
             VMTEST_CIFS_IP VMTEST_CIFS_SHARE VMTEST_CIFS_USER VMTEST_CIFS_PW; do
     printf '%s=%q\n' "$_v" "${!_v:-}"
   done
   printf 'VMTEST_OS_SEED=%q\nVMTEST_OS_ASSIGN=%q\n' "$OS_SEED" "$OS_ASSIGN"
-) > "$STATE_FILE"
+)
+save_run_state
 
 # 3) seed the private apex into the run's PowerDNS (apex + wildcard → ingress node).
 #    Must happen AFTER the cluster is up (needs the ingress IP) and BEFORE any suite
@@ -776,6 +781,7 @@ if [[ "${VMTEST_DUAL_STACK:-0}" == "1" ]]; then
   echo "── dual-stack verified: cluster serves IPv6 ──"
 fi
 
+( umask 077; : > "$RUNNER_SCRIPT" )   # 0600: it carries the admin password
 cat > "$RUNNER_SCRIPT" <<RUN
 #!/usr/bin/env bash
 cd /root/insula

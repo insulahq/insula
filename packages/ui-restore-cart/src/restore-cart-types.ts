@@ -3,11 +3,9 @@
  *
  * Authoritative DTOs (RestoreItemInfo, RestoreJobDetail, etc.) live
  * in `@insula/api-contracts` and are re-exported here so the
- * UI layer + the backend can never drift. This module ADDS:
+ * UI layer + the backend can never drift, the browse answers (one per
+ * picker) included. This module ADDS:
  *
- *   - Browse-response shapes (one per picker) that aren't first-class
- *     in api-contracts because they're UI-affordance helpers, not
- *     authoritative API contracts.
  *   - `RestoreCartHooks` — the adapter interface each panel supplies
  *     to inject its own URL prefix + auth context into the shared
  *     layout.
@@ -16,6 +14,12 @@
 import type {
   AddRestoreItemInput,
   BrowseDatabasesResponse,
+  BundleBrowseConfigTablesResponse,
+  BundleBrowseDeploymentsResponse,
+  BundleBrowseDomainsResponse,
+  BundleBrowseFileEntry,
+  BundleBrowseFilesTreeResponse,
+  BundleBrowseMailboxesResponse,
   RestoreItemInfo,
   RestoreJobDetail,
   RestoreJobStatus,
@@ -46,47 +50,19 @@ export type RestoreCartDetail = RestoreJobDetail;
 
 // ── Browse response shapes ───────────────────────────────────────────
 
-export interface BrowseConfigTablesData {
-  readonly bundleId: string;
-  readonly tables: ReadonlyArray<{ readonly name: string; readonly rowCount: number }>;
-}
-
-export interface BrowseDeploymentsData {
-  readonly bundleId: string;
-  readonly deployments: ReadonlyArray<{ readonly id: string; readonly name: string }>;
-}
-
-export interface BrowseDomainsData {
-  readonly bundleId: string;
-  readonly domains: ReadonlyArray<{ readonly id: string; readonly hostname: string }>;
-}
-
+export type BrowseConfigTablesData = BundleBrowseConfigTablesResponse;
+export type BrowseDeploymentsData = BundleBrowseDeploymentsResponse;
+export type BrowseDomainsData = BundleBrowseDomainsResponse;
 export type BrowseDatabasesData = BrowseDatabasesResponse;
-
-export interface BrowseMailboxesData {
-  readonly bundleId: string;
-  readonly addresses: ReadonlyArray<string>;
-}
-
-export interface BrowseFilesEntry {
-  /** Base name (last path segment). */
-  readonly name: string;
-  /** Full DISPLAY path relative to the snapshot root, no leading slash. */
-  readonly path: string;
-  readonly type: 'file' | 'dir';
-  readonly size: number;
-}
+export type BrowseMailboxesData = BundleBrowseMailboxesResponse;
+export type BrowseFilesEntry = BundleBrowseFileEntry;
 
 /**
  * Restic-native lazy tree browse: one directory level per call. `path`
  * is the directory whose direct children `entries` lists ('' = root).
  * The UI walks the tree by re-calling with a child dir's `path`.
  */
-export interface BrowseFilesData {
-  readonly bundleId: string;
-  readonly path: string;
-  readonly entries: ReadonlyArray<BrowseFilesEntry>;
-}
+export type BrowseFilesData = BundleBrowseFilesTreeResponse;
 
 /**
  * Minimal shape the layout expects from a TanStack Query / Mutation

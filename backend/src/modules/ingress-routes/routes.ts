@@ -179,7 +179,7 @@ export async function ingressRouteRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
-    reply.status(201).send(success(mapRouteToResponse(route)));
+    return reply.status(201).send(success(mapRouteToResponse(route)));
   });
 
   // PATCH /api/v1/tenants/:tenantId/domains/:domainId/routes/:routeId
@@ -344,7 +344,7 @@ export async function ingressRouteRoutes(app: FastifyInstance): Promise<void> {
 
     const dir = await createProtectedDir(app.db, routeId, tenantId, parsed.data);
     await triggerAnnotationSync(routeId, tenantId);
-    reply.status(201).send(success(dir));
+    return reply.status(201).send(success(dir));
   });
 
   // PATCH /api/v1/tenants/:tenantId/routes/:routeId/protected-dirs/:dirId
@@ -391,7 +391,7 @@ export async function ingressRouteRoutes(app: FastifyInstance): Promise<void> {
     }
 
     await triggerAnnotationSync(routeId, tenantId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // ─── Directory-Scoped Auth Users ──────────────────────────────────────────
@@ -428,7 +428,7 @@ export async function ingressRouteRoutes(app: FastifyInstance): Promise<void> {
 
     const user = await createDirUser(app.db, dirId, routeId, tenantId, parsed.data.username, parsed.data.password);
     await triggerAnnotationSync(routeId, tenantId);
-    reply.status(201).send(success(user));
+    return reply.status(201).send(success(user));
   });
 
   // DELETE /api/v1/tenants/:tenantId/routes/:routeId/protected-dirs/:dirId/users/:userId
@@ -443,7 +443,7 @@ export async function ingressRouteRoutes(app: FastifyInstance): Promise<void> {
     const { tenantId, routeId, dirId, userId } = request.params as { tenantId: string; routeId: string; dirId: string; userId: string };
     await deleteDirUser(app.db, dirId, routeId, tenantId, userId);
     await triggerAnnotationSync(routeId, tenantId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST /api/v1/tenants/:tenantId/routes/:routeId/protected-dirs/:dirId/users/:userId/toggle

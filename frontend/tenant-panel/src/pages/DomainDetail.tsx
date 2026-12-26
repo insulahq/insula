@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react';
 import ConfirmToken from '@insula/ui-shared/components/ui/ConfirmToken';
 import { dnsRecordFieldsFor } from '@insula/api-contracts';
+import type { DnsRecordDiffEntry } from '@insula/api-contracts';
 import ManagedCertificateCard from '@/components/ManagedCertificateCard';
 import { HostnameLink } from '@insula/ui-shared/components/HostnameLink';
 import { useCanManage } from '@/hooks/use-can-manage';
@@ -26,7 +27,6 @@ import {
   useDnsRecords, useCreateDnsRecord, useUpdateDnsRecord, useDeleteDnsRecord,
   useDnsRecordDiff, usePullDnsRecord, usePushDnsRecord,
   useRemoveLocalDnsRecord, useRemoveRemoteDnsRecord,
-  type DnsRecordDiffEntry,
 } from '@/hooks/use-dns-records';
 import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';

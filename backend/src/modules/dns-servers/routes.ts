@@ -1,3 +1,5 @@
+import { dataResponseSchema, dnsServerResponseSchema } from '@insula/api-contracts';
+import { presentDnsServer } from './present.js';
 import type { FastifyInstance } from 'fastify';
 import { createDnsServerSchema, updateDnsServerSchema, createDnsProviderGroupSchema, updateDnsProviderGroupSchema } from '@insula/api-contracts';
 import { authenticate, requireRole } from '../../middleware/auth.js';
@@ -21,12 +23,16 @@ export async function dnsServerRoutes(app: FastifyInstance): Promise<void> {
   // ─── DNS Servers ────────────────────────────────────────────────────────────
 
   // GET /api/v1/admin/dns-servers
-  app.get('/admin/dns-servers', async () => {
+  app.get('/admin/dns-servers', {
+    config: { apiResponse: dataResponseSchema(dnsServerResponseSchema.array()) },
+  }, async () => {
     return success(await service.listDnsServers(app.db));
   });
 
   // POST /api/v1/admin/dns-servers
-  app.post('/admin/dns-servers', async (request, reply) => {
+  app.post('/admin/dns-servers', {
+    config: { apiResponse: dataResponseSchema(dnsServerResponseSchema) },
+  }, async (request, reply) => {
     const parsed = createDnsServerSchema.safeParse(request.body);
     if (!parsed.success) {
       throw new ApiError('MISSING_REQUIRED_FIELD', parsed.error.issues
@@ -34,11 +40,13 @@ export async function dnsServerRoutes(app: FastifyInstance): Promise<void> {
     }
     const input = parsed.data;
     const server = await service.createDnsServer(app.db, input, encryptionKey());
-    reply.status(201).send(success(server));
+    return reply.status(201).send(success(presentDnsServer(server)));
   });
 
   // PATCH /api/v1/admin/dns-servers/:id
-  app.patch('/admin/dns-servers/:id', async (request) => {
+  app.patch('/admin/dns-servers/:id', {
+    config: { apiResponse: dataResponseSchema(dnsServerResponseSchema) },
+  }, async (request) => {
     const { id } = request.params as { id: string };
     const parsed = updateDnsServerSchema.safeParse(request.body);
     if (!parsed.success) {
@@ -47,14 +55,14 @@ export async function dnsServerRoutes(app: FastifyInstance): Promise<void> {
     }
     const input = parsed.data;
     const updated = await service.updateDnsServer(app.db, id, input, encryptionKey());
-    return success(updated);
+    return success(presentDnsServer(updated));
   });
 
   // DELETE /api/v1/admin/dns-servers/:id
   app.delete('/admin/dns-servers/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     await service.deleteDnsServer(app.db, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST /api/v1/admin/dns-servers/:id/test
@@ -89,7 +97,7 @@ export async function dnsServerRoutes(app: FastifyInstance): Promise<void> {
     }
     const input = parsed.data;
     const group = await service.createProviderGroup(app.db, input);
-    reply.status(201).send(success(group));
+    return reply.status(201).send(success(group));
   });
 
   // PATCH /api/v1/admin/dns-provider-groups/:id
@@ -109,6 +117,6 @@ export async function dnsServerRoutes(app: FastifyInstance): Promise<void> {
   app.delete('/admin/dns-provider-groups/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     await service.deleteProviderGroup(app.db, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

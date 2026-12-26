@@ -10,7 +10,9 @@ src/  → one module per API area (auth.ts, tenants.ts, domains.ts, …);
 1. ALL API types MUST live here. Backend validates with these Zod schemas; frontends use
    `z.infer<typeof schema>`.
 2. **Never** define API types locally in backend `schema.ts` or frontend `types/api.ts` — those are
-   thin re-exports only (guard: `scripts/ci-frontend-api-types-check.sh`).
+   thin re-exports only (guards: `scripts/ci-frontend-api-types-check.sh` for request bodies,
+   `scripts/audit-response-drift.cjs --check` for answers). A panel reads an answer as
+   `ApiEnvelope<X>` or `PaginatedResponse<X>`.
 3. Rebuild with **`tsc --build --force`** after editing schemas — a plain `npm run build` honors a
    stale `tsbuildinfo` and emits **0 files**.
 4. Frontends import `MAX_PAGE_LIMIT`; `apiFetch` sets `Content-Type: application/json` only when a

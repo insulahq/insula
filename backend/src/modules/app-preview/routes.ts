@@ -108,7 +108,7 @@ export async function appPreviewProxyRoutes(app: FastifyInstance): Promise<void>
   });
 }
 
-async function previewProxyHandler(request: FastifyRequest, reply: FastifyReply): Promise<void> {
+async function previewProxyHandler(request: FastifyRequest, reply: FastifyReply): Promise<FastifyReply | void> {
   const { token } = request.params as { token: string; '*': string };
   const payload = verifyPreviewToken(token, Date.now());
   if (!payload) {
@@ -181,8 +181,8 @@ function previewErrorHtml(title: string, detail: string): string {
 </head><body><div class="card"><h1>${title}</h1><p>${detail}</p></div></body></html>`;
 }
 
-function sendPreviewErrorPage(reply: FastifyReply, status: number, title: string, detail: string): void {
-  void reply
+function sendPreviewErrorPage(reply: FastifyReply, status: number, title: string, detail: string): FastifyReply {
+  return reply
     .code(status)
     .header('content-type', 'text/html; charset=utf-8')
     .header('content-security-policy', SANDBOX_CSP)

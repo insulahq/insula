@@ -98,7 +98,7 @@ export default function ApplicationsList({ tenantId, deployments }: {
                   )}
                 </td>
                 <td className="px-5 py-3 text-gray-600 dark:text-gray-400">
-                  {catalogType ?? d.type}
+                  {catalogType}
                   {d.source === 'custom' && <span className="ml-1.5 rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">custom</span>}
                 </td>
                 <td className="px-5 py-3 font-mono text-xs text-gray-700 dark:text-gray-300">

@@ -1,16 +1,12 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { MigrateToWorkerResult } from '@insula/api-contracts';
-
-interface MigrateResult {
-  readonly data: MigrateToWorkerResult;
-}
+import type { ApiEnvelope, MigrateToWorkerResult } from '@insula/api-contracts';
 
 export function useMigrateTenantToWorker(tenantId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (nodeName: string) =>
-      apiFetch<MigrateResult>(`/api/v1/admin/tenants/${tenantId}/migrate-to-worker`, {
+      apiFetch<ApiEnvelope<MigrateToWorkerResult>>(`/api/v1/admin/tenants/${tenantId}/migrate-to-worker`, {
         method: 'POST',
         body: JSON.stringify({ node_name: nodeName }),
       }),

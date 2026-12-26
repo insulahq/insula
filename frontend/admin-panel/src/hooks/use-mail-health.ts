@@ -1,12 +1,8 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { MailHealthResponse } from '@insula/api-contracts';
+import type { ApiEnvelope, MailHealthResponse } from '@insula/api-contracts';
 
 const HEALTH_KEY = ['mail', 'health'] as const;
-
-interface HealthEnvelope {
-  readonly data: MailHealthResponse;
-}
 
 /**
  * Read /admin/mail/health — real probes (pod + JMAP) of the live mail
@@ -20,7 +16,7 @@ interface HealthEnvelope {
 export function useMailHealth() {
   return useQuery({
     queryKey: HEALTH_KEY,
-    queryFn: () => apiFetch<HealthEnvelope>('/api/v1/admin/mail/health'),
+    queryFn: () => apiFetch<ApiEnvelope<MailHealthResponse>>('/api/v1/admin/mail/health'),
     staleTime: 30_000,
     refetchOnWindowFocus: false,
     retry: false,
@@ -31,7 +27,7 @@ export function useMailHealth() {
 export function useRefreshMailHealth() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => apiFetch<HealthEnvelope>('/api/v1/admin/mail/health?refresh=1'),
+    mutationFn: () => apiFetch<ApiEnvelope<MailHealthResponse>>('/api/v1/admin/mail/health?refresh=1'),
     onSuccess: (data) => {
       qc.setQueryData(HEALTH_KEY, data);
     },

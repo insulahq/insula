@@ -35,13 +35,13 @@
 | [R21](#r21--k3s-multi-minor-auto-step-adr-045--implementation-gap) | k3s multi-minor auto-step (ADR-045 ↔ code gap) | P3 | ✅ Shipped 2026-06-21 — `cluster upgrade` auto-steps multi-minor (auto-loop chosen) |
 | [R22](#r22--rc-validation-on-staging-via-flux-adr-045-mode-b) | RC validation on staging via Flux (Mode B) | P3 | ✅ Shipped 2026-06-21 — Flux re-pin now accepts `-rc.N` tags (gated by the prerelease flag) |
 | [R23](#r23--insula-single-binary-install--branding) | `insula` single-binary install + branding | — | ✅ **SHIPPED in v2026.7.4** (ADR-055) — bootstrap embedded in the signed `insula` binary, branded host paths, rebrand host-migration; this row said "Proposed" until 2026-10-07. Leftovers → [R23b](#r23b--adr-055-leftovers) |
-| [R23b](#r23b--adr-055-leftovers) | ADR-055 leftovers | P2 | Open — probe credential exposure **fixed 2026-10-07**; compat `platform-ops` link on every install path, drop the legacy release asset name, CLI help/version text, VM tier through `insula bootstrap`, retire the probe's legacy firewall.conf mount |
+| [R23b](#r23b--adr-055-leftovers) | ADR-055 leftovers | P2 | Open — only the out-of-band key fingerprint (item 7) is left; the rest shipped in 2026.10.7 and 2026.12.11 |
 | [R24](#r24--proxy-protocol-support-for-cloud-load-balancers) | PROXY-protocol support for cloud (SNAT) load balancers | P2 | Proposed 2026-07-26 — real client IP is lost behind a SNAT-ing cloud LB (neither Traefik nor HAProxy accept inbound PROXY protocol); today needs a source-preserving L4-passthrough LB or DNS multi-A |
-| [R25](#r25--migration--dr-recover-completeness) | Migration / DR-recover completeness | P2 | ✅ §1–§3 shipped; **§4 half done** — the key check gates recover-all only, cross-cluster migration import has none, and a wrong key breaks every data restore (the restic password derives from it). Fleet migration importing an arbitrary, often older, bundle per tenant **fixed 2026-10-07** |
+| [R25](#r25--migration--dr-recover-completeness) | Migration / DR-recover completeness | P2 | ✅ Shipped — the encryption-key check gates recover-all and, by opening each tenant's repository, the cross-cluster migration import. Fleet migration importing an arbitrary, often older, bundle per tenant **fixed 2026-10-07** |
 | [R26](#r26--pin-the-k3s-installer-to-a-version-tag-not-master) | Pin the k3s installer to a version tag, not master | P2 | **SHIPPED 2026-09-28.** Operator decision recorded: KEEP — the new host was already a hard dependency (Calico, Helm, CSI snapshotter) and `k3s.io` is now contacted not at all |
 | [R27](#r27--dual-stack-tenant-services-end-to-end-ipv6) | Dual-stack tenant Services (end-to-end IPv6) | P4 | Proposed 2026-08-10 — the residual from R13: globally-routable pod addressing + catalog images binding `::`. COUPLED and inert individually; both only become load-bearing if tenant Services stop being SingleStack IPv4. Needs a provider-delegated prefix |
 | [R28](#r28--make-email-aliases-and-auto-reply-real) | Make email aliases + auto-reply real (Stalwart-backed) | P2 | ✅ **CLOSED 2026-08-24** — auto-reply (vacation), aliases (Stalwart MailingList per alias, fan-out to local + external destinations) and the domain catch-all (native Domain.catchAllAddress) all enforced by the mail server, DB authoritative with boot reconcile |
-| [R29](#r29--schema-validate-the-rest-of-the-api-surface) | Schema-validate the rest of the API surface | **P2** | ✅ **R29a SHIPPED 2026-09-13** — 19 of 43 converted, 24 classified + frozen by a CI guard; R29b not started |
+| [R29](#r29--schema-validate-the-rest-of-the-api-surface) | Schema-validate the rest of the API surface | **P2** | ✅ **R29a SHIPPED 2026-09-13** — 19 of 43 converted, 24 classified + frozen by a CI guard; ✅ **R29b**: the tenants routes check their own answers, CI compares the panels' types with the routes, and all named response types live in the contracts |
 | [R30](#r30--crowdsec-scenario-buckets-dilute-across-nodes) | CrowdSec scenario buckets dilute across nodes | P3 | Not started — **affects production** since it went 3-node with one A record per node (2026-10); needs measurement first |
 | [R31](#r31--per-node-identity-for-the-crowdsec-agents) | Per-node identity for the CrowdSec agents | P3 | Not started — prerequisite for R30; production's agents now share one machine identity across 3 nodes |
 | [R32](#r32--oauth2-proxy-401-dead-end--resolved-2026-09-05) | oauth2-proxy 401 dead-end | — | ✅ RESOLVED 2026-09-05 |
@@ -1047,22 +1047,21 @@ Found 2026-10-07 while re-checking R23 against the code.
    `2026.10.7/0001-firewall-conf-own-directory`), the probe mounts only that,
    and `scripts/ci-no-platform-root-hostpath.sh` fails any manifest, script
    heredoc or backend pod spec that mounts one of the six roots.
-2. **Retire the probe's legacy single-file mount** of
-   `/etc/hosting-platform/firewall.conf`. It covers nodes that have not run the
-   host-migration above yet; drop it once every supported upgrade path has.
-3. **`/usr/local/bin/platform-ops` compat link on every install path.**
-   `phase_platform_ops` (`scripts/lib/bootstrap-phases.sh`) creates it only
-   after fetching a release; the documented install puts the binary in place
-   first, takes the "already at <version>" early return and never reaches it.
-   Runbooks and integration scripts still call `platform-ops`.
-4. **Stop publishing `platform-ops-linux-*`.** `release.yml` still signs and
-   ships both names; ADR-055 planned one transition release. No binary older
-   than 2026.7.4 remains in the field.
-5. **CLI text:** help (`dispatch.ts`), `version` and the fatal-error prefix
-   still say `platform-ops`.
-6. **The VM tier never installs through `insula bootstrap`** —
-   `vm-integration-tests/spawn-cluster.sh` runs `bootstrap.sh --remote`, so the
-   path operators actually use has no automated end-to-end run.
+2. ✅ **The probe's legacy single-file mount** of
+   `/etc/hosting-platform/firewall.conf` is gone (2026.12.11). Every release since
+   2026.10.7 carries the host-migration that moves the file, and it runs before the
+   services roll. Until a node has run it, the probe reports SSH as public.
+3. ✅ **`/usr/local/bin/platform-ops` compat link on every install path**
+   (2026.12.11): `platform_ops_ensure_compat_link` in
+   `scripts/lib/bootstrap-phases.sh`; host-migration
+   `2026.12.11/0001-platform-ops-compat-link` adds it to installed nodes.
+4. ✅ **`platform-ops-linux-*` is no longer published** (2026.12.11). A binary older
+   than 2026.7.4 cannot self-upgrade past 2026.12.10; none is known to be in the field.
+5. ✅ **CLI text** says `insula` (2026.12.11). The headers the converger writes into
+   host files keep the old name: changing them would rewrite those files on every node.
+6. ✅ **The VM tier installs through `insula bootstrap`** (2026.12.11):
+   `vm-integration-tests/lib/insula-bootstrap.sh`, a binary built from the checkout
+   on the branch tier, the signed download on the release tier.
 7. **First-binary trust:** the install docs fetch the binary and `cosign.pub`
    from the same GitHub origin. Publish the key fingerprint out of band and add
    a fingerprint check to the install docs.
@@ -1151,7 +1150,7 @@ re-checked against the code rather than against this write-up:
 | 1 | Add-on databases never replayed | ✅ **Already shipped.** `dr-recover/routes.ts` queues `databases-by-id { kind: 'all' }` immediately after the `files-paths` item (correct order — the `.sql` must land on the PVC first). The migration import reuses that same recover route (`migration/service.ts`), so it inherits the behaviour. Proven end-to-end by `integration-dr-database-restore-e2e.sh` (seed N rows → capture → delete rows → restore → assert N rows back). *Note: the claim below that `recreate.ts` "restores exactly ['config','files','mailboxes','secrets']" mis-read that list — it is the set of **backup-component index rows** the re-create registers, not a restore set. `recreate.ts` does not enqueue restores at all.* |
 | 2 | Mail send-readiness needs a manual re-enable | ✅ **Already shipped.** `dr-recover/reconcile.ts` step 2 regenerates DKIM in Stalwart per email domain (`normalizeDomainDkim`) and pushes an explicit DNS residual gap for the records the platform is not authoritative for. |
 | 3 | No preflight on bundle completeness | ✅ **SHIPPED 2026-09-13** — see below. |
-| 4 | Encryption-key mismatch discovered late | ⚠️ **Partially shipped.** `reconcile.ts` detects `PAT_DECRYPT_FAILED` and surfaces a specific, actionable residual gap ("the registry pull credential was encrypted with the source cluster's key … re-add it"). What remains is the *up-front* refusal: decrypting one bundle secret during the dry run so a whole fleet migration is refused before it starts rather than degrading per-tenant. |
+| 4 | Encryption-key mismatch discovered late | ✅ **SHIPPED.** `recover-all` checks the rows of this cluster's database; the migration import opens every selected tenant's restic repository (`migration/bundle-key-preflight.ts`), shows the result on the preview and refuses a wrong key before it creates anything. |
 
 ### §3 as shipped (2026-09-13)
 
@@ -1212,9 +1211,11 @@ The resolver now returns `{ targets, skipped }`:
    components. `list-tenants` already surfaces newest-bundle metadata — this is
    a presentation + hard-gate change, not new machinery.
 
-4. **Encryption-key mismatch is discovered late — half done.**
+4. **Encryption-key mismatch is discovered late — done.**
    `dr-recover/encryption-preflight.ts` (2026-09-14) is wired into `recover-all`
-   on both the preview and the run. **Still open (re-checked 2026-10-07):**
+   on both the preview and the run. **Closed since, for the migration import** (the
+   points below are why; the check needs no key-check value in `meta.json`, because
+   opening the repository works for every bundle already written):
    - The cross-cluster migration import (`migration/service.ts`) calls the
      per-tenant recover route directly and runs no key check at all.
    - The correction below is itself wrong about data: every tenant's restic
@@ -1501,32 +1502,21 @@ reporting success through exactly the change it exists to catch.
 
 ### R29b — Response contracts, backend-first
 
-**510 response types already exist in the contracts package. Exactly 4 of 707
-handlers validate or declare their response shape**; 527 return
-`success(<whatever the service produced>)`. Those 510 types are documentation, not
-contracts — nothing checks the backend against them.
+**Done.** A wrong response shape renders `undefined`: a blank field, a `NaN`, an empty list,
+with no error on either side.
 
-The panels additionally declare **127 response shapes of their own** across 49 files.
-A wrong response shape renders `undefined`: a blank field, a `NaN`, an empty list,
-with no error on either side — strictly harder to notice than the request-side
-failures, which at least 400.
+1. The backend can check its own answers: `config.apiResponse` on a route
+   (`backend/src/middleware/response-contract.ts`), a 500 in tests and local dev, a warning in the
+   log on a cluster. The tenants routes declare one.
+2. `scripts/audit-response-drift.cjs` compares what each handler returns with what the panel call
+   expects, through the type checker (642 of 805 calls, field by field). Its 200 mismatches are
+   fixed and the baseline is empty; CI refuses a new one.
+3. The panels' own response types are in `packages/api-contracts`, and the same CI check refuses a
+   new one. Small shapes written straight into `apiFetch<{ ... }>` stay where they are: the audit
+   compares them wherever it can read the route.
 
-**Do not start by pointing the frontend's 127 at the existing 510.** Authoring or
-adopting a response contract from what the frontend believes launders today's drift
-into the contracts package and then makes `tsc` enforce it, after which the audit
-reports itself clean. Sequence:
-
-1. Pick one surface (tenants or deployments). Have the backend assert its own
-   responses against a contract — dev/test **throw**, production **warn**. Note that
-   Fastify `response` schemas *strip* unknown keys, so a careless rollout can silently
-   delete a field the UI needs; validate rather than serialize, or roll out per-route.
-2. Measure what that turns up. Drift incidence is currently **unmeasured** — the
-   2026-09-05 sample could only compare two endpoints against live JSON (both clean),
-   because most DEV tables are empty and you cannot audit a shape against an empty
-   collection.
-3. Only once the backend is asserting its own output is it worth migrating the
-   frontend's 127 — at which point every misread field becomes a compile error
-   instead of a blank cell.
+Still open, when a surface is touched anyway: declare `apiResponse` on more routes, and give the
+calls the audit cannot compare (a handler answering `any`, a URL it cannot follow) a readable type.
 
 **Known gap in the audit tool:** it detects validation by grepping for `safeParse`,
 so a route validating via a Fastify JSON schema reads as unvalidated (`recycle-pod`

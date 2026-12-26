@@ -7,6 +7,8 @@
 #   backend ∈ {s3, sftp, cifs, nfs}
 set -euo pipefail
 
+HERE="$(cd "$(dirname "$0")" && pwd)"
+
 BACKEND="${1:?backend required}"
 shift || true
 
@@ -27,7 +29,6 @@ log() { printf '[bench-driver %s] %s\n' "$BACKEND" "$*" >&2; }
 # target via the admin panel; NFS bench targets nfs-test-server in
 # the platform namespace so we seed it here.
 if [[ "$BACKEND" == "nfs" ]]; then
-  HERE="$(cd "$(dirname "$0")" && pwd)"
   "$HERE/seed-nfs-target.sh"
 fi
 
@@ -56,7 +57,7 @@ SHIM_AK=$($SSH "kubectl -n platform get secret backup-rclone-shim-creds -o jsonp
 SHIM_SK=$($SSH "kubectl -n platform get secret backup-rclone-shim-creds -o jsonpath='{.data.secret_key}' | base64 -d")
 
 scp -i $HOME/hosting-platform.key -o StrictHostKeyChecking=no \
-  /workspace/k8s-hosting-platform/scripts/bench-shim/bench.py \
+  "$HERE/bench.py" \
   root@staging1.example.test:/tmp/bench.py >/dev/null
 
 $SSH "kubectl -n platform delete pod bench-shim --ignore-not-found --force --grace-period=0 >/dev/null 2>&1; cat <<EOF | kubectl apply -f -

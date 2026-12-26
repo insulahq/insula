@@ -1,6 +1,6 @@
+import type { HostingPlan } from '@insula/api-contracts';
 import { describe, it, expect } from 'vitest';
 import type { Tenant } from '@/types/api';
-import type { Plan } from '@/hooks/use-plans';
 import { buildLimitRows, diffDrafts, draftValue, effectOf, formatLimit, initialDraft, isRefused, type LimitRow } from './limits-model';
 
 const PLAN = {
@@ -8,7 +8,7 @@ const PLAN = {
   cpuLimit: '1', cpuTier: null, cpuBurstCores: '2', memoryLimit: '2', storageLimit: '10',
   bandwidthGbLimit: 100, monthlyPriceUsd: '9.99', maxSubUsers: 3, maxMailboxes: 5, maxApplications: 2, maxMailboxSizeMb: 500,
   emailHourlySendLimit: 50, emailDailySendLimit: 500, allowCustomContainers: false,
-} as unknown as Plan;
+} as unknown as HostingPlan;
 
 const tenant = (over: Partial<Record<string, unknown>> = {}) => ({ id: 't1', name: 'Acme', ...over }) as unknown as Tenant;
 const ctx = { inUse: {}, cpuTiered: false };

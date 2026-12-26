@@ -11,6 +11,7 @@
  */
 
 import { z } from 'zod';
+import { drEncryptionKeyPreflightSchema } from './dr-recover.js';
 
 /** A tenant discovered on a mounted (read-only) SOURCE backup target. */
 export const migrationTenantSchema = z.object({
@@ -100,5 +101,11 @@ export const migrationImportResponseSchema = z.object({
   skipped: z.number().int().nonnegative(),
   dryRun: z.boolean(),
   results: z.array(migrationImportResultSchema),
+  /**
+   * Does this cluster's encryption key open the bundles of the tenants to be
+   * imported? A real import answers 409 on `mismatch` before it creates
+   * anything, so a response with that verdict is always a dry run.
+   */
+  encryptionKey: drEncryptionKeyPreflightSchema,
 });
 export type MigrationImportResponse = z.infer<typeof migrationImportResponseSchema>;

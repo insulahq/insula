@@ -79,3 +79,20 @@ export const dkimPrivateKeySchema = z.object({
 });
 
 export type DkimPrivateKey = z.infer<typeof dkimPrivateKeySchema>;
+
+export const dkimSelectorInfoSchema = z.object({
+  name: z.string(),
+  publicKey: z.string().nullable(),
+  txtValue: z.string(),
+  valid: z.boolean(),
+});
+export type DkimSelectorInfo = z.infer<typeof dkimSelectorInfoSchema>;
+
+export const dkimStatusResponseSchema = z.object({
+  domainId: z.string(),
+  domainName: z.string(),
+  zoneFileAvailable: z.boolean(),
+  selectors: z.array(dkimSelectorInfoSchema),
+  rawLines: z.array(z.string()),
+});
+export type DkimStatusResponse = z.infer<typeof dkimStatusResponseSchema>;

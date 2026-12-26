@@ -1335,6 +1335,16 @@ export function isResticRepoMissingError(err: unknown): boolean {
     && /specified key does not exist|NoSuchKey|no such file or directory|file does not exist/i.test(msg);
 }
 
+/**
+ * The repository is there, but this password does not open it: it was written
+ * under another PLATFORM_ENCRYPTION_KEY. restic >= 0.17 exits 12; older builds
+ * exit 1 with the same message.
+ */
+export function isResticWrongPasswordError(err: unknown): boolean {
+  const msg = err instanceof Error ? err.message : String(err);
+  return /exited 12:|wrong password or no key found/i.test(msg);
+}
+
 /** A restic failure that means "the repo is locked", not "the repo is broken". */
 export function isResticLockError(exitCode: number, stderr: string): boolean {
   // restic >= 0.17 exits 11 for "failed to lock repository". Older builds in the
@@ -1686,6 +1696,11 @@ export interface ListResticSnapshotsArgs {
   /** Server-side narrowing: every filter becomes `--tag <k=v>`. */
   readonly tagFilters?: ReadonlyArray<string>;
   readonly semaphore?: ResticConcurrencySemaphore;
+  /**
+   * Kill restic after this long. For a target that may not answer: restic
+   * itself goes on retrying, and holds its semaphore slot meanwhile.
+   */
+  readonly timeoutMs?: number;
 }
 
 export async function listResticSnapshots(args: ListResticSnapshotsArgs): Promise<ResticSnapshotMeta[]> {
@@ -1727,6 +1742,11 @@ export async function listResticSnapshots(args: ListResticSnapshotsArgs): Promis
       }
       cliArgs.push('--tag', t);
     }
+    if (args.timeoutMs !== undefined) {
+      return parseSnapshotList(await runBoundedRestic({
+        label: 'restic snapshots', cliArgs, env, timeoutMs: args.timeoutMs,
+      }));
+    }
     const child = spawnRestic(cliArgs, env);
     let stdoutBuf = '';
     let stderrBuf = '';
@@ -1737,7 +1757,8 @@ export async function listResticSnapshots(args: ListResticSnapshotsArgs): Promis
       stderrBuf += c.toString('utf8');
     });
     const code = await new Promise<number>((resolve) => {
-      const finish = (c: number | null) => resolve(c ?? 0);
+      // Killed by a signal is a failure, not "no snapshots": a caller picks the repository on it.
+      const finish = (c: number | null) => resolve(c ?? -1);
       child.on('exit', finish);
       child.on('close', finish);
     });
@@ -2111,7 +2132,8 @@ async function runBoundedRestic(args: {
   child.stdout.on('data', (c: Buffer) => { stdoutBuf += c.toString('utf8'); });
   child.stderr.on('data', (c: Buffer) => { stderrBuf += c.toString('utf8'); });
   const exitPromise = new Promise<number>((resolve) => {
-    const finish = (c: number | null) => resolve(c ?? 0);
+    // No exit code = killed by a signal (out of memory, a timeout): not a success.
+    const finish = (c: number | null) => resolve(c ?? -1);
     child.on('exit', finish);
     child.on('close', finish);
   });

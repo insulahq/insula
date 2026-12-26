@@ -1,3 +1,4 @@
+import type { PlatformStatus } from '@insula/api-contracts';
 import { redactUrl } from './shared/redact-url.js';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyJwt from '@fastify/jwt';
@@ -33,6 +34,7 @@ async function resolveRateLimitMax(db: Database): Promise<number> {
 }
 import { registerAuth, authenticate, requireRole } from './middleware/auth.js';
 import { createCacheMiddleware, cacheOnSendHook } from './middleware/cache.js';
+import { registerResponseContractHook } from './middleware/response-contract.js';
 import { tenantRoutes } from './modules/tenants/routes.js';
 import { domainRoutes } from './modules/domains/routes.js';
 import { subscriptionRoutes } from './modules/subscriptions/routes.js';
@@ -88,7 +90,8 @@ import { registerAllLifecycleHooks } from './modules/tenant-lifecycle/hooks/inde
 import { tenantLifecycleRoutes } from './modules/tenant-lifecycle/routes.js';
 import { systemSnapshotsRoutes } from './modules/system-snapshots/routes.js';
 import { postgresRestoreRoutes } from './modules/postgres-restore/routes.js';
-import { isPostgresRestoreInProgress, isPostgresRestoreInProgressClusterWide } from './modules/postgres-restore/service.js';
+import { isPostgresRestoreInProgress } from './modules/postgres-restore/service.js';
+import { registerPostgresRestoreWriteLock } from './modules/postgres-restore/write-lock.js';
 import { systemBackupRoutes } from './modules/system-backup/routes.js';
 import { systemBackupDownloadRoutes } from './modules/system-backup/download-route.js';
 import { systemBackupPgDumpRoutes } from './modules/system-backup/pg-dump-routes.js';
@@ -465,50 +468,15 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
   // Audit logging (fire-and-forget on mutations)
   registerAuditHook(app, deps.db);
 
-  // Postgres-PITR write lock: while a PITR restore is in flight,
-  // reject any non-GET request that would write to the platform DB
-  // (the source cluster is being torn down + replaced; writes during
-  // that window get lost). The restore endpoint itself is allowlisted
-  // so the operator can monitor status. Health checks (GET) are
-  // unaffected. Returns 503 RESTORE_IN_PROGRESS with a Retry-After
-  // hint so frontends can backoff cleanly.
-  app.addHook('onRequest', async (request, reply) => {
-    if (request.method === 'GET' || request.method === 'HEAD' || request.method === 'OPTIONS') return;
-    const url = request.url;
-    // Allowlist: status check + the PITR endpoint itself + auth/login
-    // (operator may need to re-login during the long restore).
-    // Use exact path matches (with optional querystring) so future
-    // routes added under /api/v1/admin/postgres-restore/ don't
-    // automatically bypass the lock.
-    const path = url.split('?')[0];
-    if (
-      path === '/api/v1/admin/postgres-restore'
-      || path === '/api/v1/admin/postgres-restore/status'
-      || path.startsWith('/api/v1/auth/')
-      || path.startsWith('/api/v1/healthz')
-    ) return;
-    // Cluster-wide check: any replica's in-memory lock OR the
-    // DB-backed lock written at the start of orchestration. With 3
-    // platform-api replicas, only the replica running the
-    // orchestration has the in-memory lock — the other two need the
-    // DB lock to know to reject writes. One DB read per non-GET
-    // request; cached briefly under load via the existing pg
-    // connection pool.
-    const lock = await isPostgresRestoreInProgressClusterWide(app.db);
-    if (lock.inProgress) {
-      reply.code(503).header('Retry-After', '60').send({
-        error: {
-          code: 'RESTORE_IN_PROGRESS',
-          message: `Postgres PITR restore in progress (started ${lock.startedAt?.toISOString()}, snapshot ${lock.snapshot}, source=${lock.source}). Writes are blocked until the restore completes.`,
-          status: 503,
-          remediation: 'Wait for the restore to complete; poll GET /api/v1/admin/postgres-restore/status',
-        },
-      });
-    }
-  });
+  // Refuses writes while a Postgres restore is in flight.
+  registerPostgresRestoreWriteLock(app);
 
   // Response caching (global onSend hook captures responses for cached routes)
   app.addHook('onSend', cacheOnSendHook);
+
+  // Routes that declare `apiResponse` check their own answer. Every cluster
+  // runs NODE_ENV=production and only logs; tests and local development fail.
+  registerResponseContractHook(app, { enforce: deps.config.NODE_ENV !== 'production' });
 
   // OpenAPI / Swagger documentation
   await app.register(fastifySwagger, {
@@ -574,8 +542,8 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
                   type: 'object',
                   properties: {
                     kubernetes: { type: 'string', enum: ['ok', 'degraded', 'error'] },
-                    redis: { type: 'string', enum: ['ok', 'error'] },
-                    database: { type: 'string', enum: ['ok', 'error'] },
+                    redis: { type: 'string', enum: ['ok', 'degraded', 'error'] },
+                    database: { type: 'string', enum: ['ok', 'degraded', 'error'] },
                   },
                 },
               },
@@ -584,7 +552,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
         },
       },
     },
-  }, async () => {
+  }, async (): Promise<{ data: PlatformStatus }> => {
     const { checkDatabase, checkKubernetes, checkRedis } = await import('./modules/health/service.js');
     const { createK8sClients } = await import('./modules/k8s-provisioner/k8s-client.js');
 

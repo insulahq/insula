@@ -1,43 +1,22 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateOidcProviderInput, OidcGlobalSettingsResponse, SaveOidcGlobalSettingsInput } from '@insula/api-contracts';
+import type {
+  CreateOidcProviderInput,
+  LoginProviderResponse,
+  OidcGlobalSettingsResponse,
+  OidcProviderTestResponse,
+  SaveOidcGlobalSettingsInput,
+} from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 // ─── Provider Types ──────────────────────────────────────────────────────────
 
-export interface OidcProvider {
-  readonly id: string;
-  readonly displayName: string;
-  readonly issuerUrl: string;
-  readonly tenantId: string;
-  readonly panelScope: 'admin' | 'tenant';
-  readonly enabled: boolean;
-  readonly backchannelLogoutEnabled: boolean;
-  readonly displayOrder: number;
-  readonly discoveryMetadata: Record<string, unknown> | null;
-  readonly autoProvision: boolean;
-  readonly defaultRole: string | null;
-  /** Match sign-ins by e-mail without `email_verified` (IdPs that never send it). */
-  readonly trustUnverifiedEmail?: boolean;
-  readonly additionalClaims: string[] | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
+export type OidcProvider = LoginProviderResponse;
 
 // The contract type. The local copy named the proxy flags `proxyProtectAdmin` /
 // `proxyProtectTenant` while the API sends `protectAdminViaProxy` /
 // `protectTenantViaProxy`, so the page always showed protection as OFF — and
 // saving the form switched it off.
 export type OidcGlobalSettings = OidcGlobalSettingsResponse;
-
-export interface OidcTestResult {
-  readonly issuer: string;
-  readonly authorization_endpoint: string;
-  readonly token_endpoint: string;
-  readonly jwks_uri: string;
-  readonly backchannel_logout_supported: boolean;
-  readonly keys_count: number;
-  readonly status: string;
-}
 
 // ─── Provider Hooks ──────────────────────────────────────────────────────────
 
@@ -93,7 +72,7 @@ export function useDeleteOidcProvider() {
 export function useTestOidcProvider() {
   return useMutation({
     mutationFn: (id: string) =>
-      apiFetch<{ data: OidcTestResult }>(`/api/v1/admin/oidc/providers/${id}/test`, { method: 'POST' }),
+      apiFetch<{ data: OidcProviderTestResponse }>(`/api/v1/admin/oidc/providers/${id}/test`, { method: 'POST' }),
   });
 }
 

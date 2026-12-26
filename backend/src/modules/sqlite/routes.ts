@@ -166,7 +166,7 @@ export async function sqliteRoutes(app: FastifyInstance): Promise<void> {
     const dump = await sqliteService.exportDatabase(k8sTenants, kubeconfigPath, namespace, filePath);
 
     const filename = filePath.split('/').pop() ?? 'database';
-    reply
+    return reply
       .header('Content-Type', 'text/plain; charset=utf-8')
       .header('Content-Disposition', `attachment; filename="${filename}-export.sql"`)
       .send(dump);

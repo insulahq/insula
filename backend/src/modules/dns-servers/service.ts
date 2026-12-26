@@ -1,3 +1,4 @@
+import { presentDnsServer } from './present.js';
 import { eq, and, asc, sql } from 'drizzle-orm';
 import { dnsServers, dnsProviderGroups, domains } from '../../db/schema.js';
 import { ApiError } from '../../shared/errors.js';
@@ -11,20 +12,7 @@ import type { Database } from '../../db/index.js';
 
 export async function listDnsServers(db: Database) {
   const servers = await db.select().from(dnsServers).orderBy(asc(dnsServers.displayName));
-  return servers.map((s) => ({
-    id: s.id,
-    displayName: s.displayName,
-    providerType: s.providerType,
-    zoneDefaultKind: s.zoneDefaultKind,
-    groupId: s.groupId,
-    role: s.role,
-    isDefault: Boolean(s.isDefault),
-    enabled: Boolean(s.enabled),
-    lastHealthCheck: s.lastHealthCheck,
-    lastHealthStatus: s.lastHealthStatus,
-    createdAt: s.createdAt,
-    updatedAt: s.updatedAt,
-  }));
+  return servers.map(presentDnsServer);
 }
 
 export async function getDnsServerById(db: Database, id: string) {
@@ -215,7 +203,8 @@ export async function createProviderGroup(db: Database, input: CreateProviderGro
     nsHostnames: nsHostnames.length > 0 ? nsHostnames : null,
   });
 
-  return getProviderGroupById(db, id);
+  const group = await getProviderGroupById(db, id);
+  return { ...group, isDefault: Boolean(group.isDefault) };
 }
 
 export interface UpdateProviderGroupInput {
@@ -244,7 +233,8 @@ export async function updateProviderGroup(db: Database, id: string, input: Updat
     await db.update(dnsProviderGroups).set(updateValues).where(eq(dnsProviderGroups.id, id));
   }
 
-  return getProviderGroupById(db, id);
+  const group = await getProviderGroupById(db, id);
+  return { ...group, isDefault: Boolean(group.isDefault) };
 }
 
 export async function deleteProviderGroup(db: Database, id: string) {

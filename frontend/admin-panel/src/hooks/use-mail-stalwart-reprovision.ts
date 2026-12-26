@@ -1,10 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { StalwartReprovisionResponse } from '@insula/api-contracts';
-
-interface Envelope {
-  readonly data: StalwartReprovisionResponse;
-}
+import type { ApiEnvelope, StalwartReprovisionResponse } from '@insula/api-contracts';
 
 /**
  * Trigger the Stalwart re-provision reconciler on demand.
@@ -22,7 +18,7 @@ export function useMailStalwartReprovision() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiFetch<Envelope>('/api/v1/admin/mail/stalwart-reprovision', {
+      apiFetch<ApiEnvelope<StalwartReprovisionResponse>>('/api/v1/admin/mail/stalwart-reprovision', {
         method: 'POST',
       }),
     onSuccess: () => {

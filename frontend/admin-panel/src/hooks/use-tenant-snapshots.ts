@@ -10,21 +10,19 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  TenantSnapshot,
+  ApiEnvelope,
   ListTenantSnapshotsResponse,
-  StartSnapshotRestoreResponse,
   SnapshotRestoreStatus,
+  StartSnapshotRestoreResponse,
+  TenantSnapshot,
 } from '@insula/api-contracts';
-
-interface ListResponse { readonly data: ListTenantSnapshotsResponse }
-interface CreateResponse { readonly data: TenantSnapshot }
 
 const listKey = (tenantId: string) => ['admin-tenant-snapshots', tenantId];
 
 export function useTenantSnapshots(tenantId: string) {
   return useQuery({
     queryKey: listKey(tenantId),
-    queryFn: () => apiFetch<ListResponse>(`/api/v1/tenants/${tenantId}/snapshots`),
+    queryFn: () => apiFetch<ApiEnvelope<ListTenantSnapshotsResponse>>(`/api/v1/tenants/${tenantId}/snapshots`),
     enabled: Boolean(tenantId),
     // Poll while any snapshot is mid-transition so the row flips to its
     // terminal state (the server reconciles status from the live
@@ -40,7 +38,7 @@ export function useCreateTenantSnapshot(tenantId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (label?: string) =>
-      apiFetch<CreateResponse>(`/api/v1/tenants/${tenantId}/snapshots`, {
+      apiFetch<ApiEnvelope<TenantSnapshot>>(`/api/v1/tenants/${tenantId}/snapshots`, {
         method: 'POST',
         body: JSON.stringify(label && label.trim() ? { label: label.trim() } : {}),
       }),

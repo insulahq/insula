@@ -336,8 +336,7 @@ export async function sftpInternalRoutes(app: FastifyInstance): Promise<void> {
   app.post('/internal/sftp/audit', internalRouteOpts, async (request, reply) => {
     const parsed = auditBatchSchema.safeParse(request.body);
     if (!parsed.success) {
-      reply.status(400).send({ error: 'No events provided' });
-      return;
+      return reply.status(400).send({ error: 'No events provided' });
     }
     const { events } = parsed.data;
 

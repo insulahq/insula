@@ -1632,7 +1632,9 @@ _token_refresher() {
 }
 _REFRESHER_PID=""
 if [[ ${#PARALLEL[@]} -gt 0 && "$INTEGRATION_PARALLEL" == "1" ]]; then
-  _token_refresher & _REFRESHER_PID=$!
+  # No inherited output: its `sleep` outlives the kill below by up to 12 minutes and
+  # would keep an SSH session that runs this script open that long.
+  _token_refresher </dev/null >/dev/null 2>&1 & _REFRESHER_PID=$!
   # kill AND wait: a bare kill leaves the refresher as a <defunct> zombie
   # until this shell exits. Reap it. INT/TERM also cleaned up, not just EXIT.
   _reap_refresher() { [[ -n "$_REFRESHER_PID" ]] && { kill "$_REFRESHER_PID" 2>/dev/null; wait "$_REFRESHER_PID" 2>/dev/null; _REFRESHER_PID=""; } || true; }

@@ -1,23 +1,8 @@
+import type { AuditLogEntry } from '@insula/api-contracts';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type { PaginatedResponse } from '@/types/api';
 import { resortPlaceholder } from '@/hooks/resort-placeholder';
-
-export interface AuditLogEntry {
-  readonly id: string;
-  readonly tenantId: string | null;
-  readonly actionType: string;
-  readonly resourceType: string;
-  readonly resourceId: string | null;
-  readonly actorId: string;
-  readonly actorType: 'user' | 'system' | 'webhook';
-  readonly httpMethod: string | null;
-  readonly httpPath: string | null;
-  readonly httpStatus: number | null;
-  readonly changes: Record<string, unknown> | null;
-  readonly ipAddress: string | null;
-  readonly createdAt: string;
-}
 
 export interface ListAuditLogsParams {
   readonly limit?: number;

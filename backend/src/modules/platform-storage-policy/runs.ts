@@ -44,7 +44,7 @@ export interface ConvergenceSnapshot {
   readonly deploymentsTotal: number;
   readonly lastObservedAt: string;
   readonly elapsedMs: number;
-  readonly stuckResources: ReadonlyArray<{ kind: 'volume' | 'cnpg' | 'deployment'; name: string; observed: number; desired: number; reason?: string }>;
+  readonly stuckResources: Array<{ kind: 'volume' | 'cnpg' | 'deployment'; name: string; observed: number; desired: number; reason?: string }>;
 }
 
 export async function startRun(
@@ -83,7 +83,7 @@ export async function finishRun(
     .set({
       status,
       finishedAt: new Date(),
-      ...(convergence ? { convergenceJson: convergence as unknown as Record<string, unknown> } : {}),
+      ...(convergence ? { convergenceJson: convergence } : {}),
     })
     .where(eq(platformStorageApplyRuns.id, runId));
 
@@ -124,7 +124,7 @@ export async function updateConvergence(
   convergence: ConvergenceSnapshot,
 ): Promise<void> {
   await db.update(platformStorageApplyRuns)
-    .set({ convergenceJson: convergence as unknown as Record<string, unknown> })
+    .set({ convergenceJson: convergence })
     .where(eq(platformStorageApplyRuns.id, runId));
 }
 

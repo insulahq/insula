@@ -14,6 +14,11 @@ Applies to everything under `backend/`. Root `AGENTS.md` rules still apply.
 - Response field names are **camelCase** (Drizzle convention).
 - Input/output types come from `@insula/api-contracts` — never define API types in a module's
   `schema.ts` (thin re-exports only). Rules: `packages/api-contracts/AGENTS.md`.
+- **Response contracts:** declare `config: { apiResponse: <schema of the whole 2xx body> }` on a
+  route and `middleware/response-contract.ts` checks what goes over the wire. A mismatch is a 500 in
+  tests and local dev, a warning in the log on a cluster; nothing is ever stripped. Prove a new
+  contract with a test that answers real rows (`tenants/response-contract.integration.test.ts`):
+  an empty list matches anything.
 - **Zod is v4:** the issue object has no `received` field — read the input at the issue path to
   tell "field absent" from "field wrong", never match the message text.
 

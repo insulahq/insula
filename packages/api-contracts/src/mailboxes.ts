@@ -86,6 +86,8 @@ export const mailboxResponseSchema = z.object({
   mailboxType: z.string(),
   autoReply: z.number(),
   autoReplySubject: z.string().nullable(),
+  /** Absent on the operators' list across tenants. */
+  autoReplyBody: z.string().nullable().optional(),
   // null/[] = forwarding off. See forwardingAddressesSchema for semantics.
   forwardingAddresses: z.array(z.string()).nullable(),
   // ENABLED per-mailbox alias addresses (mailbox_aliases rows — see
@@ -166,3 +168,14 @@ export const webmailTokenResponseSchema = z.object({
 });
 
 export type WebmailTokenResponse = z.infer<typeof webmailTokenResponseSchema>;
+
+export const mailboxUsageResponseSchema = z.object({
+  limit: z.number(),
+  current: z.number(),
+  remaining: z.number(),
+  source: z.enum(['plan', 'tenant_override']),
+  // Per-mailbox size cap (MB) — defaults + bounds the quota field.
+  maxMailboxSizeMb: z.number(),
+  maxMailboxSizeSource: z.enum(['plan', 'tenant_override']),
+});
+export type MailboxUsageResponse = z.infer<typeof mailboxUsageResponseSchema>;

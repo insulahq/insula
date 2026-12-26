@@ -178,7 +178,7 @@ export async function mailboxRoutes(app: FastifyInstance): Promise<void> {
         });
       }
 
-      reply.status(201).send(success(created));
+      return reply.status(201).send(success(created));
     });
 
     // GET /api/v1/tenants/:tenantId/mailboxes
@@ -261,7 +261,7 @@ export async function mailboxRoutes(app: FastifyInstance): Promise<void> {
     }, async (request, reply) => {
       const { tenantId, id } = request.params as { tenantId: string; id: string };
       await service.deleteMailbox(app.db, tenantId, id);
-      reply.status(204).send();
+      return reply.status(204).send();
     });
 
     // ─── Access management ───
@@ -296,7 +296,7 @@ export async function mailboxRoutes(app: FastifyInstance): Promise<void> {
       // Verify mailbox belongs to tenant
       await service.getMailbox(app.db, tenantId, id);
       const created = await service.grantMailboxAccess(app.db, id, parsed.data.user_id, parsed.data.access_level);
-      reply.status(201).send(success(created));
+      return reply.status(201).send(success(created));
     });
 
     // DELETE /api/v1/tenants/:tenantId/mailboxes/:id/access/:userId
@@ -307,7 +307,7 @@ export async function mailboxRoutes(app: FastifyInstance): Promise<void> {
       // Verify mailbox belongs to tenant
       await service.getMailbox(app.db, tenantId, id);
       await service.revokeMailboxAccess(app.db, id, userId);
-      reply.status(204).send();
+      return reply.status(204).send();
     });
   });
 

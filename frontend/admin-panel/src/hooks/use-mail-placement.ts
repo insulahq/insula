@@ -2,29 +2,21 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { TASK_CENTER_QUERY_KEY } from '@/hooks/use-task-center';
 import type {
+  ApiEnvelope,
+  MailFailbackRequest,
+  MailFailoverRequest,
   MailPlacementResponse,
   MailPlacementUpdateRequest,
   MailPlacementUpdateResponse,
-  MailFailoverRequest,
-  MailFailbackRequest,
+  MailRunStartedResponse,
 } from '@insula/api-contracts';
-
-interface PlacementEnvelope {
-  readonly data: MailPlacementResponse;
-}
-interface PlacementUpdateEnvelope {
-  readonly data: MailPlacementUpdateResponse;
-}
-interface RunIdEnvelope {
-  readonly data: { readonly runId: string };
-}
 
 export const PLACEMENT_KEY = ['mail', 'placement'] as const;
 
 export function useMailPlacement() {
   return useQuery({
     queryKey: PLACEMENT_KEY,
-    queryFn: () => apiFetch<PlacementEnvelope>('/api/v1/admin/mail/placement'),
+    queryFn: () => apiFetch<ApiEnvelope<MailPlacementResponse>>('/api/v1/admin/mail/placement'),
     staleTime: 10_000,
     refetchInterval: 15_000,
     retry: false,
@@ -61,7 +53,7 @@ export function useUpdateMailPlacement() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: MailPlacementUpdateRequest) =>
-      apiFetch<PlacementUpdateEnvelope>('/api/v1/admin/mail/placement', {
+      apiFetch<ApiEnvelope<MailPlacementUpdateResponse>>('/api/v1/admin/mail/placement', {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
@@ -73,7 +65,7 @@ export function useMailFailover() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: MailFailoverRequest) =>
-      apiFetch<RunIdEnvelope>('/api/v1/admin/mail/failover', {
+      apiFetch<ApiEnvelope<MailRunStartedResponse>>('/api/v1/admin/mail/failover', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -85,7 +77,7 @@ export function useMailFailback() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: MailFailbackRequest) =>
-      apiFetch<RunIdEnvelope>('/api/v1/admin/mail/failback', {
+      apiFetch<ApiEnvelope<MailRunStartedResponse>>('/api/v1/admin/mail/failback', {
         method: 'POST',
         body: JSON.stringify(input),
       }),

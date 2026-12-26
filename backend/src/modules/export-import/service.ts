@@ -1,3 +1,4 @@
+import type { ImportResult } from '@insula/api-contracts';
 import { eq } from 'drizzle-orm';
 import { tenants, domains, hostingPlans, dnsServers } from '../../db/schema.js';
 import type { Database } from '../../db/index.js';
@@ -10,14 +11,6 @@ interface ExportData {
   readonly domains: readonly Record<string, unknown>[];
   readonly hostingPlans: readonly Record<string, unknown>[];
   readonly dnsServers: readonly Record<string, unknown>[];
-}
-
-interface ImportResult {
-  readonly dryRun: boolean;
-  readonly created: number;
-  readonly updated: number;
-  readonly skipped: number;
-  readonly errors: readonly string[];
 }
 
 export async function exportAll(db: Database): Promise<ExportData> {
@@ -59,7 +52,9 @@ export async function exportAll(db: Database): Promise<ExportData> {
   return {
     version: '1.0',
     exportedAt: new Date().toISOString(),
-    tenants: allTenants,
+    // The private-worker secret stays here, like the DNS credentials above; an
+    // import never read it, and private-workers creates one when it needs one.
+    tenants: allTenants.map(({ privateWorkerSharedSecret: _secret, ...tenant }) => tenant),
     domains: allDomains,
     hostingPlans: allPlans,
     dnsServers: maskedDnsServers,
@@ -74,16 +69,16 @@ export async function importData(
   let created = 0;
   const updated = 0;
   let skipped = 0;
-  const errors: string[] = [];
+  const errors: ImportResult['errors'] = [];
 
   // Validate basic structure
   if (!data || typeof data !== 'object') {
-    return { dryRun: options.dryRun, created, updated, skipped, errors: ['Invalid import data format'] };
+    return { dryRun: options.dryRun, created, updated, skipped, errors: [{ resource: 'file', id: '', error: 'Invalid import data format' }] };
   }
 
   const importVersion = data.version;
   if (importVersion !== '1.0') {
-    return { dryRun: options.dryRun, created, updated, skipped, errors: [`Unsupported import version: ${importVersion}`] };
+    return { dryRun: options.dryRun, created, updated, skipped, errors: [{ resource: 'file', id: '', error: `Unsupported import version: ${importVersion}` }] };
   }
 
   // Import hosting plans
@@ -91,7 +86,7 @@ export async function importData(
   for (const plan of importPlans) {
     try {
       if (!plan.id || !plan.code || !plan.name) {
-        errors.push(`Hosting plan missing required fields: ${JSON.stringify(plan).slice(0, 100)}`);
+        errors.push({ resource: 'hosting plan', id: String(plan?.id ?? ''), error: `Missing required fields: ${JSON.stringify(plan).slice(0, 100)}` });
         continue;
       }
 
@@ -124,7 +119,7 @@ export async function importData(
       created++;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';
-      errors.push(`Failed to import hosting plan ${plan.id}: ${message}`);
+      errors.push({ resource: 'hosting plan', id: String(plan?.id ?? ''), error: message });
     }
   }
 
@@ -133,7 +128,7 @@ export async function importData(
   for (const tenant of importTenants) {
     try {
       if (!tenant.id || !tenant.name || !tenant.primaryEmail) {
-        errors.push(`Tenant missing required fields: ${JSON.stringify(tenant).slice(0, 100)}`);
+        errors.push({ resource: 'tenant', id: String(tenant?.id ?? ''), error: `Missing required fields: ${JSON.stringify(tenant).slice(0, 100)}` });
         continue;
       }
 
@@ -171,7 +166,7 @@ export async function importData(
       created++;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';
-      errors.push(`Failed to import tenant ${tenant.id}: ${message}`);
+      errors.push({ resource: 'tenant', id: String(tenant?.id ?? ''), error: message });
     }
   }
 
@@ -180,7 +175,7 @@ export async function importData(
   for (const domain of importDomains) {
     try {
       if (!domain.id || !domain.tenantId || !domain.domainName) {
-        errors.push(`Domain missing required fields: ${JSON.stringify(domain).slice(0, 100)}`);
+        errors.push({ resource: 'domain', id: String(domain?.id ?? ''), error: `Missing required fields: ${JSON.stringify(domain).slice(0, 100)}` });
         continue;
       }
 
@@ -203,7 +198,7 @@ export async function importData(
       created++;
     } catch (err) {
       const message = err instanceof Error ? err.message : 'Unknown error';
-      errors.push(`Failed to import domain ${domain.id}: ${message}`);
+      errors.push({ resource: 'domain', id: String(domain?.id ?? ''), error: message });
     }
   }
 

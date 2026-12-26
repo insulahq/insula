@@ -10,7 +10,7 @@ import ParameterForm from './ParameterForm';
 import ExtraMountsEditor, { extraMountErrors, type ExtraMountRow } from './ExtraMountsEditor';
 import ResourceRequirementCheck from './ResourceRequirementCheck';
 import StorageFolderPicker from './StorageFolderPicker';
-import { KEPT_DATABASES_ROOT, folderProblem } from '@insula/api-contracts';
+import { KEPT_DATABASES_ROOT, checkRequiredParameters, folderProblem } from '@insula/api-contracts';
 
 interface DeployWorkloadModalProps {
   readonly open: boolean;
@@ -193,13 +193,11 @@ export default function DeployWorkloadModal({ open, onClose, preSelectedImageId,
     }>;
   }, [selectedImage]);
 
-  const hasRequiredMissing = useMemo(() => {
-    return parameters.some(p => {
-      if (!p.required) return false;
-      const val = paramValues[p.key];
-      return val === undefined || val === '' || val === null;
-    });
-  }, [parameters, paramValues]);
+  // A field left empty takes the default it shows; the API fills it in.
+  const hasRequiredMissing = useMemo(
+    () => checkRequiredParameters(parameters, paramValues).missing.length > 0,
+    [parameters, paramValues],
+  );
 
   const handleSelectImage = (img: CatalogEntry) => {
     setSelectedImageId(img.id);

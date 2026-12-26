@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# scripts/vm-integration-tests/spawn-cluster.sh — clone overlays, boot N VMs, run bootstrap.sh
-# VERBATIM inside them, wait for a Ready k3s cluster. Echoes the cluster coords.
+# scripts/vm-integration-tests/spawn-cluster.sh — clone overlays, boot N VMs, run `insula
+# bootstrap` inside them (the documented install, ADR-055), wait for a Ready k3s cluster. Echoes the cluster coords.
 #
 # EACH NODE gets a RANDOM OS drawn from the supported pool (not a fixed set) — so a
 # single run is a HETEROGENEOUS cluster (e.g. Debian control-plane + Rocky/Ubuntu
@@ -10,7 +10,8 @@
 # SEEDED (VMTEST_OS_SEED) and the assignment is logged + emitted, so any failure is
 # exactly reproducible. Pin all nodes to one OS with VMTEST_OS=<id> for debugging.
 #
-# Fidelity is the whole point: bootstrap.sh is the SAME script staging/prod use
+# Fidelity is the whole point: `insula bootstrap` is the SAME path operators use, and
+# the bootstrap.sh inside it the SAME script
 # (first server: `--domain <apex>` creates the cluster; every other node:
 # `--join-as server|worker --server <ip> --token <t>` joins it); its pins are read
 # from that file, never duplicated.
@@ -24,6 +25,8 @@ source "$HERE/lib/os-registry.sh"
 source "$HERE/lib/driver.sh"
 source "$HERE/lib/waitfor.sh"
 source "$HERE/lib/log-gate.sh"
+# shellcheck source=lib/insula-bootstrap.sh
+source "$HERE/lib/insula-bootstrap.sh"
 source "$HERE/lib/join-invariance.sh"
 source "$HERE/lib/mirrors.sh"
 
@@ -253,21 +256,11 @@ bootstrap_node() {
     # keeps any binary that reports the target version. A previous run's locally
     # built CLI is stamped with platform/VERSION, so a "v2026.10.2" re-install
     # silently ran a dev build carrying the NEXT release's host-migrations.
-    # Remove it; VMTEST_PLATFORM_OPS_BIN (below) or the signed release replaces it.
+    # Remove it; the install below puts this run's binary in place.
     _vssh "$ip" "rm -f /usr/local/bin/insula" \
       || echo "  ${ip}: WARN could not remove a stale /usr/local/bin/insula — bootstrap may keep it"
   else
     assert_guest_os_version "$ip" "${NODE_OS[$host]}"
-  fi
-  # VMTEST_PLATFORM_OPS_BIN=<local insula binary> pre-places a locally built
-  # operator CLI (scripts/build-platform-ops.sh) exactly where an operator's
-  # `insula bootstrap` puts the signed one. Bootstrap then finds it "already at
-  # <version>" and keeps it, so a branch's CLI changes are exercised end to end
-  # instead of whichever release the node would download.
-  if [[ -n "${VMTEST_PLATFORM_OPS_BIN:-}" ]]; then
-    [[ -x "$VMTEST_PLATFORM_OPS_BIN" ]] || { echo "ABORT: VMTEST_PLATFORM_OPS_BIN=${VMTEST_PLATFORM_OPS_BIN} is not an executable" >&2; exit 2; }
-    scp -q -i "$VMTEST_SSH_KEY" -o StrictHostKeyChecking=no "$VMTEST_PLATFORM_OPS_BIN" "root@${ip}:/usr/local/bin/insula"
-    _vssh "$ip" "chmod 0755 /usr/local/bin/insula"
   fi
   echo "  bootstrapping ${host} @ ${ip} [${NODE_OS[$host]}] (${mode_args[*]})"
   # Capture the status rather than letting `set -e` abort here. The gate below
@@ -276,21 +269,25 @@ bootstrap_node() {
   # unwound the function, and the transcript was never fetched or scanned. Found
   # by a real failing run (7ce830fe), not by reading the code.
   # VMTEST_BOOTSTRAP_EXTRA_ARGS lets a run pass installer flags the harness does
-  # not model, without the harness having to learn each one. Its first use is
-  # --platform-ops-release-base: development's platform/VERSION does not match
-  # any published release, so a fresh dev install finds no asset and skips the
-  # `insula` binary entirely — which then fails integration-all's converge gate
-  # with a bare "platform-ops: command not found".
+  # not model, without the harness having to learn each one.
   local extra=()
   # shellcheck disable=SC2206
   [[ -n "${VMTEST_BOOTSTRAP_EXTRA_ARGS:-}" ]] && extra=(${VMTEST_BOOTSTRAP_EXTRA_ARGS})
 
   local boot_rc=0
-  # VMTEST_BOOTSTRAP_SH: install with ANOTHER release's bootstrap.sh (e.g. a
-  # worktree at a published tag) — how an upgrade test builds the "before"
-  # cluster exactly as that release installed it.
-  "${VMTEST_BOOTSTRAP_SH:-$REPO/scripts/bootstrap.sh}" --remote "$ip" --ssh-key "$VMTEST_SSH_KEY" \
-    "${mode_args[@]}" ${extra[@]+"${extra[@]}"} "$@" || boot_rc=$?
+  if [[ -n "${VMTEST_BOOTSTRAP_SH:-}" ]]; then
+    # VMTEST_BOOTSTRAP_SH: install with ANOTHER release's bootstrap.sh (e.g. a
+    # worktree at a published tag) — how an upgrade test builds the "before"
+    # cluster. It fetches that release's own signed binary itself, unless
+    # VMTEST_PLATFORM_OPS_BIN names the one to use.
+    [[ -z "${VMTEST_PLATFORM_OPS_BIN:-}" ]] || insula_place_binary "$ip" || exit $?
+    "$VMTEST_BOOTSTRAP_SH" --remote "$ip" --ssh-key "$VMTEST_SSH_KEY" \
+      "${mode_args[@]}" ${extra[@]+"${extra[@]}"} "$@" || boot_rc=$?
+  else
+    # The documented install: the insula binary on the node, then `insula bootstrap`.
+    insula_place_binary "$ip" || exit $?
+    insula_bootstrap_node "$ip" "${mode_args[@]}" ${extra[@]+"${extra[@]}"} "$@" || boot_rc=$?
+  fi
 
   # Judge the run by what it SAID as well as what it returned. An exit code of 0
   # was satisfied for months by a bootstrap printing seven `command not found`
@@ -314,6 +311,17 @@ bootstrap_node() {
     echo "  WARNING: ${host} bootstrapped OK but its transcript could not be scanned." >&2
   fi
 }
+
+# The branch tier installs the binary built from this checkout: no release carries a
+# branch's code. Built once, before the first node. The release tier downloads the
+# signed asset on each node instead (lib/insula-bootstrap.sh).
+if [[ -z "${VMTEST_BOOTSTRAP_SH:-}" && -z "${VMTEST_PLATFORM_OPS_BIN:-}" && "${VMTEST_TIER:-branch}" != release ]]; then
+  # ~120 MB, usually on tmpfs: gone once the nodes have it.
+  trap 'rm -rf "${VMTEST_TMP_DIR%/}/insula-build-${RUN}"' EXIT
+  VMTEST_PLATFORM_OPS_BIN="$(insula_build_binary "$RUN")" \
+    || { echo "ABORT: could not build the insula binary from ${REPO}" >&2; exit 1; }
+  export VMTEST_PLATFORM_OPS_BIN
+fi
 
 # 1) first server = etcd init (mode=create: no --join-as). --cluster-network-cidr
 #    whitelists the whole run subnet in the firewall so the other servers + worker

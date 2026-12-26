@@ -332,7 +332,7 @@ K3S_FRESH_INSTALL=false
 # Kubernetes API surface and needs its own Longhorn / Calico / CNPG /
 # system-upgrade-controller compatibility check. Existing clusters take this pin
 # through the upgrade run's opt-in Kubernetes step (ADR-064 §8), not a host-migration.
-K3S_VERSION="v1.36.7+k3s1"
+K3S_VERSION="v1.36.8+k3s1"
 CALICO_VERSION="v3.33.1"
 
 # Pod CIDR — passed to k3s as --cluster-cidr and used in the firewall
@@ -517,7 +517,7 @@ DRY_RUN=false
 #   2. All Helm chart versions are published at their respective repos
 #   3. Run `kubectl kustomize` on all overlays + redeploy staging before prod
 # Latest-stable checks done against GitHub releases for each project.
-LONGHORN_VERSION="v1.13.0"               # V1 engine only (no V2/SPDK). 1.13 adds the longhorn-global-manager Deployment and internal NetworkPolicies — see install_longhorn
+LONGHORN_VERSION="v1.13.1"               # existing clusters: host-migration 2026.12.11/0005. V1 engine only (no V2/SPDK). 1.13 adds the longhorn-global-manager Deployment and internal NetworkPolicies — see install_longhorn
 # Flux CLI + controllers (flux install deploys controller versions
 # matching the CLI). Pinned — the GitOps engine was the
 # LAST unpinned core component: every bootstrap silently took whatever
@@ -526,8 +526,8 @@ LONGHORN_VERSION="v1.13.0"               # V1 engine only (no V2/SPDK). 1.13 add
 # unpinned drift is how the ssa-policy surprise class happens).
 # Existing clusters: host-migration 2026.12.9/0003.
 FLUX_VERSION="2.10.2"
-# Existing clusters: host-migration 2026.12.9/0002.
-TRAEFIK_CHART_VERSION="43.2.0"          # app v3.8.1; verify: helm search repo traefik/traefik
+# Existing clusters: host-migration 2026.12.11/0002.
+TRAEFIK_CHART_VERSION="43.3.1"          # app v3.8.2; verify: helm search repo traefik/traefik
 
 # ─── Remote installer script integrity ──────────
 # k3s, Helm and Flux are installed by piping an upstream shell script into a
@@ -576,13 +576,13 @@ TRAEFIK_CHART_VERSION="43.2.0"          # app v3.8.1; verify: helm search repo t
 # and diff it against the previous tag's before trusting it.
 #
 # Provenance of this value, verified rather than assumed: it is
-# raw.githubusercontent.com/k3s-io/k3s at tag v1.36.7+k3s1 (byte-identical to the
-# v1.36.6+k3s1, v1.36.5+k3s1 and v1.36.2+k3s1 installers it replaced — same digest). Against the
+# raw.githubusercontent.com/k3s-io/k3s at tag v1.36.8+k3s1 (byte-identical to the
+# v1.36.7+k3s1, v1.36.6+k3s1, v1.36.5+k3s1 and v1.36.2+k3s1 installers it replaced — same digest). Against the
 # master installer it was previously pinned to, the only differences are
 # SUSE/SLE-Micro RPM repo selection, CoreOS/Flatcar detection, and the
 # generated uninstall script's k3s-selinux removal — none of which touches
 # any OS in the support matrix (Debian/Ubuntu, RHEL family).
-K3S_INSTALLER_PINNED_VERSION="v1.36.7+k3s1"
+K3S_INSTALLER_PINNED_VERSION="v1.36.8+k3s1"
 K3S_INSTALLER_SHA256="46177d4c99440b4c0311b67233823a8e8a2fc09693f6c89af1a7161e152fbfad"
 
 # Resolved at FETCH time, not here: `--k3s-version` is parsed long after this
@@ -712,9 +712,9 @@ MODSECURITY_PLUGIN_MODULE="github.com/insulahq/insula/traefik-plugins/modsecurit
 # ingress-reconciler.ts.
 CORAZA_PLUGIN_MODULE=""
 CORAZA_PLUGIN_VERSION=""
-CERT_MANAGER_CHART_VERSION="v1.21.3"     # Go 1.26.10 (x509 eMudhra distrust) + certificates/status key-copy fix; existing clusters: host-migration 2026.10.23/0002. v1.21: ARI + security hardening. The v1.21 chart drops the default tokenrequest RBAC — safe here: our ClusterIssuers are ACME http01/dns01 only (no serviceAccountRef/ambient). Prior: v1.20.3 fixed GHSA-8rvj-mm4h-c258 (ACME solver priv-esc)
+CERT_MANAGER_CHART_VERSION="v1.22.0"     # defaults ECDSA keys to P-384, so every ECDSA Certificate here sets size: 256; existing clusters: host-migration 2026.12.11/0003. v1.21: ARI + security hardening. The v1.21 chart drops the default tokenrequest RBAC — safe here: our ClusterIssuers are ACME http01/dns01 only (no serviceAccountRef/ambient). Prior: v1.20.3 fixed GHSA-8rvj-mm4h-c258 (ACME solver priv-esc)
 SEALED_SECRETS_CHART_VERSION="2.22.0"    # controller v0.41.2: restores hand-edited owned Secrets (#2073), hot-reloads sealing keys (#2034); existing clusters: host-migration 2026.11.3/0001
-CNPG_CHART_VERSION="0.29.2"              # CloudNative-PG operator v1.30.2 (latest stable; PG 15-18); existing clusters: host-migration 2026.11.15/0002. Bumped from 0.28.3/v1.29.1: 1.30.0 fixes the barman-cloud WAL-archiver plugin-roll deadlock on the HA switchover path (cnpg#11032/#11059) but does NOT fix the single-instance (instances:1) system-db wedge — that CNPG limitation is reported upstream + tracked separately (node-pin / HA). So this is version hygiene + a partial mitigation, not the wedge fix.
+CNPG_CHART_VERSION="0.30.0"              # CloudNative-PG operator v1.31.0 (latest stable; PG 15-19); existing clusters: host-migration 2026.12.11/0004. Bumped from 0.28.3/v1.29.1: 1.30.0 fixes the barman-cloud WAL-archiver plugin-roll deadlock on the HA switchover path (cnpg#11032/#11059) but does NOT fix the single-instance (instances:1) system-db wedge — that CNPG limitation is reported upstream + tracked separately (node-pin / HA). So this is version hygiene + a partial mitigation, not the wedge fix.
 SKIP_CNPG=false                          # --skip-cnpg flag sets this
 # SHA-256 of each pinned chart archive, keyed <chart>-<version without v> — the
 # `digest` the chart repository's index publishes, cross-checked against a
@@ -722,11 +722,11 @@ SKIP_CNPG=false                          # --skip-cnpg flag sets this
 # published; fetch_pinned_chart refuses them. Bump a chart pin and its digest
 # together (CI: ci-chart-digest-check.sh).
 declare -A CHART_SHA256=(
-  [traefik-43.2.0]="986772bf983897d8caef5bbe0e1b0672d14ab3fcf5ab74ff5c21be69307ada71"
-  [cert-manager-1.21.3]="9ec67938b2981d8b333af61b3fcf53e26b4f6f5deb7ccda3de4ea116bb373a17"
+  [traefik-43.3.1]="dab046af32b64911ab9be7f5406aefef7547f6a47b226362967c56577a9d4142"
+  [cert-manager-1.22.0]="32282a777ad6a5719960dc9792877520bfa209dd5344e27f642860f28bd19301"
   [sealed-secrets-2.22.0]="1ed23bb224652aa6c8477979d4bddccd207205b27b12b120f62f360890c80606"
-  [longhorn-1.13.0]="e57f010d2a8bcf0da5b8b03ffecf49c5bc35ddc2663588ce8f22b7567b6133ed"
-  [cloudnative-pg-0.29.2]="9df3f074ecaa8af10277ad155899470618ea9a565d7c7c48187bdc7887655960"
+  [longhorn-1.13.1]="8f1fce6959cb6fd900213d56a2b9ae39764302bfc26f08df6e81d12c7f834f4d"
+  [cloudnative-pg-0.30.0]="993da831f6ef8dd38b8d22da88a4c21fc4d5a520c02a1ceee4cde4f593e77c3c"
 )
 ACME_EMAIL=""
 # --acme-server: point cert-manager at a custom ACME directory (test CA like Pebble, or
@@ -7444,6 +7444,11 @@ install_longhorn() {
   # with 100+ volumes; for 3-4 server clusters with <50 volumes the
   # extra concurrency just produces CPU spikes during recovery without
   # meaningful rebuild-time benefit.
+  # concurrentAutomaticEngineUpgradePerNodeLimit=1 (default 0 = never) — after
+  # a Longhorn update, each healthy volume moves to the new engine by itself,
+  # one at a time per server. At 0 a volume keeps the engine it was created
+  # with, and no engine fix ever reaches it. Existing clusters: host-migration
+  # 2026.12.11/0006.
   # csi.kubeletRootDir: Longhorn's auto-discovery spawns a discover-
   # proc-kubelet-cmdline Pod that reads kubelet's /proc/<pid>/cmdline
   # to find --root-dir. On RHEL-family hosts (Rocky 10.1, Alma 9, RHEL
@@ -7484,6 +7489,7 @@ install_longhorn() {
     --set defaultSettings.removeSnapshotsDuringFilesystemTrim=true \
     --set defaultSettings.guaranteedInstanceManagerCPU=8 \
     --set defaultSettings.concurrentReplicaRebuildPerNodeLimit=2 \
+    --set defaultSettings.concurrentAutomaticEngineUpgradePerNodeLimit=1 \
     --set-string 'defaultSettings.taintToleration=insula.host/server-only=true:NoSchedule' \
     --set longhornUI.replicas=1 \
     --set csi.attacherReplicaCount=1 \

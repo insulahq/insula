@@ -40,6 +40,7 @@
  * from the result but the other backups still surface.
  */
 
+import type { WalArchiveSummary } from '@insula/api-contracts';
 import type * as k8s from '@kubernetes/client-node';
 import type { Logger } from 'pino';
 import {
@@ -83,24 +84,6 @@ export interface CatalogueBackup {
    * Null when the CR was already pruned.
    */
   kind?: 'scheduled' | 'on-demand' | 'pre-restore' | 'unknown' | null;
-}
-
-/**
- * What the WAL side of the archive costs and covers.
- *
- * The base backups are only half of an offsite Postgres backup: between them,
- * every WAL segment is uploaded, and those segments are what let a restore land
- * on an arbitrary moment. Operators had no way to see how many there were or
- * what they cost — the Backups page reported base-backup bytes only.
- */
-export interface WalArchiveSummary {
-  readonly segmentCount: number;
-  readonly totalBytes: number;
-  /** LastModified of the oldest / newest segment still retained. */
-  readonly oldestAt: string | null;
-  readonly newestAt: string | null;
-  /** True when the LIST hit its page cap — counts are a floor, not a total. */
-  readonly truncated: boolean;
 }
 
 export interface CatalogueResult {
@@ -290,52 +273,6 @@ export function accumulateWalObjects(
     }
   }
   return out;
-}
-
-async function summariseWalArchive(
-  s3: { send: (cmd: unknown) => Promise<unknown> },
-  ListObjectsV2Command: new (args: Record<string, unknown>) => unknown,
-  bucket: string,
-  prefix: string,
-  clusterNames: ReadonlyArray<string>,
-  log: Pick<Logger, 'warn' | 'debug' | 'info'>,
-): Promise<WalArchiveSummary | null> {
-  const acc = { segmentCount: 0, totalBytes: 0, oldest: null as number | null, newest: null as number | null };
-  let truncated = false;
-  let sawAny = false;
-
-  for (const cluster of clusterNames) {
-    const walPrefix = prefix ? `${prefix}/${cluster}/wals/` : `${cluster}/wals/`;
-    let token: string | undefined;
-    let pages = 0;
-    try {
-      do {
-        const res = await s3.send(new ListObjectsV2Command({
-          Bucket: bucket, Prefix: walPrefix, ContinuationToken: token, MaxKeys: 1000,
-        })) as {
-          Contents?: ReadonlyArray<WalObjectEntry>;
-          NextContinuationToken?: string;
-          IsTruncated?: boolean;
-        };
-        sawAny = true;
-        accumulateWalObjects(res.Contents ?? [], acc);
-        token = res.IsTruncated ? res.NextContinuationToken : undefined;
-        pages += 1;
-        if (token && pages >= WAL_LIST_MAX_PAGES) { truncated = true; break; }
-      } while (token);
-    } catch (err) {
-      log.warn?.({ err: err instanceof Error ? err.message : String(err), cluster }, 'catalogue: WAL LIST failed; continuing');
-    }
-  }
-
-  if (!sawAny) return null;
-  return {
-    segmentCount: acc.segmentCount,
-    totalBytes: acc.totalBytes,
-    oldestAt: acc.oldest === null ? null : new Date(acc.oldest).toISOString(),
-    newestAt: acc.newest === null ? null : new Date(acc.newest).toISOString(),
-    truncated,
-  };
 }
 
 export async function listBackupsFromObjectStore(

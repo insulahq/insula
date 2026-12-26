@@ -253,7 +253,12 @@ export type DrRecoverAllResult = z.infer<typeof drRecoverAllResultSchema>;
 // ── ROADMAP R25 §4: encryption-key preflight ─────────────────────────────────
 
 /** Where one probed ciphertext came from. Never carries the secret itself. */
-export const drEncryptionProbeSourceSchema = z.enum(['backup_target', 'image_pull_credential']);
+export const drEncryptionProbeSourceSchema = z.enum([
+  'backup_target',
+  'image_pull_credential',
+  /** A tenant's restic repository on a migration source (`ref` = tenant id). */
+  'bundle_repository',
+]);
 export type DrEncryptionProbeSource = z.infer<typeof drEncryptionProbeSourceSchema>;
 
 /**
