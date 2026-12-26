@@ -4,10 +4,11 @@ import { eq, and, asc, sql } from 'drizzle-orm';
 import type { CreateOidcProviderInput } from '@insula/api-contracts';
 import crypto from 'crypto';
 import bcrypt from 'bcrypt';
-import { oidcProviders, oidcGlobalSettings, users, tenants } from '../../db/schema.js';
+import { oidcProviders, oidcGlobalSettings, users, tenants, hostingPlans, regions } from '../../db/schema.js';
 import { ApiError } from '../../shared/errors.js';
 import { encrypt, decrypt } from './crypto.js';
 import type { Database } from '../../db/index.js';
+import { createTenant } from '../tenants/service.js';
 import { normalizeEmail } from '../../lib/email-normalize.js';
 import type { ProxyPanel } from './panel-proxy-names.js';
 
@@ -696,6 +697,16 @@ export async function findOrCreateOidcUser(
   // assurance as linking an account by it.
   if (email && !emailTrusted && (panelScope === 'tenant' || autoProvision)) throw emailNotVerified();
 
+  // Everything below the tenant branch creates an administrator, so a tenant
+  // provider must never get there.
+  if (panelScope === 'tenant' && !email) {
+    throw new ApiError(
+      'OIDC_EMAIL_MISSING',
+      'Your identity provider did not send your e-mail address, which is needed to sign in here. Contact your administrator.',
+      403,
+    );
+  }
+
   if (panelScope === 'tenant' && email) {
     // Case-insensitive for the same reason as the user lookup above: an IdP
     // that varies the casing must not cause a second tenant to be created for
@@ -707,24 +718,9 @@ export async function findOrCreateOidcUser(
 
     if (matchingTenant) {
       const id = crypto.randomUUID();
-      const now = new Date();
-      await db.insert(users).values({
-        id,
-        email,
-        fullName: claims.name ?? claims.preferred_username ?? 'Tenant User',
-        passwordHash: null,
-        roleName: 'tenant_admin',
-        panel: 'tenant',
-        tenantId: matchingTenant.id,
-        status: 'active',
-        oidcIssuer: claims.iss,
-        oidcSubject: claims.sub,
-        emailVerifiedAt: isEmailVerifiedClaim(claims.email_verified) ? now : null,
-        lastLoginAt: now,
-        lastCredentialCheckAt: now,
+      return createTenantOwner(db, claims, id, async () => {
+        await db.insert(users).values(tenantOwnerRow(claims, id, email, matchingTenant.id));
       });
-      const [created] = await db.select().from(users).where(eq(users.id, id));
-      return created;
     }
 
     // No existing tenant — check if auto-provisioning is allowed
@@ -736,39 +732,13 @@ export async function findOrCreateOidcUser(
       );
     }
 
-    // Auto-create a new tenant and tenant_admin user
-    const tenantId = crypto.randomUUID();
-    const name = claims.name ?? email.split('@')[0];
-    await db.insert(tenants).values({
-      id: tenantId,
-      name,
-      primaryEmail: email,
-      regionId: 'default',
-      kubernetesNamespace: `ns-${tenantId.slice(0, 8)}`,
-      planId: 'default',
-      status: 'pending',
-      provisioningStatus: 'unprovisioned',
-    });
-
-    const userId = crypto.randomUUID();
-    const now = new Date();
-    await db.insert(users).values({
-      id: userId,
-      email,
-      fullName: claims.name ?? claims.preferred_username ?? 'Tenant User',
-      passwordHash: null,
-      roleName: 'tenant_admin',
-      panel: 'tenant',
-      tenantId,
-      status: 'active',
-      oidcIssuer: claims.iss,
-      oidcSubject: claims.sub,
-      emailVerifiedAt: isEmailVerifiedClaim(claims.email_verified) ? now : null,
-      lastLoginAt: now,
-      lastCredentialCheckAt: now,
-    });
-    const [created] = await db.select().from(users).where(eq(users.id, userId));
-    return created;
+    // The tenant and its owner, or neither.
+    const id = crypto.randomUUID();
+    return createTenantOwner(db, claims, id, () => db.transaction(async (txRaw) => {
+      const tx = txRaw as unknown as Database;
+      const tenantId = await createTenantForSignUp(tx, claims.name?.trim() || email.split('@')[0]!, email);
+      await tx.insert(users).values(tenantOwnerRow(claims, id, email, tenantId));
+    }));
   }
 
   // Admin-scoped: check autoProvision before creating
@@ -798,6 +768,79 @@ export async function findOrCreateOidcUser(
   });
   const [created] = await db.select().from(users).where(eq(users.id, id));
   return created;
+}
+
+function tenantOwnerRow(claims: IdTokenClaims, id: string, email: string, tenantId: string): typeof users.$inferInsert {
+  const now = new Date();
+  return {
+    id,
+    email,
+    fullName: (claims.name ?? claims.preferred_username ?? 'Tenant User').slice(0, 255),
+    passwordHash: null,
+    roleName: 'tenant_admin',
+    panel: 'tenant',
+    tenantId,
+    status: 'active',
+    oidcIssuer: claims.iss,
+    oidcSubject: claims.sub,
+    emailVerifiedAt: isEmailVerifiedClaim(claims.email_verified) ? now : null,
+    lastLoginAt: now,
+    lastCredentialCheckAt: now,
+  };
+}
+
+/** Runs `create`; when the same person's other sign-in was faster, theirs counts. */
+async function createTenantOwner(
+  db: Database, claims: IdTokenClaims, id: string, create: () => Promise<void>,
+): Promise<typeof users.$inferSelect> {
+  try {
+    await create();
+  } catch (err) {
+    const [first] = await db.select().from(users).where(and(
+      eq(users.oidcIssuer, claims.iss), eq(users.oidcSubject, claims.sub), eq(users.panel, 'tenant'),
+    ));
+    if (first) return first;
+    throw err;
+  }
+  const [created] = await db.select().from(users).where(eq(users.id, id));
+  return created;
+}
+
+/**
+ * A tenant for someone who signs in for the first time: on the cheapest plan on
+ * offer, in the region of the platform's own tenant. Like any new tenant it is
+ * registered only; an operator provisions it, and can change the plan first.
+ */
+async function createTenantForSignUp(db: Database, name: string, email: string): Promise<string> {
+  // An address is one login across both panels.
+  const [taken] = await db.select({ id: users.id }).from(users)
+    .where(sql`lower(${users.email}) = ${email}`).limit(1);
+  if (taken) {
+    throw new ApiError(
+      'EMAIL_IN_USE',
+      'This email address already belongs to another account on this platform. Contact your administrator.',
+      409,
+    );
+  }
+  const [plan] = await db.select({ id: hostingPlans.id }).from(hostingPlans)
+    .where(eq(hostingPlans.status, 'active'))
+    .orderBy(asc(hostingPlans.monthlyPriceUsd), asc(hostingPlans.code))
+    .limit(1);
+  if (!plan) {
+    throw new ApiError('NO_ACTIVE_PLAN', 'Sign-up is not possible at the moment. Contact your administrator.', 409);
+  }
+  const [platformRegion] = await db.select({ id: regions.id }).from(tenants)
+    .innerJoin(regions, eq(regions.id, tenants.regionId))
+    .where(eq(tenants.isSystem, true))
+    .limit(1);
+  const tenant = await createTenant(
+    db,
+    { name: name.slice(0, 255), primary_email: email, plan_id: plan.id, region_id: platformRegion?.id },
+    'system',
+    // The caller adds the owner, who signs in through the provider: no password.
+    { skipAdminUser: true },
+  );
+  return tenant.id;
 }
 
 // ─── Backchannel Logout ──────────────────────────────────────────────────────

@@ -422,7 +422,7 @@ function AddProviderForm({ onClose }: { readonly onClose: () => void }) {
             <p className="text-xs text-gray-500 dark:text-gray-400">
               {form.panel_scope === 'admin'
                 ? 'Automatically create admin accounts for unrecognized OIDC users'
-                : 'Automatically create tenant accounts for unrecognized OIDC users'}
+                : 'Automatically create a tenant on your cheapest active plan for unrecognized OIDC users. You provision it yourself.'}
             </p>
           </div>
         </label>
@@ -521,7 +521,7 @@ function ProviderRow({ provider, readOnly }: { readonly provider: OidcProvider; 
               <p className="text-xs text-gray-500 dark:text-gray-400">
                 {editForm.panel_scope === 'admin'
                   ? 'Automatically create admin accounts for unrecognized OIDC users'
-                  : 'Automatically create tenant accounts for unrecognized OIDC users'}
+                  : 'Automatically create a tenant on your cheapest active plan for unrecognized OIDC users. You provision it yourself.'}
               </p>
             </div>
           </label>

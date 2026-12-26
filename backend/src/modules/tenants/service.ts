@@ -15,8 +15,10 @@ import type { PaginationMeta } from '../../shared/response.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 import { assertNodeTakesTier } from '../nodes/tenant-hosting.js';
 
+// At most 63 characters, the limit of a Kubernetes name and of the column:
+// `tenant-` (7) + 47 + `-` + 8.
 function generateNamespace(name: string): string {
-  return `tenant-${name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').slice(0, 50)}-${crypto.randomUUID().slice(0, 8)}`;
+  return `tenant-${name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').slice(0, 47)}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
 /**

@@ -243,6 +243,16 @@ describe('auto-provisioning operator accounts', () => {
     expect(inserts[0]?.values).toMatchObject({ roleName: 'support' });
   });
 
+  it('never makes an administrator of someone from a tenant provider that sends no address', async () => {
+    const { db, inserts } = makeDb({ users: [] });
+    await expect(findOrCreateOidcUser(
+      db,
+      claims({ email: undefined }),
+      provider({ panelScope: 'tenant', autoProvision: 1, defaultRole: 'admin' }),
+    )).rejects.toMatchObject({ code: 'OIDC_EMAIL_MISSING', status: 403 });
+    expect(inserts).toHaveLength(0);
+  });
+
   it('does not provision on an unverified address', async () => {
     const { db, inserts } = makeDb({ users: [] });
     await expect(findOrCreateOidcUser(

@@ -5,6 +5,7 @@
  *   another browser and returns a single-use code (never a token) in the URL;
  *   /exchange trades the code once, only together with the binding cookie.
  */
+import { ApiError } from '../../shared/errors.js';
 import { describe, it, expect, beforeAll, afterAll, beforeEach, vi } from 'vitest';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyJwt from '@fastify/jwt';
@@ -199,6 +200,20 @@ describe('OIDC sign-in hand-off', () => {
         headers: { ...HEADERS, cookie: `${cookie.name}=not-the-value` },
       });
       expect(res.headers.location).toMatch(/error=oidc_browser_mismatch/);
+      expect(codes.size).toBe(0);
+    });
+
+    it('sends a refused sign-in back to the login page with its reason, and no code', async () => {
+      const { cookie, state } = await startFlow();
+      svc.findOrCreateOidcUser.mockRejectedValueOnce(new ApiError('EMAIL_IN_USE', 'Address in use.', 409));
+      const cb = await app.inject({
+        method: 'GET', url: `/api/v1/auth/oidc/callback?code=c&state=${state}`,
+        headers: { ...HEADERS, cookie: `${cookie.name}=${cookie.value}` },
+      });
+      expect(cb.statusCode).toBe(302);
+      const location = new URL(cb.headers.location as string);
+      expect(location.origin + location.pathname).toBe(`https://${ADMIN}/login`);
+      expect(Object.fromEntries(location.searchParams)).toEqual({ error: 'email_in_use', message: 'Address in use.' });
       expect(codes.size).toBe(0);
     });
 

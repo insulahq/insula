@@ -70,6 +70,17 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   `domainName`, and creating or changing a DNS provider group with `isDefault` as true or false.
 - **The restore cart names the domains of a backup.** Its domain picker listed them without a name,
   for operators and tenants.
+- **A tenant who signs up through SSO gets a real plan.** Such tenants were stored with a plan and a
+  region that do not exist: no limits, no price, and provisioning failed. They now get the cheapest
+  active plan and the platform's region, and an operator provisions them as before. An update repairs
+  the tenants that already have this.
+- **Security: a tenant-panel SSO provider can no longer create an administrator.** With automatic
+  creation on, a sign-in without an email address became an admin-panel account in the provider's
+  default role. It is now refused. If you use such a provider, look through the admin users for addresses
+  ending in `@oidc` that you do not expect.
+- Creating a tenant with a name longer than about 47 characters no longer fails.
+- A refused SSO sign-in (unverified address, account linked to another provider, address in use) shows its
+  reason on the login page instead of raw JSON.
 - Loading the application catalog no longer writes a "Cannot write headers" error to the API log
   for every icon.
 - The operators' workload list marks custom containers with "custom" again.

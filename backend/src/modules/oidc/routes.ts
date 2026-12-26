@@ -26,6 +26,11 @@ import {
 
 import { pkceStore } from './pkce-store.js';
 
+/** Refusals the person reads on the login page, not as JSON at the callback's address. */
+const SIGN_IN_REFUSALS: ReadonlySet<string> = new Set([
+  'OIDC_USER_NOT_FOUND', 'OIDC_EMAIL_MISSING', 'OIDC_EMAIL_NOT_VERIFIED', 'OIDC_ACCOUNT_LINKED', 'EMAIL_IN_USE', 'NO_ACTIVE_PLAN',
+]);
+
 export async function oidcRoutes(app: FastifyInstance): Promise<void> {
   // Periodically prune expired PKCE rows (DB-side TTL). Single-row
   // entries are tiny (< 200 B), so this matters mostly for hygiene
@@ -188,11 +193,11 @@ export async function oidcRoutes(app: FastifyInstance): Promise<void> {
     try {
       user = await service.findOrCreateOidcUser(app.db, idToken, provider);
     } catch (err) {
-      if (err instanceof ApiError && err.code === 'OIDC_USER_NOT_FOUND') {
+      if (err instanceof ApiError && SIGN_IN_REFUSALS.has(err.code)) {
         const frontendRedirect = pkce.frontendRedirect;
         const sep = frontendRedirect.includes('?') ? '&' : '?';
         return reply.redirect(
-          `${frontendRedirect}${sep}error=oidc_user_not_found&message=${encodeURIComponent(err.message)}`,
+          `${frontendRedirect}${sep}error=${err.code.toLowerCase()}&message=${encodeURIComponent(err.message)}`,
         );
       }
       throw err;
