@@ -43,8 +43,13 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   that is cut off stops sooner. Host migration `2026.12.11/0004` restarts each platform database
   instance once: 10 to 30 seconds of API errors on a one-server cluster.
 - **Longhorn 1.13.0 → 1.13.1.** It fixes lost writes while a replica rebuilds. Host migration
-  `2026.12.11/0005` rolls the manager and the CSI drivers; attached volumes keep serving, and keep
-  the engine version they run until that is upgraded in the Longhorn UI.
+  `2026.12.11/0005` rolls the manager and the CSI drivers; attached volumes keep serving.
+- **Volumes follow Longhorn updates to the new engine by themselves.** Longhorn left every existing
+  volume on the engine it was created with, so fixes in the engine never reached it. Host migration
+  `2026.12.11/0006` sets `concurrent-automatic-engine-upgrade-per-node-limit` to 1: each healthy volume
+  is switched while it is in use, one at a time per server. A value you set yourself is kept. If a
+  volume in use still runs an engine older than 1.12, the setting stays off and the migration names
+  that volume: upgrade its engine in the Longhorn UI while it is detached.
 
 ### Removed
 

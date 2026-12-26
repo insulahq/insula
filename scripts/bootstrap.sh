@@ -7444,6 +7444,11 @@ install_longhorn() {
   # with 100+ volumes; for 3-4 server clusters with <50 volumes the
   # extra concurrency just produces CPU spikes during recovery without
   # meaningful rebuild-time benefit.
+  # concurrentAutomaticEngineUpgradePerNodeLimit=1 (default 0 = never) — after
+  # a Longhorn update, each healthy volume moves to the new engine by itself,
+  # one at a time per server. At 0 a volume keeps the engine it was created
+  # with, and no engine fix ever reaches it. Existing clusters: host-migration
+  # 2026.12.11/0006.
   # csi.kubeletRootDir: Longhorn's auto-discovery spawns a discover-
   # proc-kubelet-cmdline Pod that reads kubelet's /proc/<pid>/cmdline
   # to find --root-dir. On RHEL-family hosts (Rocky 10.1, Alma 9, RHEL
@@ -7484,6 +7489,7 @@ install_longhorn() {
     --set defaultSettings.removeSnapshotsDuringFilesystemTrim=true \
     --set defaultSettings.guaranteedInstanceManagerCPU=8 \
     --set defaultSettings.concurrentReplicaRebuildPerNodeLimit=2 \
+    --set defaultSettings.concurrentAutomaticEngineUpgradePerNodeLimit=1 \
     --set-string 'defaultSettings.taintToleration=insula.host/server-only=true:NoSchedule' \
     --set longhornUI.replicas=1 \
     --set csi.attacherReplicaCount=1 \

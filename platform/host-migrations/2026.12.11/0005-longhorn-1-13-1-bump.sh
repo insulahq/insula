@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# description: Longhorn moves to v1.13.1; manager and CSI roll node by node, volumes keep serving. Its fix for writes lost during a replica rebuild needs each volume's engine upgraded as well.
+# description: Longhorn moves to v1.13.1; manager and CSI roll node by node, volumes keep serving. 0006 then moves the volumes to its engine.
 # idempotent: the guard reads the release with `helm list`; when it is `deployed` at chart v1.13.1 or newer (a floor, never a ceiling) it only confirms longhorn-manager runs v1.13.1 on every node and longhorn-global-manager is available, and exits 0. A `failed` release at the target is upgraded again. Runs on CONTROL-PLANE nodes only (helm needs the admin kubeconfig; workers exit 0 without acting). A release not installed here is skipped.
 # allow-paths: none — operates solely on the cluster via helm + kubectl and the node kubeconfig; helm's cache/config/data dirs are redirected to a private mktemp -d (PrivateTmp) and removed on EXIT, because ProtectHome=yes makes $HOME/.config unwritable.
 # blocks-on-failure: no    # ADR-056: on failure Longhorn keeps running the version it was on, the volumes keep serving, and the next converge retries; no later migration depends on this one.
@@ -15,8 +15,8 @@ set -euo pipefail
 # unaligned writes hit a replica that is rebuilding, a rebuilt replica missing
 # data after a snapshot purge, and an instance-manager panic that took down every
 # engine on a node. These fixes live in the engine and instance-manager images:
-# a volume has them once it runs on the 1.13.1 engine, which this script does not
-# switch (Longhorn's automatic engine upgrade is off by default).
+# 0006 lets Longhorn switch the volumes to the 1.13.1 engine; a fix in the
+# instance manager reaches a volume when it is next attached.
 #
 # HOW: `--reset-then-reuse-values` — the new chart's defaults (its image tags
 # among them) plus the release's own values, which carry the settings

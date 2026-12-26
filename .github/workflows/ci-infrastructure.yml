@@ -296,6 +296,9 @@ jobs:
       - run: ./scripts/test-host-migration-node-name-pin.sh
       - run: ./scripts/test-host-migration-node-external-ip.sh
       - run: ./scripts/test-host-migration-critical-priority.sh
+      # Longhorn moves volumes to its new engine by itself (2026.12.11/0006):
+      # an operator's own value stays, and it waits for Longhorn 1.13.1.
+      - run: ./scripts/test-host-migration-longhorn-engine.sh
       - run: ./scripts/test-bootstrap-dual-stack.sh
       - run: ./scripts/test-traefik-access-log-values.sh
       - run: ./scripts/test-traefik-ingress-memory-bounds.sh
