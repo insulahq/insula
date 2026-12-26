@@ -1,24 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   MailMigrationStartRequest,
   MailMigrationStatusResponse,
+  MailRunCancelResponse,
+  MailRunStartedResponse,
 } from '@insula/api-contracts';
 
 const TERMINAL_STATES = new Set(['done', 'failed', 'rolled-back']);
-
-interface MigrationStatusEnvelope {
-  readonly data: MailMigrationStatusResponse;
-}
-interface RunIdEnvelope {
-  readonly data: { readonly runId: string };
-}
 
 export function useMailMigrationStatus(runId: string | null) {
   return useQuery({
     queryKey: ['mail', 'migration', runId],
     queryFn: () =>
-      apiFetch<MigrationStatusEnvelope>(`/api/v1/admin/mail/migrate/${runId}`),
+      apiFetch<ApiEnvelope<MailMigrationStatusResponse>>(`/api/v1/admin/mail/migrate/${runId}`),
     enabled: runId != null,
     refetchInterval: (query) => {
       const state = query.state.data?.data.state;
@@ -33,7 +29,7 @@ export function useStartMailMigration() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: MailMigrationStartRequest) =>
-      apiFetch<RunIdEnvelope>('/api/v1/admin/mail/migrate', {
+      apiFetch<ApiEnvelope<MailRunStartedResponse>>('/api/v1/admin/mail/migrate', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -42,14 +38,6 @@ export function useStartMailMigration() {
       void qc.invalidateQueries({ queryKey: ['mail', 'pvc', 'storage'] });
     },
   });
-}
-
-interface CancelEnvelope {
-  readonly data: {
-    readonly runId: string;
-    readonly alreadyCancelled: boolean;
-    readonly terminalState: string | null;
-  };
 }
 
 /**
@@ -64,7 +52,7 @@ export function useCancelMailMigration() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (runId: string) =>
-      apiFetch<CancelEnvelope>(`/api/v1/admin/mail/migrate/${runId}/cancel`, {
+      apiFetch<ApiEnvelope<MailRunCancelResponse>>(`/api/v1/admin/mail/migrate/${runId}/cancel`, {
         method: 'POST',
       }),
     onSuccess: (_, runId) => {

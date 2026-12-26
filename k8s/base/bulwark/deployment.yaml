@@ -291,7 +291,7 @@ spec:
         - name: feature-css-injector
           # Same digest as the `bulwark` container below — see the note there
           # for the version and how to re-resolve it. Both must move together.
-          image: ghcr.io/bulwarkmail/webmail@sha256:707097284fdb66163c6fc4a6349fb0b82029054097063eb257b017eee2832e83
+          image: ghcr.io/bulwarkmail/webmail@sha256:510159cf9ab11413890d9a7abc623b7346a51f96fc78990e84d2d6adb262358e
           imagePullPolicy: IfNotPresent
           # busybox-style sh is available in the Bulwark image (Alpine
           # base). The script is intentionally tiny + has no error
@@ -450,7 +450,15 @@ spec:
           # route and its app password, and the nav links are untouched; the
           # server talks to no new outside host. Settings only gain keys
           # (favoriteFolders, savedSearches), so 1.22.1 reads them.
-          image: ghcr.io/bulwarkmail/webmail@sha256:707097284fdb66163c6fc4a6349fb0b82029054097063eb257b017eee2832e83
+          #
+          # 1.22.4 is the upstream security line for Stalwart 0.16: 1.23 and
+          # later refuse every sign-in below Stalwart 1.0.3, so stay on 1.22.x
+          # until the mail server moves (ADR-065). Taken inside its soak: a mail
+          # with a crafted sender logo stops the server for every user without
+          # an account (GHSA-8wj9-vc47-pc82), and a crafted subject becomes
+          # Sieve code after "Create rule" (GHSA-r8v3-4qf2-r9vw). Security fixes
+          # only, on Node 26.15.1 (CVE-2026-143945). Do not roll back past it.
+          image: ghcr.io/bulwarkmail/webmail@sha256:510159cf9ab11413890d9a7abc623b7346a51f96fc78990e84d2d6adb262358e
           imagePullPolicy: IfNotPresent
           securityContext:
             allowPrivilegeEscalation: false

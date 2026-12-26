@@ -1,6 +1,7 @@
+import type { LifecycleHookRun, LifecycleTransition } from '@insula/api-contracts';
 import { useEffect, useMemo, useState } from 'react';
 import { X, Loader2, CheckCircle, AlertTriangle } from 'lucide-react';
-import { useBulkOpProgress, type LifecycleTransitionRow, type LifecycleHookRunRow } from '@/hooks/use-lifecycle';
+import { useBulkOpProgress } from '@/hooks/use-lifecycle';
 
 interface Props {
   readonly bulkOpId: string;
@@ -9,14 +10,14 @@ interface Props {
   readonly onClose: () => void;
 }
 
-const TRANSITION_BADGE: Record<LifecycleTransitionRow['state'], { label: string; cls: string }> = {
+const TRANSITION_BADGE: Record<LifecycleTransition['state'], { label: string; cls: string }> = {
   running: { label: 'Running', cls: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300' },
   completed: { label: 'Completed', cls: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300' },
   failed_partial: { label: 'Partial', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300' },
   failed_blocking: { label: 'Failed', cls: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300' },
 };
 
-function summarise(transitions: LifecycleTransitionRow[], hookRuns: Record<string, LifecycleHookRunRow[]>): {
+function summarise(transitions: LifecycleTransition[], hookRuns: Record<string, LifecycleHookRun[]>): {
   total: number;
   completed: number;
   partial: number;

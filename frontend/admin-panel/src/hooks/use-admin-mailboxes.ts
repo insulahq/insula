@@ -1,30 +1,10 @@
+import type { AdminMailboxResponse } from '@insula/api-contracts';
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type { PaginatedResponse } from '@/types/api';
 import { resortPlaceholder } from '@/hooks/resort-placeholder';
 
-export interface AdminMailbox {
-  readonly id: string;
-  readonly emailDomainId: string;
-  readonly tenantId: string;
-  readonly localPart: string;
-  readonly fullAddress: string;
-  readonly displayName: string | null;
-  readonly quotaMb: number;
-  readonly usedMb: number;
-  readonly status: string;
-  readonly mailboxType: string;
-  /** Forwarding targets (null/[] = off). */
-  readonly forwardingAddresses: readonly string[] | null;
-  /** Enabled per-mailbox alias addresses. */
-  readonly aliases?: readonly string[];
-  readonly autoReply: number;
-  readonly autoReplySubject: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-  readonly tenantName: string | null;
-  readonly emailDomain: string | null;
-}
+export type AdminMailbox = AdminMailboxResponse;
 
 interface UseAdminMailboxesParams {
   readonly limit?: number;

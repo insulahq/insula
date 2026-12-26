@@ -2,7 +2,7 @@
 # ci-system-upgrade-check.sh — guard the system-upgrade-controller integration
 # (ADR-045 W12). SUC runs privileged per-node upgrade Jobs when a Plan CR exists,
 # so the load-bearing invariant is: a Plan is NEVER committed to git — Plans are
-# created only at runtime by `platform-ops cluster upgrade` (gated, dry-run by
+# created only at runtime by `insula cluster upgrade` (gated, dry-run by
 # default). A committed Plan would auto-trigger a k3s upgrade on every cluster
 # the moment Flux reconciles it.
 #
@@ -39,7 +39,7 @@ echo "ci-system-upgrade-check: verifying SUC integration..."
 while IFS= read -r -d '' f; do
   if grep -qE '^kind:[[:space:]]*Plan[[:space:]]*$' "$f" && grep -qE 'upgrade\.cattle\.io/v1' "$f"; then
     if [[ "$f" != "$CRD" ]]; then
-      fail "a committed upgrade.cattle.io Plan CR found in $f — Plans must be created only at runtime by 'platform-ops cluster upgrade'"
+      fail "a committed upgrade.cattle.io Plan CR found in $f — Plans must be created only at runtime by 'insula cluster upgrade'"
     fi
   fi
 done < <(find "$REPO_ROOT/k8s" -type f -name '*.yaml' -print0)

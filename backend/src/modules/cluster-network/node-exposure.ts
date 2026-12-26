@@ -21,7 +21,11 @@
 
 import { ApiError } from '../../shared/errors.js';
 import { MERGE_PATCH } from '../../shared/k8s-patch.js';
-import { z } from 'zod';
+import {
+  setNodeExposureResponseSchema,
+  type SetNodeExposureRequest,
+  type SetNodeExposureResponse,
+} from '@insula/api-contracts';
 import {
   loadClusterNetworkClients,
   type ClusterNetworkClients,
@@ -29,19 +33,6 @@ import {
   EXPOSURE_LABEL,
   EXPOSURE_AUDIT_ANNOTATION,
 } from './k8s-client.js';
-
-export const setNodeExposureRequestSchema = z.object({
-  exposure: z.enum(['public', 'private']),
-});
-export type SetNodeExposureRequest = z.infer<typeof setNodeExposureRequestSchema>;
-
-export const setNodeExposureResponseSchema = z.object({
-  name: z.string(),
-  exposure: z.enum(['public', 'private']),
-  changedBy: z.string(),
-  changedAt: z.string().datetime(),
-});
-export type SetNodeExposureResponse = z.infer<typeof setNodeExposureResponseSchema>;
 
 export async function setNodeExposure(
   name: string,

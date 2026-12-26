@@ -1,10 +1,11 @@
+import type { DnsProviderGroupResponse } from '@insula/api-contracts';
 import { useState, type FormEvent } from 'react';
 import { Globe, Plus, Loader2, AlertCircle, CheckCircle, Trash2, Plug, X, Edit, RefreshCw, Copy, Layers, Star } from 'lucide-react';
 import clsx from 'clsx';
 import {
   useDnsServers, useCreateDnsServer, useUpdateDnsServer, useDeleteDnsServer, useTestDnsServer,
   useDnsProviderGroups, useCreateDnsProviderGroup, useUpdateDnsProviderGroup, useDeleteDnsProviderGroup,
-  type DnsServer, type DnsProviderGroup,
+  type DnsServer,
 } from '@/hooks/use-dns-servers';
 import { useDnsApexDriftReport, useScanDnsApexDrift } from '@/hooks/use-dns-apex-drift';
 import DnsApexDriftBanner from '@/components/DnsApexDriftBanner';
@@ -117,7 +118,7 @@ export default function DnsServers() {
 // ─── Provider Groups Section ────────────────────────────────────────────────
 
 function ProviderGroupsSection({ groups, servers }: {
-  readonly groups: readonly DnsProviderGroup[];
+  readonly groups: readonly DnsProviderGroupResponse[];
   readonly servers: readonly DnsServer[];
 }) {
   const [showAdd, setShowAdd] = useState(false);
@@ -153,7 +154,7 @@ function ProviderGroupsSection({ groups, servers }: {
 
 interface ProviderGroupFormProps {
   readonly onClose: () => void;
-  readonly initial?: DnsProviderGroup;
+  readonly initial?: DnsProviderGroupResponse;
 }
 
 function ProviderGroupForm({ onClose, initial }: ProviderGroupFormProps) {
@@ -296,7 +297,7 @@ function ProviderGroupForm({ onClose, initial }: ProviderGroupFormProps) {
 // ─── Provider Group Row ─────────────────────────────────────────────────────
 
 function ProviderGroupRow({ group, servers }: {
-  readonly group: DnsProviderGroup;
+  readonly group: DnsProviderGroupResponse;
   readonly servers: readonly DnsServer[];
 }) {
   const del = useDeleteDnsProviderGroup();
@@ -379,7 +380,7 @@ function ProviderGroupRow({ group, servers }: {
 interface DnsServerFormProps {
   readonly onClose: () => void;
   readonly initial?: DnsServer;
-  readonly groups?: readonly DnsProviderGroup[];
+  readonly groups?: readonly DnsProviderGroupResponse[];
 }
 
 function DnsServerForm({ onClose, initial, groups = [] }: DnsServerFormProps) {
@@ -602,7 +603,7 @@ options {
 
 // ─── Server Row (with edit toggle) ───────────────────────────────────────────
 
-function ServerRow({ server, groups }: { readonly server: DnsServer; readonly groups: readonly DnsProviderGroup[] }) {
+function ServerRow({ server, groups }: { readonly server: DnsServer; readonly groups: readonly DnsProviderGroupResponse[] }) {
   const update = useUpdateDnsServer();
   const del = useDeleteDnsServer();
   const test = useTestDnsServer();

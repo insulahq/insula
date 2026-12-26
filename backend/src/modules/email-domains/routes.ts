@@ -119,7 +119,7 @@ export async function emailDomainRoutes(app: FastifyInstance): Promise<void> {
       app.log.warn({ err }, 'email-domains: send-limit reconcile failed (non-blocking)');
     }
 
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // GET /api/v1/tenants/:tenantId/email/domains

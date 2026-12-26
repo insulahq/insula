@@ -78,7 +78,7 @@ new host once DNS works). The result panel shows the reconciliation map.
 
 ### CLI (works even when the panel is unreachable)
 
-`platform-ops domain rename --to <apex>` runs the **same** orchestration as the
+`insula domain rename --to <apex>` runs the **same** orchestration as the
 API, executed **in-pod** (`kubectl exec deploy/platform-api -c api -- node
 dist/cli/platform-domain-rename.js --to <apex>`). It runs in-pod because the
 rename graph pulls in native modules (bcrypt via `oidc/service`) that the SEA
@@ -116,7 +116,7 @@ binary can't load on a bare host. Add `--json` for machine output.
 
 - **Panel won't load after rename.** Expected if `admin.<new-apex>` DNS/cert
   isn't live yet. Use the CLI to check/finish, or to revert
-  (`platform-ops domain rename --to <old-apex>`). Don't panic — the DB holds the
+  (`insula domain rename --to <old-apex>`). Don't panic — the DB holds the
   new apex; the surfaces re-converge from it.
 - **`panels` reconcile returned `error:` (half-applied).** A first-generation
   in-process attempt could flip the IngressRoute but throw on a cert/oauth
@@ -154,7 +154,7 @@ can collide. No action on rename.
 > **One-time migration for installs provisioned before 2026-06-25** (whose
 > Secret still reads `master@mail.<apex>`): run the in-pod CLI once —
 > `kubectl -n platform exec deploy/platform-api -- node dist/cli/mail-rotate-master.js`
-> (or `platform-ops mail rotate-master`). It creates `master@local.host` with the
+> (or `insula mail rotate-master`). It creates `master@local.host` with the
 > Admin role, re-stamps `STALWART_MASTER_USER` + `STALWART_MASTER_PASSWORD`, and
 > rolls Roundcube. The API/UI rotate button refuses the legacy value with
 > `WEBMAIL_MASTER_DOMAIN_MISMATCH` until this CLI migration runs.
@@ -164,7 +164,7 @@ can collide. No action on rename.
 ```
 POST /api/v1/admin/platform-domain/rename     # { newApex }  (super_admin)
 GET  /api/v1/admin/platform-domain            # current apex + derived hostnames
-CLI: platform-ops domain rename --to <apex>   # same orchestration, in-pod
+CLI: insula domain rename --to <apex>   # same orchestration, in-pod
 ```
 
 | Surface | Setting rewritten | Reconciler |

@@ -93,7 +93,7 @@ export async function runSelfUpgrade(
   const bin = await deps.downloadAsset(target, arch, 'bin');
   const sig = await deps.downloadAsset(target, arch, 'sig');
   if (!bin || !sig) {
-    deps.log('warn', `[self-upgrade] failed to download platform-ops ${target} (${arch})`);
+    deps.log('warn', `[self-upgrade] failed to download insula ${target} (${arch})`);
     return { ok: false, action: 'download-failed', target, source, ...base, reason: 'asset download failed' };
   }
 

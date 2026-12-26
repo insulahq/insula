@@ -111,7 +111,7 @@ export async function tenantSnapshotsRoutes(app: FastifyInstance): Promise<void>
   }, async (request, reply) => {
     const { tenantId, snapshotId } = request.params as { tenantId: string; snapshotId: string };
     await deleteSnapshot({ db: app.db, k8s: k8sFor() }, tenantId, snapshotId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // ── POST /api/v1/tenants/:tenantId/snapshots/:snapshotId/restore ────

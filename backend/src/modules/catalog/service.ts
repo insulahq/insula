@@ -5,6 +5,7 @@
  * Replaces the old application-repos and workload-repos modules.
  */
 
+import type { CatalogSyncResult } from '@insula/api-contracts';
 import { eq, and, ilike, sql, desc, asc, lt, gt, or, isNull, notInArray } from 'drizzle-orm';
 import { likePattern } from '../../shared/like-pattern.js';
 import { webLinkOrNull } from '../../shared/web-link.js';
@@ -21,6 +22,13 @@ import { encodeCursor, decodeCursor } from '../../shared/pagination.js';
 import type { Database } from '../../db/index.js';
 import type { CreateCatalogRepoInput, UpdateCatalogRepoInput } from './schema.js';
 import type { PaginationMeta } from '../../shared/response.js';
+
+type VersionLockMode = NonNullable<typeof catalogEntries.$inferInsert['versionLockMode']>;
+
+/** A manifest is outside data: an unknown or missing mode means 'advisory'. */
+export function normaliseVersionLockMode(value: unknown): VersionLockMode {
+  return value === 'strict' || value === 'open' ? value : 'advisory';
+}
 
 // ─── Constants ──────────────────────────────────────────────────────────────
 
@@ -105,7 +113,7 @@ interface EntryManifest {
    * the runtime guard and the auto-upgrade cron. Defaults to 'advisory'
    * when absent so new manifests fail-safe until classified.
    */
-  readonly versionLockMode?: 'strict' | 'advisory' | 'open';
+  readonly versionLockMode?: string;
   readonly supportedVersions?: readonly SupportedVersion[];
   /**
    * Optional runtime-firewall declaration. When present, the catalog deploy
@@ -616,16 +624,7 @@ export function isOfficialCatalogUrl(url: string): boolean {
 
 // ─── Sync ───────────────────────────────────────────────────────────────────
 
-interface SyncResult {
-  readonly synced: number;
-  readonly skipped: number;
-  readonly errors: readonly string[];
-  /** Codes of entries this sync found no longer listed (hidden from tenants). */
-  readonly removed: readonly string[];
-  readonly message: string;
-}
-
-export async function syncCatalogRepo(db: Database, repoId: string): Promise<SyncResult> {
+export async function syncCatalogRepo(db: Database, repoId: string): Promise<CatalogSyncResult> {
   const [repo] = await db
     .select()
     .from(catalogRepositories)
@@ -867,7 +866,7 @@ export async function syncCatalogRepo(db: Database, repoId: string): Promise<Syn
         services: (manifest.services ?? null) as typeof catalogEntries.$inferInsert['services'],
         provides: (manifest.provides ?? null) as typeof catalogEntries.$inferInsert['provides'],
         envVars: (manifest.env_vars ?? null) as typeof catalogEntries.$inferInsert['envVars'],
-        versionLockMode: manifest.versionLockMode ?? 'advisory',
+        versionLockMode: normaliseVersionLockMode(manifest.versionLockMode),
         status: 'available' as const,
         // Listed again after a removal: back in the catalog.
         removedFromSourceAt: null,

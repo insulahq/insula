@@ -53,7 +53,6 @@ import {
   type Mailbox,
   type EmailAlias,
   type EmailDomain,
-  type DnsRecordDisplay,
   type ImapSyncJob,
   type CreateLoginPasswordResult,
 } from '@/hooks/use-email';
@@ -64,7 +63,7 @@ import { throttleText } from '@/components/email/mail-throttle';
 import { useTabParam } from '@/hooks/use-tab-param';
 import { useOpenFromQuery } from '@/hooks/use-open-from-query';
 import type { TabOf } from '@/routes/tabbed-pages';
-import type { MailDnsRecordStatus } from '@insula/api-contracts';
+import type { EmailDnsRecord, MailDnsRecordStatus } from '@insula/api-contracts';
 
 // Lazy: a wall of static setup copy that most sessions never open.
 const EmailConnectionGuideModal = lazy(() => import('@/components/EmailConnectionGuideModal'));
@@ -1954,7 +1953,7 @@ function purposeBadgeStyle(purpose: string | undefined): { label: string; cls: s
 }
 
 function DnsRecordRow({ record, checked = false, status = null }: {
-  readonly record: DnsRecordDisplay;
+  readonly record: EmailDnsRecord;
   /** The zone was read: the row gets an "In DNS" cell. */
   readonly checked?: boolean;
   readonly status?: MailDnsRecordStatus | null;

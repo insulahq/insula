@@ -17,6 +17,8 @@ import {
   createPleskSourceSchema,
   updatePleskSourceSchema,
   createPleskMigrationSchema,
+  pleskInventorySchema,
+  type PleskInventory,
 } from '@insula/api-contracts';
 import * as service from './service.js';
 import { startDiscovery } from './discovery.js';
@@ -43,6 +45,16 @@ function parseOr400<S extends z.ZodTypeAny>(schema: S, body: unknown): z.infer<S
   return parsed.data;
 }
 
+/**
+ * A stored snapshot can predate fields added later (cron lines, DNS zone type):
+ * fill in their defaults, and answer the row as it is when it is damaged.
+ */
+export function readInventory(stored: PleskInventory | null): PleskInventory | null {
+  if (!stored) return null;
+  const parsed = pleskInventorySchema.safeParse(stored);
+  return parsed.success ? parsed.data : stored;
+}
+
 export async function pleskMigrationRoutes(app: FastifyInstance): Promise<void> {
   app.addHook('onRequest', authenticate);
   app.addHook('onRequest', requireRole('super_admin'));
@@ -54,7 +66,7 @@ export async function pleskMigrationRoutes(app: FastifyInstance): Promise<void> 
     const input = parseOr400(createPleskSourceSchema, request.body);
     const actorId = request.user?.sub ?? null;
     const created = await service.createSource(app.db, input, actorId);
-    reply.status(201).send(success(created));
+    return reply.status(201).send(success(created));
   });
 
   app.patch('/admin/plesk/sources/:id', async (request) => {
@@ -66,7 +78,7 @@ export async function pleskMigrationRoutes(app: FastifyInstance): Promise<void> 
   app.delete('/admin/plesk/sources/:id', async (request, reply) => {
     const { id } = request.params as { id: string };
     await service.deleteSource(app.db, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // ── Discovery ──
@@ -84,7 +96,7 @@ export async function pleskMigrationRoutes(app: FastifyInstance): Promise<void> 
     const k8s = await tryK8sClients();
     await startDiscovery(app.db, k8s, id, discoveryId, app.log);
 
-    reply.status(202).send(success({ discoveryId, status: 'pending' }));
+    return reply.status(202).send(success({ discoveryId, status: 'pending' }));
   });
 
   app.get('/admin/plesk/sources/:id/discoveries', async (request) => {
@@ -94,7 +106,7 @@ export async function pleskMigrationRoutes(app: FastifyInstance): Promise<void> 
     return success(rows.map((r) => ({
       id: r.id, sourceId: r.sourceId, status: r.status,
       startedAt: r.startedAt, completedAt: r.completedAt,
-      inventory: r.inventory ?? null, error: r.error ?? null,
+      inventory: readInventory(r.inventory), error: r.error ?? null,
     })));
   });
 
@@ -104,7 +116,7 @@ export async function pleskMigrationRoutes(app: FastifyInstance): Promise<void> 
     return success({
       id: r.id, sourceId: r.sourceId, status: r.status,
       startedAt: r.startedAt, completedAt: r.completedAt,
-      inventory: r.inventory ?? null, error: r.error ?? null,
+      inventory: readInventory(r.inventory), error: r.error ?? null,
     });
   });
 
@@ -115,7 +127,7 @@ export async function pleskMigrationRoutes(app: FastifyInstance): Promise<void> 
     const k8s = await tryK8sClients();
     await startMigration(app.db, k8s, id, app.log);
     const row = await migrations.getMigration(app.db, id);
-    reply.status(202).send(success(migrations.toMigrationResponse(row)));
+    return reply.status(202).send(success(migrations.toMigrationResponse(row)));
   });
 
   app.get('/admin/plesk/migrations', async (request) => {
@@ -144,6 +156,6 @@ export async function pleskMigrationRoutes(app: FastifyInstance): Promise<void> 
     const k8s = await tryK8sClients();
     await startMigration(app.db, k8s, id, app.log);
     const fresh = await migrations.getMigration(app.db, id);
-    reply.status(202).send(success(migrations.toMigrationResponse(fresh)));
+    return reply.status(202).send(success(migrations.toMigrationResponse(fresh)));
   });
 }

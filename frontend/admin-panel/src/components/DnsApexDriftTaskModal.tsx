@@ -1,11 +1,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
-import type { RouteDnsDomainResult } from '@insula/api-contracts';
+import type { RouteDnsDomainResult, TaskRow } from '@insula/api-contracts';
 import { DriftRecordLine } from '@/components/dns-drift/DriftRecordLine';
 import { DNS_APEX_DRIFT_QUERY_KEY } from '@/hooks/use-dns-apex-drift';
 import { X, Loader2, CheckCircle2, AlertTriangle, Circle } from 'lucide-react';
 import { useTaskCenter } from '@/hooks/use-task-center';
-import type { TaskRow } from '@insula/api-contracts';
 
 /**
  * Progress and results of a route ("apex") DNS repair.

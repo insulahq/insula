@@ -1,19 +1,17 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  MailRecoveryStatusResponse,
+  ApiEnvelope,
   MailRecoverResponse,
+  MailRecoveryStatusResponse,
 } from '@insula/api-contracts';
-
-interface StatusEnvelope { readonly data: MailRecoveryStatusResponse }
-interface RecoverEnvelope { readonly data: MailRecoverResponse }
 
 const KEY = ['mail', 'recovery-status'] as const;
 
 export function useMailRecoveryStatus() {
   return useQuery({
     queryKey: KEY,
-    queryFn: () => apiFetch<StatusEnvelope>('/api/v1/admin/mail/recovery-status'),
+    queryFn: () => apiFetch<ApiEnvelope<MailRecoveryStatusResponse>>('/api/v1/admin/mail/recovery-status'),
     staleTime: 10_000,
     refetchInterval: 15_000,
     retry: false,
@@ -27,7 +25,7 @@ export function useStartMailRecover() {
       targetNode: string;
       confirmTargetNode: string;
     }) =>
-      apiFetch<RecoverEnvelope>('/api/v1/admin/mail/recover', {
+      apiFetch<ApiEnvelope<MailRecoverResponse>>('/api/v1/admin/mail/recover', {
         method: 'POST',
         body: JSON.stringify({ targetNode, confirmTargetNode }),
       }),

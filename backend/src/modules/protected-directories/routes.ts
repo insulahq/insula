@@ -33,7 +33,7 @@ export async function protectedDirectoryRoutes(app: FastifyInstance): Promise<vo
       throw new ApiError('MISSING_REQUIRED_FIELD', `Validation error: ${parsed.error.issues[0].message}`, 400);
     }
     const dir = await service.createDirectory(app.db, tenantId, domainId, parsed.data);
-    reply.status(201).send(success(dir));
+    return reply.status(201).send(success(dir));
   });
 
   // GET — get single directory
@@ -58,7 +58,7 @@ export async function protectedDirectoryRoutes(app: FastifyInstance): Promise<vo
   app.delete(`${base}/:dirId`, async (request, reply) => {
     const { tenantId, domainId, dirId } = request.params as { tenantId: string; domainId: string; dirId: string };
     await service.deleteDirectory(app.db, tenantId, domainId, dirId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // ─── Directory Users ─────────────────────────────────────────────────────
@@ -78,7 +78,7 @@ export async function protectedDirectoryRoutes(app: FastifyInstance): Promise<vo
       throw new ApiError('MISSING_REQUIRED_FIELD', `Validation error: ${parsed.error.issues[0].message}`, 400);
     }
     const user = await service.createDirectoryUser(app.db, tenantId, domainId, dirId, parsed.data);
-    reply.status(201).send(success(user));
+    return reply.status(201).send(success(user));
   });
 
   // POST — change directory user password
@@ -109,6 +109,6 @@ export async function protectedDirectoryRoutes(app: FastifyInstance): Promise<vo
       tenantId: string; domainId: string; dirId: string; userId: string;
     };
     await service.deleteDirectoryUser(app.db, tenantId, domainId, dirId, userId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

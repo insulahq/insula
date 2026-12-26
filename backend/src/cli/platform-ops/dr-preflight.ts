@@ -208,7 +208,7 @@ export async function drPreflight(args: string[], deps: Deps): Promise<number> {
     deps.out(JSON.stringify({ ok: fails === 0, fails, warns, checks }));
     return fails > 0 ? 1 : 0;
   }
-  deps.out('platform-ops dr preflight — disaster-recovery readiness');
+  deps.out('insula dr preflight — disaster-recovery readiness');
   for (const c of checks) deps.out(`  ${ICON[c.status]} ${c.name.padEnd(34)} ${c.detail}`);
   deps.out(fails > 0 ? `Overall: ${fails} FAIL, ${warns} WARN` : warns > 0 ? `Overall: ready, ${warns} WARN` : 'Overall: ready');
   return fails > 0 ? 1 : 0;

@@ -1,17 +1,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   IngressAuthConfigInput,
   IngressAuthConfigResponse,
   IngressAuthTestResponse,
   OidcProviderInput,
-  OidcProviderUpdateInput,
   OidcProviderResponse,
+  OidcProviderUpdateInput,
 } from '@insula/api-contracts';
-
-interface ApiEnvelope<T> {
-  readonly data: T;
-}
 
 const PROVIDERS_KEY = (cid: string) => ['oidc-providers', cid] as const;
 

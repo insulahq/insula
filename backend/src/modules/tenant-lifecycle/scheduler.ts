@@ -137,7 +137,7 @@ export async function runRetryTick(db: Database, k8s: K8sClients): Promise<{
         .set({
           state: 'failed',
           nextAttemptAt: null,
-          lastError: { title: 'Hook un-registered', detail: `No hook named '${row.hookName}'` } as Record<string, unknown>,
+          lastError: { title: 'Hook un-registered', detail: `No hook named '${row.hookName}'` },
         })
         .where(eq(tenantLifecycleHookRuns.id, row.id));
       permanentlyFailed++;
@@ -177,7 +177,7 @@ export async function runRetryTick(db: Database, k8s: K8sClients): Promise<{
         .set({
           state: 'failed',
           nextAttemptAt: null,
-          lastError: { title: 'Not retried: the tenant is no longer archived', detail: 'The tenant was restored before this archive step could be retried, so it was closed instead.' } as Record<string, unknown>,
+          lastError: { title: 'Not retried: the tenant is no longer archived', detail: 'The tenant was restored before this archive step could be retried, so it was closed instead.' },
         })
         .where(eq(tenantLifecycleHookRuns.id, row.id));
       permanentlyFailed++;
@@ -291,7 +291,7 @@ export async function runRetryTick(db: Database, k8s: K8sClients): Promise<{
       .set({
         state: 'failed',
         completedAt,
-        lastError: (result.envelope ?? null) as Record<string, unknown> | null,
+        lastError: result.envelope ?? null,
         nextAttemptAt: isRetryable ? new Date(Date.now() + backoff(attempt)) : null,
       })
       .where(eq(tenantLifecycleHookRuns.id, row.id));

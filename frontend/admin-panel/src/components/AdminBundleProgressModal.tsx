@@ -26,22 +26,7 @@ import {
   type BundleComponent,
   type BundleStatus,
 } from '@insula/ui-restore-cart';
-import type { BackupDatabaseDumps } from '@insula/api-contracts';
-
-interface AdminBundleResponse {
-  readonly data: {
-    readonly id: string;
-    readonly tenantId: string;
-    readonly tenantName: string | null;
-    readonly status: BundleStatus;
-    readonly sizeBytes: number;
-    readonly startedAt: string | null;
-    readonly finishedAt: string | null;
-    readonly lastError: string | null;
-    readonly components: ReadonlyArray<BundleComponent>;
-    readonly databaseDumps: BackupDatabaseDumps | null;
-  };
-}
+import type { AdminBundleResponse, ApiEnvelope } from '@insula/api-contracts';
 
 function componentIcon(c: BundleComponent['component']) {
   if (c === 'files') return <FileText className="h-4 w-4" />;
@@ -71,10 +56,10 @@ interface Props {
 export function AdminBundleProgressModal({ bundleId, onClose }: Props) {
   const q = useQuery({
     queryKey: ['admin-bundle-detail', bundleId],
-    queryFn: () => apiFetch<AdminBundleResponse>(`/api/v1/admin/tenant-bundles/${bundleId}`),
+    queryFn: () => apiFetch<ApiEnvelope<AdminBundleResponse>>(`/api/v1/admin/tenant-bundles/${bundleId}`),
     enabled: Boolean(bundleId),
     refetchInterval: (query) => {
-      const status = (query.state.data as AdminBundleResponse | undefined)?.data?.status;
+      const status = (query.state.data as ApiEnvelope<AdminBundleResponse> | undefined)?.data?.status;
       return status && TERMINAL_BUNDLE_STATES.has(status) ? false : 2000;
     },
   });

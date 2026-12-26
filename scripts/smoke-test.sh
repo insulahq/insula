@@ -187,7 +187,7 @@ if _smoke_ns=$(${KUBECTL:-kubectl} --request-timeout=10s get namespaces -o name 
 fi
 if (( ORPHAN_COUNT > 10 )); then
   echo "  ⚠ WARNING: $ORPHAN_COUNT tenant-smoke-test-* namespaces in the cluster."
-  echo "    On a server node, 'platform-ops cluster gc-namespaces' deletes those whose tenant is gone."
+  echo "    On a server node, 'insula cluster gc-namespaces' deletes those whose tenant is gone."
   echo ""
 fi
 

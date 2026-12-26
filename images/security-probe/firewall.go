@@ -30,25 +30,15 @@ type firewallConf struct {
 	loaded              bool
 }
 
-// firewallConfPaths are tried in order, relative to the host root.
-//
-//  1. Its own directory (bootstrap.sh and host-migration
-//     2026.10.7/0001-firewall-conf-own-directory). The DaemonSet mounts this
-//     directory and nothing else of /etc/hosting-platform, which is
-//     /etc/insula — the platform's credential files live there.
-//  2. The pre-2026.10.7 location, mounted as a single file so a node that has
-//     not run that host-migration yet still reports its real posture. After
-//     the migration it is a relative symlink to (1).
-var firewallConfPaths = []string{
-	"etc/hosting-platform/firewall/firewall.conf",
-	"etc/hosting-platform/firewall.conf",
-}
+// firewallConfPath is the node's firewall config, relative to the host root.
+// Bootstrap and host-migration 2026.10.7/0001 give it a directory of its own;
+// the DaemonSet mounts that directory and nothing else of /etc/hosting-platform,
+// which is /etc/insula — the platform's credential files live there.
+const firewallConfPath = "etc/hosting-platform/firewall/firewall.conf"
 
 func readFirewallConf(hostRoot string) firewallConf {
-	for _, rel := range firewallConfPaths {
-		if fw, ok := parseFirewallConfFile(filepath.Join(hostRoot, rel)); ok {
-			return fw
-		}
+	if fw, ok := parseFirewallConfFile(filepath.Join(hostRoot, firewallConfPath)); ok {
+		return fw
 	}
 	// Default safe assumption: SSH IS public — bootstrap.sh has not gated
 	// it. This is the truthful answer for any cluster that hasn't opted in
@@ -57,8 +47,7 @@ func readFirewallConf(hostRoot string) firewallConf {
 }
 
 // parseFirewallConfFile returns ok=false when the file is missing or holds no
-// recognised key: the kubelet creates an EMPTY file for a FileOrCreate mount
-// whose source is absent, and that is "no posture on record", not "no public
+// recognised key: an empty file is "no posture on record", not "no public
 // ports".
 func parseFirewallConfFile(p string) (firewallConf, bool) {
 	f, err := os.Open(p)

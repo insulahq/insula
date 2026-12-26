@@ -154,13 +154,14 @@ ENV
 # (auto_update_include_prereleases), applied the way production applies a release —
 # by an operator's upgrade, not automatically (autoUpdate stays off).
 _lab_prerelease_optin() {
-  local ip="$1" pw
-  pw="$(lab_state_secret "LAB_${CL_NAME^^}_ADMIN_PASSWORD" 24)"
+  local ip="$1" login
+  # jq escapes the password: one from a secret store can hold any character.
+  login="$(PW="$(lab_state_secret "LAB_${CL_NAME^^}_ADMIN_PASSWORD" 24)" jq -nc --arg e "admin@${CL_APEX}" '{email: $e, password: env.PW}')"
   _vssh "$ip" "bash -s" <<OPTIN || echo "  WARN: could not opt ${CL_NAME} into release candidates" >&2
 set -e
 A=https://admin.${CL_APEX}/api/v1
 T=\$(curl -sf -X POST \$A/auth/login -H 'Content-Type: application/json' --data-binary @- <<'J' | sed -n 's/.*"token":"\([^"]*\)".*/\1/p'
-{"email":"admin@${CL_APEX}","password":"${pw}"}
+${login}
 J
 )
 [ -n "\$T" ]

@@ -14,8 +14,9 @@
  * an under-declared manifest evicts the Job), addresses are checked against
  * owned domains, and unit names are validated before any Job is built.
  */
+import type { BundleImportPreflight } from '@insula/api-contracts';
 import { assertSafeUnitName, type ImportUnit } from './import-job.js';
-import { checkMailboxDomainOwnership, type RejectedAddress } from '../backup-restore/mailbox-domain-ownership.js';
+import { checkMailboxDomainOwnership } from '../backup-restore/mailbox-domain-ownership.js';
 import { resolveTenantDisplayLimits } from '../metrics/tenant-display-limits.js';
 import { tenants as tenantsTable } from '../../db/schema.js';
 import { eq } from 'drizzle-orm';
@@ -53,38 +54,7 @@ export interface ImportObjectArtifact {
   readonly sizeBytes: number;
 }
 
-export interface ImportPreflight {
-  readonly sourceBundleId: string | null;
-  readonly sourceTenantId: string | null;
-  readonly units: ReadonlyArray<ImportUnit>;
-  readonly objectArtifacts: ReadonlyArray<ImportObjectArtifact>;
-  readonly dropped: ReadonlyArray<DroppedComponent>;
-  readonly totalBytes: number;
-  /** Kubernetes quantity for the Job's staging `emptyDir`, e.g. `"12Gi"`. */
-  readonly stageSizeLimit: string;
-  readonly quota: {
-    readonly limitBytes: number;
-    readonly incomingBytes: number;
-    readonly fits: boolean;
-  };
-  readonly mailboxDomains: {
-    readonly ok: boolean;
-    readonly rejected: ReadonlyArray<RejectedAddress>;
-  };
-  readonly warnings: ReadonlyArray<string>;
-  /**
-   * The source manifest's `components` block, verbatim.
-   *
-   * Carried so the new bundle's meta can reuse the purely INFORMATIONAL
-   * counts (`config.rowCount`, `secrets.secretCount`, `secrets.encryptionKeyId`)
-   * that the import itself cannot recompute. Never used for sizing or for any
-   * access decision — those read measured values only.
-   */
-  readonly sourceComponents: Record<string, Record<string, unknown>>;
-  /** True when the import must not proceed. Distinct from a warning. */
-  readonly blocked: boolean;
-  readonly blockReasons: ReadonlyArray<string>;
-}
+export type ImportPreflight = Omit<BundleImportPreflight, 'importId' | 'format'>;
 
 function num(v: unknown): number {
   const n = Number(v);
@@ -314,7 +284,7 @@ export async function buildImportPreflight(args: BuildImportPreflightArgs): Prom
     totalBytes,
     stageSizeLimit: computeStageSizeLimit(totalBytes, limitBytes),
     quota: { limitBytes, incomingBytes: totalBytes, fits },
-    mailboxDomains: { ok: mailboxDomains.ok, rejected: mailboxDomains.rejected },
+    mailboxDomains: { ok: mailboxDomains.ok, rejected: [...mailboxDomains.rejected] },
     warnings: allWarnings,
     sourceComponents: components as Record<string, Record<string, unknown>>,
     blocked: blockReasons.length > 0,

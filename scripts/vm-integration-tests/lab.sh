@@ -16,6 +16,7 @@
 #
 # Settings: lab.env (git-ignored; template lab.example.env), plus config.env for the
 # shared driver settings. Override the paths with LAB_CONFIG / VMTEST_CONFIG.
+# Credentials: generated into LAB_STATE_FILE, or from a secret store (LAB_SECRETS_RUN).
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 # shellcheck disable=SC2034  # used by lib/lab-cluster.sh (bootstrap.sh, admin-password-reset.sh)
@@ -26,6 +27,17 @@ LAB_CONFIG="${LAB_CONFIG:-$HERE/lab.env}"
 [[ -r "$LAB_CONFIG" ]] || { echo "lab: ${LAB_CONFIG} not found — copy lab.example.env to it" >&2; exit 2; }
 # shellcheck source=/dev/null
 source "$LAB_CONFIG"
+# Commands that use the lab's credentials run inside the secret store's own runner
+# (LAB_SECRETS_RUN), which puts them in the environment. `status`, `down` and
+# `ca-root` need none, so they work without the store.
+case "${1:-}" in
+  up|worker|smoke|itest)
+    if [[ -n "${LAB_SECRETS_RUN:-}" && "${LAB_SECRETS_GIVEN:-}" != 1 ]]; then
+      export LAB_SECRETS_GIVEN=1
+      read -ra _run <<<"$LAB_SECRETS_RUN"
+      exec "${_run[@]}" "$HERE/lab.sh" "$@"
+    fi ;;
+esac
 for _lib in os-registry driver waitfor log-gate join-invariance mirrors lab-net lab-state lab-svc lab-cluster lab-install \
             lab-api lab-worker lab-smoke lab-itest; do
   # shellcheck source=/dev/null
@@ -36,9 +48,9 @@ done
 VMTEST_TMP_DIR="$(mktemp -d "${TMPDIR:-/tmp}/insula-lab.XXXXXX")"
 export VMTEST_TMP_DIR
 trap 'rm -rf "$VMTEST_TMP_DIR"' EXIT
-[[ -f "$VMTEST_SSH_KEY" ]] || ssh-keygen -t ed25519 -N '' -f "$VMTEST_SSH_KEY" -q
+case "${1:-}" in up|worker|smoke|itest) lab_key_require; lab_secrets_require ;; esac
 
-usage() { sed -n '3,18p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
+usage() { sed -n '3,19p' "$0" | sed 's/^# \{0,1\}//'; exit 2; }
 
 # lab_svc_check — prove each service answers on the services VM (not just "container up").
 lab_svc_check() {

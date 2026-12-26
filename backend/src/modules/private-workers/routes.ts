@@ -113,7 +113,7 @@ export async function privateWorkerRoutes(app: FastifyInstance): Promise<void> {
       request.ip,
     );
     scheduleReconcile(app, k8s, tenantId);
-    reply.status(201).send(success(result));
+    return reply.status(201).send(success(result));
   });
 
   // GET — detail
@@ -203,7 +203,7 @@ export async function privateWorkerRoutes(app: FastifyInstance): Promise<void> {
       request.user?.sub ?? null,
     );
     scheduleReconcile(app, k8s, tenantId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // GET — audit log

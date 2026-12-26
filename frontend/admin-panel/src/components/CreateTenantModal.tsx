@@ -1,3 +1,4 @@
+import type { WorkerUsageResponse } from '@insula/api-contracts';
 import { useState, type FormEvent } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { X, Loader2, Copy, CheckCircle, KeyRound, ChevronDown, ChevronRight } from 'lucide-react';
@@ -5,7 +6,7 @@ import { useCreateTenant, useDeleteTenant } from '@/hooks/use-tenants';
 import { useTriggerProvisioning } from '@/hooks/use-provisioning';
 import { usePlans, useRegions } from '@/hooks/use-plans';
 import { useClusterNodes } from '@/hooks/use-cluster-nodes';
-import { useWorkerUsageSummary, type WorkerUsage } from '@/hooks/use-worker-usage';
+import { useWorkerUsageSummary, } from '@/hooks/use-worker-usage';
 import { useSystemSettings } from '@/hooks/use-system-settings';
 import { formatCurrency } from '@/lib/format-currency';
 import ProvisioningProgressModal from './ProvisioningProgressModal';
@@ -17,7 +18,7 @@ import { nodeTakesTier, pinnedOnlySuffix } from '@/lib/tenant-hosting';
  * than extracted to a shared util because both call sites are in the
  * same admin-panel and the formatting is dropdown-specific.
  */
-function formatAvailability(usage: WorkerUsage | undefined): string {
+function formatAvailability(usage: WorkerUsageResponse | undefined): string {
   if (!usage) return '';
   const parts: string[] = [];
   if (usage.cpuMillicoresAllocatable != null && usage.cpuMillicoresUsed != null) {

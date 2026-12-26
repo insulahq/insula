@@ -130,7 +130,7 @@ you realise you're pointing at the wrong cluster.
 > `restore-etcd-from-shim.sh --offline --bundle <secrets-*.tar.age> --age-key <key> --latest`
 > (off-site, no cluster/kubectl needed — breaks the etcd chicken-and-egg), then
 > the online `restore-etcd-from-shim.sh --latest` once the cluster is up. Run
-> `platform-ops dr preflight` ahead of time to confirm each tier will work. See
+> `insula dr preflight` ahead of time to confirm each tier will work. See
 > [BACKUP_RCLONE_SHIM.md → Recover etcd](BACKUP_RCLONE_SHIM.md#recover-etcd--tiered-break-glass).
 
 ### Phase 5: Postgres restore

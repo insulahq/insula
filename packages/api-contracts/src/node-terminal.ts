@@ -148,3 +148,16 @@ export const stepUpRequiredErrorDetailsSchema = z.object({
   maxAgeSeconds: z.number().int().positive(),
 });
 export type StepUpRequiredErrorDetails = z.infer<typeof stepUpRequiredErrorDetailsSchema>;
+
+export const nodeTerminalSessionInfoSchema = z.object({
+  sessionId: z.string(),
+  nodeName: z.string(),
+  podName: z.string(),
+  userId: z.string(),
+  userEmail: z.string(),
+  ownerReplica: z.string(),
+  createdAt: z.string(),
+  expiresAt: z.string(),
+  lastActivityAt: z.string(),
+});
+export type NodeTerminalSessionInfo = z.infer<typeof nodeTerminalSessionInfoSchema>;

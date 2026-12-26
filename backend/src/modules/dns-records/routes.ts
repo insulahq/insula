@@ -54,7 +54,7 @@ export async function dnsRecordRoutes(app: FastifyInstance): Promise<void> {
     }
 
     const record = await service.createDnsRecord(app.db, tenantId, domainId, parsed.data);
-    reply.status(201).send(success(record));
+    return reply.status(201).send(success(record));
   });
 
   // PATCH /api/v1/tenants/:tenantId/domains/:domainId/dns-records/:recordId
@@ -85,7 +85,7 @@ export async function dnsRecordRoutes(app: FastifyInstance): Promise<void> {
     };
     await assertNotSecondaryDns(app, tenantId, domainId);
     await service.deleteDnsRecord(app.db, tenantId, domainId, recordId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST /api/v1/tenants/:tenantId/domains/:domainId/dns-records/sync

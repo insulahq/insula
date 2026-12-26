@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isoDateTime } from './shared.js';
 
 /**
  * DNS servers — /admin/dns-servers.
@@ -41,3 +42,20 @@ export type CreateDnsServerRequest = z.input<typeof createDnsServerSchema>;
 export const updateDnsServerSchema = createDnsServerSchema.partial().strict();
 export type UpdateDnsServerInput = z.infer<typeof updateDnsServerSchema>;
 export type UpdateDnsServerRequest = z.input<typeof updateDnsServerSchema>;
+
+/** A DNS server as the API shows it. Its connection settings are write-only. */
+export const dnsServerResponseSchema = z.object({
+  id: z.string(),
+  displayName: z.string(),
+  providerType: z.string(),
+  zoneDefaultKind: z.enum(dnsZoneDefaultKind),
+  groupId: z.string().nullable(),
+  role: z.string(),
+  isDefault: z.boolean(),
+  enabled: z.boolean(),
+  lastHealthCheck: isoDateTime.nullable(),
+  lastHealthStatus: z.string().nullable(),
+  createdAt: isoDateTime,
+  updatedAt: isoDateTime,
+});
+export type DnsServerResponse = z.infer<typeof dnsServerResponseSchema>;

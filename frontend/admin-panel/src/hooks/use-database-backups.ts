@@ -1,20 +1,15 @@
 import { useInfiniteQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { AdminDatabaseBackupStatus, PaginationMeta } from '@insula/api-contracts';
-
-interface Page {
-  readonly data: readonly AdminDatabaseBackupStatus[];
-  readonly pagination: PaginationMeta;
-}
+import type { AdminDatabaseBackupStatus, PaginatedResponse } from '@insula/api-contracts';
 
 function pagedQuery(queryKey: readonly unknown[], path: string, enabled = true) {
   return {
     queryKey,
-    queryFn: ({ pageParam }: { pageParam: string | null }) => apiFetch<Page>(
+    queryFn: ({ pageParam }: { pageParam: string | null }) => apiFetch<PaginatedResponse<AdminDatabaseBackupStatus>>(
       pageParam ? `${path}?cursor=${encodeURIComponent(pageParam)}` : path,
     ),
     initialPageParam: null as string | null,
-    getNextPageParam: (last: Page) => (last.pagination?.has_more ? last.pagination.cursor : null),
+    getNextPageParam: (last: PaginatedResponse<AdminDatabaseBackupStatus>) => (last.pagination?.has_more ? last.pagination.cursor : null),
     enabled,
   };
 }

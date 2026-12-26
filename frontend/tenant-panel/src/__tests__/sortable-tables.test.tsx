@@ -88,8 +88,8 @@ describe('CustomContainersTab — custom containers', () => {
   const row = (id: string, name: string, createdAt: string, status: string, image: string): CustomDeploymentRow => ({
     id, tenantId: 't1', name, status, storagePath: null, currentNodeName: null, statusMessage: null, lastError: null,
     createdAt, updatedAt: createdAt,
-    customSpec: { sourceMode: 'simple', services: { app: { image } } } as unknown as CustomDeploymentRow['customSpec'],
-  });
+    customSpec: { sourceMode: 'simple', services: { app: { image } } },
+  }) as unknown as CustomDeploymentRow;
 
   it('keeps the newest-first order, then sorts by name and by status', () => {
     containers.rows = [

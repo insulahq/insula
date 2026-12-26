@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { upgradeInterruptionPreviewSchema } from './platform-upgrade.js';
 
 /** A valid IANA time zone for this runtime. */
 function isTimeZone(tz: string): boolean {
@@ -40,6 +41,8 @@ export const platformVersionResponseSchema = z.object({
   installed: z.string(),
   running: z.string(),
   available: z.string().nullable(),
+  // A UI shows `available` as the newest release: `latestVersion` is the lazy,
+  // unverified check and often null on production.
   // Back-compat aliases retained for existing consumers: currentVersion === running,
   // latestVersion === available.
   currentVersion: z.string(),
@@ -309,6 +312,8 @@ export const upgradeApplyResponseSchema = z.object({
   summary: z.string(),
   /** ADR-064: the run an apply started (null on a dry-run or a refusal). */
   runId: z.string().nullable().optional(),
+  /** Dry run: what would restart while the release lands. Null on an apply, or when the cluster could not be read. */
+  interruption: upgradeInterruptionPreviewSchema.nullable(),
 });
 
 export const rollbackRequestSchema = z.object({

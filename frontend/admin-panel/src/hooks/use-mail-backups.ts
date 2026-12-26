@@ -1,19 +1,16 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   MailBackupListResponse,
   MailBackupRestoreResponse,
   MailResticUnlockResponse,
 } from '@insula/api-contracts';
 
-interface ListEnvelope { readonly data: MailBackupListResponse }
-interface RestoreEnvelope { readonly data: MailBackupRestoreResponse }
-interface UnlockEnvelope { readonly data: MailResticUnlockResponse }
-
 export function useMailBackups() {
   return useQuery({
     queryKey: ['mail', 'backups'],
-    queryFn: () => apiFetch<ListEnvelope>('/api/v1/admin/mail/backups'),
+    queryFn: () => apiFetch<ApiEnvelope<MailBackupListResponse>>('/api/v1/admin/mail/backups'),
     // Listing is expensive (spawns a Pod) — don't auto-refetch.
     staleTime: 60_000,
     refetchOnWindowFocus: false,
@@ -28,7 +25,7 @@ export function useRestoreMailBackup() {
       targetNode: string;
       confirmShortId: string;
     }) =>
-      apiFetch<RestoreEnvelope>(`/api/v1/admin/mail/backups/${shortId}/restore`, {
+      apiFetch<ApiEnvelope<MailBackupRestoreResponse>>(`/api/v1/admin/mail/backups/${shortId}/restore`, {
         method: 'POST',
         body: JSON.stringify({ targetNode, confirmShortId }),
       }),
@@ -51,7 +48,7 @@ export function useUnlockMailRestic() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiFetch<UnlockEnvelope>('/api/v1/admin/mail/backups/unlock', { method: 'POST' }),
+      apiFetch<ApiEnvelope<MailResticUnlockResponse>>('/api/v1/admin/mail/backups/unlock', { method: 'POST' }),
     onSuccess: () => {
       // The listing carries lockCount, so it is stale the moment this returns.
       void qc.invalidateQueries({ queryKey: ['mail', 'backups'] });

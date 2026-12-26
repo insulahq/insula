@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
   DnsApexDriftReport,
   FixDnsApexDriftInput,
   FixDnsApexDriftResponse,
@@ -17,15 +18,11 @@ import type {
 
 export const DNS_APEX_DRIFT_QUERY_KEY = ['dns-apex-drift'] as const;
 
-interface ReportResponse {
-  readonly data: DnsApexDriftReport | null;
-}
-
 /** Latest stored report. `data` is null when no scan has ever run. */
 export function useDnsApexDriftReport() {
   return useQuery({
     queryKey: DNS_APEX_DRIFT_QUERY_KEY,
-    queryFn: () => apiFetch<ReportResponse>('/api/v1/admin/dns/apex-drift'),
+    queryFn: () => apiFetch<ApiEnvelope<DnsApexDriftReport | null>>('/api/v1/admin/dns/apex-drift'),
     // Slow: drift only changes when cluster ingress membership changes or a
     // scan runs. Polling harder would just add load for no new information.
     refetchInterval: 5 * 60_000,
@@ -38,7 +35,7 @@ export function useScanDnsApexDrift() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: () =>
-      apiFetch<ReportResponse>('/api/v1/admin/dns/apex-drift/scan', { method: 'POST' }),
+      apiFetch<ApiEnvelope<DnsApexDriftReport | null>>('/api/v1/admin/dns/apex-drift/scan', { method: 'POST' }),
     onSuccess: (result) => {
       // Seed the cache with the fresh report so the banner and modal update
       // without a second round-trip.

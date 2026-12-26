@@ -1,13 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  OrphanedVolumesReport,
-  OrphanSnapshotResponse,
+  ApiEnvelope,
   OrphanDeleteResponse,
+  OrphanedVolumesReport,
   OrphanPurgeAllResponse,
+  OrphanSnapshotResponse,
 } from '@insula/api-contracts';
-
-interface Envelope<T> { readonly data: T }
 
 /**
  * List orphaned PVs / Longhorn volumes cluster-wide. Used by the
@@ -19,7 +18,7 @@ export function useOrphanedVolumes(opts: { enabled?: boolean } = {}) {
   return useQuery({
     queryKey: ['orphaned-volumes'],
     queryFn: () =>
-      apiFetch<Envelope<OrphanedVolumesReport>>('/api/v1/admin/orphaned-volumes'),
+      apiFetch<ApiEnvelope<OrphanedVolumesReport>>('/api/v1/admin/orphaned-volumes'),
     enabled: opts.enabled ?? true,
     // Listing iterates every PV + Longhorn volume cluster-wide, so it's
     // not free — keep the cache hot for 30s while the modal is open and
@@ -31,7 +30,7 @@ export function useOrphanedVolumes(opts: { enabled?: boolean } = {}) {
 export function useSnapshotOrphan() {
   return useMutation({
     mutationFn: (volumeName: string) =>
-      apiFetch<Envelope<OrphanSnapshotResponse>>(
+      apiFetch<ApiEnvelope<OrphanSnapshotResponse>>(
         `/api/v1/admin/orphaned-volumes/${encodeURIComponent(volumeName)}/snapshot`,
         { method: 'POST', body: JSON.stringify({}) },
       ),
@@ -44,7 +43,7 @@ export function useSnapshotOrphan() {
  *   - `{ namespace }` for `namespace_orphaned` rows (no PV / volume)
  * The route is chosen automatically; passing both throws.
  */
-export interface DeleteOrphanInput {
+export interface DeleteOrphanArgs {
   readonly volumeName?: string;
   readonly pvName?: string | null;
   readonly namespace?: string;
@@ -53,9 +52,9 @@ export interface DeleteOrphanInput {
 export function useDeleteOrphan() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: (input: DeleteOrphanInput) => {
+    mutationFn: (input: DeleteOrphanArgs) => {
       if (input.namespace) {
-        return apiFetch<Envelope<OrphanDeleteResponse>>(
+        return apiFetch<ApiEnvelope<OrphanDeleteResponse>>(
           `/api/v1/admin/orphaned-volumes/by-namespace/${encodeURIComponent(input.namespace)}`,
           { method: 'DELETE' },
         );
@@ -64,7 +63,7 @@ export function useDeleteOrphan() {
         throw new Error('useDeleteOrphan requires either `volumeName` or `namespace`');
       }
       const qs = input.pvName ? `?pvName=${encodeURIComponent(input.pvName)}` : '';
-      return apiFetch<Envelope<OrphanDeleteResponse>>(
+      return apiFetch<ApiEnvelope<OrphanDeleteResponse>>(
         `/api/v1/admin/orphaned-volumes/${encodeURIComponent(input.volumeName)}${qs}`,
         { method: 'DELETE' },
       );
@@ -94,7 +93,7 @@ export function usePurgeAllOrphans() {
       const qs = input.stalePvThresholdDays !== undefined
         ? `?stalePvThresholdDays=${encodeURIComponent(String(input.stalePvThresholdDays))}`
         : '';
-      return apiFetch<Envelope<OrphanPurgeAllResponse>>(
+      return apiFetch<ApiEnvelope<OrphanPurgeAllResponse>>(
         `/api/v1/admin/orphaned-volumes/purge-all${qs}`,
         { method: 'POST' },
       );

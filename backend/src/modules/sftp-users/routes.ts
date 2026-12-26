@@ -45,7 +45,7 @@ export async function sftpUserRoutes(app: FastifyInstance): Promise<void> {
       );
     }
     const user = await service.createSftpUser(app.db, tenantId, parsed.data);
-    reply.status(201).send(success(user));
+    return reply.status(201).send(success(user));
   });
 
   // GET /api/v1/tenants/:tenantId/sftp-users/connection-info
@@ -81,7 +81,7 @@ export async function sftpUserRoutes(app: FastifyInstance): Promise<void> {
   app.delete('/tenants/:tenantId/sftp-users/:userId', async (request, reply) => {
     const { tenantId, userId } = request.params as { tenantId: string; userId: string };
     await service.deleteSftpUser(app.db, tenantId, userId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST /api/v1/tenants/:tenantId/sftp-users/:userId/rotate-password

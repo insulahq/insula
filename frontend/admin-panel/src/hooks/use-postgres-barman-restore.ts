@@ -9,15 +9,14 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  BarmanRestoreAccepted,
-  BarmanRestoreRequest,
-  BarmanRestoreStatus,
-  BarmanRestoreDeleteResponse,
+  ApiEnvelope,
   BarmanPromoteAccepted,
   BarmanPromoteRequest,
+  BarmanRestoreAccepted,
+  BarmanRestoreDeleteResponse,
+  BarmanRestoreRequest,
+  BarmanRestoreStatus,
 } from '@insula/api-contracts';
-
-interface Envelope<T> { readonly data: T; }
 
 /**
  * Trigger a side-by-side barman-cloud restore. The response includes
@@ -28,7 +27,7 @@ export function useStartBarmanRestore() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (body: BarmanRestoreRequest) =>
-      apiFetch<Envelope<BarmanRestoreAccepted>>('/api/v1/admin/postgres-barman-restore', {
+      apiFetch<ApiEnvelope<BarmanRestoreAccepted>>('/api/v1/admin/postgres-barman-restore', {
         method: 'POST',
         body: JSON.stringify(body),
       }),
@@ -51,7 +50,7 @@ export function useBarmanRestoreStatus(args: UseBarmanRestoreStatusArgs) {
   return useQuery({
     queryKey: ['postgres-barman-restore', 'status', args.namespace, args.newClusterName] as const,
     queryFn: () =>
-      apiFetch<Envelope<BarmanRestoreStatus>>(
+      apiFetch<ApiEnvelope<BarmanRestoreStatus>>(
         `/api/v1/admin/postgres-barman-restore/${encodeURIComponent(args.namespace!)}/${encodeURIComponent(args.newClusterName!)}/status`,
       ),
     refetchInterval: args.refetchInterval ?? 5_000,
@@ -65,7 +64,7 @@ export function useDeleteBarmanRestore() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ namespace, newClusterName }: { namespace: string; newClusterName: string }) =>
-      apiFetch<Envelope<BarmanRestoreDeleteResponse>>(
+      apiFetch<ApiEnvelope<BarmanRestoreDeleteResponse>>(
         `/api/v1/admin/postgres-barman-restore/${encodeURIComponent(namespace)}/${encodeURIComponent(newClusterName)}`,
         { method: 'DELETE' },
       ),
@@ -91,7 +90,7 @@ export function usePromoteBarmanRestore() {
       newClusterName: string;
       body: BarmanPromoteRequest;
     }) =>
-      apiFetch<Envelope<BarmanPromoteAccepted>>(
+      apiFetch<ApiEnvelope<BarmanPromoteAccepted>>(
         `/api/v1/admin/postgres-barman-restore/${encodeURIComponent(namespace)}/${encodeURIComponent(newClusterName)}/promote`,
         { method: 'POST', body: JSON.stringify(body) },
       ),

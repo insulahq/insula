@@ -1,17 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  SystemPvcStorageResponse,
+  ApiEnvelope,
   SystemPvcResizeRequest,
   SystemPvcResizeResponse,
+  SystemPvcStorageResponse,
 } from '@insula/api-contracts';
-
-interface StorageEnvelope {
-  readonly data: SystemPvcStorageResponse;
-}
-interface ResizeEnvelope {
-  readonly data: SystemPvcResizeResponse;
-}
 
 const STORAGE_KEY = ['system', 'pvc', 'storage'] as const;
 
@@ -23,7 +17,7 @@ const STORAGE_KEY = ['system', 'pvc', 'storage'] as const;
 export function useSystemPvcStorage() {
   return useQuery({
     queryKey: STORAGE_KEY,
-    queryFn: () => apiFetch<StorageEnvelope>('/api/v1/admin/system/pvc/storage'),
+    queryFn: () => apiFetch<ApiEnvelope<SystemPvcStorageResponse>>('/api/v1/admin/system/pvc/storage'),
     staleTime: 5_000,
     retry: false,
   });
@@ -37,7 +31,7 @@ export function useResizeSystemPvc() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: SystemPvcResizeRequest) =>
-      apiFetch<ResizeEnvelope>('/api/v1/admin/system/pvc/storage', {
+      apiFetch<ApiEnvelope<SystemPvcResizeResponse>>('/api/v1/admin/system/pvc/storage', {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),

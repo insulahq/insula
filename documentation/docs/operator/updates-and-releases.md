@@ -378,10 +378,10 @@ unavailable.
 Common read-only commands (run on any node):
 
 ```bash
-platform-ops version              # installed / running / available
-platform-ops cluster status       # node + control-plane health
-platform-ops cluster diagnostics  # best-effort support bundle
-platform-ops migrations list      # platform migrations + applied status
+insula version              # installed / running / available
+insula cluster status       # node + control-plane health
+insula cluster diagnostics  # best-effort support bundle
+insula migrations list      # platform migrations + applied status
 ```
 
 The privileged operations (`cluster upgrade`, `upgrade`, `rollback`,

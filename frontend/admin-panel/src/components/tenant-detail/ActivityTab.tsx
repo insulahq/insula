@@ -2,9 +2,10 @@
  * Tenant → Activity: everything recorded against this tenant, newest first,
  * named in words — with the request underneath for whoever needs it.
  */
+import type { AuditLogEntry } from '@insula/api-contracts';
 import { useState } from 'react';
 import { Loader2 } from 'lucide-react';
-import { useAuditLogs, type AuditLogEntry } from '@/hooks/use-audit-logs';
+import { useAuditLogs, } from '@/hooks/use-audit-logs';
 import { Card } from './ui';
 import { describeAuditEntry } from './audit-describe';
 

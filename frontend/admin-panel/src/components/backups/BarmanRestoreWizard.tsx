@@ -29,14 +29,13 @@ import {
 } from '@/hooks/use-postgres-barman-restore';
 import { useWalArchiveClusters } from '@/hooks/use-system-wal-archive';
 import type {
+  ApiEnvelope,
   CnpgBackupCatalogueResponse,
   CnpgClusterBackupHealth,
   WalArchiveCluster,
   WalArchiveSummary,
 } from '@insula/api-contracts';
 import { formatBytes } from '@/lib/format-bytes';
-
-interface Envelope<T> { readonly data: T; }
 
 interface BarmanRestoreWizardProps {
   readonly onClose: () => void;
@@ -59,7 +58,7 @@ function useCatalogue(namespace: string, objStore: string, enabled: boolean) {
   return useQuery({
     queryKey: ['cnpg-backup-catalogue', namespace, objStore],
     queryFn: () =>
-      apiFetch<Envelope<CnpgBackupCatalogueResponse>>(
+      apiFetch<ApiEnvelope<CnpgBackupCatalogueResponse>>(
         `/api/v1/admin/cnpg-backup-catalogue/${encodeURIComponent(namespace)}/${encodeURIComponent(objStore)}`,
       ),
     staleTime: 30_000,
@@ -71,7 +70,7 @@ function useCatalogue(namespace: string, objStore: string, enabled: boolean) {
 function useHealth() {
   return useQuery({
     queryKey: ['cnpg-backup-health'],
-    queryFn: () => apiFetch<Envelope<CnpgClusterBackupHealth[]>>('/api/v1/admin/cnpg-backup-health'),
+    queryFn: () => apiFetch<ApiEnvelope<CnpgClusterBackupHealth[]>>('/api/v1/admin/cnpg-backup-health'),
     staleTime: 60_000,
     retry: false,
   });

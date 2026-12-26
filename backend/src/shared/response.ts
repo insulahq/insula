@@ -1,13 +1,14 @@
+import type { CursorPageMeta, PaginationMeta } from '@insula/api-contracts';
+
+export type { PaginationMeta };
+
 export interface ApiResponse<T> {
   readonly data: T;
-  readonly pagination?: PaginationMeta;
 }
 
-export interface PaginationMeta {
-  readonly cursor: string | null;
-  readonly has_more: boolean;
-  readonly page_size: number;
-  readonly total_count?: number;
+export interface PaginatedApiResponse<T, P extends CursorPageMeta = PaginationMeta> {
+  readonly data: T[];
+  readonly pagination: P;
 }
 
 export interface ApiErrorResponse {
@@ -22,14 +23,14 @@ export interface ApiErrorResponse {
   };
 }
 
-export function success<T>(data: T): ApiResponse<T> {
+export function success<const T>(data: T): ApiResponse<T> {
   return { data };
 }
 
-export function paginated<T>(
+export function paginated<T, P extends CursorPageMeta>(
   data: T[],
-  pagination: PaginationMeta,
-): ApiResponse<T[]> {
+  pagination: P,
+): PaginatedApiResponse<T, P> {
   return { data, pagination };
 }
 

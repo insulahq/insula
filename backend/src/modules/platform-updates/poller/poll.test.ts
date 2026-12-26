@@ -49,7 +49,7 @@ function releaseWithSignedManifest(tag: string, key: KeyObject): { release: Gith
     assets: [
       { name: 'release-manifest.json', url: `https://x/${tag}/release-manifest.json` },
       { name: 'release-manifest.json.sig', url: `https://x/${tag}/release-manifest.json.sig` },
-      { name: 'platform-ops-linux-amd64', url: `https://x/${tag}/bin` },
+      { name: 'insula-linux-amd64', url: `https://x/${tag}/bin` },
     ],
   };
   return { release, manifest, sig };
@@ -110,7 +110,7 @@ describe('pollAvailableVersion — fail-closed paths (available_version never wr
   it('refuses an unsigned release (no manifest assets)', async () => {
     const release: GithubRelease = {
       tagName: 'v2026.6.5', draft: false, prerelease: false,
-      assets: [{ name: 'platform-ops-linux-amd64', url: 'https://x/bin' }],
+      assets: [{ name: 'insula-linux-amd64', url: 'https://x/bin' }],
     };
     const h = build({ releases: [release] });
     const res = await pollAvailableVersion(h.deps);
@@ -165,7 +165,7 @@ describe('pollAvailableVersion — fail-closed paths (available_version never wr
   it('preserves last-known available_version on a previously-verified value when a newer release is unsigned', async () => {
     const release: GithubRelease = {
       tagName: 'v2026.9.9', draft: false, prerelease: false,
-      assets: [{ name: 'platform-ops-linux-amd64', url: 'https://x/bin' }],
+      assets: [{ name: 'insula-linux-amd64', url: 'https://x/bin' }],
     };
     const h = build({ releases: [release] });
     h.settings.set(SETTING_KEYS.availableVersion, '2026.6.5'); // prior verified value

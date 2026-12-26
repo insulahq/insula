@@ -1,13 +1,12 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type {
+  ApiEnvelope,
   TenantAutomationKept,
   TenantAutomationSettingsSaved,
   TenantAutomationSettingsUpdate,
   TenantAutomationStatus,
 } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
-
-interface Envelope<T> { readonly data: T }
 
 const KEY = ['tenant-automation'] as const;
 const PATH = '/api/v1/admin/lifecycle/automation';
@@ -16,7 +15,7 @@ const PATH = '/api/v1/admin/lifecycle/automation';
 export function useTenantAutomation() {
   return useQuery({
     queryKey: KEY,
-    queryFn: () => apiFetch<Envelope<TenantAutomationStatus>>(PATH),
+    queryFn: () => apiFetch<ApiEnvelope<TenantAutomationStatus>>(PATH),
     refetchInterval: (query) => (query.state.data?.data.running ? 5000 : false),
   });
 }
@@ -31,9 +30,9 @@ export function useSaveTenantAutomation() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (update: TenantAutomationSettingsUpdate) =>
-      apiFetch<Envelope<TenantAutomationSettingsSaved>>(PATH, { method: 'PATCH', body: JSON.stringify(update) }),
+      apiFetch<ApiEnvelope<TenantAutomationSettingsSaved>>(PATH, { method: 'PATCH', body: JSON.stringify(update) }),
     onSuccess: (res) => {
-      qc.setQueryData<Envelope<TenantAutomationStatus>>(KEY, (old) => (old ? { data: { ...old.data, settings: res.data.settings } } : old));
+      qc.setQueryData<ApiEnvelope<TenantAutomationStatus>>(KEY, (old) => (old ? { data: { ...old.data, settings: res.data.settings } } : old));
       void qc.invalidateQueries({ queryKey: KEY });
     },
   });
@@ -43,7 +42,7 @@ export function useSaveTenantAutomation() {
 export function useRunTenantAutomation() {
   const qc = useQueryClient();
   return useMutation({
-    mutationFn: () => apiFetch<Envelope<{ started: boolean }>>(`${PATH}/run`, { method: 'POST' }),
+    mutationFn: () => apiFetch<ApiEnvelope<{ started: boolean }>>(`${PATH}/run`, { method: 'POST' }),
     onSettled: () => {
       void qc.invalidateQueries({ queryKey: KEY });
       void qc.invalidateQueries({ queryKey: ['lifecycle-transitions'] });
@@ -59,7 +58,7 @@ export function useSetTenantAutomationExempt() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { readonly tenantId: string; readonly exempt: boolean }) =>
-      apiFetch<Envelope<TenantAutomationKept & { readonly exempt: boolean }>>(`${PATH}/tenants/${input.tenantId}`, {
+      apiFetch<ApiEnvelope<TenantAutomationKept & { readonly exempt: boolean }>>(`${PATH}/tenants/${input.tenantId}`, {
         method: 'PUT',
         body: JSON.stringify({ exempt: input.exempt }),
       }),

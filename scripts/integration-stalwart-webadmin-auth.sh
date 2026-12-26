@@ -56,6 +56,22 @@ case "$ANON" in
 esac
 il_phase_end
 
+# Bulwark's server lists and creates calendars with the mailbox password. Those
+# two calls are Stalwart's to refuse (it sends WWW-Authenticate, the gate does
+# not): a 401 from the gate makes Bulwark drop the user's settings for an hour.
+il_phase_begin "only the two calendar calls bypass the gate"
+for m in PROPFIND MKCALENDAR GET PUT REPORT; do
+  answer="$(curl -sk -o /dev/null -D - --max-time 15 -X "$m" "$STALWART_URL/dav/cal/nobody/" || true)"
+  by=gate; grep -qi '^www-authenticate:.*Stalwart' <<<"$answer" && by=stalwart
+  want=gate; [[ "$m" == PROPFIND || "$m" == MKCALENDAR ]] && want=stalwart
+  if [[ "$by" == "$want" ]] && grep -qE '^HTTP/[0-9.]+ 401' <<<"$answer"; then
+    il_ok "$m /dav/cal/ refused by $by"
+  else
+    il_fail "$m /dav/cal/ answered by $by (expected a 401 from $want)"
+  fi
+done
+il_phase_end
+
 il_phase_begin "login issues a host-only session and a subdomain-spanning gate cookie"
 curl -sk -c "$COOKIE_JAR" -D "$HDRS" -o /dev/null --max-time 20 \
   -X POST "$API_URL/api/v1/auth/login" -H 'Content-Type: application/json' \

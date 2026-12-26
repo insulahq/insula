@@ -13,7 +13,6 @@ export type {
   ProtectedDirectoryUserResponse,
   CatalogEntryResponse as CatalogEntry,
   CatalogEntryVersionResponse,
-  DeploymentUpgradeResponse,
   Parameter,
   DeletePreviewResponse,
   DeletePreviewRoute,
@@ -23,13 +22,4 @@ export type {
 
 export { MAX_PAGE_LIMIT } from '@insula/api-contracts';
 
-// Generic paginated response wrapper
-export interface PaginatedResponse<T> {
-  readonly data: readonly T[];
-  readonly pagination: {
-    readonly total_count: number;
-    readonly cursor: string | null;
-    readonly has_more: boolean;
-    readonly page_size: number;
-  };
-}
+export type { PaginatedResponse } from '@insula/api-contracts';

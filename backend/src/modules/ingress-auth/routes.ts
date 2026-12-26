@@ -135,7 +135,9 @@ export async function ingressAuthRoutes(app: FastifyInstance): Promise<void> {
       }
       if (outcome.error) throw gateNotReady(outcome);
     }
-    return success(await getAuthConfig(app.db, rid));
+    const current = await getAuthConfig(app.db, rid);
+    if (!current) throw new ApiError('INGRESS_AUTH_NOT_FOUND', 'The access settings were removed while they were being saved', 404);
+    return success(current);
   });
 
   // DELETE — turn sign-in off for the route.

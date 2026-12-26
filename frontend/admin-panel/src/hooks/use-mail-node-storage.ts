@@ -1,10 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { MailNodeStorageResponse } from '@insula/api-contracts';
-
-interface Envelope {
-  readonly data: MailNodeStorageResponse;
-}
+import type { ApiEnvelope, MailNodeStorageResponse } from '@insula/api-contracts';
 
 export const MAIL_NODE_STORAGE_KEY = ['mail', 'node-storage'] as const;
 
@@ -18,7 +14,7 @@ export function useMailNodeStorage() {
   return useQuery({
     queryKey: MAIL_NODE_STORAGE_KEY,
     queryFn: () =>
-      apiFetch<Envelope>('/api/v1/admin/mail/storage/per-node'),
+      apiFetch<ApiEnvelope<MailNodeStorageResponse>>('/api/v1/admin/mail/storage/per-node'),
     staleTime: 15_000,
     refetchInterval: 30_000,
     retry: false,

@@ -19,20 +19,18 @@ import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, HardDrive, Loader2, Trash2, X } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  SupersededSystemPv,
-  ReleasedPvsResponse,
+  ApiEnvelope,
   ReclaimReleasedPvResponse,
+  ReleasedPvsResponse,
+  SupersededSystemPv,
 } from '@insula/api-contracts';
-
-interface ListEnvelope { readonly data: ReleasedPvsResponse }
-interface ReclaimEnvelope { readonly data: ReclaimReleasedPvResponse }
 
 const QUERY_KEY = ['postgres-restore', 'released-pvs'] as const;
 
 function useReleasedSystemPvs() {
   return useQuery({
     queryKey: QUERY_KEY,
-    queryFn: () => apiFetch<ListEnvelope>('/api/v1/admin/postgres-restore/released-pvs'),
+    queryFn: () => apiFetch<ApiEnvelope<ReleasedPvsResponse>>('/api/v1/admin/postgres-restore/released-pvs'),
     staleTime: 30_000,
     refetchInterval: 120_000,
   });
@@ -42,7 +40,7 @@ function useReclaimReleasedPv() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ name, confirmName }: { name: string; confirmName: string }) =>
-      apiFetch<ReclaimEnvelope>(`/api/v1/admin/postgres-restore/released-pvs/${name}/reclaim`, {
+      apiFetch<ApiEnvelope<ReclaimReleasedPvResponse>>(`/api/v1/admin/postgres-restore/released-pvs/${name}/reclaim`, {
         method: 'POST',
         body: JSON.stringify({ confirmName }),
       }),

@@ -3,6 +3,7 @@ import { MemoryRouter } from 'react-router-dom';
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { describe, it, expect, vi } from 'vitest';
 import ResourceUsage from '../pages/ResourceUsage';
+import { useResourceMetrics } from '../hooks/use-resource-metrics';
 
 vi.mock('../hooks/use-tenant-context', () => ({
   useTenantContext: vi.fn(() => ({
@@ -95,6 +96,25 @@ describe('ResourceUsage page', () => {
     render(<ResourceUsage />, { wrapper: createWrapper() });
     // 0.5 / 2.0 = 25%
     expect(screen.getByTestId('cpu-card')).toHaveTextContent('25%');
+  });
+
+  it('shows a dash, not zero, for a reading the server could not take', () => {
+    vi.mocked(useResourceMetrics).mockReturnValueOnce({
+      data: {
+        data: {
+          tenantId: 'tenant-1',
+          cpu: { inUse: null, reserved: 1, available: 2 },
+          memory: { inUse: 1.2, reserved: 2, available: 4 },
+          storage: { inUse: 8, reserved: 10, available: 20 },
+          lastUpdatedAt: '2026-04-09T12:00:00.000Z',
+        },
+      },
+      isLoading: false,
+    } as unknown as ReturnType<typeof useResourceMetrics>);
+    render(<ResourceUsage />, { wrapper: createWrapper() });
+    const card = screen.getByTestId('cpu-card');
+    expect(card).toHaveTextContent('—');
+    expect(card).not.toHaveTextContent('0%');
   });
 
   it('shows the mailbox percent computed from current / limit', () => {

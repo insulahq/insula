@@ -1,4 +1,4 @@
-# Public listener for Stalwart 0.16 — split into two routes:
+# Public listener for Stalwart 0.16 — split into these routes:
 #
 #   1. JMAP protocol endpoints (Stalwart enforces its own auth)
 #      - /jmap, /jmap/*       — JMAP API + Blob upload/download + EventSource
@@ -19,6 +19,13 @@
 #      mobile, calendar) cannot satisfy without the platform cookie
 #      minting flow — turning a usability requirement into a hard fail.
 #
+#      The calendar route is the same kind, for the two calendar calls
+#      Bulwark's server makes: PROPFIND and MKCALENDAR under /dav/cal/.
+#      Behind the gate they got a 401, which Bulwark takes for a refused
+#      password, and it then stopped syncing that user's settings for an
+#      hour. No WAF: the CRS refuses both methods. The rest of /dav stays
+#      behind the gate.
+#
 #   2. WebAdmin SPA + admin REST API + everything else
 #      - /admin/*  — WebAdmin Single-Page App
 #      - /api/*    — Stalwart REST admin endpoints (account CRUD, etc.)
@@ -28,7 +35,7 @@
 #      because the IngressRoute resource itself carries the admin-ui
 #      label + auth-gate annotation.
 #
-#   Every route runs CrowdSec first and — except route 0 — the WAF
+#   Every route runs CrowdSec first and — except route 0 and the calendar route — the WAF
 #   (`waf-body-limit` then `modsecurity-crs`), as the panels do. Route 0 is
 #   JMAP's blob upload, blob download and event stream: an attachment (up to
 #   Stalwart's 100 MB) is over the WAF's 12.5 MiB body cap, and the cap is a
@@ -118,6 +125,21 @@ spec:
         # Per-client concurrency cap, directly before compress like on every
         # compressing route — and after the CORS headers, so a 429 still
         # carries ACAO instead of reaching the SPA as a CORS error.
+        - name: inflight-per-client
+          namespace: traefik
+        - name: compress
+          namespace: traefik
+      services:
+        - name: stalwart-mgmt
+          port: 8080
+    # Calendar route — listing and creating calendars, Stalwart's own auth
+    # (see the header).
+    - match: "Host(`stalwart.${DOMAIN}`) && PathPrefix(`/dav/cal/`) && (Method(`PROPFIND`) || Method(`MKCALENDAR`))"
+      kind: Rule
+      priority: 1000
+      middlewares:
+        - name: crowdsec
+          namespace: traefik
         - name: inflight-per-client
           namespace: traefik
         - name: compress

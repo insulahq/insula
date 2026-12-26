@@ -11,9 +11,9 @@ import { useCanManage } from '@/hooks/use-can-manage';
 import {
   useSftpUsers, useCreateSftpUser, useUpdateSftpUser,
   useDeleteSftpUser, useSftpConnectionInfo,
-  useSftpAuditLog, type SftpUser,
+  useSftpAuditLog,
 } from '@/hooks/use-sftp-users';
-import type { UpdateSftpUserInput } from '@insula/api-contracts';
+import type { SftpUserWithKeysResponse, UpdateSftpUserInput } from '@insula/api-contracts';
 import { useSshKeys } from '@/hooks/use-ssh-keys';
 import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
@@ -233,7 +233,7 @@ export default function SftpUsers() {
   const [newSshKeyUser, setNewSshKeyUser] = useState<{ username: string } | null>(null);
 
   // Unified edit modal state
-  const [editUser, setEditUser] = useState<SftpUser | null>(null);
+  const [editUser, setEditUser] = useState<SftpUserWithKeysResponse | null>(null);
   const [editAuthMethod, setEditAuthMethod] = useState<'password' | 'ssh_key'>('password');
   const [editKeyIds, setEditKeyIds] = useState<string[]>([]);
   const [editDescription, setEditDescription] = useState('');
@@ -270,7 +270,7 @@ export default function SftpUsers() {
         description: description.trim(),
         home_path: homePath,
       });
-      const created = result.data as SftpUser & { password?: string };
+      const created = result.data as SftpUserWithKeysResponse & { password?: string };
       if (authMethod === 'password') {
         setNewPassword({ password: created.password ?? '', username: created.username });
       } else {
@@ -284,7 +284,7 @@ export default function SftpUsers() {
     } catch { /* surfaced via createUser.error */ }
   };
 
-  const handleToggleEnabled = (user: SftpUser) => {
+  const handleToggleEnabled = (user: SftpUserWithKeysResponse) => {
     updateUser.mutate({ userId: user.id, input: { enabled: !user.enabled } });
   };
 
@@ -295,12 +295,12 @@ export default function SftpUsers() {
   const handleRegenPassword = async (userId: string) => {
     try {
       const result = await updateUser.mutateAsync({ userId, input: { auth_method: 'password' } as UpdateSftpUserInput });
-      const pw = (result.data as SftpUser & { password?: string }).password;
+      const pw = (result.data as SftpUserWithKeysResponse & { password?: string }).password;
       if (pw) setRegenPassword({ userId, password: pw });
     } catch { /* surfaced via updateUser.error */ }
   };
 
-  const openEdit = (user: SftpUser) => {
+  const openEdit = (user: SftpUserWithKeysResponse) => {
     setEditUser(user);
     setEditAuthMethod(user.linkedSshKeys && user.linkedSshKeys.length > 0 ? 'ssh_key' : 'password');
     setEditKeyIds(user.linkedSshKeys?.map(k => k.id) ?? []);
@@ -332,7 +332,7 @@ export default function SftpUsers() {
         }
       }
       const result = await updateUser.mutateAsync({ userId: editUser.id, input: input as UpdateSftpUserInput });
-      const data = result.data as SftpUser & { password?: string };
+      const data = result.data as SftpUserWithKeysResponse & { password?: string };
       if (data.password) {
         setEditResult({ password: data.password });
       } else {

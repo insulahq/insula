@@ -20,7 +20,7 @@ set -uo pipefail
 REPO_ROOT=$(cd "$(dirname "$0")/.." && pwd)
 COSIGN="${PLATFORM_OPS_COSIGN_BIN:-cosign}"
 OUT="$(mktemp -d)/dist"
-BIN="${OUT}/platform-ops-linux-$(case "$(uname -m)" in x86_64|amd64) echo amd64;; aarch64|arm64) echo arm64;; esac)"
+BIN="${OUT}/insula-linux-$(case "$(uname -m)" in x86_64|amd64) echo amd64;; aarch64|arm64) echo arm64;; esac)"
 
 pass=0; fail=0
 ok()  { printf '  \033[32mPASS\033[0m %s\n' "$1"; pass=$((pass+1)); }

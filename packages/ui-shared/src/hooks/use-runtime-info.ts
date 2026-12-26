@@ -1,28 +1,17 @@
+import type { RuntimeInfoResponse } from '@insula/api-contracts';
 import { useEffect, useState } from 'react';
 import { apiFetch } from '@insula/panel-api';
 
-/**
- * Surfaces the platform-api pod's identity (version, branch, node name)
- * to the sidebar. Cached at module scope — fetched once per page load
- * because none of these values change while a session is open.
- */
-export interface RuntimeInfo {
-  readonly version: string;
-  readonly branch: string | null;
-  readonly node: string | null;
-  readonly pod: string | null;
-  readonly environment: string | null;
-}
+let cachedRuntimeInfo: RuntimeInfoResponse | null = null;
 
-let cachedRuntimeInfo: RuntimeInfo | null = null;
-
-export function useRuntimeInfo(): RuntimeInfo | null {
-  const [info, setInfo] = useState<RuntimeInfo | null>(cachedRuntimeInfo);
+/** Cached at module scope: none of these values change while a session is open. */
+export function useRuntimeInfo(): RuntimeInfoResponse | null {
+  const [info, setInfo] = useState<RuntimeInfoResponse | null>(cachedRuntimeInfo);
 
   useEffect(() => {
     if (cachedRuntimeInfo) return;
     let cancelled = false;
-    apiFetch<{ data: RuntimeInfo }>('/api/v1/auth/runtime-info')
+    apiFetch<{ data: RuntimeInfoResponse }>('/api/v1/auth/runtime-info')
       .then((res) => {
         if (cancelled) return;
         cachedRuntimeInfo = res.data;

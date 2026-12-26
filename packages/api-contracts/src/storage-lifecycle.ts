@@ -29,3 +29,30 @@ export const storageLifecycleSettingsSchema = z.object({
 export type StorageLifecycleSettingsInput = z.infer<typeof storageLifecycleSettingsSchema>;
 /** Wire shape — what the client sends (defaults optional). */
 export type StorageLifecycleSettingsRequest = z.input<typeof storageLifecycleSettingsSchema>;
+
+/** Answer to force-cancelling a storage operation that is not idle. */
+export const cancelStorageOperationResponseSchema = z.object({
+  previousState: z.string(),
+  deletedJobs: z.number(),
+  cancelledOpId: z.string().nullable(),
+});
+export type CancelStorageOperationResponse = z.infer<typeof cancelStorageOperationResponseSchema>;
+
+/** Secrets are never returned: the `*Set` flags say whether one is stored. */
+export const storageLifecycleSettingsResponseSchema = z.object({
+  backend: z.enum(['hostpath', 's3', 'azure']),
+  hostpathRoot: z.string(),
+  s3Bucket: z.string().nullable(),
+  s3Region: z.string().nullable(),
+  s3Endpoint: z.string().nullable(),
+  s3AccessKeyId: z.string().nullable(),
+  s3SecretAccessKey: z.null(),
+  s3SecretAccessKeySet: z.boolean(),
+  azureContainer: z.string().nullable(),
+  azureConnectionString: z.null(),
+  azureConnectionStringSet: z.boolean(),
+  retentionManualDays: z.number(),
+  retentionPreResizeDays: z.number(),
+  retentionPreArchiveDays: z.number(),
+});
+export type StorageLifecycleSettingsResponse = z.infer<typeof storageLifecycleSettingsResponseSchema>;

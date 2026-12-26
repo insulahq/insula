@@ -1,8 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateDomainRequest, RefreshRouteDnsResult } from '@insula/api-contracts';
+import type { CreateDomainRequest, RefreshRouteDnsResult, UpdateDomainRequest, VerificationCheck, VerificationResultResponse } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 import type { Domain, PaginatedResponse } from '@/types/api';
 import { resortPlaceholder } from '@/hooks/resort-placeholder';
+
+export type VerificationResult = VerificationResultResponse;
+export type { VerificationCheck };
 
 interface ListDomainsParams {
   readonly search?: string;
@@ -90,18 +93,11 @@ export function useCreateDomain(tenantId: string | undefined) {
   });
 }
 
-interface UpdateDomainInput {
-  readonly dns_mode?: 'cname' | 'primary' | 'secondary';
-  readonly ssl_auto_renew?: boolean;
-  readonly deployment_id?: string | null;
-  readonly status?: 'active' | 'pending' | 'suspended' | 'deleted';
-}
-
 export function useUpdateDomain(tenantId: string | undefined) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: ({ domainId, ...input }: UpdateDomainInput & { domainId: string }) =>
+    mutationFn: ({ domainId, ...input }: UpdateDomainRequest & { domainId: string }) =>
       apiFetch<{ data: Domain }>(`/api/v1/tenants/${tenantId}/domains/${domainId}`, {
         method: 'PATCH',
         body: JSON.stringify(input),
@@ -110,19 +106,6 @@ export function useUpdateDomain(tenantId: string | undefined) {
       queryClient.invalidateQueries({ queryKey: ['domains'] });
     },
   });
-}
-
-export interface VerificationCheck {
-  readonly type: string;
-  readonly status: 'pass' | 'fail';
-  readonly detail: string;
-}
-
-export interface VerificationResult {
-  readonly verified: boolean;
-  readonly checks: readonly VerificationCheck[];
-  readonly domainId: string;
-  readonly domainName: string;
 }
 
 export function useVerifyDomain(tenantId: string | undefined) {

@@ -583,3 +583,82 @@ export const recoverableTenantSchema = z.object({
   keptUntil: z.string().nullable(),
 });
 export type RecoverableTenant = z.infer<typeof recoverableTenantSchema>;
+
+/** A bundle's part as the progress views get it: without the checksum. */
+export const bundleProgressComponentSchema = backupComponentInfoSchema.omit({ sha256: true });
+export type BundleProgressComponent = z.infer<typeof bundleProgressComponentSchema>;
+
+/** GET /tenants/:tenantId/bundles/:id/status: what a progress view polls. */
+export const bundleProgressResponseSchema = z.object({
+  bundle: z.object({
+    id: z.string(),
+    tenantId: z.string(),
+    status: backupJobStatusSchema,
+    sizeBytes: z.number(),
+    startedAt: z.string().nullable(),
+    finishedAt: z.string().nullable(),
+    lastError: z.string().nullable(),
+  }),
+  components: z.array(bundleProgressComponentSchema),
+});
+export type BundleProgressResponse = z.infer<typeof bundleProgressResponseSchema>;
+
+export const adminBundleResponseSchema = z.object({
+  id: z.string(),
+  tenantId: z.string(),
+  tenantName: z.string().nullable(),
+  status: backupJobStatusSchema,
+  sizeBytes: z.number(),
+  startedAt: z.string().nullable(),
+  finishedAt: z.string().nullable(),
+  lastError: z.string().nullable(),
+  components: z.array(bundleProgressComponentSchema),
+  databaseDumps: backupDatabaseDumpsSchema.nullable(),
+});
+export type AdminBundleResponse = z.infer<typeof adminBundleResponseSchema>;
+
+export const verifyAllBundlesResponseSchema = z.object({
+  summary: z.object({
+    total: z.number(),
+    passed: z.number(),
+    failed: z.number(),
+    skipped: z.number(),
+  }),
+  results: z.array(z.object({
+    bundleId: z.string(),
+    status: z.enum(['passed', 'failed', 'skipped']),
+    reason: z.string().optional(),
+    durationMs: z.number(),
+  })),
+});
+export type VerifyAllBundlesResponse = z.infer<typeof verifyAllBundlesResponseSchema>;
+
+/** What an export of the bundle would read, and whether it can start now. */
+export const bundleExportPreflightResponseSchema = z.object({
+  bundleId: z.string(),
+  bundleStatus: z.string(),
+  components: z.array(z.object({
+    component: z.string(),
+    artifactName: z.string(),
+    sizeBytes: z.number(),
+    source: z.enum(['restic', 'object']),
+  })),
+  totalBytes: z.number(),
+  needsRestic: z.boolean(),
+  capture: z.object({
+    inFlight: z.number(),
+    cap: z.number(),
+    slotsFree: z.number(),
+    thisBundleCapturing: z.boolean(),
+  }),
+  blocked: z.boolean(),
+  warnings: z.array(z.string()),
+});
+export type BundleExportPreflightResponse = z.infer<typeof bundleExportPreflightResponseSchema>;
+
+export const backupRunNowResponseSchema = z.object({
+  bundleId: z.string(),
+  status: z.string(),
+  message: z.string(),
+});
+export type BackupRunNowResponse = z.infer<typeof backupRunNowResponseSchema>;

@@ -42,6 +42,7 @@ import {
 import {
   loadBundle,
   resolveStoreForBundle,
+  domainsInDump,
   readConfigDump,
   readMailboxAddresses,
   dispatchExecutor,
@@ -125,7 +126,7 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
       description: input.description ?? null,
     };
     await app.db.insert(restoreJobs).values(row);
-    reply.status(201).send(success({ id, tenantId: input.tenantId, status: 'draft' }));
+    return reply.status(201).send(success({ id, tenantId: input.tenantId, status: 'draft' }));
   });
 
   // ── GET /api/v1/admin/restores/carts/:id ───────────────────────────
@@ -196,7 +197,7 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
       await tx.insert(restoreItems).values({ ...newRow, seq: nextSeq });
     });
     const [item] = await app.db.select().from(restoreItems).where(eq(restoreItems.id, itemId)).limit(1);
-    reply.status(201).send(success(toItemInfo(item!)));
+    return reply.status(201).send(success(toItemInfo(item!)));
   });
 
   // ── DELETE /api/v1/admin/restores/carts/:id/items/:itemId ──────────
@@ -211,7 +212,7 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
     }
     await app.db.delete(restoreItems)
       .where(and(eq(restoreItems.restoreJobId, cartId), eq(restoreItems.id, itemId)));
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // ── POST /api/v1/admin/restores/carts/:id/execute ──────────────────
@@ -409,7 +410,7 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
     const refreshedItems = await app.db.select().from(restoreItems)
       .where(eq(restoreItems.restoreJobId, cartId))
       .orderBy(asc(restoreItems.seq));
-    reply.send(success({
+    return reply.send(success({
       ...toJobSummary(refreshed!),
       items: refreshedItems.map(toItemInfo),
     } satisfies RestoreJobDetail));
@@ -426,7 +427,7 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
       throw new ApiError('VALIDATION_ERROR', 'Cannot delete an executing cart; wait for completion or pause first', 400);
     }
     await app.db.delete(restoreJobs).where(eq(restoreJobs.id, id));
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // ── POST /api/v1/admin/restores/carts/:id/rollback ─────────────────
@@ -468,7 +469,7 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
         { triggeredByUserId },
       );
       app.log.info({ cartId, ...result }, 'tenant-backup-restore: rollback dispatched');
-      reply.status(202).send(success({
+      return reply.status(202).send(success({
         cartId,
         operationId: result.operationId,
         snapshotId: job.preRestoreSnapshotId,
@@ -525,10 +526,9 @@ export async function backupRestoreRoutes(app: FastifyInstance): Promise<void> {
   app.get('/admin/tenant-bundles/:bundleId/browse/domains', async (request) => {
     const { bundleId } = request.params as { bundleId: string };
     const dump = await readConfigDump(app, bundleId);
-    const rows = (dump.tables?.domains ?? []) as Array<{ id: string; hostname: string }>;
     return success({
       bundleId,
-      domains: rows.map((d) => ({ id: d.id, hostname: d.hostname })),
+      domains: domainsInDump(dump),
     });
   });
 

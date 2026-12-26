@@ -1,3 +1,4 @@
+import type { LifecycleHookErrorEnvelope } from '@insula/api-contracts';
 import type { Database } from '../../../db/index.js';
 import type { K8sClients } from '../../k8s-provisioner/k8s-client.js';
 
@@ -35,12 +36,7 @@ export type HookResultStatus = 'ok' | 'noop' | 'retry' | 'failed';
  * steps. Hooks SHOULD populate this on `failed`/`retry` so the UI doesn't
  * have to translate raw k8s/longhorn error strings.
  */
-export interface HookErrorEnvelope {
-  readonly title: string;
-  readonly detail?: string;
-  readonly remediation?: readonly string[];
-  readonly raw?: string;
-}
+export type HookErrorEnvelope = LifecycleHookErrorEnvelope;
 
 export interface HookResult {
   readonly status: HookResultStatus;

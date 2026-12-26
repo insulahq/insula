@@ -151,10 +151,8 @@ async function downloadAsset(
   // ConfigMap carries build-deploy's `-<short-sha>` stamp, which is not a tag
   // and 404s. Comparison upstream still uses the full version.
   //
-  // The `insula-linux-<arch>` asset (ADR-055). Every release from the
-  // transition onward publishes it; older binaries that still fetch
-  // `platform-ops-linux-<arch>` keep working because the transition release
-  // publishes BOTH names.
+  // The `insula-linux-<arch>` asset (ADR-055), published since v2026.7.4 and
+  // the only name since v2026.12.11.
   let url: string;
   try {
     url = client.assetUrl(`v${releaseTagFor(version)}`, assetName(arch, kind));

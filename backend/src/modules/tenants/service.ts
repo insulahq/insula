@@ -15,8 +15,10 @@ import type { PaginationMeta } from '../../shared/response.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
 import { assertNodeTakesTier } from '../nodes/tenant-hosting.js';
 
+// At most 63 characters, the limit of a Kubernetes name and of the column:
+// `tenant-` (7) + 47 + `-` + 8.
 function generateNamespace(name: string): string {
-  return `tenant-${name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').slice(0, 50)}-${crypto.randomUUID().slice(0, 8)}`;
+  return `tenant-${name.toLowerCase().replace(/[^a-z0-9]/g, '-').replace(/-+/g, '-').slice(0, 47)}-${crypto.randomUUID().slice(0, 8)}`;
 }
 
 /**
@@ -50,16 +52,19 @@ async function validateWorkerPin(db: Database, value: string | null | undefined)
  * object (or null when any component is unset, which is the case for
  * pre-rename legacy rows that hadn't filled them in).
  *
+ * The private-worker shared secret stays behind: no API caller needs it, and
+ * private-workers reads its column directly.
+ *
  * Use at every place the service returns a tenant row to a route
  * handler. Routes serialize the result through Fastify's response
  * JSON Schema, which expects the nested shape.
  */
 type TenantRow = typeof tenants.$inferSelect;
-type TenantResponseShape = Omit<TenantRow, 'billingStreetAddress' | 'billingPostalAddress' | 'billingCity' | 'billingCountry'> & {
+type TenantResponseShape = Omit<TenantRow, 'privateWorkerSharedSecret' | 'billingStreetAddress' | 'billingPostalAddress' | 'billingCity' | 'billingCountry'> & {
   billingAddress: { streetAddress: string; postalAddress: string; city: string; country: string } | null;
 };
 export function toTenantResponse<T extends TenantRow>(row: T): TenantResponseShape & Omit<T, keyof TenantRow> {
-  const { billingStreetAddress, billingPostalAddress, billingCity, billingCountry, ...rest } = row;
+  const { billingStreetAddress, billingPostalAddress, billingCity, billingCountry, privateWorkerSharedSecret: _secret, ...rest } = row;
   const billingAddress = billingStreetAddress && billingPostalAddress && billingCity && billingCountry
     ? { streetAddress: billingStreetAddress, postalAddress: billingPostalAddress, city: billingCity, country: billingCountry }
     : null;

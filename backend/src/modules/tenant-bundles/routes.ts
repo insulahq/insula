@@ -128,7 +128,7 @@ export async function backupsV2Routes(app: FastifyInstance): Promise<void> {
         const params = request.params as Record<string, string>;
         const url = `/api/v1${target.replace(/:(\w+)/g, (_, k) => params[k] ?? '')}`;
         const qs = request.url.includes('?') ? request.url.slice(request.url.indexOf('?')) : '';
-        reply.code(308).header('Location', `${url}${qs}`).send();
+        return reply.code(308).header('Location', `${url}${qs}`).send();
       });
     }
   }
@@ -474,12 +474,11 @@ export async function backupsV2Routes(app: FastifyInstance): Promise<void> {
       // off-site dir reserved); the progress modal polls GET /:id every 2 s.
       // Failures before and after that point: start-async.ts.
       const bundleId = await startBundleInBackground(app.log, orchDeps, orchInput);
-      reply.status(202).send(success({ bundleId, status: 'running', meta: null, async: true }));
-      return;
+      return reply.status(202).send(success({ bundleId, status: 'running', meta: null, async: true }));
     }
 
     const result = await runBundle(orchDeps, orchInput);
-    reply.status(201).send(success({ bundleId: result.bundleId, status: result.status, meta: result.meta }));
+    return reply.status(201).send(success({ bundleId: result.bundleId, status: result.status, meta: result.meta }));
   });
 
   // ── GET /api/v1/admin/tenant-bundles/:id/data-export ──────────────
@@ -1145,7 +1144,7 @@ export async function backupsV2Routes(app: FastifyInstance): Promise<void> {
     });
 
     app.log.warn({ userId: (request.user as { sub?: string } | undefined)?.sub, bundleId: newBundleId, sourceBundleId: sourceMeta.backupId, tenantId, totalBytes }, 'tenant-bundles: import succeeded');
-    reply.status(201).send({ data: { bundleId: newBundleId, sizeBytes: totalBytes, componentCount: componentInfo.length } });
+    return reply.status(201).send({ data: { bundleId: newBundleId, sizeBytes: totalBytes, componentCount: componentInfo.length } });
   });
 
   // ── POST /api/v1/admin/tenant-bundles/import-finalize ─────────────
@@ -1391,7 +1390,7 @@ export async function backupsV2Routes(app: FastifyInstance): Promise<void> {
       sourceBundleId: sourceMeta.backupId, totalBytes,
     }, 'tenant-bundles: restore-from-bundle finalize succeeded');
 
-    reply.status(201).send({
+    return reply.status(201).send({
       data: {
         newTenantId: newTenant.id,
         bundleId: newBundleId,
@@ -1747,7 +1746,7 @@ export async function backupsV2Routes(app: FastifyInstance): Promise<void> {
       app.log.warn({ err, bundleId: id }, 'tenant-bundles: could not forget restic snapshots before delete — reclaimer will catch them');
     }
     await app.db.delete(backupJobs).where(eq(backupJobs.id, id));
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // Per-tenant schedule admin endpoints (/admin/backup-schedules,

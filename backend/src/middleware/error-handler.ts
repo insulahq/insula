@@ -4,6 +4,7 @@ import { ApiError } from '../shared/errors.js';
 import { errorResponse } from '../shared/response.js';
 import { translateOperatorError } from '../shared/operator-error.js';
 
+/* eslint-disable insula/return-reply -- a synchronous handler: Fastify acts on the return value of async ones only */
 export function errorHandler(
   error: FastifyError,
   request: FastifyRequest,

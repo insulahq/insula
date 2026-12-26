@@ -1,22 +1,23 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { UpgradeGate, UpgradeRun, UpgradeChangesResponse } from '@insula/api-contracts';
+import type {
+  ApiEnvelope,
+  HostMigrationsPreviewResponse,
+  UpgradeApplyResponse,
+  UpgradeChangesResponse,
+  UpgradeGate,
+  UpgradePostflightResponse,
+  UpgradePreflightResponse,
+  UpgradeProgressResponse,
+  UpgradeRollbackResponse,
+  UpgradeRun,
+} from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 // The gate shape is the shared contract's (it carries `scheduled`, which a local
 // copy silently dropped).
 export type { UpgradeGate, UpgradeRun };
 
-interface PreflightResponse {
-  readonly data: {
-    readonly gates: UpgradeGate[];
-    readonly ok: boolean;
-    readonly failures: number;
-    readonly warnings: number;
-    readonly environment: string;
-  };
-}
-
-export type PreflightData = PreflightResponse['data'];
+export type PreflightData = ApiEnvelope<UpgradePreflightResponse>['data'];
 
 /**
  * Read-only upgrade pre-flight gate evaluation (super_admin). `exclude` judges the
@@ -26,30 +27,13 @@ export function usePreflight(enabled = true, exclude: readonly string[] = []) {
   const qs = exclude.length > 0 ? `?exclude=${encodeURIComponent(exclude.join(','))}` : '';
   return useQuery({
     queryKey: ['upgrade-preflight', exclude.join(',')],
-    queryFn: () => apiFetch<PreflightResponse>(`/api/v1/admin/platform/upgrade/preflight${qs}`),
+    queryFn: () => apiFetch<ApiEnvelope<UpgradePreflightResponse>>(`/api/v1/admin/platform/upgrade/preflight${qs}`),
     enabled,
     staleTime: 30 * 1000,
   });
 }
 
-interface PostflightResponse {
-  readonly data: {
-    readonly phase: 'idle' | 'reconciling' | 'healthy';
-    readonly verdict: 'idle' | 'healthy' | 'reconciling' | 'abort-recommended';
-    readonly consecutiveFailures: number;
-    readonly abortThreshold: number;
-    readonly pendingVersion: string | null;
-    readonly runningVersion: string;
-    readonly gates: UpgradeGate[];
-    readonly ok: boolean;
-    readonly failures: number;
-    readonly warnings: number;
-    readonly lastCheckedAt: string | null;
-    readonly environment: string;
-  };
-}
-
-export type PostflightData = PostflightResponse['data'];
+export type PostflightData = ApiEnvelope<UpgradePostflightResponse>['data'];
 
 /**
  * Read-only post-flight convergence state (super_admin). The streak is advanced
@@ -61,7 +45,7 @@ export type PostflightData = PostflightResponse['data'];
 export function usePostflight(pollWhilePending = false) {
   return useQuery({
     queryKey: ['upgrade-postflight'],
-    queryFn: () => apiFetch<PostflightResponse>('/api/v1/admin/platform/upgrade/postflight'),
+    queryFn: () => apiFetch<ApiEnvelope<UpgradePostflightResponse>>('/api/v1/admin/platform/upgrade/postflight'),
     refetchInterval: (query) =>
       query.state.data?.data.phase === 'reconciling' ? 15 * 1000 : pollWhilePending ? 30 * 1000 : false,
     refetchIntervalInBackground: true,
@@ -71,88 +55,21 @@ export function usePostflight(pollWhilePending = false) {
   });
 }
 
-interface HostMigrationsPreviewResponse {
-  readonly data: {
-    readonly mode: 'observe' | 'enforce' | 'absent' | 'unknown';
-    readonly willRun: boolean;
-    readonly note: string;
-  };
-}
-
-export type HostMigrationsPreviewData = HostMigrationsPreviewResponse['data'];
+export type HostMigrationsPreviewData = ApiEnvelope<HostMigrationsPreviewResponse>['data'];
 
 /** Whether host-migrations would run during an upgrade (host-migrations-desired CM mode). */
 export function useHostMigrationsPreview(enabled = true) {
   return useQuery({
     queryKey: ['upgrade-host-migrations'],
-    queryFn: () => apiFetch<HostMigrationsPreviewResponse>('/api/v1/admin/platform/upgrade/host-migrations'),
+    queryFn: () => apiFetch<ApiEnvelope<HostMigrationsPreviewResponse>>('/api/v1/admin/platform/upgrade/host-migrations'),
     enabled,
     staleTime: 60 * 1000,
   });
 }
 
-export interface AffectedService {
-  readonly name: string;
-  readonly label: string;
-  readonly impact: string;
-}
+export type UpgradeApplyData = ApiEnvelope<UpgradeApplyResponse>['data'];
 
-export interface InterruptionPreview {
-  readonly services: AffectedService[];
-  readonly nodeCount: number | null;
-  readonly singleNode: boolean;
-  /** No second replica for at least one user-facing service (from the Deployments, not the node count). */
-  readonly noRedundancy?: boolean;
-  readonly summary: string;
-  readonly tenantWorkloadsAffected: boolean;
-}
-
-interface UpgradeApplyResponse {
-  readonly data: {
-    readonly action: string;
-    readonly target: string | null;
-    readonly reason: string;
-    readonly proceed: boolean;
-    readonly applied: boolean;
-    readonly gitRepository: string | null;
-    readonly environment: string;
-    readonly summary: string;
-    /** Populated on a dry-run (apply:false) so the confirm modal can preview it. */
-    readonly interruption: InterruptionPreview | null;
-    /** ADR-064: the run an apply started. */
-    readonly runId?: string | null;
-  };
-}
-
-export type UpgradeApplyData = UpgradeApplyResponse['data'];
-
-export type DeploymentPhase = 'pending' | 'downloading' | 'starting' | 'ready' | 'error';
-
-export interface DeploymentProgress {
-  readonly name: string;
-  readonly label: string;
-  readonly desiredReplicas: number;
-  readonly readyReplicas: number;
-  readonly imageTag: string | null;
-  readonly versionManaged: boolean;
-  readonly atTarget: boolean;
-  /** Coarse roll phase for this component (optional — older backends omit it). */
-  readonly phase?: DeploymentPhase;
-}
-
-interface UpgradeProgressResponse {
-  readonly data: {
-    readonly targetTag: string | null;
-    readonly total: number;
-    readonly atTarget: number;
-    readonly ready: number;
-    readonly percent: number;
-    readonly readable: boolean;
-    readonly deployments: DeploymentProgress[];
-  };
-}
-
-export type UpgradeProgressData = UpgradeProgressResponse['data'];
+export type UpgradeProgressData = ApiEnvelope<UpgradeProgressResponse>['data'];
 
 /**
  * LIVE per-Deployment upgrade roll progress. Polls every 4s while an upgrade is
@@ -162,7 +79,7 @@ export type UpgradeProgressData = UpgradeProgressResponse['data'];
 export function useUpgradeProgress(active: boolean) {
   return useQuery({
     queryKey: ['upgrade-progress'],
-    queryFn: () => apiFetch<UpgradeProgressResponse>('/api/v1/admin/platform/upgrade/progress'),
+    queryFn: () => apiFetch<ApiEnvelope<UpgradeProgressResponse>>('/api/v1/admin/platform/upgrade/progress'),
     enabled: active,
     // Keep polling THROUGH the roll — the admin-panel + platform-api pods restart
     // mid-upgrade, so requests fail for ~30–90s. React Query keeps the interval
@@ -183,7 +100,7 @@ export function useUpgradeApply() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (vars: { version?: string; apply: boolean; excludeNodes?: readonly string[]; upgradeKubernetes?: boolean }) =>
-      apiFetch<UpgradeApplyResponse>('/api/v1/admin/platform/upgrade', {
+      apiFetch<ApiEnvelope<UpgradeApplyResponse>>('/api/v1/admin/platform/upgrade', {
         method: 'POST',
         body: JSON.stringify(vars),
       }),
@@ -196,10 +113,6 @@ export function useUpgradeApply() {
   });
 }
 
-interface UpgradeRunResponse {
-  readonly data: { readonly run: UpgradeRun | null };
-}
-
 /**
  * The upgrade run in flight, else the latest one (ADR-064). Polls every 4 s while
  * it runs — through the services' roll, when the API itself restarts — and stops
@@ -208,7 +121,7 @@ interface UpgradeRunResponse {
 export function useUpgradeRun(enabled = true) {
   return useQuery({
     queryKey: ['upgrade-run'],
-    queryFn: () => apiFetch<UpgradeRunResponse>('/api/v1/admin/platform/upgrade/run'),
+    queryFn: () => apiFetch<ApiEnvelope<{ run: UpgradeRun | null }>>('/api/v1/admin/platform/upgrade/run'),
     enabled,
     refetchInterval: (query) => (query.state.data?.data.run?.status === 'running' ? 4 * 1000 : false),
     refetchIntervalInBackground: true,
@@ -258,7 +171,7 @@ export function useUpgradeRuns(limit = 10, enabled = true) {
 export function useCancelUpgradeRun() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => apiFetch<UpgradeRunResponse>('/api/v1/admin/platform/upgrade/run/cancel', { method: 'POST' }),
+    mutationFn: () => apiFetch<ApiEnvelope<{ run: UpgradeRun | null }>>('/api/v1/admin/platform/upgrade/run/cancel', { method: 'POST' }),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey: ['upgrade-run'] });
       queryClient.invalidateQueries({ queryKey: ['upgrade-runs'] });
@@ -267,17 +180,7 @@ export function useCancelUpgradeRun() {
   });
 }
 
-interface RollbackResponse {
-  readonly data: {
-    readonly ok: boolean;
-    readonly dataRestored: boolean;
-    readonly reason: string | null;
-    readonly summary: string;
-    readonly manifest: { readonly toVersion: string; readonly previousRef: Record<string, string>; readonly rescueSnapshots: number } | null;
-  };
-}
-
-export type RollbackData = RollbackResponse['data'];
+export type RollbackData = ApiEnvelope<UpgradeRollbackResponse>['data'];
 
 /**
  * Roll back the most recent upgrade. apply:false = dry-run preview;
@@ -287,7 +190,7 @@ export function useRollback() {
   const queryClient = useQueryClient();
   return useMutation({
     mutationFn: (vars: { apply: boolean; restoreData: boolean }) =>
-      apiFetch<RollbackResponse>('/api/v1/admin/platform/rollback', { method: 'POST', body: JSON.stringify(vars) }),
+      apiFetch<ApiEnvelope<UpgradeRollbackResponse>>('/api/v1/admin/platform/rollback', { method: 'POST', body: JSON.stringify(vars) }),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['platform-version'] }),
   });
 }

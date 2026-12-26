@@ -63,8 +63,7 @@ if [ "${#HITS[@]}" -gt 0 ]; then
     echo "    $h"
   done
   echo
-  echo "  Mail is local-path-only. See"
-  echo "  ~/.claude/projects/-workspace-k8s-hosting-platform/memory/project_mail_architecture_streamline_2026_05_14.md"
+  echo "  Mail is local-path-only."
   echo
   echo "  To allow a doc-string reference, add a trailing comment:"
   echo "    ... 'longhorn' ...   # ci-no-longhorn: ignore"

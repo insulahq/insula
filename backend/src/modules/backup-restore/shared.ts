@@ -236,6 +236,12 @@ export async function resolveDirectStoreForBundle(
   throw new ApiError('NOT_IMPLEMENTED', `Store kind '${cfg.storageType}' not supported`, 501);
 }
 
+/** The domains a bundle holds. The dump is `SELECT *`, so its keys are the column names. */
+export function domainsInDump(dump: { tables?: Record<string, unknown[]> }): Array<{ id: string; hostname: string }> {
+  const rows = (dump.tables?.domains ?? []) as Array<{ id: string; domain_name: string }>;
+  return rows.map((d) => ({ id: d.id, hostname: d.domain_name }));
+}
+
 export async function readConfigDump(app: FastifyInstance, bundleId: string): Promise<{ tables: Record<string, unknown[]> }> {
   const store = await resolveStoreForBundle(app, bundleId);
   const handle = await store.open(bundleId);

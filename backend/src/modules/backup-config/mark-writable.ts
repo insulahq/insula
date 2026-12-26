@@ -24,6 +24,7 @@ import {
   systemWalArchiveState,
   auditLogs,
 } from '../../db/schema.js';
+import type { MarkBackupTargetWritableResponse } from '@insula/api-contracts';
 import type { Database } from '../../db/index.js';
 import { ApiError } from '../../shared/errors.js';
 import type { K8sClients } from '../k8s-provisioner/k8s-client.js';
@@ -51,24 +52,6 @@ export interface MarkWritableInput {
   readonly operatorUserAgent?: string | null;
 }
 
-export interface MarkWritableResult {
-  readonly targetId: string;
-  readonly targetName: string;
-  /**
-   * One row per CNPG cluster whose WAL archive routed through this
-   * target. The operator's UI surfaces these so they know archiving
-   * has resumed alongside the flag flip.
-   */
-  readonly cnpgArchivingResumed: ReadonlyArray<{
-    readonly namespace: string;
-    readonly clusterName: string;
-    readonly wasAlreadyAttached: boolean;
-  }>;
-  /** Set when the target is bound to the `mail` class; signals the
-   *  reconciler tick will rematerialize the mail-restic Secret. */
-  readonly mailReconcilerTriggered: boolean;
-}
-
 /**
  * Flip read_only=false in a single transaction with audit log; then
  * (outside the transaction, since k8s patches aren't transactional)
@@ -78,7 +61,7 @@ export interface MarkWritableResult {
  */
 export async function markBackupTargetWritable(
   input: MarkWritableInput,
-): Promise<MarkWritableResult> {
+): Promise<MarkBackupTargetWritableResponse> {
   const { db, k8s, targetId, confirmation, operatorUserId, operatorIp,
     operatorJti, operatorUserAgent } = input;
 

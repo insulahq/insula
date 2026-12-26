@@ -24,7 +24,7 @@ export interface VerificationCheck {
 
 export interface VerificationResult {
   readonly verified: boolean;
-  readonly checks: readonly VerificationCheck[];
+  readonly checks: VerificationCheck[];
 }
 
 export interface PlatformConfig {

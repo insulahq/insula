@@ -79,7 +79,7 @@ export async function cronJobRoutes(app: FastifyInstance): Promise<void> {
       );
     }
     const job = await service.createCronJob(app.db, id, parsed.data);
-    reply.status(201).send(success(job));
+    return reply.status(201).send(success(job));
   });
 
   // GET /api/v1/tenants/:id/cron-jobs/failure-email-info
@@ -132,6 +132,6 @@ export async function cronJobRoutes(app: FastifyInstance): Promise<void> {
   app.delete('/tenants/:id/cron-jobs/:cronJobId', async (request, reply) => {
     const { id, cronJobId } = request.params as { id: string; cronJobId: string };
     await service.deleteCronJob(app.db, id, cronJobId);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }

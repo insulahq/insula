@@ -1,18 +1,14 @@
+import type { LifecycleHookRun, LifecycleTransition } from '@insula/api-contracts';
 import { useEffect, useMemo, useState } from 'react';
 import { X, Loader2, CheckCircle, AlertTriangle, RotateCw } from 'lucide-react';
-import {
-  useTenantLifecycleTransitions,
-  useRetryHookRun,
-  type LifecycleTransitionRow,
-  type LifecycleHookRunRow,
-} from '@/hooks/use-lifecycle';
+import { useTenantLifecycleTransitions, useRetryHookRun } from '@/hooks/use-lifecycle';
 
 interface Props {
   readonly tenantId: string;
   /** Transition kind to follow (active|suspended|archived|restored|deleted).
    *  Modal latches onto the most-recent transition of that kind started
    *  AFTER `since` so concurrent transitions don't bleed into the view. */
-  readonly transition: LifecycleTransitionRow['transitionKind'];
+  readonly transition: LifecycleTransition['transitionKind'];
   /** Time the operator triggered the operation (ms epoch). */
   readonly since: number;
   /** When provided, the modal latches onto this transition row directly
@@ -24,7 +20,7 @@ interface Props {
   readonly onClose: () => void;
 }
 
-const STATE_BADGE: Record<LifecycleHookRunRow['state'], string> = {
+const STATE_BADGE: Record<LifecycleHookRun['state'], string> = {
   pending: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
   running: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
   ok: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
@@ -32,7 +28,7 @@ const STATE_BADGE: Record<LifecycleHookRunRow['state'], string> = {
   failed: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
 };
 
-const TRANSITION_BADGE: Record<LifecycleTransitionRow['state'], { label: string; cls: string; icon: typeof Loader2 }> = {
+const TRANSITION_BADGE: Record<LifecycleTransition['state'], { label: string; cls: string; icon: typeof Loader2 }> = {
   running: { label: 'Running', cls: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300', icon: Loader2 },
   completed: { label: 'Completed', cls: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300', icon: CheckCircle },
   failed_partial: { label: 'Completed with retries', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300', icon: AlertTriangle },
@@ -50,7 +46,7 @@ export default function TransitionProgressModal({ tenantId, transition, since, t
   // the caller knows it (DELETE/bulk endpoints return it). Otherwise
   // fall back to (kind + since) latching for PATCH paths that don't
   // yet thread the id through storage-lifecycle.
-  const tx = useMemo<LifecycleTransitionRow | null>(() => {
+  const tx = useMemo<LifecycleTransition | null>(() => {
     const rows = data.data?.data.transitions ?? [];
     if (transitionId) return rows.find((r) => r.id === transitionId) ?? null;
     const candidates = rows.filter((r) => r.transitionKind === transition
@@ -60,7 +56,7 @@ export default function TransitionProgressModal({ tenantId, transition, since, t
   }, [data.data, transition, since, transitionId]);
 
   // Memoise so the effect's dep array doesn't churn on every render.
-  const runs = useMemo<LifecycleHookRunRow[]>(() => {
+  const runs = useMemo<LifecycleHookRun[]>(() => {
     if (!tx) return [];
     return data.data?.data.hookRuns[tx.id] ?? [];
   }, [tx, data.data]);

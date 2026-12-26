@@ -148,6 +148,7 @@ export type CreateDnsRecordInput = z.infer<typeof createDnsRecordSchema>;
 export type CreateDnsRecordRequest = z.input<typeof createDnsRecordSchema>;
 
 export type UpdateDnsRecordInput = z.infer<typeof updateDnsRecordSchema>;
+export type UpdateDnsRecordRequest = z.input<typeof updateDnsRecordSchema>;
 export type DnsRecordResponse = z.infer<typeof dnsRecordResponseSchema>;
 export type DnsRecordListResponse = z.infer<typeof dnsRecordListResponseSchema>;
 
@@ -200,3 +201,24 @@ export const removeRemoteDnsRecordSchema = z.object({
   port: z.number().int().min(0).max(65535).optional(),
 }).strict();
 export type RemoveRemoteDnsRecord = z.infer<typeof removeRemoteDnsRecordSchema>;
+
+export const dnsRecordDiffEntrySchema = z.object({
+  type: z.string(),
+  name: z.string(),
+  /** priority/weight/port travel with the entry so Push can send a
+   *  complete MX/SRV record — see backend dns-records/diff.ts. */
+  local: z.object({
+    value: z.string(),
+    ttl: z.number(),
+    id: z.string(),
+    priority: z.number().nullable().optional(),
+    weight: z.number().nullable().optional(),
+    port: z.number().nullable().optional(),
+  }).nullable(),
+  remote: z.object({
+    value: z.string(),
+    ttl: z.number(),
+  }).nullable(),
+  status: z.enum(['in_sync', 'conflict', 'local_only', 'remote_only']),
+});
+export type DnsRecordDiffEntry = z.infer<typeof dnsRecordDiffEntrySchema>;

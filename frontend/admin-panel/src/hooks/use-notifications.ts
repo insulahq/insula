@@ -1,44 +1,13 @@
+import type { ApiEnvelope, NotificationResponse, UnreadCountResponse } from '@insula/api-contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 
-export interface NotificationEntry {
-  readonly id: string;
-  readonly userId: string;
-  readonly type: 'info' | 'warning' | 'error' | 'success';
-  readonly title: string;
-  readonly message: string;
-  readonly resourceType: string | null;
-  readonly resourceId: string | null;
-  readonly isRead: number;
-  readonly readAt: string | null;
-  readonly createdAt: string;
-  /** In-app page to open when the notification is clicked (server-resolved
-   *  from the category). Null for the legacy family with no landing page. */
-  readonly actionPath: string | null;
-  /**
-   * Every destination this notification offers, primary first. More than one
-   * because a single "open the subsystem page" link is what landed an operator
-   * on a list of all tenants for an alert about one of them.
-   */
-  readonly links?: ReadonlyArray<{
-    readonly text: string;
-    readonly path: string;
-    readonly style: 'primary' | 'secondary';
-  }>;
-}
-
-interface NotificationsResponse {
-  readonly data: readonly NotificationEntry[];
-}
-
-interface UnreadCountResponse {
-  readonly data: { readonly count: number };
-}
+export type NotificationEntry = NotificationResponse;
 
 export function useNotifications(limit = 20, unreadOnly = false) {
   return useQuery({
     queryKey: ['notifications', limit, unreadOnly],
-    queryFn: () => apiFetch<NotificationsResponse>(
+    queryFn: () => apiFetch<ApiEnvelope<readonly NotificationEntry[]>>(
       `/api/v1/notifications?limit=${limit}${unreadOnly ? '&unread_only=true' : ''}`,
     ),
     refetchInterval: 30_000,
@@ -48,7 +17,7 @@ export function useNotifications(limit = 20, unreadOnly = false) {
 export function useUnreadCount() {
   return useQuery({
     queryKey: ['notifications-unread-count'],
-    queryFn: () => apiFetch<UnreadCountResponse>('/api/v1/notifications/unread-count'),
+    queryFn: () => apiFetch<ApiEnvelope<UnreadCountResponse>>('/api/v1/notifications/unread-count'),
     refetchInterval: 30_000,
   });
 }

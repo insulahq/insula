@@ -1,3 +1,4 @@
+import type { StuckDeprovision } from '@insula/api-contracts';
 import { useState } from 'react';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { AlertTriangle, RefreshCw, X, AlertOctagon } from 'lucide-react';
@@ -23,16 +24,8 @@ import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sor
  * out as soon as the namespace finishes Terminating.
  */
 
-interface StuckRow {
-  readonly name: string;
-  readonly deletionTimestamp: string | null;
-  readonly finalizers: ReadonlyArray<string>;
-  readonly tenantId: string | null;
-  readonly stuckForMs: number;
-}
-
-const NO_ROWS: readonly StuckRow[] = [];
-const STUCK_SORT: SortAccessors<StuckRow> = {
+const NO_ROWS: readonly StuckDeprovision[] = [];
+const STUCK_SORT: SortAccessors<StuckDeprovision> = {
   finalizers: (r) => (r.finalizers.length === 0 ? '(none)' : r.finalizers.join(', ')),
 };
 const TH_PAD = 'px-3 py-2';
@@ -40,7 +33,7 @@ const TH_PAD = 'px-3 py-2';
 function useStuckDeprovisions() {
   return useQuery({
     queryKey: ['stuck-deprovisions'],
-    queryFn: () => apiFetch<{ data: StuckRow[] }>('/api/v1/admin/stuck-deprovisions'),
+    queryFn: () => apiFetch<{ data: StuckDeprovision[] }>('/api/v1/admin/stuck-deprovisions'),
     refetchInterval: 60_000,
   });
 }
@@ -67,7 +60,7 @@ function fmtAge(ms: number): string {
 
 export default function StuckDeprovisionsPanel() {
   const { data, isLoading, error, refetch } = useStuckDeprovisions();
-  const [confirming, setConfirming] = useState<StuckRow | null>(null);
+  const [confirming, setConfirming] = useState<StuckDeprovision | null>(null);
   // The server sends the longest-stuck namespace first.
   const { sortedData: sortedRows, sortKey, sortDirection, onSort } =
     useSortable(data?.data ?? NO_ROWS, 'stuckForMs', 'desc', STUCK_SORT);
@@ -163,7 +156,7 @@ export default function StuckDeprovisionsPanel() {
   );
 }
 
-function ConfirmForceClearModal({ row, onClose }: { row: StuckRow; onClose: () => void }) {
+function ConfirmForceClearModal({ row, onClose }: { row: StuckDeprovision; onClose: () => void }) {
   const [typed, setTyped] = useState('');
   const [result, setResult] = useState<{ ops: string[]; ageMs: number } | null>(null);
   const force = useForceClearNamespace();

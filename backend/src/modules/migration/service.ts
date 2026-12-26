@@ -14,11 +14,13 @@ import { tenants } from '../../db/schema.js';
 import { ApiError } from '../../shared/errors.js';
 import type {
   BackupMetaV2,
+  DrEncryptionKeyPreflight,
   MigrationTenant,
   MigrationImportResult,
 } from '@insula/api-contracts';
 import type { BackupStore } from '../tenant-bundles/bundle-store.js';
 import { pickNewestPerTenant, type ScannedBundle } from './bundle-pick.js';
+import { runBundleKeyPreflight } from './bundle-key-preflight.js';
 
 async function openSourceStore(app: FastifyInstance, targetConfigId: string): Promise<BackupStore> {
   const { resolveDirectStoreForBundle } = await import('../backup-restore/shared.js');
@@ -41,6 +43,8 @@ export interface MigrationScan {
   readonly tenants: MigrationTenant[];
   readonly scanned: number;
   readonly skipped: number;
+  /** Per tenant id, the newest bundle's restic layout — when its meta.json names one. */
+  readonly repoLayouts: ReadonlyMap<string, BackupMetaV2['repoLayout']>;
 }
 
 /** Scan the source target, group bundles by tenant, keep the newest per tenant. */
@@ -104,7 +108,8 @@ export async function listMigrationTenants(
     };
   }).sort((a, b) => a.tenantName.localeCompare(b.tenantName));
 
-  return { tenants: out, scanned, skipped };
+  const repoLayouts = new Map([...byTenant.entries()].map(([tid, v]) => [tid, v.meta.repoLayout] as const));
+  return { tenants: out, scanned, skipped, repoLayouts };
 }
 
 function skippedResult(t: MigrationTenant, status: string, error: string | null): MigrationImportResult {
@@ -120,10 +125,32 @@ export async function importMigrationTenants(
   app: FastifyInstance,
   input: { targetConfigId: string; scope: 'selected' | 'all'; tenantIds?: string[]; dryRun: boolean },
   authHeader: string,
-): Promise<{ results: MigrationImportResult[] }> {
-  const { tenants: discovered } = await listMigrationTenants(app, input.targetConfigId);
+): Promise<{ results: MigrationImportResult[]; encryptionKey: DrEncryptionKeyPreflight }> {
+  const { tenants: discovered, repoLayouts } = await listMigrationTenants(app, input.targetConfigId);
   const wanted = new Set(input.tenantIds ?? []);
   const selected = input.scope === 'all' ? discovered : discovered.filter((t) => wanted.has(t.tenantId));
+
+  // Before anything is created, and for the whole selection at once: a wrong key
+  // fails every data restore, and each tenant would meet it only after its
+  // namespace, volume and quota exist.
+  const encryptionKey = await runBundleKeyPreflight(app, input.targetConfigId, selected
+    .filter((t) => !t.alreadyPresent)
+    .map((t) => ({
+      tenantId: t.tenantId, tenantName: t.tenantName, bundleId: t.latestBundleId,
+      components: t.components, repoLayout: repoLayouts.get(t.tenantId),
+    })));
+  if (encryptionKey.verdict === 'mismatch' && !input.dryRun) {
+    throw new ApiError(
+      'MIGRATION_ENCRYPTION_KEY_MISMATCH',
+      encryptionKey.summary,
+      409,
+      {
+        target_config_id: input.targetConfigId,
+        tenant_ids: encryptionKey.probes.filter((p) => p.verdict === 'wrong_key').map((p) => p.ref),
+      },
+      encryptionKey.remedy ?? undefined,
+    );
+  }
 
   const results: MigrationImportResult[] = [];
   for (const t of selected) {
@@ -193,5 +220,5 @@ export async function importMigrationTenants(
       });
     }
   }
-  return { results };
+  return { results, encryptionKey };
 }

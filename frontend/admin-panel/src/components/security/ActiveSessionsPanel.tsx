@@ -10,6 +10,7 @@
  * Bulk revoke surfaces a confirm-dialog count that EXCLUDES the
  * current session and warns the operator before proceeding.
  */
+import type { ActiveSession } from '@insula/api-contracts';
 import { useState } from 'react';
 import { Trash2, AlertTriangle, Monitor, RefreshCw } from 'lucide-react';
 import {
@@ -17,7 +18,6 @@ import {
   useMeSessions,
   useRevokeSession,
   useUserSessions,
-  type ActiveSession,
 } from '@/hooks/use-admin-sessions';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable } from '@insula/ui-shared/hooks/use-sortable';

@@ -13,9 +13,12 @@
 #   3. DELETE the tenant fully (row + namespace) → "lives on cluster A now".
 #   4. POST /admin/migration/list-tenants {targetConfigId} → assert the probe
 #      tenant appears (alreadyPresent=false, right bundle).
-#   5. POST /admin/migration/import {targetConfigId, scope:selected, tenantIds}
+#   5. Give the tenant's restic repository the password another cluster's
+#      PLATFORM_ENCRYPTION_KEY would derive → the preview says `mismatch`, the
+#      import answers 409 and creates nothing. Then put the password back.
+#   6. POST /admin/migration/import {targetConfigId, scope:selected, tenantIds}
 #      → assert imported=1.
-#   6. Assert USER-VISIBLE: namespace back + site file SHA matches the original.
+#   7. Assert USER-VISIBLE: namespace back + site file SHA matches the original.
 #
 # Registry tier: manual. Needs an off-site BackupStore assigned to 'tenant'.
 set -uo pipefail
@@ -45,6 +48,32 @@ ensure_fm(){ local tid="$1" ns="$2" i; api POST "/tenants/$tid/files/start" '{}'
   [[ -n "$pod" ]] && printf '%s' "$pod"; }
 fm_write(){ local ns="$1" pod="$2" content="$3"; kx "-n $ns exec '$pod' -c file-manager -- sh -c 'mkdir -p /data/site && printf %s \"$content\" > /data/site/index.html'" >/dev/null 2>&1; }
 fm_sha(){ local ns="$1" pod="$2"; kx "-n $ns exec '$pod' -c file-manager -- sh -c 'sha256sum /data/site/index.html'" 2>/dev/null | awk '{print $1}'; }
+
+# rekey_repo <tenant-id> <to-other|to-own>: change the password of the tenant's
+# restic repository, from inside the platform API pod (it has the key, restic and
+# the way to the target). "other" is what a different PLATFORM_ENCRYPTION_KEY derives.
+rekey_repo(){ ssh_node "kubectl -n platform exec -i deploy/platform-api -c api -- sh -c 'cd /app && exec node --input-type=module - $1 $2'" <<'NODE'
+const [tid, dir] = process.argv.slice(2);
+const d = await import('/app/dist/modules/tenant-bundles/restic-driver.js');
+const { resolveShimBackupTarget } = await import('/app/dist/modules/tenant-bundles/resolve-backup-target.js');
+const { createK8sClients } = await import('/app/dist/modules/k8s-provisioner/k8s-client.js');
+const { execFileSync } = await import('node:child_process');
+const fs = await import('node:fs');
+const quiet = { info() {}, warn() {}, error() {}, debug() {} };
+const target = await resolveShimBackupTarget(createK8sClients(undefined).core, 'tenant', quiet);
+const own = d.deriveResticPassword(process.env.PLATFORM_ENCRYPTION_KEY, tid);
+const other = d.deriveResticPassword('0123456789abcdef'.repeat(4), tid);
+const [from, to] = dir === 'to-other' ? [own, other] : [other, own];
+const tmp = fs.mkdtempSync('/tmp/rekey-');
+try {
+  fs.writeFileSync(`${tmp}/new`, to, { mode: 0o600 });
+  execFileSync('restic', ['--no-cache', '--repo', d.buildResticRepoUri(target, tid, 'files', 'per-tenant'),
+    'key', 'passwd', '--new-password-file', `${tmp}/new`],
+    { env: { ...process.env, ...d.buildResticEnv(target), RESTIC_PASSWORD: from }, stdio: ['ignore', 'ignore', 'inherit'] });
+} finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+process.exit(0);
+NODE
+}
 
 TID=""; NS=""
 cleanup(){ [[ -n "$TID" ]] && api DELETE "/tenants/$TID" '' "$TOKEN" >/dev/null 2>&1 || true; }
@@ -125,15 +154,31 @@ LATEST=$(printf '%s' "$BODY"|jq -r --arg t "$TID" '.data.tenants[]|select(.tenan
 EFFMB=$(printf '%s' "$BODY"|jq -r --arg t "$TID" '.data.tenants[]|select(.tenantId==$t)|.effectiveResources.maxMailboxes // empty')
 [[ "$EFFMB" == 4242 ]] && ok "list shows EFFECTIVE maxMailboxes=4242 (override captured + surfaced pre-import)" || no "list effectiveResources.maxMailboxes=$EFFMB (expected 4242)"
 
-cyn "5. migration import — rebuild the tenant from the source (no local row)"
-parse "$(api POST /admin/migration/import "{\"targetConfigId\":\"$CFG\",\"scope\":\"selected\",\"tenantIds\":[\"$TID\"]}" "$TOKEN")"
+IMPORT="{\"targetConfigId\":\"$CFG\",\"scope\":\"selected\",\"tenantIds\":[\"$TID\"]"
+cyn "5. a source with ANOTHER encryption key is refused before anything is created"
+rekey_repo "$TID" to-other || { no "could not change the repository password"; exit 1; }
+parse "$(api POST /admin/migration/import "$IMPORT,\"dryRun\":true}" "$TOKEN")"
+V=$(printf '%s' "$BODY"|jq -r '.data.encryptionKey.verdict // empty')
+[[ "$V" == mismatch ]] && ok "preview reports the wrong key" || no "preview verdict=${V:-none} (expected mismatch, HTTP $STATUS)"
+parse "$(api POST /admin/migration/import "$IMPORT}" "$TOKEN")"
+C=$(printf '%s' "$BODY"|jq -r '.error.code // empty')
+[[ "$STATUS" == 409 && "$C" == MIGRATION_ENCRYPTION_KEY_MISMATCH ]] && ok "import refused (409 $C)" || no "import answered $STATUS ${C:-no error code} (expected 409 MIGRATION_ENCRYPTION_KEY_MISMATCH)"
+parse "$(api GET "/tenants/$TID" '' "$TOKEN")"; [[ "$STATUS" == 404 ]] && ok "no tenant row was created" || no "GET tenant answered $STATUS (expected 404)"
+kx "get ns $NS" >/dev/null 2>&1 && no "namespace $NS was created" || ok "no namespace was created"
+rekey_repo "$TID" to-own || { no "could not restore the repository password"; exit 1; }
+parse "$(api POST /admin/migration/import "$IMPORT,\"dryRun\":true}" "$TOKEN")"
+V=$(printf '%s' "$BODY"|jq -r '.data.encryptionKey.verdict // empty')
+[[ "$V" == ok ]] && ok "preview verifies the right key" || no "preview verdict=${V:-none} (expected ok, HTTP $STATUS)"
+
+cyn "6. migration import — rebuild the tenant from the source (no local row)"
+parse "$(api POST /admin/migration/import "$IMPORT}" "$TOKEN")"
 [[ "$STATUS" =~ ^20 ]] || { no "import $STATUS"; echo "$BODY"|rd; exit 1; }
 IMP=$(printf '%s' "$BODY"|jq -r '.data.imported'); FL=$(printf '%s' "$BODY"|jq -r '.data.failed')
 [[ "$IMP" == 1 && "$FL" == 0 ]] && ok "import imported=1 failed=0" || { no "import imported=$IMP failed=$FL"; printf '%s' "$BODY"|jq -r '.data.results[]?|"    \(.tenantId) ok=\(.ok) status=\(.status) recreated=\(.recreated) err=\(.error//"-")"'|rd; exit 1; }
 printf '%s' "$BODY"|jq -e --arg t "$TID" '.data.results[]|select(.tenantId==$t and .recreated==true)' >/dev/null \
   && ok "import re-created the tenant from the off-site bundle" || no "import did not report recreated=true for $TID"
 
-cyn "6. ASSERT user-visible recovery — namespace back + site file restored"
+cyn "7. ASSERT user-visible recovery — namespace back + site file restored"
 wait_ns "$NS" && ok "namespace $NS re-provisioned" || { no "namespace $NS not back"; exit 1; }
 POD=$(ensure_fm "$TID" "$NS") || { no "file-manager not ready after import"; exit 1; }
 NOW=$(fm_sha "$NS" "$POD")

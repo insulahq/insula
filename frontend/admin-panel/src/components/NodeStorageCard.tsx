@@ -1,7 +1,8 @@
+import type { NodeDiskInfo } from '@insula/api-contracts';
 import { useState } from 'react';
 import { HardDrive, AlertTriangle, Loader2, Check, X } from 'lucide-react';
 import clsx from 'clsx';
-import { useNodeStorage, usePatchNodeDisk, type NodeDiskInfo } from '@/hooks/use-node-storage';
+import { useNodeStorage, usePatchNodeDisk, } from '@/hooks/use-node-storage';
 import { RESERVED_BAND, RESERVED_TITLE, triadFigures } from '@/lib/resource-triad';
 
 const MAIL_RESERVED_TITLE = 'Mail data on this disk\'s filesystem: the live mailboxes on the active mail node, or a standby\'s full copy. It is not a Longhorn volume, so the platform holds its space back from Longhorn.';

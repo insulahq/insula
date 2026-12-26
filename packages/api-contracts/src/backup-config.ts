@@ -182,6 +182,27 @@ export const markBackupTargetWritableSchema = z.object({
 });
 
 export type MarkBackupTargetWritableInput = z.infer<typeof markBackupTargetWritableSchema>;
+export type MarkBackupTargetWritableRequest = z.input<typeof markBackupTargetWritableSchema>;
+
+export const markBackupTargetWritableResponseSchema = z.object({
+  targetId: z.string(),
+  targetName: z.string(),
+  /**
+   * One row per CNPG cluster whose WAL archive routes through this target. The
+   * UI shows these, so the operator knows archiving resumed with the flag flip.
+   */
+  cnpgArchivingResumed: z.array(z.object({
+    namespace: z.string(),
+    clusterName: z.string(),
+    wasAlreadyAttached: z.boolean(),
+  })),
+  /**
+   * The target is bound to the `mail` class: the next reconciler tick
+   * rematerializes the mail-restic Secret.
+   */
+  mailReconcilerTriggered: z.boolean(),
+});
+export type MarkBackupTargetWritableResponse = z.infer<typeof markBackupTargetWritableResponseSchema>;
 
 export type BackupConfigResponse = z.infer<typeof backupConfigResponseSchema>;
 
@@ -207,3 +228,14 @@ export const speedtestResultSchema = z.object({
   completedAt: z.string().nullable(),
 });
 export type SpeedtestResult = z.infer<typeof speedtestResultSchema>;
+
+/** Answer of the connection test, for a stored target and for a draft. */
+export const backupTargetTestResponseSchema = z.object({
+  ok: z.boolean(),
+  latencyMs: z.number(),
+  error: z.object({
+    code: z.string(),
+    message: z.string(),
+  }).optional(),
+});
+export type BackupTargetTestResponse = z.infer<typeof backupTargetTestResponseSchema>;

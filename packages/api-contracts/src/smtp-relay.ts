@@ -77,8 +77,6 @@ export const smtpRelayResponseSchema = z.object({
   smtpPort: z.number().nullable(),
   authUsername: z.string().nullable(),
   region: z.string().nullable(),
-  fromAddress: z.string().nullable(),
-  purpose: z.string(),
   lastTestedAt: z.string().nullable(),
   lastTestStatus: z.string().nullable(),
   createdAt: z.string(),
@@ -86,3 +84,9 @@ export const smtpRelayResponseSchema = z.object({
 });
 
 export type SmtpRelayResponse = z.infer<typeof smtpRelayResponseSchema>;
+
+export const smtpRelayTestResponseSchema = z.object({
+  status: z.string(),
+  message: z.string().optional(),
+});
+export type SmtpRelayTestResponse = z.infer<typeof smtpRelayTestResponseSchema>;

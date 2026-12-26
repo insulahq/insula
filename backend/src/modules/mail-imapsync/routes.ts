@@ -276,7 +276,8 @@ export async function mailImapsyncRoutes(app: FastifyInstance): Promise<void> {
 
     await service.markRunning(app.db, row.id, `imapsync-${row.id}`);
     const updated = await service.getImapSyncJob(app.db, tenantId, row.id);
-    reply.status(201).send(success(updated));
+    if (!updated) throw new ApiError('IMAPSYNC_JOB_NOT_FOUND', 'The import was removed while it was starting', 404);
+    return reply.status(201).send(success(updated));
   });
 
   // DELETE — cancel
@@ -325,7 +326,7 @@ export async function mailImapsyncRoutes(app: FastifyInstance): Promise<void> {
 
     await service.markCancelled(app.db, jobId);
     void decrypt; // imported for symmetry; not used in this route
-    reply.status(202).send(success({ id: jobId, status: 'cancelled' }));
+    return reply.status(202).send(success({ id: jobId, status: 'cancelled' }));
   });
 
   // Round-4 Phase 1: DELETE — purge a TERMINAL job row from the DB.
@@ -380,7 +381,7 @@ export async function mailImapsyncRoutes(app: FastifyInstance): Promise<void> {
       }
     }
 
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // POST — re-sync a terminal job. Resets the existing row in-place
@@ -534,6 +535,7 @@ export async function mailImapsyncRoutes(app: FastifyInstance): Promise<void> {
 
     await service.markRunning(app.db, resetRow.id, k8sJobName);
     const updated = await service.getImapSyncJob(app.db, tenantId, resetRow.id);
+    if (!updated) throw new ApiError('IMAPSYNC_JOB_NOT_FOUND', 'The import was removed while it was starting', 404);
     return success(updated);
   });
 

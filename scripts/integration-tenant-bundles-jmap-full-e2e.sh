@@ -50,6 +50,7 @@
 
 # resolve_platform_apex(): derive the test apex instead of baking one in.
 source "$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)/lib/integration-env.sh"
+JMAP_VERIFY="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)/images/tenant-backup-tools/legacy/jmap-verify.py"
 set -uo pipefail
 
 API_BASE="${API_BASE:-${ADMIN_HOST:-https://admin.$(resolve_platform_apex)}}"
@@ -317,7 +318,7 @@ TAR_FILE=$(find "$RESTORE_DIR" -name maildir.tar -type f | head -1)
 
 VERIFY_OUT="$WORK/verify-full.json"
 scp -i "$SSH_KEY" -o StrictHostKeyChecking=accept-new \
-  /workspace/k8s-hosting-platform/.claude/worktrees/agent-tenant-backup-v2/images/tenant-backup-tools/jmap-verify.py \
+  "$JMAP_VERIFY" \
   "$STAGING_HOST:/tmp/jmap-verify.py" > /dev/null 2>&1 || true
 # jmap-verify.py hard-fails if markerMatches < expected_count. Each
 # Stage 5 run destroys 10 messages — some of which had markers — so
@@ -325,7 +326,7 @@ scp -i "$SSH_KEY" -o StrictHostKeyChecking=accept-new \
 # 90%-of-EFFECTIVE_COUNT floor as the strict expectation; the strict
 # `==` invariant lives in EXPECT_COUNT_FLOOR.
 EXPECT_COUNT_FLOOR=$(( EFFECTIVE_COUNT * 90 / 100 ))
-python3 /workspace/k8s-hosting-platform/.claude/worktrees/agent-tenant-backup-v2/images/tenant-backup-tools/jmap-verify.py \
+python3 "$JMAP_VERIFY" \
   --tarball "$TAR_FILE" \
   --marker "$MARKER" \
   --expect-count $EXPECT_COUNT_FLOOR \

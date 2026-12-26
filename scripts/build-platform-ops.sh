@@ -14,7 +14,7 @@
 #   ./scripts/build-platform-ops.sh --version 2026.6.1 [--arch amd64|arm64] \
 #       [--node-binary /path/to/node] [--out-dir dist-platform-ops]
 #
-# Output: <out-dir>/platform-ops-linux-<arch>
+# Output: <out-dir>/insula-linux-<arch>
 set -euo pipefail
 
 REPO_ROOT="$(cd "$(dirname "$0")/.." && pwd)"
@@ -67,7 +67,7 @@ trap 'rm -rf "$work"' EXIT
 mkdir -p "$OUT_DIR"
 bundle="${work}/platform-ops.cjs"
 blob="${work}/platform-ops.blob"
-out="${OUT_DIR}/platform-ops-linux-${ARCH}"
+out="${OUT_DIR}/insula-linux-${ARCH}"
 
 echo "build-platform-ops: bundling (version=${VERSION}, arch=${ARCH})..."
 # Bundle to a single CJS file. The version is baked in via --define so the
@@ -233,12 +233,3 @@ if [ "$ARCH" = "$(case "$(uname -m)" in x86_64|amd64) echo amd64;; aarch64|arm64
 fi
 
 echo "build-platform-ops: wrote ${out} ($(du -h "$out" | cut -f1))"
-
-# ADR-055: the canonical artifact name is `insula`. Publish the SAME bytes under
-# insula-linux-<arch> too. The transition release ships BOTH names so an existing
-# node's old self-upgrade/bootstrap (which fetch platform-ops-linux-<arch>) is
-# never stranded; new installs + self-upgrades fetch insula-linux-<arch>.
-insula_out="${OUT_DIR}/insula-linux-${ARCH}"
-cp "$out" "$insula_out"
-chmod +x "$insula_out"
-echo "build-platform-ops: wrote ${insula_out} (insula-branded copy of the same bytes)"

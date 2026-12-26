@@ -304,7 +304,7 @@ you would rather not wait for it.
     A repository can look healthy — reachable, snapshots listed — while
     nothing new has been written for days. The useful question is how old
     the *newest* snapshot is compared with the mail schedule.
-    `platform-ops dr preflight` answers it directly and warns when
+    `insula dr preflight` answers it directly and warns when
     snapshots have stopped landing.
 
 !!! note "Schedule toggles are authoritative"

@@ -121,7 +121,7 @@ export async function replaceComposeDeploymentWith(
   await db.transaction(async (tx) => {
     await tx.update(deployments)
       .set({
-        customSpec: nextSpec as unknown as Record<string, unknown>,
+        customSpec: nextSpec,
         cpuRequest: totals.cpuRequest,
         memoryRequest: totals.memoryRequest,
         status: 'deploying',

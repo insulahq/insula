@@ -2,29 +2,23 @@ import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
   AdminNode,
+  ApiEnvelope,
   ClusterNodeResponse,
-  UpdateClusterNodeInput,
+  DeleteNodeResponse,
   DrainImpact,
   DrainNodeRequest,
   DrainNodeResponse,
-  DeleteNodeResponse,
+  UpdateClusterNodeInput,
 } from '@insula/api-contracts';
 
 // M1 C4: TanStack Query wrappers for the admin /nodes API. M4 builds
 // the Nodes page UI on top of these hooks — this module is purely
 // the data layer.
 
-interface ListNodesEnvelope {
-  readonly data: readonly ClusterNodeResponse[];
-}
-interface SingleNodeEnvelope {
-  readonly data: ClusterNodeResponse;
-}
-
 export function useClusterNodes() {
   return useQuery({
     queryKey: ['cluster-nodes'],
-    queryFn: () => apiFetch<ListNodesEnvelope>('/api/v1/admin/nodes'),
+    queryFn: () => apiFetch<ApiEnvelope<readonly ClusterNodeResponse[]>>('/api/v1/admin/nodes'),
   });
 }
 
@@ -49,7 +43,7 @@ export function useClusterNode(name: string | undefined) {
       // falsy, but the TS signature doesn't narrow here — do it at
       // runtime so a regression can't silently query "/nodes/".
       if (!name) throw new Error('useClusterNode called without a name');
-      return apiFetch<SingleNodeEnvelope>(`/api/v1/admin/nodes/${encodeURIComponent(name)}`);
+      return apiFetch<ApiEnvelope<ClusterNodeResponse>>(`/api/v1/admin/nodes/${encodeURIComponent(name)}`);
     },
     enabled: Boolean(name),
   });
@@ -59,7 +53,7 @@ export function useUpdateClusterNode(name: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: UpdateClusterNodeInput) =>
-      apiFetch<SingleNodeEnvelope>(`/api/v1/admin/nodes/${encodeURIComponent(name)}`, {
+      apiFetch<ApiEnvelope<ClusterNodeResponse>>(`/api/v1/admin/nodes/${encodeURIComponent(name)}`, {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),
@@ -69,16 +63,6 @@ export function useUpdateClusterNode(name: string) {
       qc.invalidateQueries({ queryKey: ['node-labels'] });
     },
   });
-}
-
-interface DrainImpactEnvelope {
-  readonly data: DrainImpact;
-}
-interface DrainResponseEnvelope {
-  readonly data: DrainNodeResponse;
-}
-interface DeleteResponseEnvelope {
-  readonly data: DeleteNodeResponse;
 }
 
 /**
@@ -92,7 +76,7 @@ export function useDrainImpact(name: string | undefined, enabled: boolean) {
     queryKey: ['cluster-nodes', name, 'drain-impact'],
     queryFn: () => {
       if (!name) throw new Error('useDrainImpact called without a name');
-      return apiFetch<DrainImpactEnvelope>(`/api/v1/admin/nodes/${encodeURIComponent(name)}/drain-impact`);
+      return apiFetch<ApiEnvelope<DrainImpact>>(`/api/v1/admin/nodes/${encodeURIComponent(name)}/drain-impact`);
     },
     enabled: Boolean(name) && enabled,
     staleTime: 0,
@@ -106,7 +90,7 @@ export function useDrainNode(name: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: DrainNodeRequest) =>
-      apiFetch<DrainResponseEnvelope>(`/api/v1/admin/nodes/${encodeURIComponent(name)}/drain`, {
+      apiFetch<ApiEnvelope<DrainNodeResponse>>(`/api/v1/admin/nodes/${encodeURIComponent(name)}/drain`, {
         method: 'POST',
         body: JSON.stringify(input ?? {}),
       }),
@@ -123,7 +107,7 @@ export function useDeleteNode(name: string) {
     // operator confirmed that volumes keeping their only copy on the node
     // may go with it.
     mutationFn: (body: { forceLastReplica?: boolean } = {}) =>
-      apiFetch<DeleteResponseEnvelope>(`/api/v1/admin/nodes/${encodeURIComponent(name)}/delete`, {
+      apiFetch<ApiEnvelope<DeleteNodeResponse>>(`/api/v1/admin/nodes/${encodeURIComponent(name)}/delete`, {
         method: 'POST',
         body: JSON.stringify(body),
       }),

@@ -303,14 +303,14 @@ The **Backups → Disaster Recovery → Restore Instructions** tab renders the e
 copy-paste commands for *your* cluster, with placeholders highlighted — secrets
 restore, Postgres-from-shim, mail-from-shim, and the verification step.
 
-### `platform-ops dr verify` / `dr restore`
+### `insula dr verify` / `dr restore`
 
 `platform-ops` can inspect and restore a DR bundle directly from a node — useful
 when the cluster (and the panel) is down:
 
 ```bash
-platform-ops dr verify     # decrypt + read the bundle manifest (read-only)
-platform-ops dr restore    # restore from a DR bundle (partial rows | full)
+insula dr verify     # decrypt + read the bundle manifest (read-only)
+insula dr restore    # restore from a DR bundle (partial rows | full)
 ```
 
 `dr verify` is read-only and works even with the cluster down — it confirms the
@@ -392,6 +392,15 @@ of them. Each import rebuilds the tenant from its latest bundle — namespace,
 sites, databases, mail — with its exact resource limits pinned, regardless of
 how the destination's plans are defined. Cutover is then just DNS: repoint the
 tenant's records at the new cluster and decommission at your leisure.
+
+The preview also checks the **encryption key**. Every tenant's backup is
+encrypted with a key derived from the source cluster's `PLATFORM_ENCRYPTION_KEY`,
+so the destination can only read it if it was bootstrapped with the same key
+(from the source's secrets bundle). If it does not match, the preview names the
+affected tenants and the import refuses to start, before it has created anything.
+Leave those tenants out, or set up a new destination cluster with the source's
+key. Never replace the key of a cluster already in use: its own backups and
+stored credentials would become unreadable.
 
 This is also the escape hatch for evacuating a failing cluster and the
 mechanism for splitting tenants across regions.

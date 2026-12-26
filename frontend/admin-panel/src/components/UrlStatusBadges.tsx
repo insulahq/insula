@@ -1,5 +1,5 @@
+import type { PanelUrlHealth, UrlDnsStatus, UrlSslStatus } from '@insula/api-contracts';
 import { CheckCircle2, AlertCircle, XCircle, Circle, Loader2 } from 'lucide-react';
-import type { PanelUrlHealth, DnsStatus, SslStatus } from '@/hooks/use-url-health';
 
 /**
  * Two-pill status badge shown next to each panel URL input.
@@ -31,7 +31,7 @@ function dnsBadge(health: PanelUrlHealth | undefined): BadgeSpec {
     return { label: 'DNS', color: 'gray', tooltip: 'No URL configured yet.', icon: 'dot' };
   }
   const { status, addresses, reason } = health.dns;
-  switch (status as DnsStatus) {
+  switch (status as UrlDnsStatus) {
     case 'resolved':
       return {
         label: 'DNS',
@@ -70,7 +70,7 @@ function sslBadge(health: PanelUrlHealth | undefined): BadgeSpec {
     return { label: 'SSL', color: 'gray', tooltip: 'No URL configured yet.', icon: 'dot' };
   }
   const { status, reason, notAfter, daysUntilExpiry, expiringSoon } = health.ssl;
-  switch (status as SslStatus) {
+  switch (status as UrlSslStatus) {
     case 'ready': {
       const expiryLine = notAfter ? ` · expires ${new Date(notAfter).toLocaleDateString()}` : '';
       if (expiringSoon && typeof daysUntilExpiry === 'number') {

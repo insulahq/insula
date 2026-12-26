@@ -10,21 +10,14 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
+  ApiEnvelope,
+  CursorPageMeta,
+  NotificationChannelId,
   NotificationDeliveryResponse,
   NotificationDeliveryStatus,
-  NotificationChannelId,
+  PaginatedResponse,
 } from '@insula/api-contracts';
 import { resortPlaceholder } from '@/hooks/resort-placeholder';
-
-interface Envelope<T> {
-  readonly data: T;
-  /** The API's `paginated()` envelope. `cursor` is opaque — pass it back, never parse it. */
-  readonly pagination?: {
-    readonly cursor: string | null;
-    readonly has_more: boolean;
-    readonly page_size: number;
-  };
-}
 
 export const NOTIFICATION_DELIVERIES_QUERY_KEY = ['notification-deliveries'] as const;
 
@@ -36,7 +29,7 @@ export interface NotificationDeliveryFilters {
   readonly sinceSeconds?: number;
 }
 
-interface DeliveriesQueryInput {
+interface DeliveriesQueryArgs {
   readonly filters: NotificationDeliveryFilters;
   readonly cursor?: string;
   readonly limit?: number;
@@ -44,7 +37,7 @@ interface DeliveriesQueryInput {
   readonly sort?: string;
 }
 
-function buildQs(input: DeliveriesQueryInput): string {
+function buildQs(input: DeliveriesQueryArgs): string {
   const p = new URLSearchParams();
   if (input.filters.channel) p.set('channel', input.filters.channel);
   if (input.filters.status) p.set('status', input.filters.status);
@@ -59,7 +52,7 @@ function buildQs(input: DeliveriesQueryInput): string {
 }
 
 /** GET /api/v1/admin/notifications/deliveries — filtered + cursor paginated. */
-export function useNotificationDeliveries(input: DeliveriesQueryInput) {
+export function useNotificationDeliveries(input: DeliveriesQueryArgs) {
   return useQuery({
     queryKey: [
       ...NOTIFICATION_DELIVERIES_QUERY_KEY,
@@ -72,10 +65,10 @@ export function useNotificationDeliveries(input: DeliveriesQueryInput) {
       input.limit ?? null,
       input.sort ?? null,
     ],
-    queryFn: () => apiFetch<Envelope<NotificationDeliveryResponse[]>>(
+    queryFn: () => apiFetch<PaginatedResponse<NotificationDeliveryResponse, CursorPageMeta>>(
       `/api/v1/admin/notifications/deliveries${buildQs(input)}`,
     ),
-    ...resortPlaceholder<Envelope<NotificationDeliveryResponse[]>>(
+    ...resortPlaceholder<PaginatedResponse<NotificationDeliveryResponse, CursorPageMeta>>(
       { filters: input.filters, limit: input.limit },
       input.sort,
       input.cursor,
@@ -90,7 +83,7 @@ export function useRetryNotificationDelivery() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (deliveryId: string) =>
-      apiFetch<Envelope<{ id: string; status: string }>>(
+      apiFetch<ApiEnvelope<{ id: string; status: string }>>(
         `/api/v1/admin/notifications/deliveries/${deliveryId}/retry`,
         { method: 'POST' },
       ),

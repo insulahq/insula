@@ -143,7 +143,7 @@ say
 
 # ── ui-restore-cart ─────────────────────────────────────────────────────
 # Both panels compile against its dist, so build it before their typecheck.
-if touches '^(packages/ui-restore-cart/|frontend/admin-panel/|frontend/tenant-panel/)'; then
+if touches '^(packages/|backend/|frontend/)'; then
   section "ui-restore-cart"
   run "build (tsc --build --force)" \
     node_modules/.bin/tsc --build --force packages/ui-restore-cart
@@ -159,6 +159,13 @@ if touches '^(backend/|packages/api-contracts/)'; then
   say
 else
   section "backend"; skip "lint / typecheck / tests"; say
+fi
+
+# ── backend and panels together ─────────────────────────────────────────
+if touches '^(backend/|packages/|frontend/|scripts/audit-response-drift)'; then
+  section "response drift"
+  run "panels expect what routes return" node scripts/audit-response-drift.cjs --check
+  say
 fi
 
 # ── guards that Backend CI runs ─────────────────────────────────────────

@@ -109,8 +109,14 @@ a live A automatically. Finish the move deliberately:
   commit marker and is written last, so a bundle without it restores nothing.
   Check per tenant, not in aggregate.
 - **B is bootstrapped from A's age-encrypted secrets bundle** (or has A's
-  `PLATFORM_ENCRYPTION_KEY` set). See the secrets gap below for what breaks
-  otherwise.
+  `PLATFORM_ENCRYPTION_KEY` set). Each tenant's backup repository is encrypted
+  with a password derived from that key, so with another key no files, mail or
+  databases can be restored. The preview opens every selected tenant's repository
+  and says so; the import refuses (409 `MIGRATION_ENCRYPTION_KEY_MISMATCH`)
+  before it creates anything. There is no override: leave the affected tenants
+  out, or give B the key. Do the latter only on a new cluster — a changed key
+  makes B's own backups and stored credentials unreadable. "Not verified" means a
+  bundle holds no files, mail or databases, or could not be read just then.
 - **B has the same plan + region ids seeded.** The import fails fast on a missing
   id rather than emitting a raw FK error, but it fails the whole tenant.
 
@@ -139,9 +145,10 @@ a live A automatically. Finish the move deliberately:
 - **Cross-region DNS:** if B uses a different `ingress_base_domain`, the CNAME
   chain target differs — update client CNAMEs, not just the ingress A record.
 - **Secrets re-encryption:** TLS/secret material in a bundle is encrypted with
-  **A's** `PLATFORM_ENCRYPTION_KEY`. If B's key differs, secrets that can't be
-  decrypted are surfaced as a residual gap — re-enter them on B (or re-issue
-  certs via cert-manager).
+  **A's** `PLATFORM_ENCRYPTION_KEY`. The key check above covers it for every
+  bundle with files, mail or databases. For one without (configuration only) and
+  another key on B, secrets that can't be decrypted are surfaced as a residual
+  gap — re-enter them on B (or re-issue certs via cert-manager).
 - **Mail send-readiness is not re-established by the import.** The mailboxes
   restore auto-heals the Stalwart domain + principals, so mail is *delivered*
   and mail login works, but DKIM signing and mail DNS (MX/SPF/DKIM/DMARC) are
@@ -155,6 +162,7 @@ a live A automatically. Finish the move deliberately:
 
 `scripts/integration-migration-e2e.sh` proves the core end-to-end on one cluster:
 capture a probe tenant's bundle → delete the tenant fully → `list-tenants`
-surfaces it (alreadyPresent=false) → `import` re-creates it from the off-site
+surfaces it (alreadyPresent=false) → with the repository under another key,
+the preview reports it and `import` refuses → with the right key, `import` re-creates it from the off-site
 bundle with no local row → namespace back + site file SHA matches. DEV-validated
 2026-07-08.

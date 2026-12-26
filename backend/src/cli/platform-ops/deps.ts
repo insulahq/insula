@@ -870,14 +870,14 @@ async function realRunEmbeddedScript(assetKey: string, args: string[]): Promise<
     sea = null;
   }
   if (!sea?.isSea()) {
-    process.stderr.write('platform-ops: embedded scripts are only available in the signed binary\n');
+    process.stderr.write('insula: embedded scripts are only available in the signed binary\n');
     return 70; // EX_SOFTWARE
   }
   let body: string;
   try {
     body = sea.getAsset(assetKey, 'utf8') as string;
   } catch {
-    process.stderr.write(`platform-ops: embedded asset '${assetKey}' not found in this build\n`);
+    process.stderr.write(`insula: embedded asset '${assetKey}' not found in this build\n`);
     return 70;
   }
   const dir = mkdtempSync(join(tmpdir(), 'po-dr-'));
@@ -920,7 +920,7 @@ async function realRunBootstrap(args: string[]): Promise<number> {
   if (!sea?.isSea()) {
     const devRoot = process.env.PLATFORM_OPS_BOOTSTRAP_DIR?.trim() || findRepoRootFromSource();
     if (!devRoot) {
-      process.stderr.write('platform-ops: `bootstrap` requires the signed binary (or a checkout with scripts/bootstrap.sh)\n');
+      process.stderr.write('insula: `bootstrap` requires the signed binary (or a checkout with scripts/bootstrap.sh)\n');
       return 70;
     }
     return spawnBootstrap(join(devRoot, 'scripts', 'bootstrap.sh'), args, process.execPath);
@@ -931,7 +931,7 @@ async function realRunBootstrap(args: string[]): Promise<number> {
   try {
     manifest = JSON.parse(sea.getAsset('bootstrap/manifest.json', 'utf8') as string) as { files?: string[] };
   } catch {
-    process.stderr.write('platform-ops: embedded bootstrap tree not found in this build (corrupt binary?)\n');
+    process.stderr.write('insula: embedded bootstrap tree not found in this build (corrupt binary?)\n');
     return 70;
   }
   const root = mkdtempSync(join(tmpdir(), 'insula-bootstrap-'));
@@ -952,7 +952,7 @@ async function realRunBootstrap(args: string[]): Promise<number> {
     // the tree alive until bootstrap.sh exits.
     return await spawnBootstrap(join(root, 'scripts', 'bootstrap.sh'), args, process.execPath);
   } catch (err) {
-    process.stderr.write(`platform-ops: bootstrap extraction failed: ${err instanceof Error ? err.message : String(err)}\n`);
+    process.stderr.write(`insula: bootstrap extraction failed: ${err instanceof Error ? err.message : String(err)}\n`);
     return 70;
   } finally {
     rmSync(root, { recursive: true, force: true });

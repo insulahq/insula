@@ -10,6 +10,10 @@
 #   docker_publish_port <default>  the host port to publish: <default>, or a
 #                                  free port of the range where there is one
 #
+# A daemon may hide other projects' containers. A port one of them holds then
+# looks free here, and `docker run` refuses it ("port is already allocated"):
+# narrow DOCKER_PORT_RANGE to step around it.
+#
 # Overrides: DOCKER_PUBLISHED_HOST, DOCKER_PORT_RANGE (for example 2000-2030).
 
 docker_published_host() {
@@ -23,7 +27,7 @@ docker_published_host() {
       host="${DOCKER_HOST#*://}"; host="${host#*@}"; host="${host%%/*}"
       case "${host}" in *']') ;; *) host="${host%:*}" ;; esac
       printf '%s\n' "${host}" ;;
-    unix:///run/dind/*) printf 'dind\n' ;;
+    unix:///run/dind/*|unix:///run/docker-room/*) printf 'dind\n' ;;
     *) printf '127.0.0.1\n' ;;
   esac
 }
@@ -32,7 +36,7 @@ docker_publish_port() {
   local default="$1" range="${DOCKER_PORT_RANGE:-}" ids taken port
   if [ -z "${range}" ]; then
     case "${DOCKER_HOST:-}" in
-      unix:///run/dind/*) range=2000-2030 ;;
+      unix:///run/dind/*|unix:///run/docker-room/*) range=2000-2030 ;;
       *) printf '%s\n' "${default}"; return 0 ;;
     esac
   fi

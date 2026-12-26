@@ -1,15 +1,11 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { IngressSettingsResponse } from '@insula/api-contracts';
-
-interface IngressSettingsWrapped {
-  readonly data: IngressSettingsResponse;
-}
+import type { ApiEnvelope, IngressSettingsResponse } from '@insula/api-contracts';
 
 export function useIngressSettings() {
   return useQuery({
     queryKey: ['ingress-settings'],
-    queryFn: () => apiFetch<IngressSettingsWrapped>('/api/v1/admin/ingress-settings'),
+    queryFn: () => apiFetch<ApiEnvelope<IngressSettingsResponse>>('/api/v1/admin/ingress-settings'),
     staleTime: 60_000,
   });
 }
@@ -19,7 +15,7 @@ export function useUpdateIngressSettings() {
 
   return useMutation({
     mutationFn: (input: { ingressBaseDomain?: string; ingressDefaultIpv4?: string; ingressDefaultIpv6?: string | null }) =>
-      apiFetch<IngressSettingsWrapped>('/api/v1/admin/ingress-settings', {
+      apiFetch<ApiEnvelope<IngressSettingsResponse>>('/api/v1/admin/ingress-settings', {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),

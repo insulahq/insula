@@ -167,7 +167,7 @@ export async function customDeploymentRoutes(app: FastifyInstance): Promise<void
         parsed.data,
         { role: roleOf(request) },
       );
-    reply.status(201).send(success(row));
+    return reply.status(201).send(success(row));
   });
 
   // ─── Update ──────────────────────────────────────────────────────────────
@@ -307,7 +307,7 @@ export async function customDeploymentRoutes(app: FastifyInstance): Promise<void
     const { tenantId, id } = request.params as { tenantId: string; id: string };
     const k8s = requireK8s();
     await service.deleteCustomDeploymentRow(app.db, k8s, tenantId, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 
   // ─── Update checker (batch) ──────────────────────────────────────────────
@@ -450,7 +450,7 @@ export async function customDeploymentRoutes(app: FastifyInstance): Promise<void
     const { tenantId, id } = request.params as { tenantId: string; id: string };
     const k8s = requireK8s();
     await service.revokePullCredential(app.db, k8s, tenantId, id);
-    reply.status(204).send();
+    return reply.status(204).send();
   });
 }
 

@@ -5,20 +5,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  WalArchiveCluster,
-  WalArchiveEnableRequest,
-  WalArchiveDisableRequest,
+  ApiEnvelope,
   WalArchiveActionResponse,
+  WalArchiveCluster,
+  WalArchiveDisableRequest,
+  WalArchiveEnableRequest,
 } from '@insula/api-contracts';
-
-interface ApiEnv<T> { data: T }
 
 const KEY = ['system-backup', 'wal-archive', 'clusters'] as const;
 
 export function useWalArchiveClusters() {
   return useQuery({
     queryKey: KEY,
-    queryFn: () => apiFetch<ApiEnv<WalArchiveCluster[]>>(
+    queryFn: () => apiFetch<ApiEnvelope<WalArchiveCluster[]>>(
       '/api/v1/system-backup/wal-archive/clusters',
     ).then((r) => r.data),
     // Status fields (lastArchivedWalTime) update live as CNPG archives
@@ -35,7 +34,7 @@ export function useEnableWalArchive() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: WalArchiveEnableRequest) =>
-      apiFetch<ApiEnv<WalArchiveActionResponse>>(
+      apiFetch<ApiEnvelope<WalArchiveActionResponse>>(
         '/api/v1/system-backup/wal-archive/enable',
         { method: 'POST', body: JSON.stringify(input) },
       ).then((r) => r.data),
@@ -47,7 +46,7 @@ export function useDisableWalArchive() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: WalArchiveDisableRequest) =>
-      apiFetch<ApiEnv<WalArchiveActionResponse>>(
+      apiFetch<ApiEnvelope<WalArchiveActionResponse>>(
         '/api/v1/system-backup/wal-archive/disable',
         { method: 'POST', body: JSON.stringify(input) },
       ).then((r) => r.data),

@@ -1,16 +1,12 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@insula/panel-api';
-import type { DeleteIngressRouteResult, IngressRouteResponse, UpdateIngressRouteInput } from '@insula/api-contracts';
-
-interface RouteListResponse {
-  readonly data: readonly IngressRouteResponse[];
-}
+import type { ApiEnvelope, DeleteIngressRouteResult, IngressRouteResponse, UpdateIngressRouteInput } from '@insula/api-contracts';
 
 export function useIngressRoutes(tenantId: string | undefined, domainId: string | undefined) {
   return useQuery({
     queryKey: ['ingress-routes', tenantId, domainId],
     queryFn: () =>
-      apiFetch<RouteListResponse>(
+      apiFetch<ApiEnvelope<readonly IngressRouteResponse[]>>(
         `/api/v1/tenants/${tenantId}/domains/${domainId}/routes`,
       ),
     enabled: !!tenantId && !!domainId,

@@ -95,12 +95,12 @@ export default function MailHealthDetailsModal({ onClose }: MailHealthDetailsMod
     >
       <div className="w-full max-w-5xl rounded-xl bg-white dark:bg-gray-800 shadow-xl max-h-[92vh] flex flex-col">
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-5 py-3">
-          <h3
+          <h2
             id="mail-health-details-modal-title"
             className="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-gray-100"
           >
             <Shield size={16} /> Mail-server health — full probe details
-          </h3>
+          </h2>
           <div className="flex items-center gap-2">
             <button
               type="button"
@@ -225,9 +225,9 @@ function Headline({ r, counts }: { readonly r: MailHealthResponse; readonly coun
 function Section({ title, icon, children }: { readonly title: string; readonly icon: React.ReactNode; readonly children: React.ReactNode }) {
   return (
     <section className="space-y-2">
-      <h4 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
+      <h3 className="flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-gray-500 dark:text-gray-400">
         {icon} {title}
-      </h4>
+      </h3>
       <div className="space-y-2">
         {children}
       </div>

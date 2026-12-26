@@ -21,38 +21,10 @@ import {
 } from 'lucide-react';
 
 import { MANUAL_IMPORT_LABEL } from '@insula/api-contracts';
+import type { BundleImportPreflight, BundleImportResult } from '@insula/api-contracts';
 
 import { apiFetch, API_BASE } from '@/lib/api-client';
 import { uploadChunked } from '@insula/ui-shared/lib/chunked-upload';
-
-/** Mirrors `bundleImportPreflightSchema` in @insula/api-contracts. */
-interface ImportPreflight {
-  readonly importId: string;
-  readonly format: 'tar-plain' | 'tar-encrypted' | 'zip';
-  readonly sourceBundleId: string | null;
-  readonly sourceTenantId: string | null;
-  readonly units: ReadonlyArray<{ component: 'files' | 'mailboxes'; name: string; sizeBytes: number }>;
-  readonly objectArtifacts: ReadonlyArray<{ component: 'config' | 'secrets'; name: string; sizeBytes: number }>;
-  readonly dropped: ReadonlyArray<{ component: string; reason: string }>;
-  readonly totalBytes: number;
-  readonly stageSizeLimit: string;
-  readonly quota: { limitBytes: number; incomingBytes: number; fits: boolean };
-  readonly mailboxDomains: {
-    ok: boolean;
-    rejected: ReadonlyArray<{ address: string; domain: string; reason: string }>;
-  };
-  readonly warnings: ReadonlyArray<string>;
-  readonly blocked: boolean;
-  readonly blockReasons: ReadonlyArray<string>;
-}
-
-interface ImportResult {
-  readonly bundleId: string;
-  readonly sizeBytes: number;
-  readonly unitCount: number;
-  readonly objectCount: number;
-  readonly label: string;
-}
 
 export interface BundleImportModalProps {
   readonly open: boolean;
@@ -94,8 +66,8 @@ export function BundleImportModal(props: BundleImportModalProps): ReactElement |
   const [targetConfigId, setTargetConfigId] = useState('');
   const [pickedTenantId, setPickedTenantId] = useState('');
   const [uploaded, setUploaded] = useState(0);
-  const [preflight, setPreflight] = useState<ImportPreflight | null>(null);
-  const [result, setResult] = useState<ImportResult | null>(null);
+  const [preflight, setPreflight] = useState<BundleImportPreflight | null>(null);
+  const [result, setResult] = useState<BundleImportResult | null>(null);
   const [error, setError] = useState<string | null>(null);
   const abortRef = useRef<(() => void) | null>(null);
 
@@ -149,7 +121,7 @@ export function BundleImportModal(props: BundleImportModalProps): ReactElement |
       });
 
       setStep('inspecting');
-      const pre = await apiFetch<{ data: ImportPreflight }>(`${prefix}/preflight`, {
+      const pre = await apiFetch<{ data: BundleImportPreflight }>(`${prefix}/preflight`, {
         method: 'POST',
         body: JSON.stringify({ importId, extension, ...(passphrase ? { passphrase } : {}) }),
       });
@@ -166,7 +138,7 @@ export function BundleImportModal(props: BundleImportModalProps): ReactElement |
     setError(null);
     setStep('importing');
     try {
-      const res = await apiFetch<{ data: ImportResult }>(prefix, {
+      const res = await apiFetch<{ data: BundleImportResult }>(prefix, {
         method: 'POST',
         body: JSON.stringify({
           importId: preflight.importId,

@@ -66,18 +66,15 @@ func TestAutoUpdatePathListIsNotEmpty(t *testing.T) {
 	}
 }
 
-// firewall.conf: the code reads every path in firewallConfPaths; each must be
-// mounted (the directory for the new location, the single file for the old).
-func TestDaemonSetMountsEveryFirewallConfPath(t *testing.T) {
+// firewall.conf: the directory the code reads it from must be mounted, and the
+// retired single-file mount of the pre-2026.10.7 path must not come back.
+func TestDaemonSetMountsTheFirewallConfDirectoryOnly(t *testing.T) {
 	yaml := readProbeManifest(t)
-	for _, rel := range firewallConfPaths {
-		mount := "/host/" + rel
-		if strings.HasSuffix(rel, "/firewall/firewall.conf") {
-			mount = "/host/" + filepath.Dir(rel)
-		}
-		if !strings.Contains(yaml, "mountPath: "+mount+"\n") {
-			t.Errorf("firewall.conf path %q is read by the probe but %q is not mounted", rel, mount)
-		}
+	if mount := "/host/" + filepath.Dir(firewallConfPath); !strings.Contains(yaml, "mountPath: "+mount+"\n") {
+		t.Errorf("%q is read by the probe but %q is not mounted", firewallConfPath, mount)
+	}
+	if strings.Contains(yaml, "/etc/hosting-platform/firewall.conf") {
+		t.Error("the DaemonSet mounts the pre-2026.10.7 firewall.conf path; the probe does not read it")
 	}
 }
 

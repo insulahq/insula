@@ -51,6 +51,34 @@ check "set replaces, never duplicates" '[[ $(grep -c "^ODD=" "$LAB_STATE_FILE") 
 check "get reads a stored value" '[[ "$(lab_state_get ODD)" == replaced ]]'
 check "get of an unset name is empty" '[[ -z "$(lab_state_get NEVER_SET)" ]]'
 
+# ── credentials from a secret store (LAB_SECRETS_RUN) ──
+store_case() { # <names given, space-separated> <snippet> — a fresh shell, as lab.sh is
+  local n env=(LAB_STATE_FILE="$T/store-state.env" LAB_SECRETS_RUN="store run --" VMTEST_SSH_KEY="$T/nokey")
+  for n in $1; do env+=("$n=given-$n"); done
+  env "${env[@]}" bash -c 'set -euo pipefail; source "$0"; '"$2" "$LIB/lab-state.sh" 2>&1
+}
+ALL="LAB_PDNS_API_KEY LAB_STEPCA_PASSWORD LAB_S3_USER_SUFFIX LAB_S3_PW LAB_SFTP_PW LAB_SMB_PW LAB_DEV_ADMIN_PASSWORD LAB_STG_ADMIN_PASSWORD"
+printf 'LAB_DEV_INSTALLED=1\nLAB_S3_PW=stale\n' > "$T/store-state.env"
+check "store: a given credential wins over the state file" '[[ "$(store_case "$ALL" "lab_state_secret LAB_S3_PW")" == given-LAB_S3_PW ]]'
+check "store: recorded state still comes from the file" '[[ "$(store_case "$ALL" "lab_state_get LAB_DEV_INSTALLED")" == 1 ]]'
+check "store: complete → accepted" 'store_case "$ALL" lab_secrets_require >/dev/null'
+check "store: a missing one is named" '! out="$(store_case "${ALL/LAB_SMB_PW /}" lab_secrets_require)" && [[ "$out" == *LAB_SMB_PW* ]]'
+check "store: a missing one is never generated" '! store_case "" "lab_state_secret LAB_SMB_PW" >/dev/null && ! grep -q LAB_SMB_PW "$T/store-state.env"'
+check "store: credentials are not passed on to child processes" '[[ -z "$(store_case "$ALL" "env | grep ^LAB_.*=given- || true")" ]]'
+check "store: a leftover in the state file does not stand in" '! out="$(store_case "${ALL/LAB_S3_PW /}" lab_secrets_require)" && [[ "$out" == *LAB_S3_PW* ]]'
+check "no store: the state file wins over a variable in the shell" '[[ "$(LAB_S3_PW=shell LAB_SECRETS_RUN= LAB_STATE_FILE="$T/store-state.env" bash -c "source \"\$0\"; lab_state_secret LAB_S3_PW" "$LIB/lab-state.sh")" == stale ]]'
+check "a missing VM key is not replaced while a lab VM exists" '! store_case "" "VIRSH() { echo lab-svc; }; lab_key_require" >/dev/null && [[ ! -e "$T/nokey" ]]'
+check "a missing VM key is not replaced when the host does not answer" '! store_case "" "VIRSH() { return 1; }; lab_key_require" >/dev/null && [[ ! -e "$T/nokey" ]]'
+check "a new lab gets its VM key" 'store_case "" "VIRSH() { echo other-vm; }; lab_key_require" >/dev/null && [[ -s "$T/nokey" ]]'
+
+# lab.sh runs itself through the store for commands that use credentials, once.
+mkdir -p "$T/bin"
+printf '#!/usr/bin/env bash\necho "STORE $* given=$LAB_SECRETS_GIVEN"\n' > "$T/bin/store"; chmod +x "$T/bin/store"
+: > "$T/config.env"; echo 'LAB_SECRETS_RUN="store run X --"' > "$T/lab.env"
+through() { env PATH="$T/bin:$PATH" VMTEST_CONFIG="$T/config.env" LAB_CONFIG="$T/lab.env" bash "$ROOT/scripts/vm-integration-tests/lab.sh" "$@" 2>&1 || true; }
+check "lab.sh up goes through the store" '[[ "$(through up dev)" == "STORE run X -- "*"/lab.sh up dev given=1" ]]'
+check "lab.sh status and down do not need the store" '[[ "$(through status)$(through down dev)" != *STORE* ]]'
+
 # ── OS draw ──
 a="$(lab_node_os lab-dev-1)"; b="$(lab_node_os lab-dev-1)"
 check "a node's OS is drawn once and kept" '[[ -n "$a" && "$a" == "$b" ]] && os_known "$a"'

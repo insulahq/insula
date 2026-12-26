@@ -1,13 +1,7 @@
+import type { LifecycleHookRun, LifecycleTransition } from '@insula/api-contracts';
 import { useMemo, useState } from 'react';
 import { Loader2, RefreshCw, RotateCw, Zap } from 'lucide-react';
-import {
-  useLifecycleTransitions,
-  useRetryHookRun,
-  useResetHookBreaker,
-  summariseHookStats,
-  type LifecycleHookRunRow,
-  type LifecycleTransitionRow,
-} from '@/hooks/use-lifecycle';
+import { useLifecycleTransitions, useRetryHookRun, useResetHookBreaker, summariseHookStats } from '@/hooks/use-lifecycle';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import TenantAutomationCard from '@/components/lifecycle/TenantAutomationCard';
 import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
@@ -16,7 +10,7 @@ import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 
 const STATS_HEAD = { padding: 'px-4 py-2' } as const;
 
-const STATE_BADGE: Record<LifecycleHookRunRow['state'], string> = {
+const STATE_BADGE: Record<LifecycleHookRun['state'], string> = {
   pending: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
   running: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
   ok: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
@@ -24,7 +18,7 @@ const STATE_BADGE: Record<LifecycleHookRunRow['state'], string> = {
   failed: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
 };
 
-const TRANSITION_BADGE: Record<LifecycleTransitionRow['state'], string> = {
+const TRANSITION_BADGE: Record<LifecycleTransition['state'], string> = {
   running: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
   completed: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
   failed_partial: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',

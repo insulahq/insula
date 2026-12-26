@@ -84,3 +84,54 @@ export const updateSystemSettingsSchema = z.object({
 export type UpdateSystemSettingsInput = z.infer<typeof updateSystemSettingsSchema>;
 /** Wire shape — what the panel sends. */
 export type UpdateSystemSettingsRequest = z.input<typeof updateSystemSettingsSchema>;
+
+export const systemSettingsResponseSchema = z.object({
+  id: z.string(),
+  platformName: z.string(),
+  adminPanelUrl: z.string().nullable(),
+  tenantPanelUrl: z.string().nullable(),
+  supportEmail: z.string().nullable(),
+  supportUrl: z.string().nullable(),
+  ingressBaseDomain: z.string().nullable(),
+  webmailUrl: z.string().nullable(),
+  apiRateLimit: z.number(),
+  // Master notification kill switch (migration 0124). False stops EVERY
+  // notification on every channel at the dispatcher.
+  notificationsEnabled: z.boolean(),
+  // On-server tenant volume-snapshot retention (hours). Admin-adjustable.
+  snapshotExpiryHours: z.number(),
+  // Off-site backup-bundle retention (grace window) for a DELETED tenant, in
+  // days. On delete the bundles are retained (not purged) and reaped once this
+  // window passes. Admin-adjustable (1–3650 days).
+  deletedTenantBundleRetentionDays: z.number(),
+  // File-manager recycle bin: days before a trashed file is permanently
+  // removed. The bin lives on the tenant's own PVC, so it keeps consuming
+  // their quota for the whole window. Admin-adjustable (1–365 days).
+  fileTrashRetentionDays: z.number(),
+  // Node-disk ceiling per tenant container (R37), MiB. Applied on next deploy.
+  tenantAppDiskLimitMb: z.number(),
+  // Same, for database components.
+  tenantDatabaseDiskLimitMb: z.number(),
+  timezone: z.string(),
+  currencySymbol: z.string(),
+  // ISO 4217 currency code (USD, EUR, …). Drives Intl.NumberFormat in
+  // both panels for every monetary amount display.
+  currency: z.string(),
+  // Runtime-firewall toggles (migration 0062). Default false — host-port
+  // apps (COTURN, BBB media servers) refuse to deploy on the matching
+  // node role until the operator flips the toggle in System Settings.
+  allowHostPortsServer: z.boolean(),
+  allowHostPortsWorker: z.boolean(),
+  // Node-defaults (migration 0063). When TRUE (default), the
+  // cluster-side node reconciler labels freshly-joined SERVER nodes
+  // as hosting tenant workloads when bootstrap.sh did not stamp an
+  // explicit value.
+  newServerHostsTenantWorkloads: z.boolean(),
+  // Kubelet image-GC thresholds (migration 0065). Applied via
+  // bootstrap.sh --kubelet-arg flags on new nodes.
+  imageGcHighThreshold: z.number(),
+  imageGcLowThreshold: z.number(),
+  imageGcMinTtlMinutes: z.number(),
+  updatedAt: z.string(),
+});
+export type SystemSettingsResponse = z.infer<typeof systemSettingsResponseSchema>;

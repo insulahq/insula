@@ -10,6 +10,8 @@
 # does not answer, so a stopped cache degrades to the uncached behaviour instead of
 # breaking a node; and digests are verified end to end, so a cache cannot serve
 # tampered content — a bandwidth optimisation, never a trust boundary.
+# One case is NOT covered: a mirror that answers 200 and then sends no data. containerd
+# does not fall back then, the pull stays in ImagePullBackOff; restart that mirror.
 #
 # The fallback is also the trap: it is silent, and the only symptom of a mirror
 # that is down (or misconfigured — VMTEST_REGISTRY_MIRROR=1 once yielded

@@ -1,42 +1,36 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateImapSyncJobRequest, CreateLoginPasswordRequest, CreateLoginPasswordResult, LoginPassword, MailboxResponse as MailboxContract } from '@insula/api-contracts';
+import type {
+  ApiEnvelope,
+  CreateImapSyncJobRequest,
+  CreateLoginPasswordRequest,
+  CreateLoginPasswordResult,
+  DkimStatusResponse,
+  EmailAliasResponse,
+  EmailDomainResponse,
+  ImapSyncJobResponse,
+  LoginPassword,
+  MailboxResponse,
+  SmtpRelayResponse,
+  SmtpRelayTestResponse,
+  WebmailTokenResponse,
+} from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
+export type ImapSyncJob = ImapSyncJobResponse;
+
 // ─── Email Domains ───
-
-interface EmailDomain {
-  readonly id: string;
-  readonly domainId: string;
-  readonly tenantId: string;
-  readonly domainName: string;
-  readonly enabled: number;
-  readonly dkimSelector: string;
-  readonly dkimPublicKey: string | null;
-  readonly maxMailboxes: number;
-  readonly maxQuotaMb: number;
-  readonly catchAllAddress: string | null;
-  readonly mxProvisioned: number;
-  readonly spfProvisioned: number;
-  readonly dkimProvisioned: number;
-  readonly dmarcProvisioned: number;
-  readonly mailboxCount?: number;
-  readonly createdAt: string;
-}
-
-interface EmailDomainsResponse { readonly data: readonly EmailDomain[] }
-interface EmailDomainResponse { readonly data: EmailDomain }
 
 export function useAdminEmailDomains() {
   return useQuery({
     queryKey: ['admin-email-domains'],
-    queryFn: () => apiFetch<EmailDomainsResponse>('/api/v1/admin/email/domains'),
+    queryFn: () => apiFetch<ApiEnvelope<readonly EmailDomainResponse[]>>('/api/v1/admin/email/domains'),
   });
 }
 
 export function useEmailDomains(tenantId?: string) {
   return useQuery({
     queryKey: ['email-domains', tenantId],
-    queryFn: () => apiFetch<EmailDomainsResponse>(`/api/v1/tenants/${tenantId}/email/domains`),
+    queryFn: () => apiFetch<ApiEnvelope<readonly EmailDomainResponse[]>>(`/api/v1/tenants/${tenantId}/email/domains`),
     enabled: !!tenantId,
   });
 }
@@ -45,7 +39,7 @@ export function useEnableEmailDomain(tenantId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ domainId, input }: { domainId: string; input: Record<string, unknown> }) =>
-      apiFetch<EmailDomainResponse>(`/api/v1/tenants/${tenantId}/email/domains/${domainId}/enable`, {
+      apiFetch<ApiEnvelope<EmailDomainResponse>>(`/api/v1/tenants/${tenantId}/email/domains/${domainId}/enable`, {
         method: 'POST', body: JSON.stringify(input),
       }),
     onSuccess: () => {
@@ -76,7 +70,7 @@ export function useUpdateEmailDomain(tenantId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ domainId, input }: { domainId: string; input: Record<string, unknown> }) =>
-      apiFetch<EmailDomainResponse>(`/api/v1/tenants/${tenantId}/email/domains/${domainId}`, {
+      apiFetch<ApiEnvelope<EmailDomainResponse>>(`/api/v1/tenants/${tenantId}/email/domains/${domainId}`, {
         method: 'PATCH', body: JSON.stringify(input),
       }),
     onSuccess: () => {
@@ -88,35 +82,10 @@ export function useUpdateEmailDomain(tenantId: string) {
 
 // ─── Mailboxes ───
 
-interface Mailbox {
-  readonly id: string;
-  readonly emailDomainId: string;
-  readonly tenantId: string;
-  readonly localPart: string;
-  readonly fullAddress: string;
-  readonly displayName: string | null;
-  readonly quotaMb: number;
-  readonly usedMb: number;
-  readonly status: string;
-  readonly mailboxType: string;
-  /** Forwarding targets (null/[] = off). */
-  readonly forwardingAddresses?: readonly string[] | null;
-  /** Enabled per-mailbox alias addresses (filled on list responses). */
-  readonly aliases?: readonly string[];
-  /** The platform's intake mailbox (postmaster@ and the like), not counted against the limit. */
-  readonly platformManaged?: MailboxContract['platformManaged'];
-  readonly autoReply: number;
-  readonly autoReplySubject: string | null;
-  readonly createdAt: string;
-}
-
-interface MailboxesResponse { readonly data: readonly Mailbox[] }
-interface MailboxResponse { readonly data: Mailbox }
-
 export function useMailboxes(tenantId?: string) {
   return useQuery({
     queryKey: ['mailboxes', tenantId],
-    queryFn: () => apiFetch<MailboxesResponse>(`/api/v1/tenants/${tenantId}/mailboxes`),
+    queryFn: () => apiFetch<ApiEnvelope<readonly MailboxResponse[]>>(`/api/v1/tenants/${tenantId}/mailboxes`),
     enabled: !!tenantId,
   });
 }
@@ -125,7 +94,7 @@ export function useCreateMailbox(tenantId: string, emailDomainId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: Record<string, unknown>) =>
-      apiFetch<MailboxResponse>(`/api/v1/tenants/${tenantId}/email/domains/${emailDomainId}/mailboxes`, {
+      apiFetch<ApiEnvelope<MailboxResponse>>(`/api/v1/tenants/${tenantId}/email/domains/${emailDomainId}/mailboxes`, {
         method: 'POST', body: JSON.stringify(input),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['mailboxes', tenantId] }),
@@ -136,7 +105,7 @@ export function useUpdateMailbox(tenantId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, input }: { id: string; input: Record<string, unknown> }) =>
-      apiFetch<MailboxResponse>(`/api/v1/tenants/${tenantId}/mailboxes/${id}`, {
+      apiFetch<ApiEnvelope<MailboxResponse>>(`/api/v1/tenants/${tenantId}/mailboxes/${id}`, {
         method: 'PATCH', body: JSON.stringify(input),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['mailboxes', tenantId] }),
@@ -154,23 +123,10 @@ export function useDeleteMailbox(tenantId: string) {
 
 // ─── Email Aliases ───
 
-interface EmailAlias {
-  readonly id: string;
-  readonly emailDomainId: string;
-  readonly tenantId: string;
-  readonly sourceAddress: string;
-  readonly destinationAddresses: readonly string[];
-  readonly enabled: number;
-  readonly createdAt: string;
-}
-
-interface AliasesResponse { readonly data: readonly EmailAlias[] }
-interface AliasResponse { readonly data: EmailAlias }
-
 export function useEmailAliases(tenantId?: string) {
   return useQuery({
     queryKey: ['email-aliases', tenantId],
-    queryFn: () => apiFetch<AliasesResponse>(`/api/v1/tenants/${tenantId}/email/aliases`),
+    queryFn: () => apiFetch<ApiEnvelope<readonly EmailAliasResponse[]>>(`/api/v1/tenants/${tenantId}/email/aliases`),
     enabled: !!tenantId,
   });
 }
@@ -179,7 +135,7 @@ export function useCreateEmailAlias(tenantId: string, emailDomainId: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: Record<string, unknown>) =>
-      apiFetch<AliasResponse>(`/api/v1/tenants/${tenantId}/email/domains/${emailDomainId}/aliases`, {
+      apiFetch<ApiEnvelope<EmailAliasResponse>>(`/api/v1/tenants/${tenantId}/email/domains/${emailDomainId}/aliases`, {
         method: 'POST', body: JSON.stringify(input),
       }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['email-aliases', tenantId] }),
@@ -197,29 +153,10 @@ export function useDeleteEmailAlias(tenantId: string) {
 
 // ─── SMTP Relay ───
 
-interface SmtpRelay {
-  readonly id: string;
-  readonly name: string;
-  readonly providerType: string;
-  readonly isDefault: number;
-  readonly enabled: number;
-  readonly smtpHost: string | null;
-  readonly smtpPort: number | null;
-  readonly authUsername: string | null;
-  readonly region: string | null;
-  readonly lastTestedAt: string | null;
-  readonly lastTestStatus: string | null;
-  readonly createdAt: string;
-}
-
-interface RelaysResponse { readonly data: readonly SmtpRelay[] }
-interface RelayResponse { readonly data: SmtpRelay }
-interface TestResult { readonly data: { status: string; message?: string } }
-
 export function useSmtpRelays() {
   return useQuery({
     queryKey: ['smtp-relays'],
-    queryFn: () => apiFetch<RelaysResponse>('/api/v1/admin/email/smtp-relays'),
+    queryFn: () => apiFetch<ApiEnvelope<readonly SmtpRelayResponse[]>>('/api/v1/admin/email/smtp-relays'),
   });
 }
 
@@ -227,7 +164,7 @@ export function useCreateSmtpRelay() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: Record<string, unknown>) =>
-      apiFetch<RelayResponse>('/api/v1/admin/email/smtp-relays', { method: 'POST', body: JSON.stringify(input) }),
+      apiFetch<ApiEnvelope<SmtpRelayResponse>>('/api/v1/admin/email/smtp-relays', { method: 'POST', body: JSON.stringify(input) }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['smtp-relays'] }),
   });
 }
@@ -245,57 +182,36 @@ export function useTestSmtpRelay() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
-      apiFetch<TestResult>(`/api/v1/admin/email/smtp-relays/${id}/test`, { method: 'POST' }),
+      apiFetch<ApiEnvelope<SmtpRelayTestResponse>>(`/api/v1/admin/email/smtp-relays/${id}/test`, { method: 'POST' }),
     onSuccess: () => qc.invalidateQueries({ queryKey: ['smtp-relays'] }),
   });
 }
 
 // ─── Webmail Token ───
 
-interface WebmailTokenResponse { readonly data: { token: string; mailbox: string; webmailUrl: string } }
-
 export function useWebmailToken() {
   return useMutation({
     mutationFn: (mailboxId: string) =>
-      apiFetch<WebmailTokenResponse>('/api/v1/email/webmail-token', {
+      apiFetch<ApiEnvelope<WebmailTokenResponse>>('/api/v1/email/webmail-token', {
         method: 'POST', body: JSON.stringify({ mailbox_id: mailboxId }),
       }),
   });
 }
 
-interface AccessibleMailboxesResponse { readonly data: readonly Mailbox[] }
-
 export function useAccessibleMailboxes() {
   return useQuery({
     queryKey: ['accessible-mailboxes'],
-    queryFn: () => apiFetch<AccessibleMailboxesResponse>('/api/v1/email/accessible-mailboxes'),
+    queryFn: () => apiFetch<ApiEnvelope<readonly MailboxResponse[]>>('/api/v1/email/accessible-mailboxes'),
   });
 }
 
 // ─── M12 — Read-only DKIM status via Stalwart JMAP ───
 
-export interface DkimSelectorInfo {
-  readonly name: string;
-  readonly publicKey: string | null;
-  readonly txtValue: string;
-  readonly valid: boolean;
-}
-
-export interface DkimStatusData {
-  readonly domainId: string;
-  readonly domainName: string;
-  readonly zoneFileAvailable: boolean;
-  readonly selectors: readonly DkimSelectorInfo[];
-  readonly rawLines: readonly string[];
-}
-
-interface DkimStatusResponse { readonly data: DkimStatusData }
-
 export function useDkimStatus(emailDomainId?: string) {
   return useQuery({
     queryKey: ['dkim-status', emailDomainId],
     queryFn: () =>
-      apiFetch<DkimStatusResponse>(`/api/v1/admin/email/domains/${emailDomainId}/dkim-status`),
+      apiFetch<ApiEnvelope<DkimStatusResponse>>(`/api/v1/admin/email/domains/${emailDomainId}/dkim-status`),
     enabled: !!emailDomainId,
     staleTime: 30_000, // 30 s — zone file doesn't change that fast
   });
@@ -304,33 +220,6 @@ export function useDkimStatus(emailDomainId?: string) {
 // mail-submit (PHP sendmail-compat credentials) removed — see CHANGELOG.
 
 // ─── Phase 3 T2.1 — IMAPSync job runner ───
-
-export type ImapSyncJobStatus = 'pending' | 'running' | 'succeeded' | 'failed' | 'cancelled';
-
-export interface ImapSyncJob {
-  readonly id: string;
-  readonly tenantId: string;
-  readonly mailboxId: string;
-  /** The LOCAL mailbox this job syncs into. Null if the mailbox row is gone. */
-  readonly mailboxAddress: string | null;
-  readonly sourceHost: string;
-  readonly sourcePort: number;
-  readonly sourceUsername: string;
-  readonly sourceSsl: boolean;
-  readonly options: Record<string, unknown>;
-  readonly status: ImapSyncJobStatus;
-  readonly k8sJobName: string | null;
-  readonly k8sNamespace: string;
-  readonly logTail: string | null;
-  readonly errorMessage: string | null;
-  /** Progress, once the sync has counted the source mailbox. */
-  readonly messagesTotal?: number | null;
-  readonly messagesTransferred?: number | null;
-  readonly startedAt: string | null;
-  readonly finishedAt: string | null;
-  readonly createdAt: string;
-  readonly updatedAt: string;
-}
 
 /** Wire shape from @insula/api-contracts. */
 type CreateImapSyncJobInput = CreateImapSyncJobRequest;

@@ -135,6 +135,7 @@ can still fetch the release that lays down the new name — without this, existi
 nodes strand (the same failure class as the missing-`cosign.pub` worker incident,
 2026-07-25). Compatibility symlinks + dual asset names stay for one further
 release, then drop once no reference resolves the old names.
+*(2026.12.11: the `platform-ops-linux-*` assets are dropped; the symlinks stay.)*
 
 **Self-reference note:** the host-config converger that *runs* the rebrand
 migration is re-pointing its own `ExecStart`. This is safe — the symlink keeps

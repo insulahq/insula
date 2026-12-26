@@ -9,37 +9,13 @@
  * and a backend shape change can't drift between panels.
  */
 
-export type ComponentName = 'config' | 'secrets' | 'files' | 'mailboxes' | 'databases';
+import type { ApiEnvelope, BackupJobStatus, BundleProgressComponent, BundleProgressResponse } from '@insula/api-contracts';
 
-export type ComponentStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped';
+export type BundleComponent = BundleProgressComponent;
 
-export type BundleStatus = 'pending' | 'running' | 'completed' | 'partial' | 'failed';
+export type BundleStatus = BackupJobStatus;
 
-export interface BundleComponent {
-  readonly id: string;
-  readonly component: ComponentName;
-  readonly artifactName: string;
-  readonly status: ComponentStatus;
-  readonly sizeBytes: number;
-  readonly startedAt: string | null;
-  readonly finishedAt: string | null;
-  readonly lastError: string | null;
-}
-
-export interface BundleStatusResponse {
-  readonly data: {
-    readonly bundle: {
-      readonly id: string;
-      readonly tenantId: string;
-      readonly status: BundleStatus;
-      readonly sizeBytes: number;
-      readonly startedAt: string | null;
-      readonly finishedAt: string | null;
-      readonly lastError: string | null;
-    };
-    readonly components: ReadonlyArray<BundleComponent>;
-  };
-}
+export type BundleStatusResponse = ApiEnvelope<BundleProgressResponse>;
 
 /**
  * Bundle states past which the orchestrator no longer mutates the
@@ -49,6 +25,7 @@ export const TERMINAL_BUNDLE_STATES: ReadonlySet<BundleStatus> = new Set([
   'completed',
   'partial',
   'failed',
+  'expired',
 ]);
 
 /**

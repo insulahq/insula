@@ -18,7 +18,7 @@ import { useLoginAsTenant } from '@/hooks/use-impersonate';
 import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import TenantDeletedBanner from '@/components/tenants/TenantDeletedBanner';
 import TenantListFilter, { NO_TENANT_FILTER, filtersOf, type TenantFilter } from '@/components/tenants/TenantListFilter';
-import type { OperatorError } from '@insula/api-contracts';
+import type { OperatorError, TenantResourceMetrics } from '@insula/api-contracts';
 import { useBulkRun } from '@/hooks/use-bulk-run';
 import {
   changeTenantPlanItem,
@@ -33,7 +33,7 @@ import { sortRows } from '@insula/ui-shared/hooks/use-sortable';
 import { useServerSort } from '@/hooks/use-server-sort';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import BulkTenantChangeModal, { type TenantChangeKind } from '@/components/tenants/BulkTenantChangeModal';
-import { useAllTenantMetrics, type ResourceMetrics } from '@/hooks/use-resource-metrics';
+import { useAllTenantMetrics, } from '@/hooks/use-resource-metrics';
 import { useNodeLabel } from '@/hooks/use-node-labels';
 import { formatMetricsCpu, formatMetricsBytes, isMetricValue, METRIC_UNAVAILABLE } from '@/lib/format-metrics';
 import { tenantSortAccessors } from '@/lib/tenant-list-sort';
@@ -91,7 +91,7 @@ export default function TenantsListTab() {
 
   const tenantIds = tenants.map((c) => c.id);
   const { data: metricsData, isLoading: metricsLoading } = useAllTenantMetrics(tenantIds);
-  const metricsMap: Record<string, ResourceMetrics | null> = useMemo(() => metricsData?.data ?? {}, [metricsData]);
+  const metricsMap: Record<string, TenantResourceMetrics | null> = useMemo(() => metricsData?.data ?? {}, [metricsData]);
   const nodeLabel = useNodeLabel();
   // A live column sorts by what it shows — metrics by the in-use figure,
   // placement by the node name on screen (see lib/tenant-list-sort.ts).
@@ -527,7 +527,7 @@ function MetricsCell({
   resource,
   tenantStatus,
 }: {
-  readonly metrics: ResourceMetrics | null | undefined;
+  readonly metrics: TenantResourceMetrics | null | undefined;
   readonly loading: boolean;
   readonly resource: 'cpu' | 'memory' | 'storage';
   readonly tenantStatus?: string;

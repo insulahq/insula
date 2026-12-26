@@ -259,8 +259,39 @@ UNIT
 platform_ops_keep_host_config_timer() {
   local bin="${PLATFORM_OPS_BIN:-/usr/local/bin/insula}"
   [ -x "$bin" ] || return 0   # nothing to converge with — genuinely dormant
+  platform_ops_ensure_compat_link "$bin"
   log "platform-ops: self-upgrade dormant, but ${bin} is present — installing the host-config converge timer anyway."
   platform_ops_install_timer || warn "platform-ops: host-config timer install failed (non-fatal)."
+  return 0
+}
+
+# platform_ops_ensure_compat_link <bin> — `/usr/local/bin/platform-ops` → `insula`,
+# the pre-ADR-055 name that runbooks, integration scripts and operators' habits
+# still use. Called on EVERY path of phase_platform_ops that leaves a working
+# binary in place: it used to run only after a release fetch, so the documented
+# install (`insula bootstrap`, where the binary is there first) never got the link
+# and `platform-ops …` failed with a bare "command not found". Host-migration
+# 2026.12.11/0001 adds it to nodes installed that way.
+#
+# A symlink, not a copy: one binary, one signature, one thing to upgrade.
+# Non-fatal: a missing convenience name must not fail an install.
+platform_ops_ensure_compat_link() {
+  local bin="$1" compat
+  compat="$(dirname "$bin")/platform-ops"
+  [ "$bin" != "$compat" ] || return 0   # installed under the old name itself
+  if [ -L "$compat" ] && [ "$(readlink "$compat")" = "$(basename "$bin")" ]; then
+    return 0
+  fi
+  if [ -e "$compat" ] && [ ! -L "$compat" ]; then
+    # A real file here is a pre-ADR-055 binary. Leave it: the rebrand
+    # host-migration owns that transition, and clobbering it from bootstrap
+    # would race a node mid-migration.
+    log "platform-ops: ${compat} exists as a regular file — leaving it to the rebrand host-migration."
+  elif ln -sfn "$(basename "$bin")" "$compat"; then
+    log "platform-ops: ${compat} → $(basename "$bin") (ADR-055 compatibility name)."
+  else
+    warn "platform-ops: could not create the ${compat} compatibility symlink (non-fatal)."
+  fi
   return 0
 }
 
@@ -318,6 +349,7 @@ phase_platform_ops() {
   # a node whose units were removed.
   if [ "$(platform_ops_installed_version "$bin")" = "$version" ]; then
     log "platform-ops: already at ${version} — skipping fetch (cosign anchor ensured above)."
+    platform_ops_ensure_compat_link "$bin"
     platform_ops_install_timer || warn "platform-ops: timer install failed (non-fatal)."
     return 0
   fi
@@ -341,6 +373,7 @@ phase_platform_ops() {
     local self_staged="${bin}.new.$$"
     if install -m 755 "${PLATFORM_OPS_SELF_BIN}" "$self_staged" && mv -f "$self_staged" "$bin"; then
       log "platform-ops: installed ${version} → ${bin} (from the running binary); pubkey → ${pub_dst}."
+      platform_ops_ensure_compat_link "$bin"
       platform_ops_install_timer || warn "platform-ops: self-upgrade timer install failed (non-fatal)."
       return 0
     fi
@@ -402,32 +435,7 @@ phase_platform_ops() {
   rm -rf "$tmp"
   log "platform-ops: installed ${version} (${arch}) → ${bin}; pubkey → ${pub_dst}."
 
-  # ADR-055 compatibility name. The ADR specifies leaving
-  # `/usr/local/bin/platform-ops` → `insula` as a compat symlink, but says it in
-  # the REBRAND HOST-MIGRATION — which only ever runs on nodes upgrading THROUGH
-  # the rename. A freshly bootstrapped node never runs it, so it ended up with
-  # strictly fewer entry points than an upgraded one: `insula` only.
-  #
-  # That is backwards, and it is not theoretical. Operator runbooks, and several
-  # of our own integration scripts, invoke `platform-ops …`; on a fresh install
-  # those fail with a bare "platform-ops: command not found" that says nothing
-  # about a rename. Caught on a real fresh-install run (0fb15981), where the
-  # binary installed and verified correctly and the converge step still could not
-  # find it.
-  #
-  # Symlink, not a copy: one binary, one signature, one thing to upgrade.
-  local compat="$(dirname "$bin")/platform-ops"
-  if [ -e "$compat" ] && [ ! -L "$compat" ]; then
-    # A real file here is a pre-ADR-055 binary. Leave it: the rebrand
-    # host-migration owns that transition, and clobbering it from bootstrap
-    # would race a node mid-migration.
-    log "platform-ops: ${compat} exists as a regular file — leaving it to the rebrand host-migration."
-  elif ! ln -sfn "$(basename "$bin")" "$compat"; then
-    warn "platform-ops: could not create the ${compat} compatibility symlink (non-fatal)."
-  else
-    log "platform-ops: ${compat} → $(basename "$bin") (ADR-055 compatibility name)."
-  fi
-
+  platform_ops_ensure_compat_link "$bin"
   platform_ops_install_timer || warn "platform-ops: self-upgrade timer install failed (non-fatal)."
   return 0
 }

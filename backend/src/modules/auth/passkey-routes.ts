@@ -173,7 +173,7 @@ export async function passkeyRoutes(app: FastifyInstance) {
     const [user] = await app.db.select({ mode: users.passkeyMode }).from(users).where(eq(users.id, payload.sub)).limit(1);
     // A pod from before migration 0151 could still write 'second_factor'
     // during a rolling upgrade; it means plain passkey sign-in now.
-    const mode = user?.mode === 'second_factor' ? 'alternative' : (user?.mode ?? null);
+    const mode = user?.mode ? 'alternative' as const : null;
     return reply.send({ data: { passkeys: list, mode } });
   });
 

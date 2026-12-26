@@ -1,38 +1,16 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import type {
-  PlatformChangelogResponse, MaintenanceWindow, AutoUpdateStatus,
-  ReleaseSource, ReleaseSourceResponse, ReleaseSourceCheckResponse,
+  ApiEnvelope,
+  MaintenanceWindow,
+  PlatformChangelogResponse,
+  PlatformVersionResponse,
+  ReleaseSource,
+  ReleaseSourceCheckResponse,
+  ReleaseSourceResponse,
 } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
-interface PlatformVersionResponse {
-  readonly data: {
-    readonly currentVersion: string;
-    readonly latestVersion: string | null;
-    readonly latestSource: 'releases' | 'tags' | 'none' | 'unreachable';
-    readonly updateAvailable: boolean;
-    readonly environment: string;
-    readonly autoUpdate: boolean;
-    readonly imageUpdateStrategy: 'auto' | 'manual';
-    readonly pendingVersion: string | null;
-    readonly lastCheckedAt: string | null;
-    // Version spine (ADR-045): `available` is the cosign-VERIFIED newest release
-    // the poller has confirmed — the authoritative "latest" for the UI. On
-    // production `latestVersion` (the lazy, unverified GitHub check) is often
-    // null, so the card must prefer `available` or it perpetually reads "no
-    // releases published" despite a real verified release being available.
-    readonly installed: string;
-    readonly running: string;
-    readonly available: string | null;
-    readonly availableVerifyStatus: string | null;
-    /** ADR-064 §7: when automatic updates may act (null = none: they never act). */
-    readonly maintenanceWindow?: MaintenanceWindow | null;
-    /** What automatic updates did last, and why. */
-    readonly autoUpdateStatus?: AutoUpdateStatus | null;
-  };
-}
-
-export type PlatformVersionData = PlatformVersionResponse['data'];
+export type PlatformVersionData = ApiEnvelope<PlatformVersionResponse>['data'];
 
 /**
  * Release notes for a target version, via the backend proxy.
@@ -60,7 +38,7 @@ export function usePlatformChangelog(version: string | undefined) {
 export function usePlatformVersion() {
   return useQuery({
     queryKey: ['platform-version'],
-    queryFn: () => apiFetch<PlatformVersionResponse>('/api/v1/admin/platform/version'),
+    queryFn: () => apiFetch<ApiEnvelope<PlatformVersionResponse>>('/api/v1/admin/platform/version'),
     refetchInterval: 5 * 60 * 1000,
     staleTime: 60 * 1000,
   });
@@ -77,7 +55,7 @@ export function usePlatformVersion() {
 export function useCheckForUpdates() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: () => apiFetch<PlatformVersionResponse>('/api/v1/admin/platform/version/check', { method: 'POST' }),
+    mutationFn: () => apiFetch<ApiEnvelope<PlatformVersionResponse>>('/api/v1/admin/platform/version/check', { method: 'POST' }),
     onSuccess: (res) => {
       // The POST returns the freshly-polled state; seed the cache with it so
       // the card updates immediately instead of waiting for a refetch.
@@ -130,7 +108,7 @@ export function useSaveReleaseSource() {
       }),
     onSuccess: () => {
       // Not awaited: the save is done; the poll may take a while against a slow source.
-      apiFetch<PlatformVersionResponse>('/api/v1/admin/platform/version/check', { method: 'POST' })
+      apiFetch<ApiEnvelope<PlatformVersionResponse>>('/api/v1/admin/platform/version/check', { method: 'POST' })
         .then((res) => queryClient.setQueryData(['platform-version'], res))
         .catch(() => { /* the hourly poll catches up */ });
     },

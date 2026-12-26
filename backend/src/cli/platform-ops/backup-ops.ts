@@ -83,7 +83,7 @@ async function run(
 }
 
 function usage(deps: Deps, form: string): number {
-  deps.err(`usage: platform-ops backup target ${form}`);
+  deps.err(`usage: insula backup target ${form}`);
   return 2;
 }
 

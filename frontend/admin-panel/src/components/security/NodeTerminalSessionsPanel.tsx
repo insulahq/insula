@@ -9,6 +9,7 @@
  * which browser opened it. Useful for stale-session cleanup after
  * a Pod restart / replica rebalance.
  */
+import type { ApiEnvelope, NodeTerminalSessionInfo } from '@insula/api-contracts';
 import { useMemo } from 'react';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { Trash2, RefreshCw, Terminal } from 'lucide-react';
@@ -18,24 +19,8 @@ import { useNodeLabel } from '@/hooks/use-node-labels';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
-interface NodeTerminalSession {
-  readonly sessionId: string;
-  readonly nodeName: string;
-  readonly podName: string;
-  readonly userId: string;
-  readonly userEmail: string;
-  readonly ownerReplica: string;
-  readonly createdAt: string;
-  readonly expiresAt: string;
-  readonly lastActivityAt: string;
-}
-
-interface ListResp {
-  readonly data: ReadonlyArray<NodeTerminalSession>;
-}
-
 const QUERY_KEY = ['node-terminal-sessions'] as const;
-const NO_SESSIONS: ReadonlyArray<NodeTerminalSession> = [];
+const NO_SESSIONS: ReadonlyArray<NodeTerminalSessionInfo> = [];
 const TH_PAD = 'py-2 pr-3';
 
 export default function NodeTerminalSessionsPanel() {
@@ -43,15 +28,15 @@ export default function NodeTerminalSessionsPanel() {
   const nodeLabel = useNodeLabel();
   const { data, isLoading, error, refetch, isFetching } = useQuery({
     queryKey: QUERY_KEY,
-    queryFn: async (): Promise<ReadonlyArray<NodeTerminalSession>> => {
-      const body = await apiFetch<ListResp>('/api/v1/admin/node-terminal/sessions');
+    queryFn: async (): Promise<ReadonlyArray<NodeTerminalSessionInfo>> => {
+      const body = await apiFetch<ApiEnvelope<ReadonlyArray<NodeTerminalSessionInfo>>>('/api/v1/admin/node-terminal/sessions');
       return body.data;
     },
     refetchInterval: 15_000,
   });
 
   const terminate = useMutation({
-    mutationFn: (s: NodeTerminalSession) =>
+    mutationFn: (s: NodeTerminalSessionInfo) =>
       apiFetch(
         `/api/v1/admin/nodes/${encodeURIComponent(s.nodeName)}/terminal/sessions/${encodeURIComponent(s.sessionId)}`,
         { method: 'DELETE' },
@@ -60,7 +45,7 @@ export default function NodeTerminalSessionsPanel() {
   });
 
   const sessions = data ?? NO_SESSIONS;
-  const sessionSort = useMemo<SortAccessors<NodeTerminalSession>>(
+  const sessionSort = useMemo<SortAccessors<NodeTerminalSessionInfo>>(
     () => ({ nodeName: (s) => nodeLabel(s.nodeName) }),
     [nodeLabel],
   );
@@ -71,7 +56,7 @@ export default function NodeTerminalSessionsPanel() {
     <SortableHeader label={label} sortKey={key} currentKey={sortKey} direction={sortDirection} onSort={onSort} padding={TH_PAD} />
   );
 
-  const onTerminate = (s: NodeTerminalSession): void => {
+  const onTerminate = (s: NodeTerminalSessionInfo): void => {
     if (!confirm(
       `Terminate terminal session for ${s.userEmail} on ${nodeLabel(s.nodeName)} (pod ${s.podName})?\n\nThis closes the session immediately; the operator may need to reopen if they were mid-task.`,
     )) return;

@@ -179,6 +179,8 @@ log "── phase 1: deploy with both toggles=false → expect 403 ──"
 api PATCH "/admin/system-settings" "{\"allowHostPortsWorker\":false,\"allowHostPortsServer\":false}" >/dev/null
 sleep 7  # cache TTL is 5s and PATCH only invalidates the pod that handled it
 
+# coturn's required parameters: without them the API refuses the deploy.
+TURN_CONFIG="{\"coturn.realm\":\"turn.example.test\",\"coturn.authSecret\":\"$(od -An -N16 -tx1 /dev/urandom | tr -d ' \n')\",\"coturn.publicIP\":\"192.0.2.10\"}"
 DEPLOY_BODY="{\"catalog_entry_id\":\"$CATALOG_ENTRY_ID\",\"name\":\"coturn-fw-blocked-$STAMP\"}"
 HTTP_CODE=$(api_status POST "/tenants/$CID/deployments" "$DEPLOY_BODY")
 RESP_BLOCKED=$(api POST "/tenants/$CID/deployments" "$DEPLOY_BODY")
@@ -207,7 +209,7 @@ log "── deploying $CATALOG_CODE ──"
 # `api` routes through api_curl, which backs off + retries the platform's GLOBAL
 # API rate limiter (429) — in a full ALL run the parallel batch's request burst
 # can trip it on this create(observed; passes serially).
-DEPLOY_RESP=$(api POST "/tenants/$CID/deployments" "{\"catalog_entry_id\":\"$CATALOG_ENTRY_ID\",\"name\":\"$DEPLOY_NAME\"}")
+DEPLOY_RESP=$(api POST "/tenants/$CID/deployments" "{\"catalog_entry_id\":\"$CATALOG_ENTRY_ID\",\"name\":\"$DEPLOY_NAME\",\"configuration\":$TURN_CONFIG}")
 DEP_ID=$(echo "$DEPLOY_RESP" | python3 -c "import json,sys;d=json.load(sys.stdin)['data'];print(d.get('id',''))" 2>/dev/null)
 if [[ -n "$DEP_ID" ]]; then ok "deployment created id=$DEP_ID"; else fail "deployment create failed: $DEPLOY_RESP"; exit 1; fi
 

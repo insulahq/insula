@@ -1,23 +1,19 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import type {
-  MailDriftListResponse,
-  MailDriftDismissResponse,
-  MailDriftRecreateResponse,
+  ApiEnvelope,
   MailDriftDeleteOrphanResponse,
+  MailDriftDismissResponse,
+  MailDriftListResponse,
+  MailDriftRecreateResponse,
 } from '@insula/api-contracts';
-
-interface ListEnvelope { readonly data: MailDriftListResponse }
-interface DismissEnvelope { readonly data: MailDriftDismissResponse }
-interface RecreateEnvelope { readonly data: MailDriftRecreateResponse }
-interface DeleteOrphanEnvelope { readonly data: MailDriftDeleteOrphanResponse }
 
 const QUERY_KEY = ['mail', 'drift'] as const;
 
 export function useMailDrift() {
   return useQuery({
     queryKey: QUERY_KEY,
-    queryFn: () => apiFetch<ListEnvelope>('/api/v1/admin/mail/drift'),
+    queryFn: () => apiFetch<ApiEnvelope<MailDriftListResponse>>('/api/v1/admin/mail/drift'),
     // Drift list rarely changes between user actions; 30s stale time
     // keeps the badge fresh without hammering the API.
     staleTime: 30_000,
@@ -29,7 +25,7 @@ export function useDismissMailDrift() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (id: string) =>
-      apiFetch<DismissEnvelope>(`/api/v1/admin/mail/drift/${id}/dismiss`, {
+      apiFetch<ApiEnvelope<MailDriftDismissResponse>>(`/api/v1/admin/mail/drift/${id}/dismiss`, {
         method: 'POST',
       }),
     onSuccess: () => {
@@ -42,7 +38,7 @@ export function useRecreateMailDriftEmpty() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, confirmName }: { id: string; confirmName: string }) =>
-      apiFetch<RecreateEnvelope>(`/api/v1/admin/mail/drift/${id}/recreate-empty`, {
+      apiFetch<ApiEnvelope<MailDriftRecreateResponse>>(`/api/v1/admin/mail/drift/${id}/recreate-empty`, {
         method: 'POST',
         body: JSON.stringify({ confirmName }),
       }),
@@ -65,7 +61,7 @@ export function useDeleteOrphanDomain() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ id, confirmName }: { id: string; confirmName: string }) =>
-      apiFetch<DeleteOrphanEnvelope>(`/api/v1/admin/mail/drift/${id}/delete-orphan`, {
+      apiFetch<ApiEnvelope<MailDriftDeleteOrphanResponse>>(`/api/v1/admin/mail/drift/${id}/delete-orphan`, {
         method: 'POST',
         body: JSON.stringify({ confirmName }),
       }),

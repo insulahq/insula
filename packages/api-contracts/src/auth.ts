@@ -1,5 +1,7 @@
 import { z } from 'zod';
-import { identityEmailSchema } from './shared.js';
+import { tenantStorageNoticeSchema } from './storage-notice.js';
+import { identityEmailSchema, tenantStatusEnum, storageLifecycleStateEnum } from './shared.js';
+import { sessionResponseDataSchema, sessionUserSchema } from './oidc-settings.js';
 
 // ─── Input Schemas ───────────────────────────────────────────────────────────
 
@@ -27,12 +29,17 @@ export const userSchema = z.object({
   role: z.enum(['super_admin', 'admin', 'billing', 'support', 'read_only', 'tenant_admin', 'tenant_user']),
 });
 
-export const loginResponseSchema = z.object({
-  data: z.object({
-    token: z.string(),
-    user: userSchema,
-  }),
+/** The password was right, and the user has an authenticator app on: no session
+ *  yet, redeem the token with a code at POST /auth/totp/login/verify. */
+export const totpChallengeResponseSchema = z.object({
+  requires_totp: z.literal(true),
+  pre_auth_token: z.string(),
+  expires_in: z.number().int(),
+  user: sessionUserSchema,
 });
+
+/** `data` of POST /auth/login: a session, or the question for a code. */
+export const loginResponseSchema = z.union([sessionResponseDataSchema, totpChallengeResponseSchema]);
 
 // ─── Passkey (WebAuthn) ──────────────────────────────────────────────────────
 
@@ -167,3 +174,29 @@ export type UpdateProfileRequest = z.input<typeof updateProfileSchema>;
 
 export type User = z.infer<typeof userSchema>;
 export type LoginResponse = z.infer<typeof loginResponseSchema>;
+
+export const changePasswordResponseSchema = z.object({
+  message: z.string(),
+});
+export type ChangePasswordResponse = z.infer<typeof changePasswordResponseSchema>;
+
+export const profileResponseSchema = z.object({
+  id: z.string(),
+  email: z.string(),
+  fullName: z.string(),
+  role: z.string(),
+});
+export type ProfileResponse = z.infer<typeof profileResponseSchema>;
+
+export const authMeResponseSchema = z.object({
+  id: z.string(),
+  tenantId: z.string().nullable(),
+  tenantStatus: tenantStatusEnum.nullable().optional(),
+  storageLifecycleState: storageLifecycleStateEnum.nullable().optional(),
+  activeStorageOperation: z.object({
+    id: z.string(),
+    isSnapshotRestore: z.boolean(),
+  }).nullable().optional(),
+  storageNotice: tenantStorageNoticeSchema.nullable().optional(),
+});
+export type AuthMeResponse = z.infer<typeof authMeResponseSchema>;

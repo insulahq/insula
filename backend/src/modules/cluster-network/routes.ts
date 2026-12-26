@@ -39,6 +39,7 @@ import {
   updateTrustedRangeRequestSchema,
   createPendingPeerRequestSchema,
   bootstrapCommandRequestSchema,
+  setNodeExposureRequestSchema,
 } from '@insula/api-contracts';
 import {
   listTrustedRanges,
@@ -59,7 +60,7 @@ import {
 import { generateBootstrapCommand } from './bootstrap-command.js';
 import { listDnsApiEndpoints } from '../dns-servers/endpoints.js';
 import { loadReleaseSourceState } from '../release-source/store.js';
-import { setNodeExposure, setNodeExposureRequestSchema } from './node-exposure.js';
+import { setNodeExposure } from './node-exposure.js';
 
 interface AuthedRequest {
   readonly body?: unknown;

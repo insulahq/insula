@@ -15,7 +15,7 @@ A `bootstrap.sh` infra-version-pin bump (`K3S_VERSION`, `CALICO_VERSION`, `LONGH
 `TRAEFIK_CHART_VERSION`, `CNPG_CHART_VERSION`, `snap_ver`, …) reaches FRESH installs ONLY.
 Existing clusters are upgraded **in place by a per-release host-migration**
 (`platform/host-migrations/<ver>/NNNN-*.sh`, ADR-045 W10c) — embedded in the signed
-`platform-ops` binary, run host-side by the `platform-ops host-config` converger in `enforce`
+`insula` binary, run host-side by the `insula host-config` converger in `enforce`
 mode; **NOT by Flux/RC** (Flux only applies app overlays).
 - Author one with `scripts/new-host-migration.sh <name>` (idempotent, `# idempotent:` /
   `# allow-paths:` headers).
@@ -23,7 +23,7 @@ mode; **NOT by Flux/RC** (Flux only applies app overlays).
   bootstrap helm-values change with no matching host-migration** (refresh
   `scripts/.firewall-shape.sha256` via `--update-baseline`). A helm **values file** is only
   covered when its heredoc delimiter ends in `VALUES` — rename the heredoc, never loosen the guard.
-- k3s is the exception (`platform-ops cluster upgrade`, SUC Plans).
+- k3s is the exception (`insula cluster upgrade`, SUC Plans).
 
 ## Supported OSes
 Tier-1: Debian 12/13, Ubuntu 22.04/24.04 LTS. Tier-2: RHEL/Rocky/Alma 9, CentOS Stream 9/10,

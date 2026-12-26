@@ -20,7 +20,7 @@ cluster), and this table is the master tracker for the whole program.
 |---|------------------|--------------------|----------------------|---------------------------|
 | S1 | **Single node loss** (server/agent node dies) | Mail-DR failover/failback (dr-watcher); Longhorn replica rebuild (HA mode); stateless reschedule | ✅ mail-DR data-plane GREEN (rc.9); HA replica rebuild covered | Mail-DR card (failover/failback buttons, node-readiness gate). Node status in security-hardening. |
 | S2 | **Complete cluster loss** — platform layer | Cold-restore (`dr-restore.sh`: etcd snapshot + PG dump + secrets bundle + Longhorn volumes) **or** bundle DR (`dr-restore-bundle.sh --mode full`) | ✅ platform layer drilled by `integration-system-dr-drill.sh` (stops at admin login) | `dr-restore*.sh` are CLI/runbook today — **no one-button admin-panel operation yet** (gap) |
-| S3 | **Complete cluster loss — tenant data** | Per-tenant offsite bundle → **one-button recover route** (`POST /admin/dr/tenants/:id/recover`) → restore-cart files+mail+config (+ `databases-by-id` for add-on DBs) | ✅ **VALIDATED** — `integration-dr-tenant-restore-e2e.sh` (files+mail) + `integration-dr-database-restore-e2e.sh` (DB) GREEN on DEV + staging (rc.11) | Recover route (G1) + `platform-ops dr tenant-restore` CLI; admin-panel DR console still TODO (G3) |
+| S3 | **Complete cluster loss — tenant data** | Per-tenant offsite bundle → **one-button recover route** (`POST /admin/dr/tenants/:id/recover`) → restore-cart files+mail+config (+ `databases-by-id` for add-on DBs) | ✅ **VALIDATED** — `integration-dr-tenant-restore-e2e.sh` (files+mail) + `integration-dr-database-restore-e2e.sh` (DB) GREEN on DEV + staging (rc.11) | Recover route (G1) + `insula dr tenant-restore` CLI; admin-panel DR console still TODO (G3) |
 | S4 | **Cross-cluster tenant migration** (cheap multi-region: move tenant A→cluster B) | Same bundle-as-transport mechanics as S3, but target cluster is healthy & different | 🟡 **half-done** — target-node placement (G2) VALIDATED (recover onto a chosen node); the remaining half is **deleted-client re-create** (restore into a cluster that never had the tenant row) | Restore-cart + target-node pick done; re-create-on-node (RESTORE_SPECIFICATION Phase 4.x) + multi-region orchestration UX still TODO |
 | S5 | **Accidental tenant deletion / data corruption** | Restore-cart from bundle, re-create deleted client, operator picks target node | Partially (live-cluster restore-cart validated in `integration-tenant-bundles-*`) | Restore-cart UI (ADR-034) |
 
@@ -143,19 +143,19 @@ mail + add-on DB first_, **then** build the harness — and **every DR op must a
 `platform-ops` CLI command**, not just a bash script. So the recovery orchestration lives in
 `platform-ops` (TypeScript, in-pod, signed) and the harness *calls* it:
 
-- **platform-ops CLI (new):** e.g. `platform-ops dr tenant-restore --tenant <id>
+- **platform-ops CLI (new):** e.g. `insula dr tenant-restore --tenant <id>
   --bundle <id|latest> [--components files,mailboxes,config] [--target-node <n>]` that
   orchestrates provision → build restore-cart items → execute → wait → verify. This directly
   closes gap **G1** (orchestrated recover) at the CLI layer; the admin-panel action (G3) can
   later call the same code path.
 - **Harness `scripts/integration-dr-tenant-restore-e2e.sh`** (registry tier **`manual`** —
   destructive, dedicated VM, never CI-gated): seeds files+mail+db → captures → simulates loss →
-  invokes `platform-ops dr tenant-restore` → asserts user-visible recovery. Reuses the
+  invokes `insula dr tenant-restore` → asserts user-visible recovery. Reuses the
   `integration-tenant-bundles-*` seed/capture logic and `integration-system-dr-drill.sh`.
 - Registry entry + `ci-integration-coverage.sh` update to keep the guard green.
 
 **Order:** (1) cheap validation of the mail + add-on-DB restore-cart mechanic (staging,
-non-destructive) → (2) `platform-ops dr tenant-restore` command → (3) harness that drives it →
+non-destructive) → (2) `insula dr tenant-restore` command → (3) harness that drives it →
 (4) full destructive 1b run as validation.
 
 **Progress (2026-07-05):**
@@ -169,7 +169,7 @@ non-destructive) → (2) `platform-ops dr tenant-restore` command → (3) harnes
   '<known>'` → login HTTP 200. (DEV does have unrelated webmail-reconcile drift, but login works.)
 - Orchestrator design fixed: new backend route **`POST /api/v1/admin/dr/tenants/:id/recover`**
   reuses the existing provision + restore-cart endpoints via **`app.inject`** (no refactor);
-  `platform-ops dr tenant-restore` is a thin client to it. Closes G1; the same route is the
+  `insula dr tenant-restore` is a thin client to it. Closes G1; the same route is the
   admin-panel action later (G3). DB re-import (G4) is a follow-on item on the same route.
 
 ---

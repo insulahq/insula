@@ -168,6 +168,7 @@ export type CreateDomainInput = z.infer<typeof createDomainSchema>;
 export type CreateDomainRequest = z.input<typeof createDomainSchema>;
 
 export type UpdateDomainInput = z.infer<typeof updateDomainSchema>;
+export type UpdateDomainRequest = z.input<typeof updateDomainSchema>;
 export type DomainResponse = z.infer<typeof domainResponseSchema>;
 export type DomainListResponse = z.infer<typeof domainListResponseSchema>;
 export type DomainDeletePreview = z.infer<typeof domainDeletePreviewSchema>;
