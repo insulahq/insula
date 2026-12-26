@@ -12,6 +12,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+## [2026.12.11-rc.1] - 2026-12-26
+
 ### Added
 
 - **`platform-ops` works again as a second name for `insula` on every server.** Servers
