@@ -35,6 +35,14 @@
  *     cap, as on the panels' download route: without the cap it would read a
  *     body a GET is not prevented from carrying.
  * The JMAP route gets the WAF only once this route exists.
+ *
+ * A SECOND ungated route, for the two calendar calls Bulwark's server makes
+ * with the mailbox owner's credentials: PROPFIND (list the calendars) and
+ * MKCALENDAR (create one). JMAP has neither, so without it they met the admin
+ * gate — and Bulwark takes any 401 as "Stalwart refused this password", then
+ * stops reading and saving that user's settings for an hour. Stalwart
+ * authenticates them, as it does for /jmap. No WAF: the CRS refuses both
+ * methods. Every other DAV method and path stays behind the gate.
  */
 import type * as k8s from '@kubernetes/client-node';
 import type { Logger } from 'pino';
@@ -74,6 +82,12 @@ export const JMAP_STREAM_PREFIXES = ['/jmap/upload', '/jmap/download', '/jmap/ev
  * Higher than the panels' 101 because the competitor grows with the apex.
  */
 export const JMAP_UPLOAD_PRIORITY = 1000;
+
+/** The calendar route (see the header): one path, two methods. */
+export const DAV_CALENDAR_PREFIX = '/dav/cal/';
+export const DAV_CALENDAR_METHODS = ['PROPFIND', 'MKCALENDAR'] as const;
+/** Above the gated catch-all, whatever the two rules' lengths (see JMAP_UPLOAD_PRIORITY). */
+export const DAV_CALENDAR_PRIORITY = 1000;
 
 /** The admin-UI gate (k8s/base/traefik/middlewares-admin-auth.yaml; rebound by the oauth2 component). */
 export const ADMIN_GATE_MIDDLEWARE: Readonly<Required<MiddlewareRef>> = { name: 'admin-auth-cookie', namespace: 'traefik' };
@@ -174,6 +188,12 @@ export function isJmapStreamMatch(match: string): boolean {
   return match.includes(`PathPrefix(\`${JMAP_STREAM_PREFIXES[0]}\`)`);
 }
 
+/** The calendar route's rule for `host`. */
+export function davCalendarMatch(host: string): string {
+  return `Host(\`${host}\`) && PathPrefix(\`${DAV_CALENDAR_PREFIX}\`) && (${DAV_CALENDAR_METHODS.map((m) => `Method(\`${m}\`)`).join(' || ')})`;
+}
+
+const isDavCalendarRoute = (r: Route): boolean => (r.match ?? '').includes(`PathPrefix(\`${DAV_CALENDAR_PREFIX}\`)`);
 const isUploadRoute = (r: Route): boolean => isJmapStreamMatch(r.match ?? '');
 const isJmapRoute = (r: Route): boolean => !isUploadRoute(r) && (r.match ?? '').includes('PathPrefix(`/jmap`)');
 
@@ -246,10 +266,34 @@ export function withMailEdgeGuards(
       }
     }
   }
+
+  // The calendar route, derived from the JMAP route — same Host and backend,
+  // no CORS: only Bulwark's server calls it.
+  if (name === STALWART_ROUTE) {
+    const jmap = list.find(isJmapRoute);
+    const host = jmap ? extractHostFromMatch(jmap.match ?? '') : null;
+    if (jmap && host) {
+      const at = list.findIndex(isDavCalendarRoute);
+      const want: Route = {
+        ...jmap,
+        match: davCalendarMatch(host),
+        priority: DAV_CALENDAR_PRIORITY,
+        middlewares: [{ ...CROWDSEC_MIDDLEWARE }, { ...INFLIGHT_MIDDLEWARE }, { ...COMPRESS_MIDDLEWARE }],
+      };
+      if (at < 0) {
+        list = [...list, want];
+        changed = true;
+      } else if (list[at].match !== want.match || list[at].priority !== want.priority
+        || JSON.stringify(list[at].services) !== JSON.stringify(want.services)) {
+        list = list.map((r, i) => (i === at ? { ...r, match: want.match, priority: want.priority, services: want.services } : r));
+        changed = true;
+      }
+    }
+  }
   const uploadExists = list.some(isUploadRoute);
 
   const wafFor = (r: Route): boolean => {
-    if (isUploadRoute(r)) return false;
+    if (isUploadRoute(r) || (name === STALWART_ROUTE && isDavCalendarRoute(r))) return false;
     if (name === WEBMAIL_ROUTE) return covered(live, WEBMAIL_EXCLUSION_ID, r) ?? hasWaf(r.middlewares);
     if (isJmapRoute(r)) {
       if (!uploadExists) return false;

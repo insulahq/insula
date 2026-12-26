@@ -9,8 +9,10 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describe, it, expect, vi } from 'vitest';
 import {
+  DAV_CALENDAR_PRIORITY,
   JMAP_UPLOAD_PRIORITY,
   WEBMAIL_ADMIN_PRIORITY,
+  davCalendarMatch,
   exclusionHostPatterns,
   isWebmailAdminMatch,
   webmailAdminMatch,
@@ -98,7 +100,7 @@ describe('exclusionHostPatterns — read back from the real exclusion file', () 
 describe('withMailEdgeGuards', () => {
   it('Stalwart: upload/download/event-stream carve-out above the JMAP route, the WAF on JMAP and admin', () => {
     const r = withMailEdgeGuards('stalwart-webadmin', stalwartRoutes(), LIVE);
-    expect(r.routes).toHaveLength(3);
+    expect(r.routes).toHaveLength(4);
     const [upload, jmap, admin] = r.routes;
     expect(upload.match).toBe(`Host(\`${HOST}\`) && (PathPrefix(\`/jmap/upload\`) || PathPrefix(\`/jmap/download\`) || PathPrefix(\`/jmap/eventsource\`))`);
     expect(upload.priority).toBe(JMAP_UPLOAD_PRIORITY);
@@ -157,7 +159,7 @@ describe('withMailEdgeGuards', () => {
     };
     const r = withMailEdgeGuards('stalwart-webadmin', [uploadOnly, ...stalwartRoutes()], LIVE);
     expect(r.changed).toBe(true);
-    expect(r.routes).toHaveLength(3);
+    expect(r.routes).toHaveLength(4);
     expect(r.routes[0].match).toBe(jmapStreamMatch(HOST));
     expect(names(r.routes[0].middlewares)).not.toContain('waf-body-limit');
   });
@@ -165,6 +167,52 @@ describe('withMailEdgeGuards', () => {
   it('converged routes are left alone', () => {
     const once = withMailEdgeGuards('stalwart-webadmin', stalwartRoutes(), LIVE).routes;
     expect(withMailEdgeGuards('stalwart-webadmin', once, LIVE).changed).toBe(false);
+  });
+});
+
+describe('withMailEdgeGuards: the ungated calendar route', () => {
+  const converge = (routes = stalwartRoutes(), live: typeof LIVE | null = LIVE) => withMailEdgeGuards('stalwart-webadmin', routes, live);
+  const calendar = (r: ReturnType<typeof converge>) => r.routes.filter((x) => x.match === davCalendarMatch(HOST));
+
+  it('opens only listing and creating calendars, with CrowdSec and no WAF', () => {
+    const [route, ...more] = calendar(converge());
+    expect(more).toEqual([]);
+    expect(route.match).toBe(`Host(\`${HOST}\`) && PathPrefix(\`/dav/cal/\`) && (Method(\`PROPFIND\`) || Method(\`MKCALENDAR\`))`);
+    expect(route.priority).toBe(DAV_CALENDAR_PRIORITY);
+    expect(names(route.middlewares)).toEqual(['crowdsec', 'inflight-per-client', 'compress']);
+    expect(route.services).toEqual([{ name: 'stalwart-mgmt', port: 8080 }]);
+  });
+
+  it('keeps the gate on the catch-all, whatever the exclusions say', () => {
+    for (const live of [LIVE, null]) {
+      const admin = converge(stalwartRoutes(), live).routes.find((x) => x.match === `Host(\`${HOST}\`)`);
+      expect(names(admin?.middlewares)).toContain('admin-auth-cookie');
+    }
+  });
+
+  it('is a no-op once in place, and never gains the WAF', () => {
+    const once = converge();
+    const again = converge(once.routes as ReturnType<typeof stalwartRoutes>);
+    expect(again.changed).toBe(false);
+    expect(names(calendar(again)[0].middlewares)).not.toContain('modsecurity-crs');
+  });
+
+  it('is brought back to its rule and backend when either was changed', () => {
+    const edited = converge().routes.map((x) => (x.match === davCalendarMatch(HOST)
+      ? { ...x, match: `Host(\`old.example.test\`) && PathPrefix(\`/dav/cal/\`)`, services: [{ name: 'other', port: 1 }] }
+      : x));
+    const r = converge(edited as ReturnType<typeof stalwartRoutes>);
+    expect(r.routes).toHaveLength(4);
+    expect(calendar(r)[0].services).toEqual([{ name: 'stalwart-mgmt', port: 8080 }]);
+  });
+
+  it('never appears on the webmail route', () => {
+    expect(withMailEdgeGuards('platform-webmail-ingress', webmailRoute(), LIVE).routes).toHaveLength(1);
+  });
+
+  it('the manifest seeds fresh installs with the same route', () => {
+    const yaml = readFileSync(fileURLToPath(new URL('../../../k8s/base/stalwart-mail/stalwart/ingress-mgmt.yaml', import.meta.url)), 'utf8');
+    expect(yaml).toContain(`- match: "${davCalendarMatch('stalwart.${DOMAIN}')}"`);
   });
 });
 

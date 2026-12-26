@@ -62,6 +62,12 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **Webmail keeps your settings in step between browsers again.** At almost every sign-in, webmail's
+  calendar request met the admin gate on the Stalwart host. Webmail took that for a refused password
+  and stopped reading and saving the user's settings for an hour. Listing and creating calendars
+  (`PROPFIND` and `MKCALENDAR` under `/dav/cal/`) now reach Stalwart, which checks the mailbox
+  password itself; everything else under `/dav` stays behind the gate. Creating a calendar in webmail
+  was refused for the same reason.
 - **"Mailbox full" on the tenant page shows the right age.** It was off by the viewer's UTC offset.
 - **Editing a sign-in provider keeps its client ID.** The form opened with that required field empty.
 - **A failed import says which row failed and why.** The panel showed only a colon per error. In the
