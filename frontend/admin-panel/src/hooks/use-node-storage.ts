@@ -44,7 +44,7 @@ export function usePatchNodeDisk(nodeName: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: ({ diskKey, input }: { diskKey: string; input: PatchDiskInput }) =>
-      apiFetch<{ data: { nodeName: string; diskKey: string; patched: PatchDiskInput } }>(
+      apiFetch<{ data: { nodeName: string; diskKey: string } & PatchDiskInput }>(
         `/api/v1/admin/nodes/${encodeURIComponent(nodeName)}/storage/${encodeURIComponent(diskKey)}`,
         {
           method: 'PATCH',

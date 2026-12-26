@@ -7,6 +7,7 @@
 // backend speedtest service — this modal renders that, plus does its
 // own polling of the parent task row for the most up-to-date state.
 
+import type { TaskRow } from '@insula/api-contracts';
 import { useEffect, useState } from 'react';
 import { Gauge, Loader2, CheckCircle, AlertCircle, X, Upload, Download, Trash2, Database } from 'lucide-react';
 import { apiFetch } from '@/lib/api-client';
@@ -18,19 +19,6 @@ interface SpeedtestProgressModalProps {
   readonly targetName: string;
   readonly payloadBytes: number;
   readonly onClose: () => void;
-}
-
-interface TaskRow {
-  readonly id: string;
-  readonly kind: string;
-  readonly refId: string | null;
-  readonly status: 'running' | 'succeeded' | 'failed' | 'cancelled';
-  readonly progressPct: number | null;
-  readonly progressText: string | null;
-  readonly errorMessage: string | null;
-  readonly details: Record<string, unknown> | null;
-  readonly startedAt: string;
-  readonly finishedAt: string | null;
 }
 
 interface BackupConfigRow {

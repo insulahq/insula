@@ -23,47 +23,18 @@ import { formatLocalInstant } from '@insula/ui-shared/lib/format-timestamp';
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { ShieldCheck, RefreshCw, AlertTriangle, Loader2, X } from 'lucide-react';
+import type { MailListenerStatus, MailSslStatusResponse } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
-interface CertInfo {
-  subject: string;
-  issuer: string;
-  subjectAlternativeNames: string[];
-  notBefore: string;
-  notAfter: string;
-  daysUntilExpiry: number;
-  serialNumber: string;
-  fingerprintSha256: string;
-}
-
-interface ListenerStatus {
-  listener: 'smtp' | 'submissions' | 'submission' | 'imap' | 'imaps' | 'managesieve' | 'webmail-https';
-  port: number;
-  host: string;
-  tlsMode: 'implicit' | 'starttls';
-  connected: boolean;
-  tlsProtocol: string | null;
-  cipher: string | null;
-  cert: CertInfo | null;
-  error: string | null;
-  durationMs: number;
-}
-
-interface SslStatusResponse {
-  host: string;
-  webmailHost: string | null;
-  listeners: ListenerStatus[];
-  cachedTtlMs: number;
-}
-
-const LISTENER_LABELS: Record<ListenerStatus['listener'], string> = {
+const LISTENER_LABELS: Record<MailListenerStatus['listener'], string> = {
   smtp: 'SMTP (incoming MX)',
   submissions: 'SMTPS (port 465)',
   submission: 'Submission (port 587 STARTTLS)',
   imap: 'IMAP (port 143 STARTTLS)',
   imaps: 'IMAPS (port 993)',
+  pop3s: 'POP3S (port 995)',
   managesieve: 'ManageSieve (port 4190 STARTTLS)',
   'webmail-https': 'Webmail (HTTPS port 443)',
 };
@@ -76,7 +47,7 @@ const LISTENER_LABELS: Record<ListenerStatus['listener'], string> = {
 const PROBE_ORDER: readonly string[] = [
   'smtp', 'submissions', 'submission', 'imap', 'imaps', 'pop3s', 'managesieve', 'webmail-https',
 ];
-const LISTENER_SORT: SortAccessors<ListenerStatus> = {
+const LISTENER_SORT: SortAccessors<MailListenerStatus> = {
   listener: (s) => {
     const i = PROBE_ORDER.indexOf(s.listener);
     return i === -1 ? null : i;
@@ -91,9 +62,9 @@ const TH_PAD = 'px-2 py-1.5';
 export default function MailSslStatusModal({ onClose }: { readonly onClose: () => void }) {
   const [probeEnabled, setProbeEnabled] = useState(false);
 
-  const { data, isFetching, refetch, error } = useQuery<{ data: SslStatusResponse }>({
+  const { data, isFetching, refetch, error } = useQuery<{ data: MailSslStatusResponse }>({
     queryKey: ['email-ssl-status'],
-    queryFn: () => apiFetch<{ data: SslStatusResponse }>('/api/v1/admin/email-settings/ssl-status'),
+    queryFn: () => apiFetch<{ data: MailSslStatusResponse }>('/api/v1/admin/email-settings/ssl-status'),
     enabled: probeEnabled,
     staleTime: 30_000,
     refetchOnWindowFocus: false,
@@ -216,7 +187,7 @@ export default function MailSslStatusModal({ onClose }: { readonly onClose: () =
   );
 }
 
-function ListenerRow({ status }: { readonly status: ListenerStatus }) {
+function ListenerRow({ status }: { readonly status: MailListenerStatus }) {
   const expiryColor =
     status.cert && status.cert.daysUntilExpiry < 7
       ? 'text-red-600 dark:text-red-400'

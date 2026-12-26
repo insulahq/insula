@@ -1,3 +1,4 @@
+import type { PlatformStatus } from '@insula/api-contracts';
 import { redactUrl } from './shared/redact-url.js';
 import Fastify, { type FastifyInstance } from 'fastify';
 import fastifyJwt from '@fastify/jwt';
@@ -579,8 +580,8 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
                   type: 'object',
                   properties: {
                     kubernetes: { type: 'string', enum: ['ok', 'degraded', 'error'] },
-                    redis: { type: 'string', enum: ['ok', 'error'] },
-                    database: { type: 'string', enum: ['ok', 'error'] },
+                    redis: { type: 'string', enum: ['ok', 'degraded', 'error'] },
+                    database: { type: 'string', enum: ['ok', 'degraded', 'error'] },
                   },
                 },
               },
@@ -589,7 +590,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
         },
       },
     },
-  }, async () => {
+  }, async (): Promise<{ data: PlatformStatus }> => {
     const { checkDatabase, checkKubernetes, checkRedis } = await import('./modules/health/service.js');
     const { createK8sClients } = await import('./modules/k8s-provisioner/k8s-client.js');
 

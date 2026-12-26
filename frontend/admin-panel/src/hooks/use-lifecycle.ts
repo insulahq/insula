@@ -1,46 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
-import type { LifecycleHookErrorEnvelope } from '@insula/api-contracts';
+import type { LifecycleBulkOpResponse, LifecycleHookErrorEnvelope, LifecycleTransitionsResponse } from '@insula/api-contracts';
 
 interface Envelope<T> { readonly data: T }
-
-export interface LifecycleTransitionRow {
-  id: string;
-  tenantId: string;
-  transitionKind: 'active' | 'suspended' | 'archived' | 'restored' | 'deleted';
-  fromStatus: string | null;
-  toStatus: string;
-  triggeredByUserId: string | null;
-  state: 'running' | 'completed' | 'failed_partial' | 'failed_blocking';
-  startedAt: string;
-  completedAt: string | null;
-  namespace: string | null;
-  detail: Record<string, unknown> | null;
-}
-
-export interface LifecycleHookRunRow {
-  id: string;
-  transitionId: string;
-  hookName: string;
-  hookOrder: number;
-  blocking: 'abort' | 'continue';
-  state: 'pending' | 'running' | 'ok' | 'noop' | 'failed';
-  attempts: number;
-  maxAttempts: number;
-  lastError: LifecycleHookErrorEnvelope | null;
-  startedAt: string | null;
-  completedAt: string | null;
-  nextAttemptAt: string | null;
-}
-
-export interface TransitionsResponse {
-  transitions: LifecycleTransitionRow[];
-  hookRuns: Record<string, LifecycleHookRunRow[]>;
-}
-
-export interface BulkOpResponse extends TransitionsResponse {
-  bulkOpId: string;
-}
 
 /** List recent transitions (cluster-wide or filtered by tenantId). */
 export function useLifecycleTransitions(opts: {
@@ -54,7 +16,7 @@ export function useLifecycleTransitions(opts: {
   const qs = params.toString();
   return useQuery({
     queryKey: ['lifecycle-transitions', opts.tenantId ?? 'all', opts.limit ?? 50],
-    queryFn: () => apiFetch<Envelope<TransitionsResponse>>(`/api/v1/admin/lifecycle/transitions${qs ? `?${qs}` : ''}`),
+    queryFn: () => apiFetch<Envelope<LifecycleTransitionsResponse>>(`/api/v1/admin/lifecycle/transitions${qs ? `?${qs}` : ''}`),
     refetchInterval: opts.refetchInterval ?? undefined,
   });
 }
@@ -74,7 +36,7 @@ export function useTenantLifecycleTransitions(
 ) {
   return useQuery({
     queryKey: ['tenant-lifecycle-transitions', tenantId],
-    queryFn: () => apiFetch<Envelope<TransitionsResponse>>(`/api/v1/admin/tenants/${encodeURIComponent(tenantId)}/lifecycle/transitions`),
+    queryFn: () => apiFetch<Envelope<LifecycleTransitionsResponse>>(`/api/v1/admin/tenants/${encodeURIComponent(tenantId)}/lifecycle/transitions`),
     refetchInterval: paused ? false : refetchIntervalMs,
     enabled: !!tenantId,
   });
@@ -88,7 +50,7 @@ export function useBulkOpProgress(
 ) {
   return useQuery({
     queryKey: ['lifecycle-bulk-op', bulkOpId],
-    queryFn: () => apiFetch<Envelope<BulkOpResponse>>(`/api/v1/admin/lifecycle/bulk-ops/${encodeURIComponent(bulkOpId!)}`),
+    queryFn: () => apiFetch<Envelope<LifecycleBulkOpResponse>>(`/api/v1/admin/lifecycle/bulk-ops/${encodeURIComponent(bulkOpId!)}`),
     refetchInterval: paused ? false : refetchIntervalMs,
     enabled: !!bulkOpId,
   });
@@ -122,7 +84,7 @@ export function useResetHookBreaker() {
 
 /** Aggregate hook stats from a transitions response — used by the
  *  Settings page to render the per-hook success-rate panel. */
-export function summariseHookStats(resp: TransitionsResponse | undefined): Array<{
+export function summariseHookStats(resp: LifecycleTransitionsResponse | undefined): Array<{
   hookName: string;
   total: number;
   ok: number;

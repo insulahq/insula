@@ -19,9 +19,8 @@ import {
   runTenantBulkItem,
   type TenantChangeItem,
 } from '@/hooks/use-bulk-tenants';
-import type { MigrateToWorkerResult } from '@insula/api-contracts';
+import type { LifecycleBulkOpResponse, MigrateToWorkerResult } from '@insula/api-contracts';
 import { outcomeFromError, outcomeFromIdResult } from '@/lib/bulk-run';
-import type { BulkOpResponse } from '@/hooks/use-lifecycle';
 
 vi.mock('@/lib/api-client', () => ({
   API_BASE: '',
@@ -155,7 +154,7 @@ describe('cron job bulk item', () => {
   });
 });
 
-function bulkOp(state: BulkOpResponse['transitions'][number]['state'], hookStates: Array<'ok' | 'noop' | 'failed' | 'pending'>): BulkOpResponse {
+function bulkOp(state: LifecycleBulkOpResponse['transitions'][number]['state'], hookStates: Array<'ok' | 'noop' | 'failed' | 'pending'>): LifecycleBulkOpResponse {
   return {
     bulkOpId: 'op1',
     transitions: [{

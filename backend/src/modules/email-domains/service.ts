@@ -1000,12 +1000,7 @@ export async function updateEmailDomain(
     }
   }
 
-  const [updated] = await db
-    .select()
-    .from(emailDomains)
-    .where(eq(emailDomains.id, existing.id));
-
-  return updated;
+  return getEmailDomain(db, tenantId, domainId);
 }
 
 // ─── Phase 2c.5: Derived webmail URL + Ingress provisioning ─────────────

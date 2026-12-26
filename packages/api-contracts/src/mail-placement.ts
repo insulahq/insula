@@ -31,6 +31,9 @@ export const mailMigrationStartRequestSchema = z.object({
   confirm: z.literal(true),
 });
 
+export const mailMigrationStateSchema = z.enum(['queued', 'preflight', 'snapshotting', 'scaling-down', 'swapping-pvc', 'scaling-up', 'verifying', 'done', 'failed', 'rolled-back']);
+export type MailMigrationState = z.infer<typeof mailMigrationStateSchema>;
+
 export const mailMigrationStatusResponseSchema = z.object({
   runId: z.string(),
   sourceNode: z.string(),
@@ -39,7 +42,7 @@ export const mailMigrationStatusResponseSchema = z.object({
   // swapping-pvc + scaling-up. PVC name is stable across migrations;
   // data moves via the restic snapshot the CronJob produces every
   // 2 minutes (see runMigrationStateMachine in migration.ts).
-  state: z.enum(['queued', 'preflight', 'snapshotting', 'scaling-down', 'swapping-pvc', 'scaling-up', 'verifying', 'done', 'failed', 'rolled-back']),
+  state: mailMigrationStateSchema,
   currentStep: z.string().nullable(),
   progressBytes: z.number().nullable(),
   startedAt: z.string(),

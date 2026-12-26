@@ -48,6 +48,12 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - **A failed import says which row failed and why.** The panel showed only a colon per error. In the
   API, each entry of `errors` of `POST /api/v1/admin/import` is now an object with `resource`, `id`
   and `error` (it was a text).
+- **An expired backup bundle no longer keeps its window polling.** The progress window asked the
+  server every 2 seconds for as long as it stayed open.
+- The mail certificate window names the POP3S row (port 995); its label was empty.
+- `GET /api/v1/admin/nodes/:name` says whether the server is cordoned, drained and still in
+  Kubernetes, as the list and the update already do. Changing an email domain answers with its
+  `domainName`, and creating or changing a DNS provider group with `isDefault` as true or false.
 - **The tenant selection is locked while a tenant migration runs.** Changing it during an import
   hid the running import and allowed a second one to start.
 

@@ -174,3 +174,6 @@ export * from './tenant-placement.js';
 export * from './ip-canonical.js';
 export * from './mcp.js';
 export * from './route-queries.js';
+export * from './pods.js';
+export * from './deployment-logs.js';
+export * from './mail-ssl-status.js';

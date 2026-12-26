@@ -37,8 +37,6 @@ export interface CatalogEntry {
   readonly volumes: unknown;
   readonly healthCheck: unknown;
   readonly sourceRepoId: string | null;
-  readonly registryUrl: string | null;
-  readonly imageType: string | null;
   readonly createdAt: string;
 }
 

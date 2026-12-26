@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { AdminUserListItem } from '@insula/api-contracts';
+import type { AdminUserListItem, AdminUserResponse } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 /** A row of GET /admin/users — the contract type (sign-in facts included). */
@@ -7,10 +7,6 @@ export type AdminUser = AdminUserListItem;
 
 interface AdminUsersResponse {
   readonly data: readonly AdminUser[];
-}
-
-interface AdminUserResponse {
-  readonly data: AdminUser;
 }
 
 export function useAdminUsers() {
@@ -24,7 +20,7 @@ export function useCreateAdminUser() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { email: string; full_name: string; password: string; role_name: string }) =>
-      apiFetch<AdminUserResponse>('/api/v1/admin/users', {
+      apiFetch<{ data: AdminUserResponse }>('/api/v1/admin/users', {
         method: 'POST',
         body: JSON.stringify(input),
       }),
@@ -36,7 +32,7 @@ export function useUpdateAdminUser(id: string) {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: Record<string, unknown>) =>
-      apiFetch<AdminUserResponse>(`/api/v1/admin/users/${id}`, {
+      apiFetch<{ data: AdminUserResponse }>(`/api/v1/admin/users/${id}`, {
         method: 'PATCH',
         body: JSON.stringify(input),
       }),

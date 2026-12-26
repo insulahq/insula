@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
 import { MAX_BULK_PATHS, type DiskUsage } from '@insula/api-contracts';
+import type { FileManagerStatus } from '@insula/api-contracts';
 import type * as React from 'react';
 import { useQuery, useMutation, useQueryClient, type UseMutationOptions } from '@tanstack/react-query';
 import { apiFetch, API_BASE } from '@/lib/api-client';
@@ -58,12 +59,6 @@ interface FileContent {
   readonly content: string;
   readonly size: number;
   readonly modifiedAt: string;
-}
-
-interface FileManagerStatus {
-  readonly ready: boolean;
-  readonly phase: 'not_deployed' | 'starting' | 'ready' | 'failed';
-  readonly message?: string;
 }
 
 // ─── Helpers ────────────────────────────────────────────────────────────────

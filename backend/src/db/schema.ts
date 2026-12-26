@@ -19,7 +19,17 @@ import {
   doublePrecision,
 } from 'drizzle-orm/pg-core';
 import { sql, isNotNull } from 'drizzle-orm';
-import type { BackupDatabaseDumps } from '@insula/api-contracts';
+import type {
+  BackupDatabaseDumps,
+  CatalogEntryResponse,
+  CustomDeploymentSpec,
+  ImapSyncJobStatus,
+  LifecycleHookErrorEnvelope,
+  NotificationDeliveryStatus,
+  PlatformStorageApplyRun as ApplyRunContract,
+  PleskDiscoveryResponse,
+  WebmailStatus,
+} from '@insula/api-contracts';
 
 // PostgreSQL bytea — Drizzle has no first-class bytea helper, so we
 // declare a custom type that maps Buffer ↔ bytea. Used for WebAuthn
@@ -572,7 +582,7 @@ export const domains = pgTable('domains', {
   lastVerifiedAt: timestamp('last_verified_at'),
   // 0068: verification result cache — avoids hammering DNS on every page load.
   verificationCacheAt: timestamp('verification_cache_at', { withTimezone: true }),
-  verificationCacheResult: jsonb('verification_cache_result').$type<{ verified: boolean; checks: Array<{ type: string; status: string; detail: string }> }>(),
+  verificationCacheResult: jsonb('verification_cache_result').$type<{ verified: boolean; checks: Array<{ type: string; status: 'pass' | 'fail'; detail: string }> }>(),
   sslAutoRenew: integer('ssl_auto_renew').notNull().default(1),
   // Set by deployment-network-access reconciler when the underlying
   // deployment goes mesh-only (mode='tunneler'). annotation-sync.ts
@@ -712,7 +722,7 @@ export const catalogEntries = pgTable('catalog_entries', {
    * Default is 'advisory' — fail-safe for new manifests until catalog
    * authors classify them.
    */
-  versionLockMode: varchar('version_lock_mode', { length: 20 }).notNull().default('advisory'),
+  versionLockMode: varchar('version_lock_mode', { length: 20 }).$type<NonNullable<CatalogEntryResponse['versionLockMode']>>().notNull().default('advisory'),
   // Metadata
   status: catalogEntryStatusEnum().notNull().default('available'),
   featured: integer('featured').notNull().default(0),
@@ -761,7 +771,7 @@ export const deployments = pgTable('deployments', {
    * field inside lets us migrate older shapes forward without a table
    * migration.
    */
-  customSpec: jsonb('custom_spec').$type<Record<string, unknown> | null>(),
+  customSpec: jsonb('custom_spec').$type<CustomDeploymentSpec | null>(),
   name: varchar('name', { length: 63 }).notNull(),
   domainName: varchar('domain_name', { length: 255 }),
   replicaCount: integer('replica_count').notNull().default(1),
@@ -1021,7 +1031,7 @@ export const notifications = pgTable('notifications', {
   // swallowed the "value too long for type character varying(36)"
   // error. against staging.
   resourceId: varchar('resource_id', { length: 64 }),
-  isRead: integer('is_read').notNull().default(0),
+  isRead: integer('is_read').$type<0 | 1>().notNull().default(0),
   readAt: timestamp('read_at'),
   /**
    * Set once, when an unread Action notification has been escalated. NULL is
@@ -1504,7 +1514,7 @@ export const ingressRoutes = pgTable('ingress_routes', {
   // 301 (permanent) or 302 (temporary). New routes default to 302; rows that
   // already had a redirect when 0106 ran were pinned to the 301 they were
   // serving, so shipping the picker changed no live redirect.
-  redirectStatusCode: integer('redirect_status_code').notNull().default(302),
+  redirectStatusCode: integer('redirect_status_code').$type<301 | 302>().notNull().default(302),
   // ── Security settings ──
   ipAllowlist: text('ip_allowlist'),
   rateLimitRps: integer('rate_limit_rps'),
@@ -1877,10 +1887,10 @@ export const pleskDiscoveries = pgTable('plesk_discoveries', {
   sourceId: varchar('source_id', { length: 36 })
     .notNull()
     .references(() => pleskSources.id, { onDelete: 'cascade' }),
-  status: varchar('status', { length: 16 }).notNull().default('pending'),
+  status: varchar('status', { length: 16 }).$type<PleskDiscoveryResponse['status']>().notNull().default('pending'),
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
   completedAt: timestamp('completed_at', { withTimezone: true }),
-  inventory: jsonb('inventory').$type<Record<string, unknown>>(),
+  inventory: jsonb('inventory').$type<NonNullable<PleskDiscoveryResponse['inventory']>>(),
   error: text('error'),
   logTail: text('log_tail'),
 }, (table) => [
@@ -2127,7 +2137,7 @@ export const emailDomains = pgTable('email_domains', {
   // Round-4 Phase 2 — webmail provisioning lifecycle status.
   // Values: 'pending' | 'ready' | 'ready_no_tls' | 'failed'.
   // See migration 0021 for the rationale.
-  webmailStatus: varchar('webmail_status', { length: 16 }).notNull().default('pending'),
+  webmailStatus: varchar('webmail_status', { length: 16 }).$type<WebmailStatus>().notNull().default('pending'),
   webmailStatusMessage: text('webmail_status_message'),
   webmailStatusUpdatedAt: timestamp('webmail_status_updated_at'),
   // M13: dkimSelector, dkimPrivateKeyEncrypted, dkimPublicKey removed.
@@ -2344,7 +2354,7 @@ export const imapSyncJobs = pgTable('imap_sync_jobs', {
   sourcePasswordEncrypted: text('source_password_encrypted').notNull(),
   sourceSsl: integer('source_ssl').notNull().default(1),
   options: jsonb('options').notNull().default({}),
-  status: varchar('status', { length: 16 }).notNull().default('pending'),
+  status: varchar('status', { length: 16 }).$type<ImapSyncJobStatus>().notNull().default('pending'),
   k8sJobName: varchar('k8s_job_name', { length: 253 }),
   k8sNamespace: varchar('k8s_namespace', { length: 63 }).notNull().default('mail'),
   logTail: text('log_tail'),
@@ -2544,7 +2554,7 @@ export const notificationDeliveries = pgTable('notification_deliveries', {
   templateId: varchar('template_id', { length: 36 }),
   templateVersion: integer('template_version').notNull(),
   locale: varchar('locale', { length: 8 }).notNull().default('en'),
-  status: varchar('status', { length: 16 }).notNull().default('queued'),
+  status: varchar('status', { length: 16 }).$type<NotificationDeliveryStatus>().notNull().default('queued'),
   attempt: integer('attempt').notNull().default(0),
   maxAttempts: integer('max_attempts').notNull().default(6),
   nextAttemptAt: timestamp('next_attempt_at', { withTimezone: true }),
@@ -2887,11 +2897,11 @@ export const platformStorageApplyRuns = pgTable('platform_storage_apply_runs', {
   id: varchar('id', { length: 36 }).primaryKey(),
   startedAt: timestamp('started_at', { withTimezone: true }).notNull().defaultNow(),
   finishedAt: timestamp('finished_at', { withTimezone: true }),
-  tier: varchar('tier', { length: 8 }).notNull(),
+  tier: varchar('tier', { length: 8 }).$type<ApplyRunContract['tier']>().notNull(),
   actorUserId: varchar('actor_user_id', { length: 36 }),
-  status: varchar('status', { length: 32 }).notNull().default('running'),
+  status: varchar('status', { length: 32 }).$type<ApplyRunContract['status']>().notNull().default('running'),
   patchOutcomeJson: jsonb('patch_outcome_json'),
-  convergenceJson: jsonb('convergence_json'),
+  convergenceJson: jsonb('convergence_json').$type<ApplyRunContract['convergence']>(),
 });
 export type PlatformStorageApplyRun = typeof platformStorageApplyRuns.$inferSelect;
 
@@ -3931,12 +3941,12 @@ export const tenantLifecycleHookRuns = pgTable('tenant_lifecycle_hook_runs', {
   hookOrder: integer('hook_order').notNull(),
   // 'abort' | 'continue' — declared by the hook, copied here at run time
   // so historical rows survive a hook re-classification.
-  blocking: varchar('blocking', { length: 8 }).notNull(),
+  blocking: varchar('blocking', { length: 8 }).$type<'abort' | 'continue'>().notNull(),
   state: tenantLifecycleHookRunStateEnum('state').notNull().default('pending'),
   attempts: integer('attempts').notNull().default(0),
   maxAttempts: integer('max_attempts').notNull().default(5),
   // OperatorError envelope on failure; UI parses + renders via <ErrorPanel>.
-  lastError: jsonb('last_error').$type<Record<string, unknown> | null>(),
+  lastError: jsonb('last_error').$type<LifecycleHookErrorEnvelope | null>(),
   startedAt: timestamp('started_at'),
   completedAt: timestamp('completed_at'),
   // Set on retryable failure; scheduler picks rows where now() >= next_attempt_at.

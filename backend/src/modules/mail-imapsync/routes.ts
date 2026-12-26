@@ -276,6 +276,7 @@ export async function mailImapsyncRoutes(app: FastifyInstance): Promise<void> {
 
     await service.markRunning(app.db, row.id, `imapsync-${row.id}`);
     const updated = await service.getImapSyncJob(app.db, tenantId, row.id);
+    if (!updated) throw new ApiError('IMAPSYNC_JOB_NOT_FOUND', 'The import was removed while it was starting', 404);
     reply.status(201).send(success(updated));
   });
 
@@ -534,6 +535,7 @@ export async function mailImapsyncRoutes(app: FastifyInstance): Promise<void> {
 
     await service.markRunning(app.db, resetRow.id, k8sJobName);
     const updated = await service.getImapSyncJob(app.db, tenantId, resetRow.id);
+    if (!updated) throw new ApiError('IMAPSYNC_JOB_NOT_FOUND', 'The import was removed while it was starting', 404);
     return success(updated);
   });
 

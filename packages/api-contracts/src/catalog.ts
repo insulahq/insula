@@ -616,3 +616,14 @@ export const updateCatalogBadgesSchema = z.object({
 }).strict();
 export type UpdateCatalogBadges = z.infer<typeof updateCatalogBadgesSchema>;
 export type UpdateCatalogBadgesRequest = z.input<typeof updateCatalogBadgesSchema>;
+
+/** POST /admin/catalog-repos/:id/sync */
+export const catalogSyncResultSchema = z.object({
+  synced: z.number(),
+  skipped: z.number(),
+  errors: z.array(z.string()),
+  /** Codes of entries this sync found no longer listed (hidden from tenants). */
+  removed: z.array(z.string()),
+  message: z.string(),
+});
+export type CatalogSyncResult = z.infer<typeof catalogSyncResultSchema>;

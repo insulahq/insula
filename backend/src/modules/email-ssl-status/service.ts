@@ -28,6 +28,7 @@
  *     admin operation
  */
 
+import type { MailCertInfo, MailListenerKind, MailListenerStatus } from '@insula/api-contracts';
 import * as net from 'node:net';
 import * as tls from 'node:tls';
 
@@ -36,42 +37,8 @@ const STALWART_SERVICE = 'stalwart-mail.mail.svc.cluster.local';
 export const PROBE_TIMEOUT_MS = 5000;
 export const CACHE_TTL_MS = 30_000;
 
-export type ListenerKind =
-  | 'smtp'           // port 25  — STARTTLS
-  | 'submissions'    // port 465 — implicit TLS
-  | 'submission'     // port 587 — STARTTLS
-  | 'imap'           // port 143 — STARTTLS
-  | 'imaps'          // port 993 — implicit TLS
-  | 'pop3s'          // port 995 — implicit TLS
-  | 'managesieve'    // port 4190 — STARTTLS
-  | 'webmail-https'; // port 443 — implicit TLS, NOT Stalwart — Roundcube via nginx-ingress
-
-export interface CertInfo {
-  readonly subject: string;
-  readonly issuer: string;
-  readonly subjectAlternativeNames: readonly string[];
-  readonly notBefore: string; // ISO-8601
-  readonly notAfter: string;  // ISO-8601
-  readonly daysUntilExpiry: number;
-  readonly serialNumber: string;
-  readonly fingerprintSha256: string;
-}
-
-export interface ListenerStatus {
-  readonly listener: ListenerKind;
-  readonly port: number;
-  readonly host: string;            // SNI hostname used for the probe
-  readonly tlsMode: 'implicit' | 'starttls';
-  readonly connected: boolean;
-  readonly tlsProtocol: string | null;
-  readonly cipher: string | null;
-  readonly cert: CertInfo | null;
-  readonly error: string | null;
-  readonly durationMs: number;
-}
-
 interface PortSpec {
-  readonly listener: ListenerKind;
+  readonly listener: MailListenerKind;
   readonly port: number;
   readonly tlsMode: 'implicit' | 'starttls';
   readonly starttlsCommand?: 'smtp' | 'imap' | 'managesieve';
@@ -88,7 +55,7 @@ const ALL_PORTS: readonly PortSpec[] = [
 ];
 
 interface CacheEntry {
-  readonly statuses: readonly ListenerStatus[];
+  readonly statuses: readonly MailListenerStatus[];
   readonly fetchedAt: number;
 }
 
@@ -100,7 +67,7 @@ const cache = new Map<string, CacheEntry>();
 // race). The promise is removed from this map as soon as it
 // settles, so the next post-cache-expiry caller starts a fresh
 // probe.
-const inFlight = new Map<string, Promise<readonly ListenerStatus[]>>();
+const inFlight = new Map<string, Promise<readonly MailListenerStatus[]>>();
 
 export function clearSslStatusCache(): void {
   cache.clear();
@@ -129,7 +96,7 @@ export interface ProbeOptions {
 export async function probeAllListeners(
   serverHostname: string,
   options: ProbeOptions = {},
-): Promise<readonly ListenerStatus[]> {
+): Promise<readonly MailListenerStatus[]> {
   // Cache key includes webmailHost so a status row for one mail
   // hostname + webmail-A doesn't get reused when the operator
   // rotates webmail to webmail-B (the cached row would silently
@@ -162,7 +129,7 @@ export async function probeAllListeners(
   const existing = inFlight.get(cacheKey);
   if (existing) return existing;
 
-  const promise = (async (): Promise<readonly ListenerStatus[]> => {
+  const promise = (async (): Promise<readonly MailListenerStatus[]> => {
     const results = await Promise.all(
       ALL_PORTS.map((spec) => probeListener(target, serverHostname, spec)),
     );
@@ -216,7 +183,7 @@ export async function probeListener(
   serviceHost: string,
   serverHostname: string,
   spec: PortSpec,
-): Promise<ListenerStatus> {
+): Promise<MailListenerStatus> {
   const start = Date.now();
   let socket: tls.TLSSocket | null = null;
   try {
@@ -425,12 +392,12 @@ function describeTlsSocket(
   socket: tls.TLSSocket,
   serverHostname: string,
   spec: PortSpec,
-): Omit<ListenerStatus, 'durationMs'> {
+): Omit<MailListenerStatus, 'durationMs'> {
   const peerCert = socket.getPeerCertificate(true);
   const cipher = socket.getCipher();
   const tlsProto = socket.getProtocol();
 
-  const cert: CertInfo | null = peerCert && Object.keys(peerCert).length > 0
+  const cert: MailCertInfo | null = peerCert && Object.keys(peerCert).length > 0
     ? extractCertInfo(peerCert)
     : null;
 
@@ -447,7 +414,7 @@ function describeTlsSocket(
   };
 }
 
-function extractCertInfo(peerCert: tls.PeerCertificate): CertInfo {
+function extractCertInfo(peerCert: tls.PeerCertificate): MailCertInfo {
   const subjectAlternativeNames =
     typeof peerCert.subjectaltname === 'string'
       ? peerCert.subjectaltname

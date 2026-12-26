@@ -26,6 +26,7 @@
  */
 
 import { sql } from 'drizzle-orm';
+import type { MailNodeRole } from '@insula/api-contracts';
 import type { Database } from '../../db/index.js';
 import { parseQuantity } from './mail-pvc.js';
 import { findRunningStalwartPod } from './stalwart-pod.js';
@@ -37,8 +38,7 @@ const STANDBY_NODE_LABEL_VALUE = 'true';
 
 export interface MailNodeStorage {
   readonly nodeName: string;
-  /** Role tag(s) joined: 'active' | 'primary' | 'secondary' | 'tertiary' | 'standby'. May be multiple (comma-separated string). */
-  readonly roles: ReadonlyArray<string>;
+  readonly roles: ReadonlyArray<MailNodeRole>;
   readonly isActive: boolean;
   readonly isStandby: boolean;
   /** Node allocatable ephemeral-storage capacity (kubelet). Null when API readout failed. */
@@ -107,8 +107,8 @@ export async function getMailNodeStorage(
   const log = deps.logger ?? { warn: () => {} };
 
   // 1. Build {nodeName → roles[]} dict.
-  const roleMap = new Map<string, Set<string>>();
-  const add = (name: string | null | undefined, role: string) => {
+  const roleMap = new Map<string, Set<MailNodeRole>>();
+  const add = (name: string | null | undefined, role: MailNodeRole) => {
     if (!name) return;
     if (!roleMap.has(name)) roleMap.set(name, new Set());
     roleMap.get(name)!.add(role);

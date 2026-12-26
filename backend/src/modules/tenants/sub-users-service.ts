@@ -1,4 +1,5 @@
-import { eq, and } from 'drizzle-orm';
+import type { SubUserRole } from '@insula/api-contracts';
+import { eq, and, sql } from 'drizzle-orm';
 import bcrypt from 'bcrypt';
 import { users, hostingPlans, tenants } from '../../db/schema.js';
 import { ApiError } from '../../shared/errors.js';
@@ -25,7 +26,7 @@ export interface SubUserDto {
   readonly id: string;
   readonly email: string;
   readonly fullName: string;
-  readonly roleName: string;
+  readonly roleName: SubUserRole;
   readonly status: string;
   readonly createdAt: Date;
   readonly lastLoginAt: Date | null;
@@ -35,7 +36,7 @@ export interface CreatedSubUserDto {
   readonly id: string;
   readonly email: string;
   readonly fullName: string;
-  readonly roleName: string;
+  readonly roleName: SubUserRole;
   readonly status: string;
   readonly createdAt: Date;
 }
@@ -76,7 +77,7 @@ export interface InsertSubUserPayload {
   readonly email: string;
   readonly passwordHash: string;
   readonly fullName: string;
-  readonly roleName: string;
+  readonly roleName: SubUserRole;
   readonly tenantId: string;
 }
 
@@ -109,7 +110,7 @@ export interface SubUsersDb {
   findByIdAndTenantId(
     userId: string,
     tenantId: string,
-  ): Promise<{ readonly id: string; readonly roleName: string; readonly status: string } | null>;
+  ): Promise<{ readonly id: string; readonly roleName: SubUserRole; readonly status: string } | null>;
   insertSubUser(payload: InsertSubUserPayload): Promise<CreatedSubUserDto>;
   updateSubUser(
     userId: string,
@@ -372,6 +373,10 @@ function buildAdapter(db: DbOrTx): SubUsersDb {
   const tenantUserScope = (tenantId: string) =>
     and(eq(users.tenantId, tenantId), eq(users.panel, 'tenant'));
 
+  // `users.role_name` also holds the admin panel's roles; a tenant-panel user
+  // only ever gets one of these two.
+  const roleName = sql<SubUserRole>`${users.roleName}`;
+
   return {
     async listByTenantId(tenantId) {
       return db
@@ -379,7 +384,7 @@ function buildAdapter(db: DbOrTx): SubUsersDb {
           id: users.id,
           email: users.email,
           fullName: users.fullName,
-          roleName: users.roleName,
+          roleName,
           status: users.status,
           createdAt: users.createdAt,
           lastLoginAt: users.lastLoginAt,
@@ -425,7 +430,7 @@ function buildAdapter(db: DbOrTx): SubUsersDb {
       const [row] = await db
         .select({
           id: users.id,
-          roleName: users.roleName,
+          roleName,
           status: users.status,
         })
         .from(users)
@@ -458,7 +463,7 @@ function buildAdapter(db: DbOrTx): SubUsersDb {
           id: users.id,
           email: users.email,
           fullName: users.fullName,
-          roleName: users.roleName,
+          roleName,
           status: users.status,
           createdAt: users.createdAt,
         });
@@ -467,7 +472,7 @@ function buildAdapter(db: DbOrTx): SubUsersDb {
     async updateSubUser(userId, tenantId, payload) {
       const updates: {
         fullName?: string;
-        roleName?: string;
+        roleName?: SubUserRole;
         status?: 'active' | 'disabled';
       } = {};
       if (payload.fullName !== undefined) updates.fullName = payload.fullName;
@@ -482,7 +487,7 @@ function buildAdapter(db: DbOrTx): SubUsersDb {
           id: users.id,
           email: users.email,
           fullName: users.fullName,
-          roleName: users.roleName,
+          roleName,
           status: users.status,
           createdAt: users.createdAt,
           lastLoginAt: users.lastLoginAt,

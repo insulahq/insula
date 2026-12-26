@@ -67,7 +67,7 @@ export const useAuth = create<AuthState>((set, get) => ({
         const user = JSON.parse(userJson) as AuthUser;
         set({ token, user, isAuthenticated: true, isLoading: false });
 
-        apiFetch<{ data: { id: string; email: string; fullName: string; role: string; tenantId?: string } }>('/api/v1/auth/me')
+        apiFetch<{ data: AuthUser }>('/api/v1/auth/me')
           .then((res) => {
             const freshUser = res.data;
             localStorage.setItem('auth_user', JSON.stringify(freshUser));

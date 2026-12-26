@@ -8,7 +8,7 @@ import { ApiError, invalidToken } from '../../shared/errors.js';
 import { rateLimitClientKey } from '../../shared/client-ip-key.js';
 import { success } from '../../shared/response.js';
 import { users } from '../../db/schema.js';
-import type { StorageOperationType, TenantStorageNotice } from '@insula/api-contracts';
+import type { StorageLifecycleState, StorageOperationType, TenantStatus, TenantStorageNotice } from '@insula/api-contracts';
 import { loadStorageNotice } from './storage-notice-load.js';
 import { adminUiAllows, classifyAdminUi, isSessionEnded, loadGateUser } from './admin-ui-gate.js';
 import { readCookieFromHeader } from './login-handoff.js';
@@ -200,7 +200,7 @@ export async function authRoutes(app: FastifyInstance) {
       });
       return reply.send({
         data: {
-          requires_totp: true,
+          requires_totp: true as const,
           pre_auth_token: preAuthToken,
           expires_in: PRE_AUTH_TOKEN_TTL_SECONDS,
           user: {
@@ -268,8 +268,8 @@ export async function authRoutes(app: FastifyInstance) {
     // state so the UI can render a banner / block destructive pages
     // when the tenant is suspended or being operated on. Admin users
     // have no tenantId and skip this lookup entirely.
-    let tenantStatus: string | null = null;
-    let storageLifecycleState: string | null = null;
+    let tenantStatus: TenantStatus | null = null;
+    let storageLifecycleState: StorageLifecycleState | null = null;
     // The op behind a non-idle state, so the Snapshots page can re-open the
     // progress of a restore the tenant started before a reload / navigation.
     let activeStorageOperation: { id: string; isSnapshotRestore: boolean } | null = null;

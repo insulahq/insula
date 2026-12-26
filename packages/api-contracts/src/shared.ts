@@ -30,6 +30,10 @@ export const paginationMetaSchema = z.object({
 
 export type PaginationMeta = z.infer<typeof paginationMetaSchema>;
 
+/** Pages of a list that does not count its rows. */
+export const cursorPageMetaSchema = paginationMetaSchema.omit({ total_count: true });
+export type CursorPageMeta = z.infer<typeof cursorPageMetaSchema>;
+
 // ─── API Response Envelopes ──────────────────────────────────────────────────
 
 export function paginatedResponseSchema<T extends z.ZodTypeAny>(itemSchema: T) {

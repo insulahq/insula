@@ -13,7 +13,7 @@ export type ComponentName = 'config' | 'secrets' | 'files' | 'mailboxes' | 'data
 
 export type ComponentStatus = 'pending' | 'running' | 'completed' | 'failed' | 'skipped';
 
-export type BundleStatus = 'pending' | 'running' | 'completed' | 'partial' | 'failed';
+export type BundleStatus = 'pending' | 'running' | 'completed' | 'partial' | 'failed' | 'expired';
 
 export interface BundleComponent {
   readonly id: string;
@@ -49,6 +49,7 @@ export const TERMINAL_BUNDLE_STATES: ReadonlySet<BundleStatus> = new Set([
   'completed',
   'partial',
   'failed',
+  'expired',
 ]);
 
 /**

@@ -10,7 +10,7 @@
 import { useQuery, useInfiniteQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
 import { useAuth } from '@/hooks/use-auth';
-import type { BundleSummary, DatabaseBackupStatus, PaginationMeta, RestoreJobSummary } from '@insula/api-contracts';
+import type { BundleSummary, CursorPageMeta, DatabaseBackupStatus, RestoreJobSummary } from '@insula/api-contracts';
 
 interface BundlesResponse { readonly data: readonly BundleSummary[] }
 interface RunNowResponse {
@@ -30,7 +30,7 @@ export function useTenantBundles() {
 
 interface DatabaseBackupsPage {
   readonly data: readonly DatabaseBackupStatus[];
-  readonly pagination: PaginationMeta;
+  readonly pagination: CursorPageMeta;
 }
 
 /**

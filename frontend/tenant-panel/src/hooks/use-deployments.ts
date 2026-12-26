@@ -4,12 +4,13 @@ import { deploymentListPollMs } from '@/lib/deployment-polling';
 import type { Deployment, PaginatedResponse } from '@/types/api';
 import type {
   CreateDeploymentRequest,
-  UpdateDeploymentRequest,
-  DeploymentCredentialsResponse,
-  RotateDatabaseAdminPasswordResponse,
   DatabaseFoldersResponse,
+  DeploymentCredentialsResponse,
+  DeploymentLogs,
   DetachDatabaseDataResponse,
   ReleaseOrphanFoldersResponse,
+  RotateDatabaseAdminPasswordResponse,
+  UpdateDeploymentRequest,
 } from '@insula/api-contracts';
 
 /**
@@ -168,19 +169,7 @@ export function useDeploymentLiveMetrics(tenantId: string | undefined, deploymen
   });
 }
 
-export interface LogLine {
-  readonly source: 'K8S' | 'APP';
-  readonly text: string;
-  readonly timestamp?: string;
-  readonly level: 'info' | 'warning' | 'error';
-}
-
-export interface DeploymentLogs {
-  readonly podName: string;
-  readonly lines: readonly LogLine[];
-  readonly terminationReason: string | null;
-  readonly tailLines: number;
-}
+export type { DeploymentLogs };
 
 export function useDeploymentLogs(tenantId: string | undefined, deploymentId: string | undefined, enabled = false) {
   return useQuery({

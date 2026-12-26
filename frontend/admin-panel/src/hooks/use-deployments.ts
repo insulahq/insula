@@ -15,7 +15,6 @@ export interface Deployment {
   /** ADR-036 source discriminator. Defaults to 'catalog' on older
    *  rows that pre-date PR-1's migration. */
   readonly source?: 'catalog' | 'custom';
-  readonly type: 'application' | 'runtime' | 'database' | 'service' | 'static';
   readonly status: string;
   /** Persistent error message when status='failed' (e.g. volume faulted, image pull error). */
   readonly lastError: string | null;

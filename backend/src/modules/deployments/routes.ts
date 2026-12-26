@@ -2,6 +2,7 @@ import type { FastifyInstance } from 'fastify';
 import { authenticate, requireRole, requireTenantAccess, requireTenantRoleByMethod } from '../../middleware/auth.js';
 import { createDeploymentSchema, updateDeploymentSchema, updateDeploymentResourcesSchema } from './schema.js';
 import { attachDatabaseDataSchema, triggerUpgradeSchema, batchUpgradeSchema, folderProblem, isUnderDatabaseRoot, deploymentListQuerySchema, deploymentLogsQuerySchema, type DeploymentCredentialsResponse } from '@insula/api-contracts';
+import type { DeploymentLogLine } from '@insula/api-contracts';
 import { folderSizes, formatFolderBytes, withPlatformFiles } from './database-folders.js';
 import { attachDatabaseData, detachDatabaseData, listDatabaseFolders, refuseDetachedData, releaseOrphanFolders } from './database-data.js';
 
@@ -522,14 +523,13 @@ export async function deploymentRoutes(app: FastifyInstance): Promise<void> {
     });
     const logText = typeof logResult === 'string' ? logResult : String(logResult);
 
-    type LogLine = { source: string; text: string; timestamp: string; level: string };
-    const lines: LogLine[] = [];
+    const lines: DeploymentLogLine[] = [];
 
     // Parse application log lines with level detection
     for (const raw of logText.split('\n')) {
       if (!raw) continue;
       const upper = raw.toUpperCase();
-      let level = 'info';
+      let level: DeploymentLogLine['level'] = 'info';
       if (upper.includes('ERROR') || upper.includes('FATAL')) level = 'error';
       else if (upper.includes('WARN')) level = 'warning';
 

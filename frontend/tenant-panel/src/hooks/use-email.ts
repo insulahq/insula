@@ -3,23 +3,9 @@ export type { MailDnsCheck, MailDnsRepairResult } from '@insula/api-contracts';
 export type { DkimKey, DkimPrivateKey, DkimRotateResult } from '@insula/api-contracts';
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
 import { apiFetch } from '@/lib/api-client';
+import type { EmailDomainResponse as EmailDomain } from '@insula/api-contracts';
 
-export interface EmailDomain {
-  readonly id: string;
-  readonly domainId: string;
-  readonly domainName: string;
-  readonly enabled: number;
-  readonly webmailEnabled?: number;
-  // Round-4 Phase 2 — webmail provisioning lifecycle status.
-  readonly webmailStatus?: 'pending' | 'ready' | 'ready_no_tls' | 'failed';
-  readonly webmailStatusMessage?: string | null;
-  readonly webmailStatusUpdatedAt?: string | null;
-  readonly maxMailboxes: number;
-  readonly maxQuotaMb: number;
-  readonly mailboxCount?: number;
-  readonly catchAllAddress?: string | null;
-  readonly dnsMode?: string;
-}
+export type { EmailDomain };
 
 // ─── Email domain update (settings tab) ─────────────────────────────
 

@@ -381,15 +381,17 @@ describe('listEmailDomains', () => {
 });
 
 describe('updateEmailDomain', () => {
-  it('should update email domain settings', async () => {
+  it('updates the settings and answers with the email domain, its domain name included', async () => {
     let selectCallCount = 0;
     const whereFn = vi.fn().mockImplementation(() => {
       selectCallCount++;
       if (selectCallCount === 1) return Promise.resolve([DOMAIN]);
       if (selectCallCount === 2) return Promise.resolve([EMAIL_DOMAIN]);
-      return Promise.resolve([{ ...EMAIL_DOMAIN, catchAllAddress: 'postmaster@example.com' }]);
+      return Promise.resolve([DOMAIN]);
     });
-    const fromFn = vi.fn().mockReturnValue({ where: whereFn });
+    const saved = { ...EMAIL_DOMAIN, domainName: 'example.com', catchAllAddress: 'postmaster@example.com' };
+    const innerJoin = vi.fn().mockReturnValue({ where: vi.fn().mockResolvedValue([saved]) });
+    const fromFn = vi.fn().mockReturnValue({ where: whereFn, innerJoin });
     const selectFn = vi.fn().mockReturnValue({ from: fromFn });
 
     const updateWhere = vi.fn().mockResolvedValue(undefined);
@@ -401,7 +403,7 @@ describe('updateEmailDomain', () => {
       catch_all_address: 'postmaster@example.com',
     });
 
-    expect(result).toBeDefined();
+    expect(result).toMatchObject({ domainName: 'example.com', catchAllAddress: 'postmaster@example.com' });
     expect(updateFn).toHaveBeenCalled();
   });
 

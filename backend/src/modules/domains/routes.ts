@@ -6,7 +6,7 @@ import { domains, tenants } from '../../db/schema.js';
 import { createDomainSchema, updateDomainSchema } from './schema.js';
 import * as service from './service.js';
 import { bulkVerifyDomains, bulkDeleteDomains } from './bulk.js';
-import { verifyDomain, getPlatformConfig } from './verification.js';
+import { verifyDomain, getPlatformConfig, type VerificationResult } from './verification.js';
 import { success, paginated } from '../../shared/response.js';
 import { parseBody } from '../../shared/validate-body.js';
 import { parsePaginationParams } from '../../shared/pagination.js';
@@ -193,7 +193,7 @@ export async function domainRoutes(app: FastifyInstance): Promise<void> {
     const rawDomain = domain as Record<string, unknown>;
     const cacheAt = rawDomain.verificationCacheAt ? new Date(rawDomain.verificationCacheAt as string) : null;
     if (!force && cacheAt && (Date.now() - cacheAt.getTime()) < cacheAge) {
-      const cachedResult = rawDomain.verificationCacheResult as { verified: boolean; checks: Array<{ type: string; status: string; detail: string }> } | null;
+      const cachedResult = rawDomain.verificationCacheResult as VerificationResult | null;
       if (cachedResult) {
         return success({ ...cachedResult, domainId, domainName: domain.domainName, cached: true });
       }

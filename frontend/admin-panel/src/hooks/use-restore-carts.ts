@@ -11,11 +11,12 @@ import { apiFetch } from '@/lib/api-client';
 import { useRefreshTaskCenter } from '@/hooks/use-task-center';
 import type {
   BrowseDatabasesResponse,
-  RestoreJobDetail,
-  RestoreJobSummary,
+  CreatedRestoreCart,
   RestoreItemInfo,
   RestoreItemPayload,
   RestoreItemType,
+  RestoreJobDetail,
+  RestoreJobSummary,
 } from '@insula/api-contracts';
 
 interface CartDetailResponse { readonly data: RestoreJobDetail }
@@ -71,7 +72,7 @@ export function useCreateRestoreCart() {
   const qc = useQueryClient();
   return useMutation({
     mutationFn: (input: { tenantId: string; description?: string }) =>
-      apiFetch<CartSummaryResponse>('/api/v1/admin/restores/carts', {
+      apiFetch<{ data: CreatedRestoreCart }>('/api/v1/admin/restores/carts', {
         method: 'POST',
         body: JSON.stringify(input),
       }),

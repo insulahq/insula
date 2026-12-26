@@ -1,5 +1,5 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CatalogRepoSettingsResponse, CreateCatalogRepoRequest } from '@insula/api-contracts';
+import type { CatalogRepoSettingsResponse, CatalogSyncResult, CreateCatalogRepoRequest } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 export interface CatalogRepo {
@@ -78,7 +78,7 @@ export function useSyncCatalogRepo() {
 
   return useMutation({
     mutationFn: (id: string) =>
-      apiFetch<{ data: CatalogRepo }>(`/api/v1/admin/catalog-repos/${id}/sync`, {
+      apiFetch<{ data: CatalogSyncResult }>(`/api/v1/admin/catalog-repos/${id}/sync`, {
         method: 'POST',
       }),
     onSuccess: () => {

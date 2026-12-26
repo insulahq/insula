@@ -1,27 +1,8 @@
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query';
-import type { CreateImapSyncJobRequest, CreateLoginPasswordRequest, CreateLoginPasswordResult, LoginPassword, MailboxResponse as MailboxContract } from '@insula/api-contracts';
+import type { CreateImapSyncJobRequest, CreateLoginPasswordRequest, CreateLoginPasswordResult, LoginPassword, MailboxResponse as MailboxContract, EmailDomainResponse as EmailDomain } from '@insula/api-contracts';
 import { apiFetch } from '@/lib/api-client';
 
 // ─── Email Domains ───
-
-interface EmailDomain {
-  readonly id: string;
-  readonly domainId: string;
-  readonly tenantId: string;
-  readonly domainName: string;
-  readonly enabled: number;
-  readonly dkimSelector: string;
-  readonly dkimPublicKey: string | null;
-  readonly maxMailboxes: number;
-  readonly maxQuotaMb: number;
-  readonly catchAllAddress: string | null;
-  readonly mxProvisioned: number;
-  readonly spfProvisioned: number;
-  readonly dkimProvisioned: number;
-  readonly dmarcProvisioned: number;
-  readonly mailboxCount?: number;
-  readonly createdAt: string;
-}
 
 interface EmailDomainsResponse { readonly data: readonly EmailDomain[] }
 interface EmailDomainResponse { readonly data: EmailDomain }

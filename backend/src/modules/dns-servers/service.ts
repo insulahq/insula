@@ -203,7 +203,8 @@ export async function createProviderGroup(db: Database, input: CreateProviderGro
     nsHostnames: nsHostnames.length > 0 ? nsHostnames : null,
   });
 
-  return getProviderGroupById(db, id);
+  const group = await getProviderGroupById(db, id);
+  return { ...group, isDefault: Boolean(group.isDefault) };
 }
 
 export interface UpdateProviderGroupInput {
@@ -232,7 +233,8 @@ export async function updateProviderGroup(db: Database, id: string, input: Updat
     await db.update(dnsProviderGroups).set(updateValues).where(eq(dnsProviderGroups.id, id));
   }
 
-  return getProviderGroupById(db, id);
+  const group = await getProviderGroupById(db, id);
+  return { ...group, isDefault: Boolean(group.isDefault) };
 }
 
 export async function deleteProviderGroup(db: Database, id: string) {

@@ -181,7 +181,7 @@ export type DmarcReportSenderOption = z.infer<typeof dmarcReportSenderOptionSche
 
 export const webmailSettingsResponseSchema = z.object({
   defaultWebmailUrl: z.string(),
-  mailServerHostname: z.string().optional(),
+  mailServerHostname: z.string(),
   mailEnforcementMode: z.enum(['off', 'notify']),
   defaultWebmailEngine: webmailEngineSchema,
   // 2026-05-18 (see updateWebmailSettingsSchema). Always present in

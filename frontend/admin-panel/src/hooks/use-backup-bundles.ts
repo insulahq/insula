@@ -7,36 +7,7 @@ import type {
   VerifyBundleResponse,
 } from '@insula/api-contracts';
 
-/**
- * apiFetch returns raw wire JSON (no envelope unwrap), and the
- * routes wrap their payload with `success(...)` which adds an outer
- * `{ data: ... }`. So a list response on the wire is
- * `{ data: { data: BundleSummary[], pagination: {...} } }`.
- * Mirroring the convention in use-backup-config.ts.
- */
-interface ListResponse {
-  data: {
-    data: BundleSummary[];
-    pagination: { total_count: number; cursor: string | null; has_more: boolean; page_size: number };
-  };
-}
-
 interface SingleResponse<T> { data: T }
-
-/**
- * List bundles. Optionally filter by tenantId. Refetches every 30s
- * so a freshly-created bundle shows up without manual refresh.
- */
-export function useBundles(tenantId?: string) {
-  const path = tenantId
-    ? `/api/v1/admin/tenant-bundles?tenantId=${encodeURIComponent(tenantId)}`
-    : '/api/v1/admin/tenant-bundles';
-  return useQuery({
-    queryKey: ['backup-bundles', tenantId ?? 'all'],
-    queryFn: () => apiFetch<ListResponse>(path),
-    refetchInterval: 30_000,
-  });
-}
 
 export function useBundleDetail(bundleId: string | null) {
   return useQuery({

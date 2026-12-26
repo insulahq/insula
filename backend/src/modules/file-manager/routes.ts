@@ -2,6 +2,7 @@ import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { eq } from 'drizzle-orm';
 import { authenticate, requireRole, requireTenantRoleByMethod, requireTenantAccess } from '../../middleware/auth.js';
 import { writeFileInputSchema, createDirectoryInputSchema, renameInputSchema, deleteInputSchema, bulkDeleteInputSchema, bulkMoveInputSchema, bulkCopyInputSchema, bulkChmodInputSchema, bulkChownInputSchema, copyInputSchema, archiveInputSchema, extractInputSchema, gitCloneInputSchema, chmodInputSchema, chownInputSchema, trashRestoreInputSchema, trashPurgeInputSchema, listDirectoryQuerySchema, readFileQuerySchema } from '@insula/api-contracts';
+import type { TrashListResponse } from '@insula/api-contracts';
 import { tenants } from '../../db/schema.js';
 import { success, errorResponse } from '../../shared/response.js';
 import { ApiError } from '../../shared/errors.js';
@@ -610,7 +611,7 @@ export async function fileManagerRoutes(app: FastifyInstance): Promise<void> {
     // Retention travels with the listing so the UI shows a real "purged in N
     // days" instead of duplicating the policy client-side.
     const retentionDays = await getTrashRetentionDays(app.db);
-    const body = JSON.parse(result.body) as { entries: Array<{ deletedAt: string }>; usedBytes: number };
+    const body = JSON.parse(result.body) as Omit<TrashListResponse, 'retentionDays'>;
 
     // Authoritative refresh of the reconciler's cache — this is a real read of
     // the bin, so it beats anything inferred from delete traffic.

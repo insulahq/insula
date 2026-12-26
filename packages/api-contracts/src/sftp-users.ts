@@ -76,7 +76,7 @@ export const sftpConnectionInfoSchema = z.object({
 export const sftpAuditLogSchema = z.object({
   id: z.string(),
   sftpUserId: z.string().nullable(),
-  tenantId: z.string(),
+  tenantId: z.string().nullable(),
   event: z.string(),
   sourceIp: z.string(),
   protocol: z.string(),

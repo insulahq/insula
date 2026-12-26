@@ -5,6 +5,7 @@
  * Replaces the old application-repos and workload-repos modules.
  */
 
+import type { CatalogSyncResult } from '@insula/api-contracts';
 import { eq, and, ilike, sql, desc, asc, lt, gt, or, isNull, notInArray } from 'drizzle-orm';
 import { likePattern } from '../../shared/like-pattern.js';
 import { webLinkOrNull } from '../../shared/web-link.js';
@@ -616,16 +617,7 @@ export function isOfficialCatalogUrl(url: string): boolean {
 
 // ─── Sync ───────────────────────────────────────────────────────────────────
 
-interface SyncResult {
-  readonly synced: number;
-  readonly skipped: number;
-  readonly errors: readonly string[];
-  /** Codes of entries this sync found no longer listed (hidden from tenants). */
-  readonly removed: readonly string[];
-  readonly message: string;
-}
-
-export async function syncCatalogRepo(db: Database, repoId: string): Promise<SyncResult> {
+export async function syncCatalogRepo(db: Database, repoId: string): Promise<CatalogSyncResult> {
   const [repo] = await db
     .select()
     .from(catalogRepositories)

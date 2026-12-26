@@ -17,11 +17,12 @@
 import { useMutation, useQuery } from '@tanstack/react-query';
 import { apiFetch, ensureFreshAccessToken } from '@/lib/api-client';
 import type {
-  DrRecoverRequest,
-  DrRecoverStarted,
   DrRecoverAllRequestInput,
   DrRecoverAllResponse,
   DrRecoverAllStarted,
+  DrRecoverRequest,
+  DrRecoverResponse,
+  DrRecoverStarted,
   DrRecoveryInfo,
   RecoverableTenant,
   RestoreJobDetail,
@@ -57,13 +58,15 @@ export function useStartTenantRecovery() {
   return useMutation({
     mutationFn: async ({ tenantId, input }: { tenantId: string; input: Omit<DrRecoverRequest, 'background'> }) => {
       await ensureFreshAccessToken(RECOVERY_TOKEN_MIN_VALIDITY_MS);
-      return apiFetch<{ readonly data: DrRecoverStarted }>(
+      const res = await apiFetch<{ readonly data: DrRecoverStarted | DrRecoverResponse }>(
         `/api/v1/admin/dr/tenants/${encodeURIComponent(tenantId)}/recover`,
         {
           method: 'POST',
           body: JSON.stringify({ ...input, background: true }),
         },
       );
+      if (!('taskId' in res.data)) throw new Error('The recovery did not start in the background');
+      return { data: res.data };
     },
   });
 }
@@ -75,11 +78,14 @@ export function useStartTenantRecovery() {
  */
 export function useDrRecoverAllPreview() {
   return useMutation({
-    mutationFn: (input: Omit<DrRecoverAllRequestInput, 'dryRun' | 'background'>) =>
-      apiFetch<DrRecoverAllEnvelope>('/api/v1/admin/dr/tenants/recover-all', {
+    mutationFn: async (input: Omit<DrRecoverAllRequestInput, 'dryRun' | 'background'>) => {
+      const res = await apiFetch<{ readonly data: DrRecoverAllResponse | DrRecoverAllStarted }>('/api/v1/admin/dr/tenants/recover-all', {
         method: 'POST',
         body: JSON.stringify({ ...input, dryRun: true }),
-      }),
+      });
+      if ('taskId' in res.data) throw new Error('The preview started a recovery instead');
+      return { data: res.data };
+    },
   });
 }
 
@@ -93,10 +99,12 @@ export function useStartRecoverAll() {
   return useMutation({
     mutationFn: async (input: Omit<DrRecoverAllRequestInput, 'dryRun' | 'background'>) => {
       await ensureFreshAccessToken(RECOVERY_TOKEN_MIN_VALIDITY_MS);
-      return apiFetch<{ readonly data: DrRecoverAllStarted }>('/api/v1/admin/dr/tenants/recover-all', {
+      const res = await apiFetch<{ readonly data: DrRecoverAllStarted | DrRecoverAllResponse }>('/api/v1/admin/dr/tenants/recover-all', {
         method: 'POST',
         body: JSON.stringify({ ...input, dryRun: false, background: true }),
       });
+      if (!('taskId' in res.data)) throw new Error('The recovery did not start in the background');
+      return { data: res.data };
     },
   });
 }

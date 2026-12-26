@@ -49,14 +49,14 @@ export const emailDomainResponseSchema = z.object({
   webmailStatus: webmailStatusEnum.optional(),
   webmailStatusMessage: z.string().nullable().optional(),
   webmailStatusUpdatedAt: z.string().nullable().optional(),
-  dkimSelector: z.string(),
-  dkimPublicKey: z.string().nullable(),
   catchAllAddress: z.string().nullable(),
   mxProvisioned: z.number(),
   spfProvisioned: z.number(),
   dkimProvisioned: z.number(),
   dmarcProvisioned: z.number(),
   mailboxCount: z.number().optional(),
+  /** Absent in the cross-tenant list and right after enabling. */
+  dnsMode: z.string().optional(),
   createdAt: z.string(),
   updatedAt: z.string(),
 });
