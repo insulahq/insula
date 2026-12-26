@@ -73,6 +73,13 @@ printf '#!/usr/bin/env bash\nsleep 3\n' > "$WORK/node/insula"
 VMTEST_BOOTSTRAP_TIMEOUT=1 insula_bootstrap_node n1 >/dev/null 2>&1; rc=$?
 [[ $rc -eq 124 ]] && ok "the deadline ends the wait" || bad "want 124, got $rc"
 
+echo "run.sh save_run_state:"
+( RUN_SH="$REPO_ROOT/scripts/vm-integration-tests/run.sh"; umask 022
+  export VMTEST_STATE_DIR="$WORK/new/state" STATE_FILE="$WORK/new/state/run-x.env" OS_SEED=1 OS_ASSIGN="s1=a  w1=b" VMTEST_SFTP_PW="p'w"
+  eval "$(sed -n '/^save_run_state() (/,/^)/p' "$RUN_SH")"; save_run_state && save_run_state )
+[[ "$(stat -c %a "$WORK/new/state/run-x.env" 2>/dev/null)" == 600 ]] && ok "creates the directory and a 0600 file" || bad "state file missing or not 0600"
+[[ "$(bash -c '. "$1"; echo "$VMTEST_SFTP_PW|$VMTEST_OS_ASSIGN"' _ "$WORK/new/state/run-x.env")" == "p'w|s1=a  w1=b" ]] && ok "the values read back" || bad "state does not read back"
+
 echo
 if (( fail == 0 )); then echo "test-vmtest-insula-bootstrap: OK (${pass} checks)"
 else echo "test-vmtest-insula-bootstrap: ${fail} FAILED / ${pass} passed" >&2; fi
