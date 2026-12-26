@@ -75,6 +75,15 @@ describe.skipIf(!dbAvailable)('Tenants routes answer their contracts (integratio
     expect((await call('PATCH', `/tenants/${full}`, { name: 'Renamed' })).name).toBe('Renamed');
   });
 
+  it('the SYSTEM tenant, whose plan and region are called `default`', async () => {
+    const db = getTestDb();
+    await seedRegion(db, { id: 'default' });
+    await seedPlan(db, { id: 'default' });
+    const system = (await seedTenant(db, 'default', 'default')).id;
+    expect((await call('GET', `/tenants/${system}`)).planId).toBe('default');
+    expect(await call('GET', '/tenants')).toHaveLength(3);
+  });
+
   it('never sends the private-worker secret', async () => {
     const read = JSON.stringify(await call('GET', `/tenants/${full}`));
     const patched = JSON.stringify(await call('PATCH', `/tenants/${full}`, { name: 'Renamed' }));

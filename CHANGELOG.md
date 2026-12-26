@@ -56,6 +56,8 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   `domainName`, and creating or changing a DNS provider group with `isDefault` as true or false.
 - **The restore cart names the domains of a backup.** Its domain picker listed them without a name,
   for operators and tenants.
+- Loading the application catalog no longer writes a "Cannot write headers" error to the API log
+  for every icon.
 - The operators' workload list marks custom containers with "custom" again.
 - The tenant panel shows a dash for a CPU, memory or storage reading the server could not take. The
   page could crash on it.

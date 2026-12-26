@@ -111,8 +111,7 @@ export async function catalogRoutes(app: FastifyInstance): Promise<void> {
           const buffer = await readFile(localIconPath);
           reply.header('Content-Type', 'image/png');
           reply.header('Cache-Control', 'public, max-age=86400');
-          reply.send(buffer);
-          return;
+          return reply.send(buffer);
         }
       }
     }
@@ -127,15 +126,14 @@ export async function catalogRoutes(app: FastifyInstance): Promise<void> {
         if (res.status === 200 && !res.truncated) {
           reply.header('Content-Type', 'image/png');
           reply.header('Cache-Control', 'public, max-age=86400');
-          reply.send(res.bytes);
-          return;
+          return reply.send(res.bytes);
         }
       } catch {
         // Fall through to 404
       }
     }
 
-    reply.status(404).send();
+    return reply.status(404).send();
   });
 
   // ─── Admin: Badge management ─────────────────────────────────────────────

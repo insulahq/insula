@@ -197,7 +197,8 @@ export const tenantResponseSchema = z.object({
   phoneE164: z.string().nullable(),
   billingAddress: billingAddressResponseSchema.nullable(),
   kubernetesNamespace: z.string(),
-  planId: uuidField,
+  // A UUID, except on the SYSTEM tenant: its plan and region are called `default`.
+  planId: z.string().min(1),
   // The hosting plan's display name. Present on the admin list rows (joined
   // server-side for the Plan column); null when the plan row no longer exists.
   planName: z.string().nullable().optional(),
@@ -209,7 +210,7 @@ export const tenantResponseSchema = z.object({
   // regionId is always populated on the response (server auto-fills
   // platform apex on create when the client omits it). The UI hides
   // the field; it's surfaced here for API clients that need it.
-  regionId: uuidField,
+  regionId: z.string().min(1),
   status: tenantStatusEnum,
   // Orthogonal storage-lifecycle state. `idle` is the common case; any
   // other value means an orchestrator is currently operating on the PVC.
