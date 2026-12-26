@@ -12,7 +12,22 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
-## [2026.12.11-rc.1] - 2026-12-26
+> **Measured on lab staging** (three servers, 2026.12.10 → 2026.12.11-rc.1, applied from the
+> Upgrades API). The run took 9 minutes 29 seconds.
+> - Ingress stopped for 5 to 7 seconds on each server while its Traefik restarted, never on two
+>   servers at once. SMTP and the API's health check never stopped. API calls that need the
+>   database failed for 22 seconds while its single instance restarted.
+> - Every attached volume moved to the Longhorn 1.13.1 engine while in use, those with two copies and
+>   one that came from engine 1.12.0 among them. About 30,000 direct writes: none failed, the
+>   slowest took 1 second.
+> - k3s 1.36.7 → 1.36.8 with `insula cluster upgrade`: about 3 minutes for three servers, no gap.
+> - Webmail: 4 of 7 settings requests were refused before the upgrade, none of 8 after it.
+> - A database restore took 117 seconds. All 12 changes tried during it were refused, and none was
+>   carried out.
+> - CloudNativePG 1.31.0 with three database instances: a planned switchover stopped writes for
+>   7 seconds, a power cut of the primary's server for 75 seconds. No acknowledged row was lost.
+> - After: API smoke 59/0, cluster-network smoke 45/0, the browser smoke suite 14/0. The ports
+>   that answer from outside the cluster are the same as on 2026.12.10.
 
 ### Added
 
@@ -43,7 +58,7 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   platform's certificates name P-256 and stay as they are. Host migration `2026.12.11/0003`.
 - **CloudNativePG 1.30.2 → 1.31.0.** Failover and switchover follow the primary's lease, so a primary
   that is cut off stops sooner. Host migration `2026.12.11/0004` restarts each platform database
-  instance once: 10 to 30 seconds of API errors on a one-server cluster.
+  instance once: 10 to 30 seconds of API errors where the database has a single instance.
 - **Longhorn 1.13.0 → 1.13.1.** It fixes lost writes while a replica rebuilds. Host migration
   `2026.12.11/0005` rolls the manager and the CSI drivers; attached volumes keep serving.
 - **Volumes follow Longhorn updates to the new engine by themselves.** Longhorn left every existing
