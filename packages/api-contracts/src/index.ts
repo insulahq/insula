@@ -48,6 +48,7 @@ export * from './tls-certificates.js';
 export * from './metrics.js';
 export * from './subscriptions.js';
 export * from './catalog.js';
+export * from './required-parameters.js';
 export * from './dashboard.js';
 export * from './dns-records.js';
 export * from './protected-directories.js';

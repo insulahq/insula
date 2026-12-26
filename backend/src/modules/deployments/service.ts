@@ -7,7 +7,7 @@
 import { eq, and, ne, desc, asc, lt, gt, sql, isNotNull } from 'drizzle-orm';
 import { deployments, catalogEntries, catalogEntryVersions, tenants, clusterNodes, hostingPlans, ingressRoutes, domains } from '../../db/schema.js';
 import { ApiError } from '../../shared/errors.js';
-import { DATABASE_ROOT, canonicalDatabasePath, isUnderDatabaseRoot, normalizeMountPath } from '@insula/api-contracts';
+import { DATABASE_ROOT, canonicalDatabasePath, checkRequiredParameters, isUnderDatabaseRoot, normalizeMountPath, type Parameter } from '@insula/api-contracts';
 import { adoptFolderForNewDatabase, refuseDetachedData, releaseDatabaseFolderOnDelete, type InstanceControl } from './database-data.js';
 import { InsufficientResourceBudgetError, budgetShortfallAdvice } from './resource-allocator.js';
 import { findAdminPasswordEnvVar } from './password-reset.js';
@@ -547,6 +547,21 @@ export async function createDeployment(
 
   const firewall = await enforceHostPortGate(db, entry, components, tenant.nodeName);
 
+  // What the platform sets itself (fixed values, generated secrets) is given.
+  const required = checkRequiredParameters(
+    parseJsonField<Parameter[]>(entry.parameters)?.filter((p) => !(p.key in fixedEnvVars) && !generatedEnvKeys.includes(p.key)),
+    input.configuration ?? {},
+  );
+  if (required.missing.length > 0) {
+    throw new ApiError(
+      'MISSING_REQUIRED_PARAMETERS',
+      `'${entry.name}' cannot be deployed without: ${required.missing.map((p) => `${p.label} (${p.key})`).join(', ')}.`,
+      400,
+      { field: 'configuration', missing: required.missing.map((p) => p.key) },
+      'Give each of them a value in `configuration`, then deploy again.',
+    );
+  }
+
   const resources = parseJsonField<{ recommended?: { cpu?: string; memory?: string; storage?: string }; minimum?: { cpu?: string; memory?: string; storage?: string } }>(entry.resources);
   const storageRequest = resources?.recommended?.storage ?? resources?.minimum?.storage ?? '1Gi';
   const catalogManifestCpu = resources?.recommended?.cpu ?? resources?.minimum?.cpu ?? '0.1';
@@ -623,6 +638,7 @@ export async function createDeployment(
     ...fixedEnvVars,
     ...rootHostEnv,
     ...(standaloneDatabase ? withoutPlatformOnlyConfig(input.configuration ?? {}) : (input.configuration ?? {})),
+    ...required.defaults,
     ...generatedSecrets,
   };
 

@@ -87,6 +87,10 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - A refused SSO sign-in (unverified address, account linked to another provider, address in use) shows its
   reason on the login page instead of raw JSON.
 - Screen readers get the mail health details in the right heading order: no level is skipped.
+- **The API refuses a deployment that lacks a required parameter** and names what is missing
+  (`MISSING_REQUIRED_PARAMETERS`). Until now only the tenant panel checked, so a request to the API
+  could deploy an application without its administrator password. A required parameter with a default
+  in the catalog takes that default, and the panel no longer asks for it.
 - Loading the application catalog no longer writes a "Cannot write headers" error to the API log
   for every icon.
 - The operators' workload list marks custom containers with "custom" again.
