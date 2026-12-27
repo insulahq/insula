@@ -46,7 +46,7 @@
 | [R31](#r31--per-node-identity-for-the-crowdsec-agents) | Per-node identity for the CrowdSec agents | P3 | Not started — prerequisite for R30; production's agents now share one machine identity across 3 nodes |
 | [R32](#r32--oauth2-proxy-401-dead-end--resolved-2026-09-05) | oauth2-proxy 401 dead-end | — | ✅ RESOLVED 2026-09-05 |
 | [R33](#r33--dex-configmap-changes-never-reached-the-process--resolved-2026-09-05) | Dex ConfigMap changes never reached the process | — | ✅ RESOLVED 2026-09-05 — residual: other ConfigMap-driven Deployments unaudited |
-| [R34](#r34--decide-the-config-reload-mechanism-deliberately) | Decide the config-reload mechanism, deliberately | P2 | Proposed — three mechanisms in use; wants an ADR + a CI guard |
+| [R34](#r34--decide-the-config-reload-mechanism-deliberately) | Decide the config-reload mechanism, deliberately | P2 | ✅ Done — ADR-066, CI guard, alarm when Reloader stops |
 | [R35](#r35--the-crowdsec-lapi-is-a-single-point-of-failure-that-no-longer-needs-to-be) | CrowdSec LAPI single point of failure | P2 | ✅ **SHIPPED** — Postgres + RollingUpdate + reconciler-owned 2 replicas (verified 2/2 Ready on DEV) |
 | [R36](#r36--every-per-service-postgres-role-can-connect-to-the-platform-database) | Per-service roles can connect to the `platform` database | **P2** | ✅ **SHIPPED 2026-09-13** — `db-isolation` converger + bootstrap + Security→Hardening card; verified on DEV against a real role |
 | [R37](#r37--tenant-pods-can-fill-a-nodes-disk-and-nothing-charges-them-for-it) | Tenant pods can fill a node's disk | P2 | ✅ **Decided + built 2026-10-07** — bounded, not charged: a per-container `ephemeral-storage` limit on every tenant pod (2 GiB apps / 8 GiB databases, operator setting), size caps on every tenant emptyDir, tenant + admin eviction notices, node disk critical alert 90 → 80 %. Quotas, admission policy, node pool, `/tmp` on the tenant volume: rejected. Runbook `docs/operations/TENANT_DISK_LIMITS.md` |
@@ -1630,54 +1630,13 @@ while `kubectl get cm` showed the new value.
 
 ## R34 — Decide the config-reload mechanism, deliberately
 
-The platform reloads workloads on config change **three different ways**, and
-which one applies depends on who writes the ConfigMap. That ambiguity is how the
-Dex gap survived nine days.
+**✅ DONE.** The rule is [ADR-066](../architecture/adr/ADR-066-how-workloads-reload-config.md);
+`scripts/ci-config-reload-check.py` enforces it, and platform-api alerts when Reloader is not
+running. The audit found five ConfigMaps whose changes reached no pod; they are covered now.
 
-| Mechanism | Used by | Notes |
-|---|---|---|
-| Kustomize content-hash name | dex, crowdsec-agent, 3 error pages, 3 roundcube | atomic; cannot fail silently |
-| Stakater Reloader annotations | stalwart-mail, bulwark, sftp-gateway | already deployed cluster-wide since 2026-08 |
-| Bespoke `insula.host/*-hash` | trusted-proxies, waf-exclusions, feature-css, rclone-shim | 4 backend reconcilers hand-roll sha256 + patch |
-
-Kustomize hashing **cannot** cover the third group: those ConfigMaps are written
-at runtime by the backend, not rendered from git. So "one mechanism" is only
-reachable by moving everything to Reloader.
-
-**Reloader is strictly better for two things.** It does not rename, so it can
-cover `platform-config` and `platform-mail-acme` — which hashing cannot, because
-`dr-restore.sh` and the network smoke test look `platform-config` up by literal
-name. And it would retire the four hand-rolled hash reconcilers.
-
-**Hashing is strictly better for one thing that matters.** The new ConfigMap and
-the new pod template arrive in the same apply, so there is no window where pods
-run old config, and no runtime component whose failure silently stops
-propagation — the exact class of failure this whole area kept producing. For
-`crowdsec-agent-acquis` that guarantee is worth keeping.
-
-**Update 2026-09-13:** the part of that config which decides whether a scenario
-bans real users — `simulation.yaml` — is no longer in the hashed ConfigMap. It
-became operator-editable from the admin panel, so it moved to the fixed-name,
-backend-owned `crowdsec-agent-simulation` ConfigMap and lands squarely in
-category 2 below. It does not rely on Reloader alone: the backend deletes the
-agent pods itself after a write, because "a runtime component whose failure
-silently stops propagation" is precisely the risk this section names, and a
-security toggle that quietly fails to apply is the failure this feature has
-already produced once.
-
-**Proposed rule — two mechanisms, chosen deliberately rather than three by
-accident:**
-
-1. **Kustomize hash** for git-authored config where atomicity matters (security
-   controls, ingress/WAF config).
-2. **Reloader** for runtime-written ConfigMaps and anything referenced by
-   literal name elsewhere.
-
-Deliverables: an ADR recording the rule; convert the four bespoke reconcilers to
-Reloader annotations; adopt Reloader for `platform-config` /
-`platform-mail-acme`; a CI guard asserting every ConfigMap-consuming workload
-matches one of the two. Note Reloader itself is a silent-failure surface — if it
-is to carry this much, it needs an alert on its own liveness.
+Decided differently from the first proposal: only one of the four backend hash stamps moved to
+Reloader. The platform reads the other three (WAF exclusions, rclone shim, trusted proxies) back
+as proof of what the pods run, which Reloader cannot give.
 
 ---
 

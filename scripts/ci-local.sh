@@ -196,6 +196,14 @@ for g in ci-notification-template-coverage ci-notification-variable-contract \
          ci-stalwart-launcher-check; do
   if [[ -x "scripts/$g.sh" ]]; then run_guard "$g"; fi
 done
+if touches '^(k8s/|scripts/(test-)?ci-config-reload-check)'; then
+  if command -v kubectl >/dev/null 2>&1; then
+    run "ci-config-reload-check" python3 scripts/ci-config-reload-check.py
+    run "ci-config-reload-check, its own tests" python3 scripts/test-ci-config-reload-check.py
+  else
+    unavailable=$((unavailable+1)); UNAVAILABLE_NAMES+=("ci-config-reload-check (needs kubectl)")
+  fi
+fi
 say
 
 # ── panels ──────────────────────────────────────────────────────────────

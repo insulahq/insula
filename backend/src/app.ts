@@ -1960,9 +1960,8 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
 
         // webmail feature-visibility CSS reconciler.
         // Reads platform_settings.webmail_show_{contacts,calendar,files}
-        // + writes the `mail/webmail-feature-overrides` ConfigMap +
-        // stamps Bulwark/Roundcube Deployment annotations so rolling
-        // restarts pick up CSS content changes. 5-min tick; PATCH
+        // + writes the `mail/webmail-feature-overrides` ConfigMap;
+        // Reloader rolls Bulwark/Roundcube when it changes. 5-min tick; PATCH
         // /admin/webmail-settings also triggers an immediate pass
         // inline. Non-blocking on failure.
         try {
@@ -1971,7 +1970,7 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
           );
           const featureCssHandle = startWebmailFeatureCssReconciler(
             app.db,
-            { core: k8sForImapsync.core, apps: k8sForImapsync.apps },
+            { core: k8sForImapsync.core },
             app.log,
           );
           app.addHook('onClose', () => featureCssHandle.stop());
@@ -2632,6 +2631,16 @@ export async function buildApp(deps: AppDependencies): Promise<FastifyInstance> 
           log: app.log,
         });
         app.addHook('onClose', () => walArchiveHealthStop());
+
+        // Alarm when Reloader, which restarts programs after a settings
+        // change, is not running (ADR-066).
+        const { startConfigReloadHealthScheduler } = await import('./modules/config-reload-health/scheduler.js');
+        const configReloadHealthStop = startConfigReloadHealthScheduler({
+          db: app.db,
+          apps: k8sForImapsync.apps,
+          log: app.log,
+        });
+        app.addHook('onClose', () => configReloadHealthStop());
 
         // DR watcher: monitors active mail node health every 30s and triggers
         // restore-based auto-failover when auto_failover_enabled=true and the

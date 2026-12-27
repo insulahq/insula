@@ -228,6 +228,10 @@ kind: Deployment
 metadata:
   name: system-upgrade-controller
   namespace: system-upgrade
+  annotations:
+    # LOCAL EDIT (keep on re-vendor): its settings are read at start only, so
+    # Reloader restarts it when they change (ADR-066).
+    configmap.reloader.stakater.com/reload: "default-controller-env"
 spec:
   selector:
     matchLabels:

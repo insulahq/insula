@@ -33,6 +33,8 @@ metadata:
     # rolls Bulwark automatically (: replaced the
     #   bulwark-secrets mirror that drifted on every rotation).
     secret.reloader.stakater.com/reload: "bulwark-secrets,mail-secrets"
+    # Written by platform-api when a webmail feature is shown or hidden.
+    configmap.reloader.stakater.com/reload: "webmail-feature-overrides"
     # Flux SSA: Merge so platform-api's webmail-router reconciler can
     # patch container env (e.g. on engine flip) without Flux reverting.
     kustomize.toolkit.fluxcd.io/ssa: Merge
@@ -106,11 +108,9 @@ spec:
       #   3. The main container mounts the same emptyDir at
       #      /app/.next/static/css, shadowing the image's pristine dir.
       #
-      # When platform-api flips one of the feature flags, the reconciler
-      # rewrites the ConfigMap content + stamps a
-      # `insula.host/feature-css-hash` annotation on this
-      # Deployment's pod template, which triggers a rolling restart that
-      # re-runs this initContainer with the new ConfigMap content.
+      # When platform-api flips one of the feature flags, it rewrites the
+      # ConfigMap; Reloader (annotation above) then rolls this Deployment,
+      # which re-runs this initContainer with the new content.
       initContainers:
         # A4: restore-state with FAST PATH from standby
         # DaemonSet + restic fallback.

@@ -23,11 +23,8 @@ namespace: mail
 resources:
   - ../../../base/roundcube
 
-# Override jwt_auth.inc.php in the existing ConfigMap. Strategic-merge
-# patch (not configMapGenerator behavior:merge) because the base ships
-# the ConfigMap directly via configmap-config.yaml (not via generator),
-# and configMapGenerator merge only works against generator-produced
-# targets.
+# Replace jwt_auth.inc.php in the base's generated ConfigMap. Kustomize takes
+# the content hash in its name from the patched content.
 patches:
   - target:
       kind: ConfigMap

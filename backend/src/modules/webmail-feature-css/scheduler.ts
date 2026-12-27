@@ -3,8 +3,7 @@
  *
  * Mirrors `startWebmailRouterReconciler`'s pattern. Runs every 5
  * minutes (`unref()`'d timer) to recover from drift between the
- * `platform_settings` flags and the in-cluster ConfigMap +
- * Deployment annotations:
+ * `platform_settings` flags and the in-cluster ConfigMap:
  *
  *   - Manual `kubectl edit configmap webmail-feature-overrides`
  *   - Flux re-apply of an old static manifest (the file in
@@ -15,9 +14,8 @@
  *     scheduler tick yet — the PATCH route also triggers an
  *     immediate reconcile via the task-center handler.
  *
- * Idempotent: when `platform_settings` matches the ConfigMap content
- * and the Deployments are already annotated with the same hash, the
- * pass is a no-op.
+ * Idempotent: when `platform_settings` matches the ConfigMap content,
+ * the pass is a no-op.
  */
 import type * as k8s from '@kubernetes/client-node';
 import type { Logger } from 'pino';
@@ -35,7 +33,6 @@ export interface WebmailFeatureCssSchedulerHandle {
 
 export interface WebmailFeatureCssSchedulerClients {
   readonly core: k8s.CoreV1Api;
-  readonly apps: k8s.AppsV1Api;
 }
 
 export function startWebmailFeatureCssReconciler(
@@ -51,7 +48,6 @@ export function startWebmailFeatureCssReconciler(
     try {
       const featureClients: FeatureCssClients = {
         core: clients.core,
-        apps: clients.apps,
       };
       await reconcileWebmailFeatureCss(db, featureClients, log);
     } catch (err) {

@@ -1587,7 +1587,8 @@ export type OperationalSubsystem = keyof typeof OPERATIONAL_CATEGORY;
 /**
  * Operator-facing subsystem event. `resourceType` names what the event is
  * about when the subsystem's category covers several things — it picks the
- * page the notification opens (action-path.ts `RESOURCE_PATHS`).
+ * page the notification opens (action-path.ts `RESOURCE_PATHS`). Never throws:
+ * a caller that must not lose the notice sends it again on `failed`.
  */
 export async function notifyAdminOperationalEvent(
   db: Database,
@@ -1595,8 +1596,8 @@ export async function notifyAdminOperationalEvent(
   payload: OperationalEventPayload,
   dedupeKey?: string,
   resourceType?: string,
-): Promise<void> {
-  await dispatchSafe(db, OPERATIONAL_CATEGORY[subsystem], { kind: 'admin' }, withItems(payload), undefined, { dedupeKey, resourceType });
+): Promise<NoticeOutcome> {
+  return noticeOutcome(await dispatchSafe(db, OPERATIONAL_CATEGORY[subsystem], { kind: 'admin' }, withItems(payload), undefined, { dedupeKey, resourceType }));
 }
 
 /** Tenant-facing domain-verification state. */

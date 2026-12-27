@@ -12,6 +12,12 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Added
+
+- **An alert when changed settings would not take effect.** Reloader restarts programs such as the mail
+  server and the webmail after a change to their settings, passwords or certificates. The platform now
+  alerts when it has not run for 15 minutes, and again when it is back.
+
 ### Changed
 
 - **Muted grey text is readable in both panels, in light and dark.** Dates, hints, labels, empty values
@@ -22,6 +28,10 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Fixed
 
+- **Changed platform settings reach the running programs.** A change to `platform-config`,
+  `platform-mail-acme` or the settings of Roundcube, the node upgrade controller and the metrics recycler
+  waited for the next restart. It restarts them now. A CI check covers the
+  platform's own workloads ([ADR-066](docs/architecture/adr/ADR-066-how-workloads-reload-config.md)).
 - **Screen readers get the right heading order in every dialog.** In about 95 dialogs of both panels the
   title was level 3 and level 2 was missing. It is level 2 now, with the sections below it at level 3. The
   app preview, the Stalwart web admin and the Longhorn dashboard had no heading at all and have one now.

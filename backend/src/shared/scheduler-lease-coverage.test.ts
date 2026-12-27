@@ -66,6 +66,7 @@ const LEASED: ReadonlyArray<{ file: string; job: string; timers?: number }> = [
   { file: 'modules/tenant-health/scheduler.ts', job: 'tenant-auto-repin' },
   { file: 'modules/tenant-placement/reconciler.ts', job: 'tenant-placement' },
   { file: 'modules/cluster-health/scheduler.ts', job: 'node-subsystem-health' },
+  { file: 'modules/config-reload-health/scheduler.ts', job: 'config-reload-health' },
   { file: 'modules/node-health/scheduler.ts', job: 'node-health-monitor' },
   { file: 'modules/cluster-settings/kubelet-gc-reconciler.ts', job: 'kubelet-gc-reconciler' },
   { file: 'modules/system-pod-placement/scheduler.ts', job: 'system-pod-placement' },

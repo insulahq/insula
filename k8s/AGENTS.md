@@ -18,3 +18,7 @@ GitOps flow and releases: `docs/agents/release-and-promote.md`. Cluster safety:
   `scripts/ci-no-dex-in-production.sh` fails a production overlay that includes it.
 - Overlay structure guard: `scripts/ci-gitops-structure-check.sh`.
 - Never `kubectl rollout restart` a Flux-managed workload — change git instead.
+- **Changed config must restart its readers** (ADR-066): a ConfigMap from git goes through a
+  `configMapGenerator` with the name hash; one written at runtime, or looked up by name, is named in
+  the workload's `configmap.reloader.stakater.com/reload`. `scripts/ci-config-reload-check.py`
+  fails on any other.

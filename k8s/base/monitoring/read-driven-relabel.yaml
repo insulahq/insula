@@ -39,7 +39,7 @@
 #
 # Takes effect within about a minute: vmsingle re-reads it on SIGHUP only, and
 # the recycler sidecar sends one when this ConfigMap changes
-# (vmsingle-recycler.yaml, CONFIG RELOAD).
+# (recycle.sh, CONFIG RELOAD).
 apiVersion: v1
 kind: ConfigMap
 metadata:

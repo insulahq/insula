@@ -89,7 +89,7 @@ for overlay in "${OVERLAYS[@]}"; do
   ')
   if [ -n "$missing_ssa" ]; then
     red "    Deployment(s) reference webmail-feature-overrides but lack kustomize.toolkit.fluxcd.io/ssa: Merge: $missing_ssa"
-    red "    Flux would overwrite the feature-css-hash pod-template annotation, preventing rolling restarts on flag flips."
+    red "    Flux would drop what platform-api and Reloader set on the pod template."
     fail=1
     continue
   fi

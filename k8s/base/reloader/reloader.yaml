@@ -22,9 +22,15 @@
 #   and rolls the pod — no credentials required, no exec privilege needed.
 #
 # Usage:
-#   Annotate any StatefulSet/Deployment with:
+#   Annotate any StatefulSet/Deployment/DaemonSet with:
 #     secret.reloader.stakater.com/reload: "<secret-name>[,<other-secret>]"
-#   Reloader rolls the workload whenever the listed Secret(s) change.
+#     configmap.reloader.stakater.com/reload: "<name>[,<other>]"
+#   Reloader rolls the workload whenever one of them changes. When to use it
+#   and when a content hash instead: ADR-066.
+#
+# It reacts to changes it sees. One made while it is down is not caught up
+# (--sync-after-restart would restart every workload at each start instead),
+# so platform-api alerts when it is not running (config-reload-health).
 ---
 apiVersion: v1
 kind: ServiceAccount

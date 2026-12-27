@@ -289,7 +289,7 @@ export async function webmailSettingsRoutes(app: FastifyInstance): Promise<void>
         );
         await reconcileWebmailFeatureCss(
           app.db,
-          { core: k8s.core, apps: k8s.apps },
+          { core: k8s.core },
           app.log,
         );
       } catch (err) {

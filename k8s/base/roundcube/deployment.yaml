@@ -8,13 +8,11 @@ metadata:
     app.kubernetes.io/part-of: hosting-platform
     app.kubernetes.io/component: webmail
   annotations:
-    # Flux SSA merge mode lets platform-api stamp
-    # spec.template.metadata.annotations[insula.host/feature-css-hash]
-    # (set by webmail-feature-css reconciler) without Flux reverting
-    # it on the next sync. Without this annotation Flux would
-    # overwrite the pod-template annotation every ~60s, preventing
-    # rolling restarts when the feature-visibility CSS changes —
-    # the same arrangement Bulwark already has.
+    # Written by platform-api when a webmail feature is shown or hidden.
+    configmap.reloader.stakater.com/reload: "webmail-feature-overrides"
+    # Flux SSA merge mode keeps what platform-api and Reloader set on this
+    # Deployment (replicas, placement, restart stamps) — the same
+    # arrangement Bulwark has.
     kustomize.toolkit.fluxcd.io/ssa: Merge
 spec:
   # Cut 3: replicas removed from manifest — owned by the

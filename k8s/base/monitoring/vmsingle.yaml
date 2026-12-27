@@ -12,7 +12,7 @@
 # plus two terms that do not depend on load and that no budget above sees:
 #   GOMAXPROCS            write buffers sized per CPU core (pinned below)
 #   recycler sidecar      memory that grows with UPTIME, bounded by a daily
-#                         graceful restart (vmsingle-recycler.yaml)
+#                         graceful restart (recycle.sh)
 # The original comment claimed allowedBytes capped the caches "well under
 # the limit". True of the caches (192MiB of 384Mi) and irrelevant to the
 # outcome: allowedBytes budgets ONLY the caches, while the Go runtime
@@ -87,7 +87,7 @@ spec:
       automountServiceAccountToken: true
       # Lets the `recycler` sidecar signal vmsingle: SIGTERM for its daily
       # graceful restart, SIGHUP to re-read a changed relabel or aggregation
-      # config (vmsingle-recycler.yaml). Both containers run as the same
+      # config (recycle.sh). Both containers run as the same
       # unprivileged UID with no capabilities; the sidecar gains nothing it
       # does not already have (it mounts the same service-account token).
       shareProcessNamespace: true
@@ -367,7 +367,7 @@ spec:
         # Daily graceful restart of vmsingle, so memory that accumulates with
         # uptime is bounded by a day instead of by how long the process lives;
         # and SIGHUP when the relabel or aggregation config changes.
-        # Why, how and how to configure: vmsingle-recycler.yaml.
+        # Why, how and how to configure: recycle.sh.
         - name: recycler
           # Same digest-pinned busybox as host-config-reader
           # (security/components.yaml `busybox`).
@@ -396,7 +396,7 @@ spec:
               mountPath: /recycler
               readOnly: true
             # Watched for changes: the sidecar sends vmsingle SIGHUP so it
-            # re-reads them (vmsingle-recycler.yaml, CONFIG RELOAD).
+            # re-reads them (recycle.sh, CONFIG RELOAD).
             - name: streamaggr-config
               mountPath: /streamaggr
               readOnly: true

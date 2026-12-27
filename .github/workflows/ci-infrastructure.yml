@@ -1328,7 +1328,7 @@ jobs:
   # kubectl is preinstalled on ubuntu-latest runners; these render overlays
   # with `kubectl kustomize` (same as the kustomize-build + admin-auth jobs).
   overlay-invariant-guards:
-    name: Overlay guards (stalwart, webmail-feature-css)
+    name: Overlay guards (stalwart, webmail-feature-css, config reload)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
@@ -1336,3 +1336,7 @@ jobs:
         run: ./scripts/ci-stalwart-check.sh
       - name: Webmail feature-visibility CSS invariants across overlays
         run: ./scripts/ci-webmail-feature-css-check.sh
+      - name: Changed config restarts its readers (ADR-066)
+        run: |
+          python3 scripts/test-ci-config-reload-check.py
+          python3 scripts/ci-config-reload-check.py

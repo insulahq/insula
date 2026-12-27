@@ -6,6 +6,10 @@ metadata:
   labels:
     app: admin-panel
     app.kubernetes.io/part-of: hosting-platform
+  annotations:
+    # Read as environment at start only (ADR-066). cluster-trusted-proxies is
+    # not named: platform-api stamps its hash and shows which pods run it.
+    configmap.reloader.stakater.com/reload: "platform-config"
 spec:
   # M14: replicas removed from manifest — owned by the platform-
   # storage-policy reconciler (Apply HA / Apply Local). Without

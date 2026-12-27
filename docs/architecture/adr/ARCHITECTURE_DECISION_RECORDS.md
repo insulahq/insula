@@ -2767,3 +2767,12 @@ offline export/import), multi-node with Valkey as a later opt-in; gated on a Pos
 and a timed migration. Lists the v1 capabilities to adopt from the start (memory budget, task
 model, metrics, DKIM Manual, client-IP source) and the Enterprise-only ones to avoid.
 
+---
+
+## ADR-066: How workloads pick up changed config
+
+See [ADR-066-how-workloads-reload-config.md](ADR-066-how-workloads-reload-config.md).
+
+A content hash where one writer owns config and workload; Reloader where the writers differ or the
+name is looked up; a stamp by platform-api only where it is read back as proof. A CI guard checks
+every workload in the overlays, and platform-api alerts when Reloader is down.

@@ -6,6 +6,10 @@ metadata:
   labels:
     app: platform-api
     app.kubernetes.io/part-of: hosting-platform
+  annotations:
+    # Read as environment at start only (ADR-066). platform-version is not
+    # named: it changes together with this Deployment's image.
+    configmap.reloader.stakater.com/reload: "platform-config,platform-mail-acme"
 spec:
   # M14: replicas removed — owned by platform-storage-policy
   # reconciler (Apply HA / Apply Local). Flux SSA would otherwise

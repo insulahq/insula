@@ -12,11 +12,9 @@
 #       ↓
 #   ConfigMap mail/webmail-feature-overrides has expected data
 #       ↓
-#   Bulwark + Roundcube Deployment's pod template annotation hash
+#   Reloader stamps the Bulwark + Roundcube pod templates → new pods
 #
-# A rolling restart triggered by the annotation change is NOT
-# observed by this harness — the trigger itself is sufficient
-# proof. Verifying the actual CSS reaches the browser requires
+# The stamp is what rolls the pods, so the harness stops there. Verifying the actual CSS reaches the browser requires
 # a Playwright run against webmail.${DOMAIN}, which lives in
 # integration-webmail-platform-e2e.sh.
 #
@@ -25,18 +23,18 @@
 #     A1. ConfigMap exists in `mail` namespace
 #     A2. Both data keys present
 #     A3. Both keys carry hide-rules (default = hidden)
-#     A4. Both Deployments carry a hash annotation
+#     A4. Both Deployments name the ConfigMap in their Reloader annotation
 #
 #   B — Toggle Contacts visible
 #     B1. PATCH webmail-settings with webmailShowContacts=true
 #     B2. ConfigMap bulwark CSS no longer contains [href$="/contacts"]
 #     B3. ConfigMap roundcube CSS no longer contains a.button.contacts
-#     B4. Both Deployments have a NEW annotation hash (≠ A4)
+#     B4. Reloader has stamped both Deployments anew
 #
 #   C — Toggle Contacts back to hidden
 #     C1. PATCH webmail-settings with webmailShowContacts=false
 #     C2. ConfigMap bulwark CSS contains [href$="/contacts"] again
-#     C3. Annotation hash matches A4 (deterministic CSS → same hash)
+#     C3. Reloader has stamped both Deployments again
 #
 #   D — Selective toggles
 #     D1. Calendar=true, Files=false: bulwark CSS lacks /calendar but has /files
@@ -59,7 +57,8 @@ set -euo pipefail
 NAMESPACE="${NAMESPACE:-mail}"
 KUBECTL="${KUBECTL:-kubectl}"
 CM_NAME="webmail-feature-overrides"
-ANNOTATION="insula.host/feature-css-hash"
+RELOAD_ANNOTATION="configmap.reloader.stakater.com/reload"
+STAMP_ANNOTATION="reloader.stakater.com/last-reloaded-from"
 PASS=0
 FAIL=0
 
@@ -94,8 +93,15 @@ cm_data_key() {
   $KUBECTL -n "$NAMESPACE" get configmap "$CM_NAME" -o jsonpath="{.data.$1}"
 }
 
-deployment_hash() {
-  $KUBECTL -n "$NAMESPACE" get deployment "$1" -o jsonpath="{.spec.template.metadata.annotations.${ANNOTATION//./\\.}}"
+names_the_configmap() {
+  $KUBECTL -n "$NAMESPACE" get deployment "$1" \
+    -o jsonpath="{.metadata.annotations.${RELOAD_ANNOTATION//./\\.}}" | tr ',' '\n' | grep -qx "$CM_NAME"
+}
+
+# What Reloader last restarted the Deployment for; empty before its first time.
+reload_stamp() {
+  $KUBECTL -n "$NAMESPACE" get deployment "$1" \
+    -o jsonpath="{.spec.template.metadata.annotations.${STAMP_ANNOTATION//./\\.}}"
 }
 
 patch_settings() {
@@ -132,56 +138,17 @@ patch_settings() {
   return 1
 }
 
-wait_for_hash_change() {
-  local deployment="$1"
-  local previous_hash="$2"
-  local i
-  for i in $(seq 1 30); do
-    sleep 1
-    local current
-    current=$(deployment_hash "$deployment" || echo "")
-    if [ -n "$current" ] && [ "$current" != "$previous_hash" ]; then
-      return 0
+# The stamp carries a time, so every restart makes a new one.
+assert_reloaded() {
+  local deployment="$1" before="$2" now i
+  for (( i=0; i<30; i++ )); do
+    now=$(reload_stamp "$deployment" || true)
+    if [[ "$now" == *"$CM_NAME"* && "$now" != "$before" ]]; then
+      green "  PASS  Reloader restarted $deployment"; PASS=$((PASS+1)); return 0
     fi
+    sleep 1
   done
-  return 1
-}
-
-# Poll a Deployment's feature-css-hash annotation until the reconciler has
-# stamped it (bounded). BOTH engine Deployments carry this annotation even
-# when scaled to 0 — bulwark is the canonical-active engine, roundcube sits at
-# replicas=0 — but the CSS reconciler stamps it ASYNCHRONOUSLY. A single-shot
-# read can race a just-restarted platform-api, or an engine reconcile kicked
-# off by an EARLIER suite in a full run, and momentarily see it empty. Waiting
-# converts that transient into a pass while still failing on genuine absence.
-# Echoes the hash on success; nothing (return 1) on timeout. A truly ABSENT
-# Deployment returns immediately — that is not transient and deserves its own
-# error. All diagnostics go to stderr so $(…) capture stays clean.
-# Budget MUST exceed the reconciler's tick, not merely "feel generous".
-# startWebmailFeatureCssReconciler runs on DEFAULT_INTERVAL_MS = 5 * 60 * 1000,
-# and it stamps the annotation only when it ticks. A Deployment that appears
-# AFTER the last tick therefore carries no annotation for up to five minutes —
-# which is normal on a freshly bootstrapped cluster where Flux applies workloads
-# progressively, and is why the old 45s default produced
-#   FAIL roundcube Deployment carries feature-css-hash annotation
-# on the multi-node run while bulwark (present at an earlier tick)
-# passed in the same window. The suite was measuring tick phase, not the
-# reconciler. Same class as the mail-TLS cert assertion: a budget shorter than
-# the convergence period is a coin flip, and a previous round already tried to
-# fix this by adding a bounded wait — it just made it too short.
-WEBMAIL_CSS_TICK_S="${WEBMAIL_CSS_TICK_S:-360}"
-wait_for_annotation() {
-  local deployment="$1" budget="${2:-$WEBMAIL_CSS_TICK_S}" i hash
-  if ! $KUBECTL -n "$NAMESPACE" get deployment "$deployment" -o name >/dev/null 2>&1; then
-    red "  (deployment/$deployment ABSENT in $NAMESPACE — cannot read annotation)" >&2
-    return 1
-  fi
-  for (( i=0; i<budget; i+=3 )); do
-    hash=$(deployment_hash "$deployment" 2>/dev/null || true)
-    [ -n "$hash" ] && { printf '%s' "$hash"; return 0; }
-    sleep 3
-  done
-  return 1
+  red "  FAIL  Reloader did not restart $deployment within 30s"; FAIL=$((FAIL+1))
 }
 
 # ─── Phase A ──────────────────────────────────────────────────────
@@ -204,15 +171,9 @@ echo "$roundcube_default" | grep -q 'a.button.contacts' \
   && green "  PASS  roundcube CSS hides a.button.contacts (default)" \
   || { red "  FAIL  roundcube CSS does NOT hide a.button.contacts (default)"; FAIL=$((FAIL+1)); }
 
-# Bounded wait (not single-shot): the reconciler stamps these asynchronously,
-# so reading once races the settle window — the exact cause of the rc.20
-# "roundcube Deployment carries feature-css-hash annotation" false failure.
-bulwark_hash_A=$(wait_for_annotation bulwark || true)
-roundcube_hash_A=$(wait_for_annotation roundcube || true)
-assert "bulwark Deployment carries feature-css-hash annotation" \
-  test -n "$bulwark_hash_A"
-assert "roundcube Deployment carries feature-css-hash annotation" \
-  test -n "$roundcube_hash_A"
+for d in bulwark roundcube; do
+  assert "$d names $CM_NAME in its Reloader annotation" names_the_configmap "$d"
+done
 
 # ─── Phase B ──────────────────────────────────────────────────────
 blue "Phase B — toggle Contacts visible"
@@ -221,15 +182,12 @@ if [ -z "${ADMIN_TOKEN:-}" ]; then
   yellow "ADMIN_TOKEN not set — skipping Phase B/C/D"
   yellow "Pass it via: ADMIN_TOKEN=<bearer> $0"
 else
+  bulwark_stamp=$(reload_stamp bulwark || true)
+  roundcube_stamp=$(reload_stamp roundcube || true)
   patch_settings '{"webmailShowContacts":true}'
 
-  if ! wait_for_hash_change bulwark "$bulwark_hash_A"; then
-    red "  FAIL  bulwark hash did not change within 30s of PATCH"
-    FAIL=$((FAIL+1))
-  else
-    green "  PASS  bulwark hash flipped after PATCH"
-    PASS=$((PASS+1))
-  fi
+  assert_reloaded bulwark "$bulwark_stamp"
+  assert_reloaded roundcube "$roundcube_stamp"
 
   bulwark_after=$(cm_data_key 'bulwark-overrides\.css' || true)
   echo "$bulwark_after" | grep -qE 'a\[href\$="/contacts"\]' \
@@ -243,17 +201,15 @@ else
 
   # ─── Phase C ────────────────────────────────────────────────────
   blue "Phase C — toggle Contacts back to hidden"
+  bulwark_stamp=$(reload_stamp bulwark || true)
+  roundcube_stamp=$(reload_stamp roundcube || true)
   patch_settings '{"webmailShowContacts":false}'
-  sleep 3
+  assert_reloaded bulwark "$bulwark_stamp"
+  assert_reloaded roundcube "$roundcube_stamp"
   bulwark_restored=$(cm_data_key 'bulwark-overrides\.css' || true)
   echo "$bulwark_restored" | grep -qE 'a\[href\$="/contacts"\]' \
     && { green "  PASS  bulwark CSS hides /contacts again"; PASS=$((PASS+1)); } \
     || { red "  FAIL  bulwark CSS did not restore hide-rule"; FAIL=$((FAIL+1)); }
-
-  bulwark_hash_C=$(deployment_hash bulwark 2>/dev/null || true)
-  [ "$bulwark_hash_C" = "$bulwark_hash_A" ] \
-    && { green "  PASS  bulwark hash returned to original (deterministic CSS)"; PASS=$((PASS+1)); } \
-    || { red "  FAIL  bulwark hash $bulwark_hash_C != $bulwark_hash_A — non-deterministic"; FAIL=$((FAIL+1)); }
 fi
 
 echo

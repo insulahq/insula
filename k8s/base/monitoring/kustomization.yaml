@@ -22,8 +22,19 @@ resources:
   - rbac.yaml
   - scrape-config.yaml
   - vmsingle.yaml
-  - vmsingle-recycler.yaml
   - streamaggr-config.yaml
   - read-driven-relabel.yaml
   - vmui-ingressroute.yaml
   - netpol.yaml
+
+# The sidecar's shell reads its script once: the content hash in the name rolls
+# the pod when the script changes (ADR-066).
+configMapGenerator:
+  - name: vmsingle-recycler
+    namespace: monitoring
+    files:
+      - recycle.sh
+    options:
+      labels:
+        app: vmsingle
+        app.kubernetes.io/part-of: hosting-platform
