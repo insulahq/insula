@@ -51,7 +51,7 @@
 | [R36](#r36--every-per-service-postgres-role-can-connect-to-the-platform-database) | Per-service roles can connect to the `platform` database | **P2** | ✅ **SHIPPED 2026-09-13** — `db-isolation` converger + bootstrap + Security→Hardening card; verified on DEV against a real role |
 | [R37](#r37--tenant-pods-can-fill-a-nodes-disk-and-nothing-charges-them-for-it) | Tenant pods can fill a node's disk | P2 | ✅ **Decided + built 2026-10-07** — bounded, not charged: a per-container `ephemeral-storage` limit on every tenant pod (2 GiB apps / 8 GiB databases, operator setting), size caps on every tenant emptyDir, tenant + admin eviction notices, node disk critical alert 90 → 80 %. Quotas, admission policy, node pool, `/tmp` on the tenant volume: rejected. Runbook `docs/operations/TENANT_DISK_LIMITS.md` |
 | [R38](#r38--mail-dns-is-written-once-and-never-reconciled-deliberate) | Mail DNS is written once, never reconciled | — | ✅ **DECIDED 2026-09-14** — dead `dns-sync` deleted; blind reconciliation would delete a tenant's own MX/SPF |
-| [R39](#r39--the-ha-and-upgrade-runbooks-install-k3s-by-hand-bypassing-bootstrapsh) | HA/upgrade runbooks bypass `bootstrap.sh` | P2 | Not started — 16 hand-written `curl \| sh` k3s installs across two ACTIVE runbooks; needs someone who can exercise an HA join and a k3s upgrade |
+| [R39](#r39--the-ha-and-upgrade-runbooks-install-k3s-by-hand-bypassing-bootstrapsh) | HA/upgrade runbooks bypass `bootstrap.sh` | P2 | **Rewritten on `development`** around `insula`, raw k3s steps as an appendix; one full run on lab VMs is open (see the entry) |
 | [R40](#r40--cluster-traffic-shows-a-wire-total-it-does-not-explain) | Cluster traffic shows a wire total it does not explain | P2 | ✅ **Largely shipped in v2026.10.6** — per-node nft counters split the wire into internet and node-to-node (by class), with tenant-ingress and off-site-backup subsets; residual: the rest of internet traffic (mail, image pulls, platform HTTP) is not labelled |
 | [R41](#r41--failover-and-restore-guards-left-open-by-the-v2026103-cycle) | Failover and restore guards left open by the v2026.10.3 cycle | P3 | Not started — two known gaps, both rare operator paths |
 | [R42](#r42--retire-roundcube) | Retire Roundcube | P3 | Started 2026-10-04 — Bulwark is the default and recommended engine; Roundcube is labelled legacy, receives security updates only, and UI/bootstrap text is engine-neutral. Removal not started |
@@ -1934,32 +1934,21 @@ labels and taints, the Calico MTU calculation, and the host-migration
 converger. It joins the cluster and is quietly unlike every other node —
 which is the shape of failure that takes days to attribute.
 
-**Why this is not already fixed.** `bootstrap.sh --join-as server|worker
---server <existing-node-ip> --token <node-token>` exists and is the correct
-replacement for most of these invocations — a JOIN, which since the
-create/join split does node-local work only (host hardening, firewall, k3s
-join, node labels/taints, Longhorn node tag, operator CLI) and refuses every
-cluster-scoped flag (`--domain`, `--env`, `--acme-*`, `--release-tag`, …).
-Only the first server CREATES (`bootstrap.sh --domain <apex>`, no
-`--join-as`). But the surrounding procedures — an HA control-plane join, a
-rolling k3s upgrade — have not been exercised against it. Replacing a *visibly* wrong command
-with a plausible untested one is worse: the reader stops questioning it.
-Both documents therefore carry a warning that the commands illustrate the
-underlying k3s steps and are not instructions to run.
+**What was done.** Both runbooks were rewritten around `insula bootstrap
+--join-as` and `insula cluster upgrade` (or the Kubernetes step of a platform
+upgrade). The raw k3s commands stay as an appendix that explains what happens
+underneath and is marked as not for installing.
 
-**Proposal.** Rewrite both procedures around the join form
-(`bootstrap.sh --join-as server|worker --server … --token …`, after a
-`ClusterPendingPeer` pre-enrol) and `platform-ops cluster upgrade`, and prove
-each on a throwaway multi-node cluster — the HA join at minimum, since that
-is the one an operator reaches for under pressure. The HA join must go 1 → 3
-servers: a 2-member etcd is less available than one server. `scripts/vm-integration-tests/`
-already stands up multiple nodes and is the natural harness.
+**What was proven.** On three k3s control planes in containers: joining 1 → 3,
+the hand-made version change, going back to the old version with the snapshot,
+and the rejoin of the other servers. That run found a trap that the restore
+script's own advice led into: emptying the database of the server installed with
+`--cluster-init` starts a second, empty cluster. The runbook and the script now
+warn of it.
 
-**Decide before building:** whether the runbooks should keep the raw k3s
-commands at all, as an appendix documenting what bootstrap does underneath.
-There is real value in an operator being able to see the underlying steps
-when recovering a half-broken node; the danger is only that they currently
-read as the primary path.
+**What is open.** One run of the texts as written on lab VMs: `insula bootstrap
+--join-as` 1 → 3 plus a worker, `insula cluster upgrade --apply`, and
+`insula dr restore-component etcd --local`.
 
 ## R37 — Tenant pods can fill a node's disk, and nothing charges them for it
 

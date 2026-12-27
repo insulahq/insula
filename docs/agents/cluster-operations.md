@@ -6,7 +6,7 @@ Golden rules 4–5 and the root working agreements apply as well.
 - **Never `kubectl rollout restart` on a Flux-managed cluster.** Flux treats the restart
   annotation as git drift and scales the new ReplicaSet back to 0. Go through git, or delete the
   pod and let the ReplicaSet recreate it from the current template.
-- Always provision via **`./scripts/bootstrap.sh`** — never raw `curl get.k3s.io`.
+- Always provision via **`insula bootstrap`** (from a checkout: `./scripts/bootstrap.sh`) — never raw `curl get.k3s.io`.
 - New cluster peers MUST be pre-enrolled via the **`ClusterPendingPeer` CR** (or admin UI). A
   manual `peer-firewall-add` is reverted by the reconciler in ~5s; bootstrap `--pre-enroll-peer`
   only affects the node being installed.

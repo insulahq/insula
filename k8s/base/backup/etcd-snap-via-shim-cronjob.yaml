@@ -24,10 +24,10 @@
 # the hourly tick doesn't generate noisy "shim bucket not found"
 # failures.
 #
-# Hourly schedule per RFC §13. The k3s side already keeps a 24-slot
-# rolling local-disk window via `--etcd-snapshot-schedule-cron 0 * * * *`
-# and `--etcd-snapshot-retention 24`; this CronJob is the off-box
-# (DR) copy on top.
+# Hourly schedule per RFC §13. k3s itself writes a local snapshot every
+# 12 hours and keeps five (its defaults; bootstrap sets no
+# `--etcd-snapshot-*` flag); this CronJob ships the off-box (DR) copy
+# within the hour.
 
 apiVersion: batch/v1
 kind: CronJob

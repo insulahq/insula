@@ -3,7 +3,7 @@
 # LOCAL k3s snapshot directory. NO network, NO kubectl, NO shim.
 #
 # k3s keeps a rolling window of local etcd snapshots on every server
-# node (default: hourly, 24 retained) under
+# node (k3s default: every 12 hours, 5 retained) under
 # `/var/lib/rancher/k3s/server/db/snapshots/`. When the cluster is down
 # but THIS node's disk is intact, restoring from a local snapshot is the
 # fastest, most-reliable recovery — and the one to try FIRST, before the
@@ -158,6 +158,10 @@ systemctl start k3s
 log "etcd restore COMPLETE (from local snapshot $(basename "$SNAP_PATH"))."
 log "Verify with: kubectl get nodes ; kubectl -n platform get pods"
 log ""
-log "Multi-server clusters: the OTHER server nodes must now rejoin — stop"
-log "k3s on each, delete its /var/lib/rancher/k3s/server/db, and restart so"
-log "it re-syncs from this restored node. See docs/operations/DISASTER_RECOVERY.md."
+log "Multi-server clusters: the OTHER server nodes must now rejoin, one at a"
+log "time — stop k3s on each, move its /var/lib/rancher/k3s/server/db away, and"
+log "start it again so it re-syncs from this restored node."
+log "NEVER do that on the server that was installed first (its k3s.service has"
+log "--cluster-init): with no database it starts a second, empty cluster. If you"
+log "did not restore on that one, uninstall k3s there and join it as a new node."
+log "See docs/operations/CLUSTER_MAINTENANCE_AND_UPGRADES.md (Restore etcd)."

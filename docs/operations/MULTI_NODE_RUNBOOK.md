@@ -10,7 +10,7 @@ adding worker nodes. Pairs with ADR-031 (architecture) and
   admin/tenant-panel, Postgres, Stalwart. Carries the
   `insula.host/node-role=server` label.
 - **Worker**: tenant workload node. Runs the per-tenant pods,
-  ingress-nginx DaemonSet, Longhorn replica.
+  the Traefik DaemonSet, Longhorn replicas.
 - **Quorum**: etcd requires a majority of servers to accept writes.
   3 servers tolerate 1 failure; 5 servers tolerate 2. Never run an
   even count — it can't form a quorum on partition, and 2 servers are
@@ -269,19 +269,15 @@ insula bootstrap \
   --dual-stack   # ONLY if the cluster was created with --dual-stack — otherwise drop this line
 ```
 
-After the script completes, from the control plane:
+The join sets the labels itself (`insula.host/node-role=worker` and
+`insula.host/host-tenant-workloads=true`). Pass `--host-tenant-workloads false`
+for a worker that shall not take tenants yet. The node appears in the admin UI
+within 60s. Check from a server:
 
 ```bash
-ssh root@<server-1> kubectl label node <worker-hostname> \
-  insula.host/node-role=worker --overwrite
-ssh root@<server-1> kubectl label node <worker-hostname> \
-  insula.host/host-client-workloads=true --overwrite
+ssh root@<server-1> kubectl get nodes \
+  -L insula.host/node-role,insula.host/host-tenant-workloads
 ```
-
-Workers default to `host-client-workloads=true` via the bootstrap
-message; this explicit label is only needed if you want a specific
-value. The node-sync reconciler (M1) picks up the labels within 60s
-and the node appears in the admin UI.
 
 #### Workers get the operator CLI too
 
@@ -334,8 +330,8 @@ kubectl drain <nodename> --ignore-daemonsets --delete-emptydir-data
 The drain:
 - Evicts tenant pods; the scheduler rebinds them on other eligible
   nodes (workers with spare capacity, or a server if
-  `host-client-workloads=true`).
-- Ignores DaemonSets (ingress-nginx, longhorn-manager).
+  `host-tenant-workloads=true`).
+- Ignores DaemonSets (Traefik, longhorn-manager).
 - Waits for graceful shutdown.
 
 Once maintenance is done:
@@ -547,7 +543,7 @@ Enable at bootstrap (`--with-monitoring`) or via Flux:
 - **Server count**: `cluster_nodes` table `COUNT(*) WHERE role='server'
   AND last_seen_at > NOW() - INTERVAL '5 min'`. Should be 1, 3, or 5.
   Alert on even numbers (operator error — odd quorum required).
-- **Tenant pod placement**: `count by (node) (kube_pod_info{namespace=~"client-.*"})`.
+- **Tenant pod placement**: `count by (node) (kube_pod_info{namespace=~"tenant-.*"})`.
   Alert when a single node hosts >70% of tenants (bad distribution).
 
 ### Log aggregation
@@ -556,7 +552,7 @@ Enable at bootstrap (`--with-monitoring`) or via Flux:
   (or via Loki if `--with-monitoring` was set).
 - Node-sync reconciler: grep `[node-sync]` in the platform-api logs —
   60s cadence, last_seen lag.
-- Ingress-nginx: per-node access logs (each DaemonSet pod has its
+- Traefik: per-node access logs (each DaemonSet pod has its
   own).
 
 ### Node sync staleness
@@ -576,10 +572,10 @@ coloured badge:
   --type=json -p='[{"op":"replace","path":"/value","value":"best-effort"}]'`
   or use the Longhorn UI to rebalance manually. Watch disk I/O — the
   replica copy saturates network for the duration.
-- **cert-manager + ACME challenges**: when ingress-nginx runs on
+- **cert-manager + ACME challenges**: when Traefik runs on
   every node (DaemonSet) and DNS points at worker-N, ACME's
   http-01 challenge must hit THAT worker. The `externalTrafficPolicy:
-  Local` on the ingress-nginx Service preserves the client IP
+  Local` on the Traefik Service preserves the client IP
   (needed for rate limits) AND means each worker serves only the
   hosts for which its node has a backend pod. Don't switch to
   `Cluster` without re-checking the ACME flow.

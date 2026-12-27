@@ -28,7 +28,7 @@ What it does **not** cover:
 | RPO (mail store) | ≤ 30 min | restic snapshot CronJob every 30 min; the standby rsync narrows a *failover* to ≤ 5 min |
 
 > **What is actually proven.** Backup *coverage* is verified and current —
-> etcd hourly offsite, Postgres base + continuous WAL, cluster-state and
+> etcd every 12 hours (each snapshot offsite within the hour), Postgres base + continuous WAL, cluster-state and
 > secrets daily, mail every 30 min, Longhorn daily/weekly. Bundle
 > *recoverability* is verified (above). What has never been exercised
 > end-to-end is the **full cold restore onto fresh hardware**, which is the
