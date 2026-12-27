@@ -23,7 +23,7 @@
 | [R9](#r9--staff-role-email-access) | Staff-role email access | P3 | Not started |
 | [R10](#r10--bulwark-deferred-work) | Bulwark deferred work (phases 7–8) | P3 | Deferred by decision |
 | [R11](#r11--security-hardening-phase-2) | Security-hardening Phase 2 (+ Trivy revisit) | P2 | Shipped — K8s posture + auth tabs + NetworkPolicy bulk-apply + operator→trusted-range bridge (2026-06-18) + upstream-image Trivy CVE scan (CI, 2026-06-20); only in-cluster Trivy UI deferred |
-| [R12](#r12--service-to-service-mtls) | Service-to-service mTLS | P3 | NetworkPolicy-only today |
+| [R12](#r12--service-to-service-mtls) | Service-to-service mTLS | P3 | ✅ **CLOSED 2026-12-27** — not built, by decision: traffic between servers is already encrypted |
 | [R13](#r13--ipv6-completion) | IPv6 completion | P3 | ✅ **CLOSED 2026-08-10** — serving IPv6 is done and re-proven on a from-scratch dual-stack install (smoke 29/0 over both families, integration-all 43/0/2). Residual end-to-end-v6 *purity* work moved to [R27](#r27--dual-stack-tenant-services-end-to-end-ipv6); the `V6ThenV4` flip is an operator reputation decision, not tracked work |
 | [R14](#r14--user-manual-website) | User-manual website | P2 | Shipped — live at insulahq.github.io |
 | [R15](#r15--component-cve--version-watch) | Component CVE & version watch | P2 | Shipped (ADR-050) — ongoing operation |
@@ -391,9 +391,11 @@ exposure — recorded here so they are not lost):
 
 ## R12 — Service-to-service mTLS
 
-In-cluster platform-service traffic is NetworkPolicy-segmented but
-unencrypted. Evaluate mTLS (mesh or per-service certs) per
-`SECURITY_ARCHITECTURE.md` Phase-2 notes.
+**CLOSED 2026-12-27, not built.** NetworkPolicies decide which service may talk
+to which, and Calico WireGuard encrypts pod traffic between servers; only calls
+inside one server are plain. A mesh would add a proxy to every pod, and
+per-service certificates would touch every service, for little gain. Reopen it
+if a customer or an audit requires mTLS.
 
 ## R13 — IPv6 completion
 
