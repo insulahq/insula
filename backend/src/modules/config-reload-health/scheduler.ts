@@ -97,6 +97,9 @@ export function parseOutage(value: string | null | undefined): ReloaderOutage | 
   }
 }
 
+/** Date, hour and minute in UTC, as the notification templates write times. */
+const readable = (iso: string): string => `${iso.slice(0, 16).replace('T', ' ')} UTC`;
+
 /** Real ports over the database and the cluster. */
 export function reloaderPorts(
   db: Database,
@@ -121,14 +124,14 @@ export function reloaderPorts(
     notifyDown: (state, outage) => notifyAdminOperationalEvent(db, 'platform', {
       subsystem: 'Settings reload',
       objectLabel: 'Reloader',
-      detail: `Reloader, which restarts programs after their settings change, ${state === 'missing' ? 'is not installed' : 'is not running'} since ${outage.downSince}. Until it is back, programs such as the mail server and the webmail keep their old settings, passwords and certificates.`,
+      detail: `Reloader, which restarts programs after their settings change, ${state === 'missing' ? 'has been missing' : 'has not been running'} since ${readable(outage.downSince)}. Until it is back, programs such as the mail server and the webmail keep their old settings, passwords and certificates.`,
       severityLabel: 'warning',
       recommendedAction: `Check the Deployment ${RELOADER_DEPLOYMENT} in the namespace ${RELOADER_NAMESPACE}.`,
     }, `config-reload:down:${outage.downSince}`),
     notifyRecovered: (outage) => notifyAdminOperationalEvent(db, 'platform', {
       subsystem: 'Settings reload',
       objectLabel: 'Reloader',
-      detail: `Reloader runs again; it was down since ${outage.downSince}. It does not catch up on settings changed in that time.`,
+      detail: `Reloader runs again; it had been down since ${readable(outage.downSince)}. It does not catch up on settings changed in that time.`,
       severityLabel: 'recovered',
       recommendedAction: 'If you changed settings, passwords or certificates in that time, delete the pods that use them so they start with the new ones.',
     }, `config-reload:recovered:${outage.downSince}`),
