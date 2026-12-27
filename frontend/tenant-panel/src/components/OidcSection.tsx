@@ -20,7 +20,7 @@ import type {
 } from '@insula/api-contracts';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 disabled:opacity-60';
 const LABEL_CLASS = 'block text-sm font-medium text-gray-700 dark:text-gray-300';
 const HINT_CLASS = 'mt-1 text-xs text-gray-500 dark:text-gray-400';
 
@@ -266,7 +266,7 @@ export default function OidcSection({ tenantId, routeId, hostname, wwwRedirect }
               ? 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-300'
               : savedEnabled
                 ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
-                : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400',
+                : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
           )}
           data-testid="oidc-status"
         >

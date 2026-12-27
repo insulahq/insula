@@ -132,15 +132,15 @@ function EndpointRow({ endpoint, exposure }: { readonly endpoint: MailEndpointNo
       <td className="px-3 py-1.5 font-mono text-gray-800 dark:text-gray-200"><NodeName name={endpoint.node} /></td>
       <td className="px-3 py-1.5 text-gray-700 dark:text-gray-300">{roleLabel(endpoint.roles, endpoint.active)}</td>
       <td className="px-3 py-1.5 text-gray-700 dark:text-gray-300">{EXPOSURE_LABEL[endpoint.exposure]}</td>
-      <td className="px-3 py-1.5 font-mono text-gray-700 dark:text-gray-300">{v4 ?? <span className="text-gray-400 dark:text-gray-500">none</span>}</td>
-      <td className="px-3 py-1.5 font-mono text-gray-700 dark:text-gray-300">{v6 ?? <span className="text-gray-400 dark:text-gray-500">none</span>}</td>
+      <td className="px-3 py-1.5 font-mono text-gray-700 dark:text-gray-300">{v4 ?? <span className="text-gray-500 dark:text-gray-400">none</span>}</td>
+      <td className="px-3 py-1.5 font-mono text-gray-700 dark:text-gray-300">{v6 ?? <span className="text-gray-500 dark:text-gray-400">none</span>}</td>
       <td className="px-3 py-1.5"><ExposureCell exposure={exposure} /></td>
     </tr>
   );
 }
 
 function ExposureCell({ exposure }: { readonly exposure: MailHealthExposureNode | undefined }) {
-  if (!exposure) return <span className="text-gray-400 dark:text-gray-500">not checked</span>;
+  if (!exposure) return <span className="text-gray-500 dark:text-gray-400">not checked</span>;
   const published = exposure.ports.filter((p) => p.published).length;
   if (exposure.error === null) {
     return (

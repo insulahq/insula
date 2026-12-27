@@ -163,7 +163,7 @@ function UrlRow({ id, label, help, value, defaultValue, source, onChange, onRese
         {defaultValue && (
           <>
             {' '}
-            <span className="text-gray-400">Default: <code className="font-mono">{defaultValue}</code></span>
+            <span className="text-gray-500 dark:text-gray-400">Default: <code className="font-mono">{defaultValue}</code></span>
             {source === 'default' && (
               <span className="ml-1 inline-flex items-center rounded bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:text-gray-300">
                 using default

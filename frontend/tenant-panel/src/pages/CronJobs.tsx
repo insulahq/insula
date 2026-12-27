@@ -27,7 +27,7 @@ function StatusBadge({ status }: { readonly status: string }) {
     failed: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-700',
     running: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:border-blue-700',
   };
-  const colors = colorMap[status] ?? 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600';
+  const colors = colorMap[status] ?? 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600';
   return (
     <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${colors}`}>
       {status}
@@ -522,11 +522,11 @@ export default function CronJobs() {
                     <td className="px-6 py-4 font-mono text-gray-600 dark:text-gray-400">
                       {job.schedule}
                       {job.timeoutSeconds != null && (
-                        <span className="ml-2 font-sans text-xs text-gray-400 dark:text-gray-500">
+                        <span className="ml-2 font-sans text-xs text-gray-500 dark:text-gray-400">
                           timeout {job.timeoutSeconds}s
                         </span>
                       )}
-                      <span className="ml-2 font-sans text-xs text-gray-400 dark:text-gray-500">
+                      <span className="ml-2 font-sans text-xs text-gray-500 dark:text-gray-400">
                         {job.timezone ?? platformTimezone ?? 'UTC'}
                       </span>
                     </td>
@@ -534,7 +534,7 @@ export default function CronJobs() {
                       <code className="text-xs">{formatTarget(job)}</code>
                     </td>
                     <td className="px-6 py-4">
-                      <span className={job.enabled ? 'text-green-600' : 'text-gray-400'}>{job.enabled ? 'Yes' : 'No'}</span>
+                      <span className={job.enabled ? 'text-green-600' : 'text-gray-500 dark:text-gray-400'}>{job.enabled ? 'Yes' : 'No'}</span>
                     </td>
                     <td className="hidden px-6 py-4 sm:table-cell">
                       <div className="flex flex-col gap-1">
@@ -556,7 +556,7 @@ export default function CronJobs() {
                             ) : null}
                           </>
                         ) : (
-                          <span className="text-gray-400">Never</span>
+                          <span className="text-gray-500 dark:text-gray-400">Never</span>
                         )}
                       </div>
                     </td>

@@ -321,14 +321,14 @@ export function BundleImportModal(props: BundleImportModalProps): ReactElement |
                     <li key={`${u.component}/${u.name}`} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
                       {componentIcon(u.component)}
                       <span className="font-mono text-xs">{u.name}</span>
-                      <span className="text-gray-400 dark:text-gray-500">{u.component}</span>
+                      <span className="text-gray-500 dark:text-gray-400">{u.component}</span>
                     </li>
                   ))}
                   {preflight.objectArtifacts.map((a) => (
                     <li key={a.component} className="flex items-center gap-2 text-gray-700 dark:text-gray-300">
                       {componentIcon(a.component)}
                       <span className="font-mono text-xs">{a.name}</span>
-                      <span className="text-gray-400 dark:text-gray-500">{a.component}</span>
+                      <span className="text-gray-500 dark:text-gray-400">{a.component}</span>
                     </li>
                   ))}
                 </ul>

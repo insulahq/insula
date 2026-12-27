@@ -42,7 +42,7 @@ function StatusBadge({ status }: { readonly status: string }) {
     ready: 'bg-green-50 text-green-700 border-green-200 dark:bg-green-900/40 dark:text-green-300 dark:border-green-700',
     creating: 'bg-blue-50 text-blue-700 border-blue-200 dark:bg-blue-900/40 dark:text-blue-300 dark:border-blue-700',
     error: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-700',
-    deleting: 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600',
+    deleting: 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600',
   };
   const c = map[status] ?? map.deleting;
   return (
@@ -190,7 +190,7 @@ export default function TenantSnapshotsPanel({ tenantId, variant = 'full', onMan
               <tbody>
                 {sortedSnapshots.map((s) => (
                   <tr key={s.id} className="border-b border-gray-100 dark:border-gray-700 last:border-0" data-testid={`admin-snapshot-row-${s.id}`}>
-                    <td className="px-3 py-2 text-gray-900 dark:text-gray-100">{s.label || <span className="font-mono text-xs text-gray-400">{s.id.slice(0, 12)}</span>}</td>
+                    <td className="px-3 py-2 text-gray-900 dark:text-gray-100">{s.label || <span className="font-mono text-xs text-gray-500 dark:text-gray-400">{s.id.slice(0, 12)}</span>}</td>
                     <td className="px-3 py-2">
                       <StatusBadge status={s.status} />
                       {s.status === 'error' && s.lastError && (
@@ -253,7 +253,7 @@ export default function TenantSnapshotsPanel({ tenantId, variant = 'full', onMan
             Captures the current state of this tenant's storage volume. It will auto-delete in {expiry}.
           </p>
           <label className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300" htmlFor="admin-snap-label">
-            Label <span className="font-normal text-gray-400">(optional)</span>
+            Label <span className="font-normal text-gray-500 dark:text-gray-400">(optional)</span>
           </label>
           <input
             id="admin-snap-label"
@@ -336,7 +336,7 @@ function Modal({ title, onClose, children }: { readonly title: string; readonly 
       <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-gray-800">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{title}</h2>
-          <button type="button" onClick={onClose} className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700"><X size={18} /></button>
+          <button type="button" onClick={onClose} className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700"><X size={18} /></button>
         </div>
         <div className="mt-3">{children}</div>
       </div>

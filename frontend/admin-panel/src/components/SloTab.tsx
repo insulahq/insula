@@ -50,7 +50,7 @@ function useSeries(panel: string) {
 /** Tiny dependency-free sparkline. */
 function Sparkline({ points, className }: { points: ReadonlyArray<readonly [number, number]>; className?: string }) {
   if (points.length < 2) {
-    return <div className="h-8 text-xs text-gray-400 dark:text-gray-500">no data yet</div>;
+    return <div className="h-8 text-xs text-gray-500 dark:text-gray-400">no data yet</div>;
   }
   const xs = points.map((p) => p[0]);
   const ys = points.map((p) => p[1]);
@@ -116,7 +116,7 @@ function StateBadge({ enabled, state }: { readonly enabled: boolean; readonly st
   if (!enabled) {
     return (
       <span
-        className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-500 dark:bg-gray-700/60 dark:text-gray-400"
+        className="inline-flex items-center gap-1.5 rounded-full bg-gray-100 px-2.5 py-1 text-xs font-semibold text-gray-600 dark:bg-gray-700/60 dark:text-gray-400"
         data-testid="slo-state-disabled"
       >
         <MinusCircle className="h-4 w-4" /> disabled

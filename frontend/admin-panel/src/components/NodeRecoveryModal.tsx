@@ -130,7 +130,7 @@ export default function NodeRecoveryModal({ entry, onClose }: Props) {
             type="button"
             onClick={onClose}
             disabled={isPending}
-            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+            className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50 dark:hover:bg-gray-700 dark:hover:text-gray-200"
             aria-label="Close"
           >
             <X size={18} />

@@ -214,7 +214,7 @@ export default function GlobalSearch() {
           aria-label="Search"
           aria-autocomplete="list"
           data-testid="global-search-input"
-          className={clsx(boxClass, 'text-gray-900 placeholder-gray-400 dark:text-gray-100 dark:placeholder-gray-500')}
+          className={clsx(boxClass, 'text-gray-900 placeholder-gray-500 dark:text-gray-100 dark:placeholder-gray-300')}
           placeholder={PLACEHOLDER}
           value={query}
           onChange={(e) => { setQuery(e.target.value); setOpen(true); }}
@@ -227,7 +227,7 @@ export default function GlobalSearch() {
           onClick={activate}
           onFocus={activate}
           data-testid="global-search-trigger"
-          className={clsx(boxClass, 'block cursor-text text-left text-gray-400 dark:text-gray-500')}
+          className={clsx(boxClass, 'block cursor-text text-left text-gray-500 dark:text-gray-300')}
         >
           {PLACEHOLDER}
         </button>
@@ -244,7 +244,7 @@ export default function GlobalSearch() {
         >
           {sections.map((section) => (
             <div key={`${section.label}-${section.start}`}>
-              <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-gray-400 dark:text-gray-500">
+              <div className="px-3 pb-1 pt-2 text-[10px] font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 {section.label}
               </div>
               {rows.slice(section.start, section.start + section.count).map((row, offset) => {
@@ -318,7 +318,7 @@ export default function GlobalSearch() {
             </div>
           )}
           {isLoadingRecords && rows.length > 0 && (
-            <div className="flex items-center gap-2 border-t border-gray-100 px-3 py-2 text-xs text-gray-400 dark:border-gray-700 dark:text-gray-500">
+            <div className="flex items-center gap-2 border-t border-gray-100 px-3 py-2 text-xs text-gray-500 dark:border-gray-700 dark:text-gray-400">
               <Loader2 size={12} className="animate-spin" />
               Searching records…
             </div>

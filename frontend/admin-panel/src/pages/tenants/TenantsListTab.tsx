@@ -373,7 +373,7 @@ export default function TenantsListTab() {
                       <td className="hidden px-3 py-3.5 text-sm lg:table-cell" data-testid={`tenant-plan-${tenant.id}`}>
                         {tenant.planName
                           ? <span className="text-gray-700 dark:text-gray-300">{tenant.planName}</span>
-                          : <span className="text-gray-400 dark:text-gray-500" title="No hosting plan matches this tenant's plan">—</span>}
+                          : <span className="text-gray-500 dark:text-gray-400" title="No hosting plan matches this tenant's plan">—</span>}
                       </td>
                       <ExpiryCell expiresAt={tenant.subscriptionExpiresAt ?? null} />
                     </tr>
@@ -534,7 +534,7 @@ function MetricsCell({
 }) {
   if (tenantStatus === 'suspended' || tenantStatus === 'archived') {
     return (
-      <td className="hidden px-3 py-3.5 text-xs font-mono text-gray-400 dark:text-gray-500 md:table-cell">
+      <td className="hidden px-3 py-3.5 text-xs font-mono text-gray-500 dark:text-gray-400 md:table-cell">
         —
       </td>
     );
@@ -550,7 +550,7 @@ function MetricsCell({
 
   if (!metrics) {
     return (
-      <td className="hidden px-3 py-3.5 text-xs font-mono text-gray-400 dark:text-gray-500 md:table-cell">
+      <td className="hidden px-3 py-3.5 text-xs font-mono text-gray-500 dark:text-gray-400 md:table-cell">
         —
       </td>
     );
@@ -566,7 +566,7 @@ function MetricsCell({
   // which would read as "healthy, nothing used".
   if (!isMetricValue(inUse) || !isMetricValue(available)) {
     return (
-      <td className="hidden px-3 py-3.5 text-xs font-mono text-gray-400 dark:text-gray-500 md:table-cell">
+      <td className="hidden px-3 py-3.5 text-xs font-mono text-gray-500 dark:text-gray-400 md:table-cell">
         <span title={`No ${resource} reading for this tenant`}>{METRIC_UNAVAILABLE}</span>
       </td>
     );
@@ -610,7 +610,7 @@ function ExpiryCell({ expiresAt }: { expiresAt: string | null }) {
   if (!expiresAt) {
     return (
       <td className="hidden px-5 py-3.5 text-sm lg:table-cell">
-        <span className="italic text-gray-400 dark:text-gray-500" title="No subscription expiry set">
+        <span className="italic text-gray-500 dark:text-gray-400" title="No subscription expiry set">
           never
         </span>
       </td>
@@ -621,7 +621,7 @@ function ExpiryCell({ expiresAt }: { expiresAt: string | null }) {
   if (Number.isNaN(when.getTime())) {
     return (
       <td className="hidden px-5 py-3.5 text-sm lg:table-cell">
-        <span className="text-gray-400 dark:text-gray-500">—</span>
+        <span className="text-gray-500 dark:text-gray-400">—</span>
       </td>
     );
   }

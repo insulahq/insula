@@ -309,7 +309,7 @@ export function ComposeEditor({ tenantId, existingNames, onClose, onCreated, exi
               </p>
             </div>
           </div>
-          <button type="button" onClick={onClose} className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <button type="button" onClick={onClose} className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={18} />
           </button>
         </header>
@@ -385,7 +385,7 @@ export function ComposeEditor({ tenantId, existingNames, onClose, onCreated, exi
                       'border-b-2 px-1 py-2 text-xs font-medium transition-colors',
                       rightTab === tab
                         ? 'border-blue-600 text-blue-600 dark:text-blue-400'
-                        : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300',
+                        : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
                     )}
                     data-testid={`compose-right-${tab}`}
                   >
@@ -403,7 +403,7 @@ export function ComposeEditor({ tenantId, existingNames, onClose, onCreated, exi
               {rightTab === 'issues' && (
                 <>
                   {issues.length === 0 && (
-                    <p className="italic text-gray-400 dark:text-gray-500">
+                    <p className="italic text-gray-500 dark:text-gray-400">
                       Click <em>Validate</em> to preview parse + validation issues.
                     </p>
                   )}

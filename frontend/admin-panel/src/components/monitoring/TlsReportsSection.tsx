@@ -115,10 +115,10 @@ export function Row({ report }: { report: TlsReport }) {
           </span>
         </td>
         <td className="px-3 py-2 font-mono text-xs text-gray-900 dark:text-gray-100">
-          {report.policyDomain ?? <span className="italic text-gray-400">not stated</span>}
+          {report.policyDomain ?? <span className="italic text-gray-500 dark:text-gray-400">not stated</span>}
         </td>
         <td className="px-3 py-2 text-sm text-gray-700 dark:text-gray-300">
-          {report.orgName ?? <span className="italic text-gray-400">unknown reporter</span>}
+          {report.orgName ?? <span className="italic text-gray-500 dark:text-gray-400">unknown reporter</span>}
         </td>
         <td className="px-3 py-2 text-sm tabular-nums text-gray-700 dark:text-gray-300">
           {report.successfulSessions.toLocaleString()}

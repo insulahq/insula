@@ -335,7 +335,7 @@ function ResizeConfirmModal({
           onClick={onClose}
           disabled={pending}
           aria-label="Close"
-          className="absolute top-3 right-3 rounded-md p-1 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700"
+          className="absolute top-3 right-3 rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
         >
           <X size={14} />
         </button>

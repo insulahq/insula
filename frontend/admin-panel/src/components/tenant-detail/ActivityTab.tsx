@@ -39,7 +39,7 @@ function ActivityPage({ tenantId, cursor, last, onMore }: {
 }) {
   const { data, isLoading, error } = useAuditLogs({ tenant_id: tenantId, limit: PAGE, cursor });
   if (isLoading) {
-    return <li className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" /> Loading…</li>;
+    return <li className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500 dark:text-gray-400"><Loader2 size={14} className="animate-spin" /> Loading…</li>;
   }
   if (error) {
     return <li className="px-5 py-4 text-sm text-red-600 dark:text-red-400">Could not load the activity log.</li>;

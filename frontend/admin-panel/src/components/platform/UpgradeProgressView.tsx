@@ -154,7 +154,7 @@ export default function UpgradeProgressView({ version, runId, onClose, asPage = 
                 type="button"
                 onClick={onClose}
                 aria-label="Close"
-                className="rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+                className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
               >
                 <X size={18} />
               </button>
@@ -215,7 +215,7 @@ export default function UpgradeProgressView({ version, runId, onClose, asPage = 
                           ? <AlertTriangle size={13} className="text-red-500" />
                           : <Loader2 size={13} className="animate-spin text-blue-500" />}
                       <span className={`font-medium ${ph.cls}`}>{ph.label}</span>
-                      <span className="text-gray-400 dark:text-gray-500 font-mono">{d.imageTag}</span>
+                      <span className="text-gray-500 dark:text-gray-400 font-mono">{d.imageTag}</span>
                     </span>
                   </li>
                 );

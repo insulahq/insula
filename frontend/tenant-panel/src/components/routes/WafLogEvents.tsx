@@ -22,7 +22,7 @@ export const NO_WAF_LOG_FILTERS: RouteWafLogFilters = { outcome: 'all' };
 const SEV_STYLE: Record<string, string> = {
   critical: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
   warning: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  info: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
+  info: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
 };
 
 const OUTCOME_LABEL: Record<RouteWafLogOutcome, string> = {
@@ -40,7 +40,7 @@ const SORTS: ReadonlyArray<{ readonly key: RouteWafLogSortField; readonly label:
 ];
 
 const FILTER_INPUT =
-  'rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-xs text-gray-800 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500';
+  'rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-900 px-2 py-1 text-xs text-gray-800 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400';
 
 function getScore(msg: string): number | null {
   const m = msg.match(/Score:\s*(\d+)|Total Score:\s*(\d+)/);
@@ -118,14 +118,14 @@ export function WafLogEvents({ tenantId, routeId, filters, onFiltersChange }: {
         <button
           type="button"
           onClick={() => filterIp(log.sourceIp)}
-          className="text-gray-300 underline decoration-dotted underline-offset-2 hover:text-white"
+          className="text-gray-300 underline decoration-dotted underline-offset-2 hover:text-white" /* on-dark */
           title={`Show only events from ${log.sourceIp}`}
           data-testid={`waf-log-ip-${log.id}`}
         >
           {log.sourceIp}
         </button>
       )
-      : <span className="text-gray-500">-</span>
+      : <span className="text-gray-400" /* on-dark */>-</span>
   );
 
   return (
@@ -219,7 +219,7 @@ export function WafLogEvents({ tenantId, routeId, filters, onFiltersChange }: {
                   </div>
                   <p className="break-words text-gray-300">{log.ruleId === '949110' ? 'Anomaly Threshold' : log.message}</p>
                   <p className="break-all text-green-400">{log.requestMethod ?? 'GET'} {log.requestUri ?? '/'}</p>
-                  <p className="flex flex-wrap gap-x-3 text-gray-500">
+                  <p className="flex flex-wrap gap-x-3 text-gray-400">
                     <LocalTime iso={log.createdAt} />
                     {ipButton(log)}
                   </p>
@@ -232,7 +232,7 @@ export function WafLogEvents({ tenantId, routeId, filters, onFiltersChange }: {
         <div className="overflow-x-auto rounded-xl" data-testid="waf-log-entries">
           <table className="w-full font-mono text-[11px] bg-gray-950">
             <thead>
-              <tr className="border-b border-gray-800 text-gray-500 text-left">
+              <tr className="border-b border-gray-800 text-gray-400 text-left">
                 {sortHeader({ label: `Time (${utcOffsetLabel()})`, k: 'createdAt', className: 'w-[110px] whitespace-nowrap', title: localZoneTitle() })}
                 {sortHeader({ label: 'IP', k: 'sourceIp', className: 'whitespace-nowrap' })}
                 {sortHeader({ label: 'Level', k: 'severity', className: 'w-[62px]' })}
@@ -246,7 +246,7 @@ export function WafLogEvents({ tenantId, routeId, filters, onFiltersChange }: {
                 const score = getScore(log.message);
                 return (
                   <tr key={log.id} className={clsx(idx % 2 === 0 ? 'bg-gray-950' : 'bg-gray-900')} data-testid={`waf-log-entry-${log.id}`}>
-                    <td className="px-2 py-1.5 text-gray-500 whitespace-nowrap"><LocalTime iso={log.createdAt} /></td>
+                    <td className="px-2 py-1.5 text-gray-400 whitespace-nowrap"><LocalTime iso={log.createdAt} /></td>
                     <td className="px-2 py-1.5 whitespace-nowrap">{ipButton(log)}</td>
                     <td className="px-2 py-1.5">
                       <span className={clsx('inline-flex rounded px-1.5 py-0.5 text-[10px] font-bold uppercase', SEV_STYLE[log.severity] ?? SEV_STYLE.info)}>
@@ -261,7 +261,7 @@ export function WafLogEvents({ tenantId, routeId, filters, onFiltersChange }: {
                         className="mr-1.5"
                       />
                       <span className="text-blue-400 font-bold">{log.ruleId}</span>
-                      <span className="text-gray-600 mx-1">-</span>
+                      <span className="text-gray-400 mx-1">-</span>
                       <span className="text-gray-300">{log.ruleId === '949110' ? 'Anomaly Threshold' : log.message}</span>
                     </td>
                     <td className="px-2 py-1.5 text-amber-400 font-bold whitespace-nowrap">{score ?? ''}</td>

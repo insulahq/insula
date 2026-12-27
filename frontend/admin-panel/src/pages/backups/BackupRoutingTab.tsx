@@ -159,7 +159,7 @@ export default function BackupRoutingTab({ shimClass, scheduleSubsystems }: Prop
         </p>
 
         {assignmentsQuery.isLoading ? (
-          <div className="flex items-center gap-2 text-sm text-gray-500">
+          <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">
             <Loader2 size={14} className="animate-spin" /> Loading binding…
           </div>
         ) : bound ? (
@@ -390,12 +390,12 @@ function TargetSwitcher({
         </button>
       )}
       {!currentTargetId && (
-        <span className="inline-flex items-center gap-1 text-xs text-gray-500">
+        <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
           <Power size={12} /> Click target to bind
         </span>
       )}
       {isPending && (
-        <span className="inline-flex items-center gap-1 text-xs text-gray-500">
+        <span className="inline-flex items-center gap-1 text-xs text-gray-500 dark:text-gray-400">
           <Loader2 size={12} className="animate-spin" /> Applying…
         </span>
       )}

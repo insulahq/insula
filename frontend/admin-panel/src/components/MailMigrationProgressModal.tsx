@@ -78,7 +78,7 @@ export default function MailMigrationProgressModal({ runId, onClose }: Props) {
           type="button"
           onClick={onClose}
           aria-label="Close"
-          className="absolute top-3 right-3 rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-800"
+          className="absolute top-3 right-3 rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-800"
         >
           <X size={14} />
         </button>
@@ -224,14 +224,14 @@ function MigrationStepList({ status }: { readonly status: MailMigrationStatusRes
                 isCurrent
                   ? 'font-medium text-gray-900 dark:text-gray-100'
                   : isPast
-                  ? 'text-gray-500 dark:text-gray-500 line-through'
-                  : 'text-gray-400 dark:text-gray-600'
+                  ? 'text-gray-500 dark:text-gray-400 line-through'
+                  : 'text-gray-500 dark:text-gray-400'
               }`}
             >
               {STEP_LABELS[step] ?? step}
             </span>
             {seconds.get(step) != null && (isPast || isCurrent || isFailedStep) && (
-              <span className="ml-auto text-xs tabular-nums text-gray-400 dark:text-gray-500">
+              <span className="ml-auto text-xs tabular-nums text-gray-500 dark:text-gray-400">
                 {formatSeconds(seconds.get(step) as number)}
               </span>
             )}

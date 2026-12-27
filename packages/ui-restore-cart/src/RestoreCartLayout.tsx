@@ -257,7 +257,7 @@ function CartItemsList(props: {
             type="button"
             onClick={() => props.onRemove(it.id)}
             disabled={props.disabled || it.status === 'applying' || it.status === 'done'}
-            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-gray-700"
+            className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-30 dark:hover:bg-gray-700"
             title={it.status === 'done' ? 'Cannot remove a completed item' : 'Remove item'}
           >
             <Trash2 className="h-4 w-4" />
@@ -363,7 +363,7 @@ function ConfigTablesPicker({ hooks, bundleId, cartReady, addItem }: PickerProps
       {tables.map((t) => (
         <li key={t.name} className="flex items-center justify-between py-2">
           <span className="text-sm text-gray-900 dark:text-gray-100">
-            {t.name} <span className="ml-1 text-xs text-gray-500">({t.rowCount} rows)</span>
+            {t.name} <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">({t.rowCount} rows)</span>
           </span>
           <AddBtn
             disabled={!cartReady || t.rowCount === 0 || addItem.isPending}
@@ -391,7 +391,7 @@ function DeploymentsPicker({ hooks, bundleId, cartReady, addItem }: PickerProps)
         <li key={d.id} className="flex items-center justify-between py-2">
           <div className="min-w-0">
             <span className="text-sm text-gray-900 dark:text-gray-100">{d.name}</span>
-            <span className="ml-2 text-xs text-gray-500">{d.id}</span>
+            <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{d.id}</span>
           </div>
           <AddBtn
             disabled={!cartReady || addItem.isPending}
@@ -419,7 +419,7 @@ function DomainsPicker({ hooks, bundleId, cartReady, addItem }: PickerProps) {
         <li key={d.id} className="flex items-center justify-between py-2">
           <div className="min-w-0">
             <span className="text-sm text-gray-900 dark:text-gray-100">{d.hostname}</span>
-            <span className="ml-2 text-xs text-gray-500">{d.id}</span>
+            <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{d.id}</span>
           </div>
           <AddBtn
             disabled={!cartReady || addItem.isPending}
@@ -441,7 +441,7 @@ function MailboxesPicker({ hooks, bundleId, cartReady, addItem }: PickerProps) {
   if (q.isLoading) return <PickerSkeleton />;
   if (q.isError) return <PickerError msg={(q.error as Error)?.message ?? 'failed to load'} />;
   const list = q.data?.data.addresses ?? [];
-  if (list.length === 0) return <p className="py-4 text-center text-sm text-gray-500">No mailboxes captured in this bundle.</p>;
+  if (list.length === 0) return <p className="py-4 text-center text-sm text-gray-500 dark:text-gray-400">No mailboxes captured in this bundle.</p>;
   return (
     <div>
       <div className="mb-2 flex justify-end">
@@ -500,7 +500,7 @@ function FilesPicker({ hooks, bundleId, cartReady, addItem }: PickerProps) {
 
   return (
     <div>
-      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-gray-500">
+      <div className="mb-2 flex flex-wrap items-center gap-2 text-xs text-gray-500 dark:text-gray-400">
         <span className="truncate" title={dir || '/'}>/{dir}</span>
         {parentDir !== null && (
           <button
@@ -552,7 +552,7 @@ function FilesPicker({ hooks, bundleId, cartReady, addItem }: PickerProps) {
               ) : (
                 <span className="flex-1 truncate text-gray-900 dark:text-gray-100" title={e.path}>{e.name}</span>
               )}
-              <span className="text-xs text-gray-500">{e.type === 'dir' ? '' : formatSize(e.size)}</span>
+              <span className="text-xs text-gray-500 dark:text-gray-400">{e.type === 'dir' ? '' : formatSize(e.size)}</span>
             </li>
           ))}
         </ul>

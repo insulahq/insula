@@ -16,9 +16,9 @@ function StatusBadge({ status }: { readonly status: string }) {
     pending: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700',
     suspended: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-700',
     deleted: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-700',
-    inactive: 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600',
+    inactive: 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600',
   };
-  const colors = colorMap[status.toLowerCase()] ?? 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600';
+  const colors = colorMap[status.toLowerCase()] ?? 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600';
 
   return (
     <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${colors}`}>
@@ -28,7 +28,7 @@ function StatusBadge({ status }: { readonly status: string }) {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
 
 export default function Domains() {
   const { tenantId } = useTenantContext();
@@ -178,7 +178,7 @@ function AddDomainModal({ tenantId, onClose }: { readonly tenantId: string; read
       <div className="relative w-full max-w-lg rounded-2xl bg-white dark:bg-gray-800 p-6 shadow-xl">
         <div className="flex items-center justify-between mb-5">
           <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Add Domain</h2>
-          <button onClick={onClose} className="rounded-md p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+          <button onClick={onClose} className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
             <X size={20} />
           </button>
         </div>
@@ -278,7 +278,7 @@ function TlsBadge({ domain }: { readonly domain: { id: string; sslAutoRenew: num
     expired: 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300',
     failed: 'bg-red-50 dark:bg-red-900/20 text-red-700 dark:text-red-300',
     pending: 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300',
-    none: 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400',
+    none: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
   };
 
   const labels: Record<string, string> = {

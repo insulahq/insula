@@ -29,7 +29,7 @@ export function UpdatesPill({ result, loading, canManage, onUpgrade, onRepull }:
     return <Loader2 size={14} className="animate-spin text-gray-400" />;
   }
   if (!result) {
-    return <span className="text-xs text-gray-400">—</span>;
+    return <span className="text-xs text-gray-500 dark:text-gray-400">—</span>;
   }
 
   const baseCls = 'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium';

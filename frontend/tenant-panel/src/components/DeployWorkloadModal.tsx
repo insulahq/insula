@@ -21,7 +21,7 @@ interface DeployWorkloadModalProps {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
 
 const DNS_NAME_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -313,7 +313,7 @@ export default function DeployWorkloadModal({ open, onClose, preSelectedImageId,
               <Rocket size={20} className="text-blue-600" />
               Deploy a Workload
             </h2>
-            <button onClick={handleClose} className="rounded-md p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+            <button onClick={handleClose} className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
               <X size={20} />
             </button>
           </div>
@@ -378,7 +378,7 @@ export default function DeployWorkloadModal({ open, onClose, preSelectedImageId,
               <Rocket size={20} className="text-blue-600" />
               Deploy a Workload
             </h2>
-            <button onClick={handleClose} className="rounded-md p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+            <button onClick={handleClose} className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
               <X size={20} />
             </button>
           </div>
@@ -444,7 +444,7 @@ export default function DeployWorkloadModal({ open, onClose, preSelectedImageId,
             <Rocket size={20} className="text-blue-600" />
             Deploy a Workload
           </h2>
-          <button onClick={handleClose} className="rounded-md p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+          <button onClick={handleClose} className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
             <X size={20} />
           </button>
         </div>
@@ -498,7 +498,7 @@ export default function DeployWorkloadModal({ open, onClose, preSelectedImageId,
                           <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{img.name}</p>
                           <p className="text-xs text-gray-500 dark:text-gray-400">{img.type} {img.version ? `· v${img.version}` : ''}</p>
                         </div>
-                        <span className="text-xs text-gray-400">{img.code}</span>
+                        <span className="text-xs text-gray-500 dark:text-gray-400">{img.code}</span>
                       </button>
                     ))
                   )}
@@ -732,7 +732,7 @@ export default function DeployWorkloadModal({ open, onClose, preSelectedImageId,
               <label className="block text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
                 4. Connect to Unused Ingress Route
               </label>
-              <p className="text-sm text-gray-400 dark:text-gray-500 italic rounded-lg bg-gray-50 dark:bg-gray-900 px-4 py-3">
+              <p className="text-sm text-gray-500 dark:text-gray-400 italic rounded-lg bg-gray-50 dark:bg-gray-900 px-4 py-3">
                 {selectedImage?.type === 'database' ? 'Databases' : 'Internal services'} are reachable
                 only from inside the cluster and cannot be attached to a route. Other applications in
                 this tenant connect to it by its service name.
@@ -768,7 +768,7 @@ export default function DeployWorkloadModal({ open, onClose, preSelectedImageId,
                     </p>
                   </div>
                 ) : (
-                  <p className="text-sm text-gray-400 dark:text-gray-500 italic rounded-lg bg-gray-50 dark:bg-gray-900 px-4 py-3">
+                  <p className="text-sm text-gray-500 dark:text-gray-400 italic rounded-lg bg-gray-50 dark:bg-gray-900 px-4 py-3">
                     No unused ingress routes available. Create a domain and add routes first.
                   </p>
                 )}

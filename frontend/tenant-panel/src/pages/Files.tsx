@@ -558,7 +558,7 @@ export default function Files() {
           ))}
         </div>
         <div className="flex min-w-0 flex-wrap items-center gap-2">
-          <button onClick={() => dirListing.refetch()} className="rounded-lg p-2 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300" title="Refresh"><RefreshCw size={14} /></button>
+          <button onClick={() => dirListing.refetch()} className="rounded-lg p-2 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300" title="Refresh"><RefreshCw size={14} /></button>
           <button
             onClick={() => setShowTrash(true)}
             className="inline-flex items-center gap-1.5 rounded-lg border border-gray-200 bg-white px-4 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-300 dark:hover:bg-gray-700/50"
@@ -676,7 +676,7 @@ export default function Files() {
             }}
           />
           <button onClick={() => { if (newFileName.trim()) createFile.mutate({ path: joinPath(currentPath, newFileName), content: '' }, { onSuccess: () => setNewFileOpen(false) }); }} disabled={!newFileName.trim() || createFile.isPending} className="rounded bg-blue-500 px-3 py-1 text-xs text-white hover:bg-blue-600 disabled:opacity-50">Create</button>
-          <button onClick={() => setNewFileOpen(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={14} /></button>
+          <button onClick={() => setNewFileOpen(false)} className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={14} /></button>
         </div>
       )}
 
@@ -692,7 +692,7 @@ export default function Files() {
             }}
           />
           <button onClick={() => { if (newDirName.trim()) createDir.mutate(joinPath(currentPath, newDirName), { onSuccess: () => setNewDirOpen(false) }); }} disabled={!newDirName.trim() || createDir.isPending} className="rounded bg-brand-500 px-3 py-1 text-xs text-white hover:bg-brand-600 disabled:opacity-50">Create</button>
-          <button onClick={() => setNewDirOpen(false)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={14} /></button>
+          <button onClick={() => setNewDirOpen(false)} className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={14} /></button>
         </div>
       )}
 
@@ -725,7 +725,7 @@ export default function Files() {
             <thead>
               <tr className="border-b border-gray-200 dark:border-gray-700 text-left text-xs font-medium uppercase text-gray-500 dark:text-gray-400">
                 <th className="px-3 py-3 w-8">
-                  <button onClick={toggleSelectAll} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+                  <button onClick={toggleSelectAll} className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                     {dirListing.data.entries.length > 0 && selected.size === dirListing.data.entries.length ? <CheckSquare size={14} /> : <Square size={14} />}
                   </button>
                 </th>
@@ -782,7 +782,7 @@ export default function Files() {
               })}
 
               {dirListing.data.entries.length === 0 && currentPath === '/' && (
-                <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-400 dark:text-gray-500"><FolderOpen size={32} className="mx-auto mb-2" />Empty directory</td></tr>
+                <tr><td colSpan={7} className="px-4 py-12 text-center text-gray-500 dark:text-gray-400"><FolderOpen size={32} className="mx-auto mb-2" />Empty directory</td></tr>
               )}
             </tbody>
           </table>
@@ -806,12 +806,12 @@ export default function Files() {
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">URL</label>
-                <input className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
+                <input className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400"
                   value={downloadUrl} onChange={(e) => setDownloadUrl(e.target.value)} placeholder="https://example.com/file.zip" disabled={downloading} />
               </div>
               <div>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">Save as (filename, optional)</label>
-                <input className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
+                <input className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400"
                   value={downloadDest} onChange={(e) => setDownloadDest(e.target.value)} placeholder="Auto-detect from URL" disabled={downloading} />
               </div>
               {downloadProgress && (
@@ -1061,7 +1061,7 @@ export default function Files() {
           <div className="mt-10 w-full max-w-4xl rounded-xl bg-white p-5 shadow-xl dark:bg-gray-800">
             <div className="mb-4 flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Recycle Bin</h2>
-              <button onClick={() => setShowTrash(false)} aria-label="Close recycle bin" className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300">
+              <button onClick={() => setShowTrash(false)} aria-label="Close recycle bin" className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300">
                 <X size={16} />
               </button>
             </div>
@@ -1142,7 +1142,7 @@ export default function Files() {
                 autoFocus
               />
               {chmodMode.length >= 3 && (
-                <p className="mt-1 text-xs text-gray-400 dark:text-gray-500 font-mono">{modeToRwx(chmodMode)}</p>
+                <p className="mt-1 text-xs text-gray-500 dark:text-gray-400 font-mono">{modeToRwx(chmodMode)}</p>
               )}
             </div>
             {/* rwx checkboxes */}
@@ -1257,7 +1257,7 @@ export default function Files() {
                 />
               </div>
             </div>
-            <p className="text-xs text-gray-400 dark:text-gray-500 mb-3">Use names or numeric IDs (names take precedence)</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-3">Use names or numeric IDs (names take precedence)</p>
             <div className="grid grid-cols-2 gap-3 mb-4">
               <div>
                 <label className="block text-xs font-medium text-gray-600 dark:text-gray-400 mb-1">UID</label>
@@ -1435,7 +1435,7 @@ function FmStartingScreen({ status }: { readonly status: import('@insula/api-con
           </div>
           <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">
             <span className="font-medium">{stepLabel}</span>
-            <span className="mx-2 text-gray-300 dark:text-gray-600">·</span>
+            <span className="mx-2 text-gray-500 dark:text-gray-400">·</span>
             <span>{elapsedSec}s elapsed</span>
           </p>
         </div>
@@ -1481,7 +1481,7 @@ function FileRow({
       onContextMenu={onContextMenu}
     >
       <td className="px-3 py-3" data-action="select">
-        <button onClick={(e) => { e.stopPropagation(); onToggleSelect(); }} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+        <button onClick={(e) => { e.stopPropagation(); onToggleSelect(); }} className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
           {isSelected ? <CheckSquare size={16} className="text-brand-500" /> : <Square size={16} />}
         </button>
       </td>
@@ -1503,14 +1503,14 @@ function FileRow({
             <span className="inline-flex items-center gap-1">
               {folderSizeInfo.size}
               {onCalculateSize && (
-                <button onClick={(e) => { e.stopPropagation(); onCalculateSize(); }} className="text-gray-300 hover:text-gray-500 dark:text-gray-600 dark:hover:text-gray-400" title="Recalculate size" data-action="calc-size">
+                <button onClick={(e) => { e.stopPropagation(); onCalculateSize(); }} className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200" title="Recalculate size" data-action="calc-size">
                   <RefreshCw size={12} />
                 </button>
               )}
             </span>
           ) : (
             onCalculateSize ? (
-              <button onClick={(e) => { e.stopPropagation(); onCalculateSize(); }} className="text-gray-300 hover:text-gray-500 dark:text-gray-600 dark:hover:text-gray-400" title="Calculate folder size" data-action="calc-size">
+              <button onClick={(e) => { e.stopPropagation(); onCalculateSize(); }} className="text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200" title="Calculate folder size" data-action="calc-size">
                 <Calculator size={14} />
               </button>
             ) : '-'
@@ -1525,7 +1525,7 @@ function FileRow({
         <span className="text-xs text-gray-500 dark:text-gray-400">{entry.owner ?? entry.uid}:{entry.group ?? entry.gid}</span>
       </td>
       <td className="px-3 py-3 text-right" data-action="actions">
-        <button onClick={(e) => { e.stopPropagation(); onActionClick(entry, e.currentTarget.getBoundingClientRect()); }} className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 opacity-0 group-hover:opacity-100 transition-opacity" title="Actions">
+        <button onClick={(e) => { e.stopPropagation(); onActionClick(entry, e.currentTarget.getBoundingClientRect()); }} className="rounded p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 opacity-0 group-hover:opacity-100 transition-opacity" title="Actions">
           <MoreVertical size={16} />
         </button>
       </td>
@@ -1676,14 +1676,14 @@ function ImageViewer({ path, allImages, onClose, onDownload, onNavigate }: {
           <ImageIcon size={14} className="text-purple-500 shrink-0" />
           <span className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">{path}</span>
           {allImages.length > 1 && (
-            <span className="text-xs text-gray-400 shrink-0">{currentIdx + 1} / {allImages.length}</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">{currentIdx + 1} / {allImages.length}</span>
           )}
         </div>
         <div className="flex items-center gap-2">
           <button onClick={onDownload} className="inline-flex items-center gap-1 rounded-lg border border-gray-200 dark:border-gray-600 px-3 py-1.5 text-xs font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700">
             <Download size={12} /> Download
           </button>
-          <button onClick={onClose} className="rounded p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={16} /></button>
+          <button onClick={onClose} className="rounded p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={16} /></button>
         </div>
       </div>
       <div className="relative flex items-center justify-center p-4 min-h-[400px] bg-gray-50 dark:bg-gray-900/50">
@@ -1902,7 +1902,7 @@ function FileEditor({ path, onClose }: { readonly path: string; readonly onClose
         <div className="flex items-center gap-2">
           <File size={16} className="text-gray-400" />
           <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{path}</span>
-          <span className="rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wide bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-400">{language.toUpperCase()}</span>
+          <span className="rounded-md px-2 py-0.5 text-[10px] font-bold tracking-wide bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300">{language.toUpperCase()}</span>
           {dirty && <span className="rounded-md px-2 py-0.5 text-[10px] font-medium bg-amber-100 dark:bg-amber-900/30 text-amber-600 dark:text-amber-400">Modified</span>}
         </div>
         <div className="flex items-center gap-2">
@@ -1910,7 +1910,7 @@ function FileEditor({ path, onClose }: { readonly path: string; readonly onClose
             className="inline-flex items-center gap-1.5 rounded-lg bg-brand-500 px-4 py-1.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50">
             {writeFile.isPending ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />} Save
           </button>
-          <button onClick={handleClose} className="rounded-lg p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" title="Close (Esc)"><X size={18} /></button>
+          <button onClick={handleClose} className="rounded-lg p-1.5 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-700" title="Close (Esc)"><X size={18} /></button>
         </div>
       </div>
 

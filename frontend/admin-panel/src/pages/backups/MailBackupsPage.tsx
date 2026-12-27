@@ -338,7 +338,7 @@ export default function MailBackupsPage() {
                   </div>
                 )}
                 {backups.isLoading ? (
-                  <p className="text-sm text-gray-500">Loading snapshots…</p>
+                  <p className="text-sm text-gray-500 dark:text-gray-400">Loading snapshots…</p>
                 ) : backups.isError ? (
                   <p className="text-sm text-red-600 dark:text-red-400">
                     Failed to load snapshots: {(backups.error as Error).message}
@@ -351,7 +351,7 @@ export default function MailBackupsPage() {
                       'Check that the BackupTarget Service + Secret are present and that the backup-rclone-shim is healthy.'}
                   </div>
                 ) : snapshots.length === 0 ? (
-                  <p className="text-sm text-gray-500">
+                  <p className="text-sm text-gray-500 dark:text-gray-400">
                     No snapshots yet. The stalwart-snapshot CronJob runs every
                     2 min; the first snapshot appears within a few minutes of
                     binding a target.

@@ -141,7 +141,7 @@ function TenantRow({ t }: { t: CpuMigrationTenant }) {
             </span>
           )}
           {t.reclaimableMillis === 0 && t.increasedMillis === 0 && (
-            <span className="text-gray-400 dark:text-gray-500">—</span>
+            <span className="text-gray-500 dark:text-gray-400">—</span>
           )}
         </td>
         {/* What the tenant is SOLD. When the cluster enforces something

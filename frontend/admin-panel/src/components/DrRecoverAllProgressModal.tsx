@@ -54,7 +54,7 @@ function TenantState({ row }: { readonly row: DrRecoverAllTenantProgress }) {
   if (row.state === 'failed') {
     return <span className="inline-flex items-center gap-1 text-red-600 dark:text-red-400"><XCircle size={14} /> failed</span>;
   }
-  return <span className="inline-flex items-center gap-1 text-gray-400 dark:text-gray-500"><Circle size={14} /> waiting</span>;
+  return <span className="inline-flex items-center gap-1 text-gray-500 dark:text-gray-400"><Circle size={14} /> waiting</span>;
 }
 
 function TenantRows({ rows }: { readonly rows: readonly DrRecoverAllTenantProgress[] }) {
@@ -111,7 +111,7 @@ export default function DrRecoverAllProgressModal({ taskId, onClose, taskStatus,
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-500 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+            className="rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
             aria-label="Close"
           >
             <X size={18} />

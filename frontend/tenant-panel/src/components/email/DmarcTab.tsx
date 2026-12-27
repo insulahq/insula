@@ -75,7 +75,7 @@ function PassRate({ rate, total }: { readonly rate: number | null; readonly tota
   // Null means no denominator. 0% and 100% are both claims the data cannot
   // support, and both would be acted on.
   if (rate === null || total === 0) {
-    return <span className="text-gray-400 dark:text-gray-500">not enough data</span>;
+    return <span className="text-gray-500 dark:text-gray-400">not enough data</span>;
   }
   const pct = rate * 100;
   const tone =

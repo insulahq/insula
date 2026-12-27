@@ -49,7 +49,7 @@ export default function EmailOperationsPage() {
               className={`flex items-center gap-1.5 border-b-2 px-4 py-2 text-sm font-medium ${
                 tab === t.key
                   ? 'border-brand-500 text-brand-600 dark:text-brand-400'
-                  : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                  : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
               }`}
               data-testid={`ops-tab-${t.key}`}
             >

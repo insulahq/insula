@@ -13,7 +13,7 @@ interface UnifiedLogLine {
 }
 
 const LEVEL_COLORS: Record<string, string> = {
-  info: 'text-gray-300',
+  info: 'text-gray-300', // on-dark
   warning: 'text-yellow-400',
   error: 'text-red-400',
 };
@@ -114,7 +114,7 @@ export default function LogViewer({ deploymentId, tenantId: propTenantId }: LogV
   }, [components]);
 
   const sourceColor = (source: string) =>
-    SOURCE_COLORS[source] ?? componentColorMap.get(source) ?? 'text-gray-400';
+    SOURCE_COLORS[source] ?? componentColorMap.get(source) ?? 'text-gray-400'; // on-dark
 
   const handleDownload = () => {
     const text = filteredLines
@@ -222,7 +222,7 @@ export default function LogViewer({ deploymentId, tenantId: propTenantId }: LogV
             placeholder="Filter logs..."
             value={searchQuery}
             onChange={(e) => setSearchQuery(e.target.value)}
-            className="w-full bg-transparent text-sm text-gray-900 dark:text-gray-100 outline-none placeholder:text-gray-400"
+            className="w-full bg-transparent text-sm text-gray-900 dark:text-gray-100 outline-none placeholder:text-gray-500 dark:placeholder:text-gray-400"
             autoFocus
           />
         </div>
@@ -247,16 +247,16 @@ export default function LogViewer({ deploymentId, tenantId: propTenantId }: LogV
         data-testid="log-output"
       >
         {isLoading && (
-          <div className="text-gray-500 py-4 text-center">Loading logs...</div>
+          <div className="text-gray-400 py-4 text-center">Loading logs...</div>
         )}
         {!isLoading && filteredLines.length === 0 && !error && (
-          <div className="text-gray-500 py-4 text-center">
+          <div className="text-gray-400 py-4 text-center">
             {streaming ? (connected ? 'Waiting for logs...' : 'Connecting...') : 'No logs available'}
           </div>
         )}
         {filteredLines.map((line, i) => (
           <div key={i} className="flex gap-2 hover:bg-gray-800/50 px-1">
-            <span className="text-gray-600 shrink-0 select-none w-20">
+            <span className="text-gray-400 shrink-0 select-none w-20">
               {line.timestamp ? line.timestamp.slice(11, 23) : ''}
             </span>
             <span className={`shrink-0 w-16 truncate ${sourceColor(line.source)}`}>

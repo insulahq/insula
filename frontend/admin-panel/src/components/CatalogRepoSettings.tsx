@@ -16,7 +16,7 @@ import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 
 const INPUT_CLASS =
-  'mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-400 dark:placeholder:text-gray-500 dark:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+  'mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-500 dark:placeholder:text-gray-400 dark:text-gray-300 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 /** A row's error, under its URL. Clamped beside the other columns; whole on a phone card, which has no hover title. */
 const ROW_ERROR_CLASS = 'mt-1 break-words text-xs text-red-600 dark:text-red-400 sm:line-clamp-3';
@@ -214,7 +214,7 @@ export default function CatalogRepoSettings() {
             </div>
             <div>
               <label htmlFor="catalog-repo-token" className="block text-sm font-medium text-gray-700 dark:text-gray-300">
-                Auth Token <span className="text-xs text-gray-400">(optional, for private repos)</span>
+                Auth Token <span className="text-xs text-gray-500 dark:text-gray-400">(optional, for private repos)</span>
               </label>
               <input
                 id="catalog-repo-token"

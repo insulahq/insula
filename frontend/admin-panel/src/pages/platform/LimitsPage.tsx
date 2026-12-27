@@ -30,7 +30,7 @@ function expiryUnitFor(hours: number): ExpiryUnit {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 /**
  * Platform → Limits & Regional — API rate limit, default timezone, currency.
@@ -157,7 +157,7 @@ export default function LimitsPage() {
               />
               <span className="shrink-0 text-sm text-gray-500 dark:text-gray-400">days</span>
             </div>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               When a tenant is deleted its off-site backup bundles are retained (not purged) for at least this many days — they are the deleted tenant&apos;s only DR / migration recovery path — then auto-reaped. Existing bundles already scheduled to live longer keep their later expiry (1–3650 days).
             </p>
           </div>
@@ -175,7 +175,7 @@ export default function LimitsPage() {
               />
               <span className="shrink-0 text-sm text-gray-500 dark:text-gray-400">days</span>
             </div>
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               Files deleted in the tenant file manager move to a recycle bin on the tenant&apos;s own volume and are permanently removed after this many days. The bin is <strong>not</strong> free space — it keeps counting against the tenant&apos;s storage quota until it expires or they empty it ({MIN_TRASH_RETENTION_DAYS}–{MAX_TRASH_RETENTION_DAYS} days).
             </p>
           </div>
@@ -196,14 +196,14 @@ export default function LimitsPage() {
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">System Timezone</label>
             <TimezoneSelect value={timezone} onChange={setTimezone} />
-            <p className="text-xs text-gray-400 mt-1">Default timezone for new tenants. Tenants can override in their settings.</p>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">Default timezone for new tenants. Tenants can override in their settings.</p>
           </div>
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
               Currency
             </label>
             <CurrencySelect value={currency} onChange={setCurrency} />
-            <p className="text-xs text-gray-400 mt-1">
+            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
               ISO 4217 code used for every monetary amount shown in both panels. Example: {formatCurrency(1234.5, currency)} per month.
             </p>
           </div>

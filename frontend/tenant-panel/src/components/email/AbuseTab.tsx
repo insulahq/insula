@@ -32,7 +32,7 @@ function Detail({ label, value, mono }: { label: string; value: string | null; m
     <div className="flex gap-2">
       <dt className="shrink-0 font-medium text-gray-500 dark:text-gray-400">{label}:</dt>
       <dd className={`break-all text-gray-800 dark:text-gray-200 ${mono ? 'font-mono' : ''}`}>
-        {value ?? <span className="italic text-gray-400">not stated</span>}
+        {value ?? <span className="italic text-gray-500 dark:text-gray-400">not stated</span>}
       </dd>
     </div>
   );
@@ -55,7 +55,7 @@ function Row({ report }: { report: AbuseReport }) {
           </span>
         </td>
         <td className="px-3 py-2 font-mono text-xs text-gray-900 dark:text-gray-100">
-          {report.originalMailFrom ?? report.domain ?? <span className="italic text-gray-400">not stated</span>}
+          {report.originalMailFrom ?? report.domain ?? <span className="italic text-gray-500 dark:text-gray-400">not stated</span>}
         </td>
         <td className="px-3 py-2 text-sm tabular-nums text-gray-700 dark:text-gray-300">
           {report.incidents > 1 ? `${report.incidents}×` : '1'}

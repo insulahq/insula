@@ -115,7 +115,7 @@ export default function MailHealthDetailsModal({ onClose }: MailHealthDetailsMod
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+              className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
               data-testid="mail-health-details-close"
               aria-label="Close"
             >
@@ -213,8 +213,8 @@ function Headline({ r, counts }: { readonly r: MailHealthResponse; readonly coun
             <span className="text-emerald-600 dark:text-emerald-400">{counts.ok} ok</span>
             {counts.warning > 0 && <> • <span className="text-amber-600 dark:text-amber-400">{counts.warning} warning</span></>}
             {counts.fail > 0 && <> • <span className="text-red-600 dark:text-red-400">{counts.fail} fail</span></>}
-            {counts.advisory > 0 && <> • <span className="text-gray-500">{counts.advisory} advisory</span></>}
-            {counts.skipped > 0 && <> • <span className="text-gray-400">{counts.skipped} skipped</span></>}
+            {counts.advisory > 0 && <> • <span className="text-gray-500 dark:text-gray-400">{counts.advisory} advisory</span></>}
+            {counts.skipped > 0 && <> • <span className="text-gray-500 dark:text-gray-400">{counts.skipped} skipped</span></>}
           </div>
         )}
       </div>
@@ -553,7 +553,7 @@ function OutboundCard({ data }: { readonly data: MailHealthOutboundComponent | u
             {n.ports.length > 0 ? (
               <OutboundMailPorts ports={n.ports} stale={n.stale} testId={`mail-outbound-${n.node}`} />
             ) : (
-              <span className="text-gray-400">not checked yet</span>
+              <span className="text-gray-500 dark:text-gray-400">not checked yet</span>
             )}
           </li>
         ))}
@@ -713,7 +713,7 @@ function BlocklistRow({ probe }: { readonly probe: MailHealthBlocklistProbe }) {
       <td className="px-3 py-1.5 font-mono text-gray-700 dark:text-gray-300">{probe.ip}</td>
       <td className="px-3 py-1.5 text-gray-700 dark:text-gray-300">
         {probe.list}
-        <div className="font-mono text-[10px] text-gray-400">{probe.zone}</div>
+        <div className="font-mono text-[10px] text-gray-500 dark:text-gray-400">{probe.zone}</div>
       </td>
       <td className="px-3 py-1.5">
         <SeverityChip severity={probe.severity} compact />
@@ -820,7 +820,7 @@ function SeverityChip({ severity, compact = false }: { readonly severity: Delive
     warning: 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400',
     fail: 'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
     advisory: 'bg-gray-100 text-gray-600 dark:bg-gray-900/30 dark:text-gray-400',
-    skipped: 'bg-gray-50 text-gray-500 dark:bg-gray-900/20 dark:text-gray-500',
+    skipped: 'bg-gray-50 text-gray-500 dark:bg-gray-900/20 dark:text-gray-400',
   };
   return (
     <span className={`inline-block rounded ${styles[severity]} ${compact ? 'px-1.5 py-0 text-[10px]' : 'px-2 py-0.5 text-xs'} font-medium uppercase tracking-wider`}>

@@ -27,8 +27,8 @@ export function ItemStatusIcon({ status }: { readonly status: RestoreItemStatus 
   if (status === 'done') return <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-green-600 dark:text-green-400" aria-label="Done" />;
   if (status === 'applying') return <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-blue-600 dark:text-blue-400" aria-label="Running" />;
   if (status === 'failed') return <AlertCircle className="h-4 w-4 flex-shrink-0 text-red-600 dark:text-red-400" aria-label="Failed" />;
-  if (status === 'skipped') return <MinusCircle className="h-4 w-4 flex-shrink-0 text-gray-400" aria-label="Skipped" />;
-  return <Circle className="h-4 w-4 flex-shrink-0 text-gray-300 dark:text-gray-600" aria-label="Waiting" />;
+  if (status === 'skipped') return <MinusCircle className="h-4 w-4 flex-shrink-0 text-gray-500 dark:text-gray-400" aria-label="Skipped" />;
+  return <Circle className="h-4 w-4 flex-shrink-0 text-gray-500 dark:text-gray-400" aria-label="Waiting" />;
 }
 
 export function itemTypeLabel(type: RestoreItemType): string {

@@ -89,7 +89,7 @@ export default function DnsApexDriftTaskModal({ taskId, onClose }: Props) {
             type="button"
             onClick={handleClose}
             aria-label="Close"
-            className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+            className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
             data-testid="dns-apex-drift-task-close"
           >
             <X size={16} />

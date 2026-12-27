@@ -95,7 +95,7 @@ function CopyInline({ value, testId }: CopyInlineProps) {
     <button
       type="button"
       onClick={onClick}
-      className="ml-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+      className="ml-2 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
       title="Copy"
       data-testid={testId}
     >
@@ -529,7 +529,7 @@ export default function PrivateWorkerDetailDrawer({
           <button
             type="button"
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
             aria-label="Close"
           >
             <X size={20} />

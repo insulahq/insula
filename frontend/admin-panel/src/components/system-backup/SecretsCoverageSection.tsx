@@ -150,7 +150,7 @@ export default function SecretsCoverageSection() {
                     <td className="px-4 py-2 font-mono text-xs text-gray-700 dark:text-gray-200">{s.namespace}</td>
                     <td className="px-4 py-2 font-mono text-xs text-gray-900 dark:text-gray-100">{s.name}</td>
                     <td className="px-4 py-2 text-xs text-gray-700 dark:text-gray-200">{s.category}</td>
-                    <td className="px-4 py-2 text-xs text-gray-500">{s.reason}</td>
+                    <td className="px-4 py-2 text-xs text-gray-500 dark:text-gray-400">{s.reason}</td>
                     <td className="px-4 py-2 text-right">
                       {s.category !== 'denied' && s.category !== 'skip-at-restore' && (
                         <button
@@ -167,7 +167,7 @@ export default function SecretsCoverageSection() {
                   </tr>
                 ))}
                 {visibleSecrets.length > 200 && (
-                  <tr><td colSpan={5} className="px-4 py-3 text-xs text-gray-500 text-center">… {visibleSecrets.length - 200} more rows (filter or use the API for full list)</td></tr>
+                  <tr><td colSpan={5} className="px-4 py-3 text-xs text-gray-500 dark:text-gray-400 text-center">… {visibleSecrets.length - 200} more rows (filter or use the API for full list)</td></tr>
                 )}
               </tbody>
             </table>
@@ -179,7 +179,7 @@ export default function SecretsCoverageSection() {
             </summary>
             <div className="px-4 pb-4">
               {(allowlistQ.data?.entries.length ?? 0) === 0 ? (
-                <p className="text-sm text-gray-500 py-2">No skip-at-restore entries.</p>
+                <p className="text-sm text-gray-500 dark:text-gray-400 py-2">No skip-at-restore entries.</p>
               ) : (
                 <table className="min-w-full text-sm" data-testid="allowlist-table">
                   <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-600 dark:text-gray-400 text-xs uppercase">
@@ -267,7 +267,7 @@ function SkipAtRestoreModal({ secret, onClose }: { secret: AuditedSecret; onClos
           <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
             Skip {secret.namespace}/{secret.name} at restore
           </h2>
-          <button type="button" onClick={onClose} className="text-gray-500 hover:text-gray-700">✕</button>
+          <button type="button" onClick={onClose} className="text-gray-500 dark:text-gray-400 hover:text-gray-700">✕</button>
         </div>
         <div className="px-5 py-4 space-y-3 text-sm">
           <p className="text-gray-700 dark:text-gray-200">

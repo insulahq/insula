@@ -149,7 +149,7 @@ function SystemSnapshotsSection() {
                         <button
                           type="button"
                           onClick={(e) => { e.stopPropagation(); toggleCluster(g.key); }}
-                          className="mr-2 inline-flex h-4 w-4 items-center justify-center rounded text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700"
+                          className="mr-2 inline-flex h-4 w-4 items-center justify-center rounded text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
                           aria-label={isExpanded ? 'Collapse' : 'Expand'}
                           data-testid={`expand-cluster-${g.key}`}
                         >

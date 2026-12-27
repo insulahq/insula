@@ -14,7 +14,7 @@ const STATE_BADGE: Record<LifecycleHookRun['state'], string> = {
   pending: 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-300',
   running: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
   ok: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
-  noop: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
+  noop: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
   failed: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
 };
 
@@ -93,7 +93,7 @@ export default function LifecycleHooksSettings() {
           </thead>
           <tbody>
             {stats.length === 0 && (
-              <tr><td colSpan={6} className="px-4 py-3 text-center text-gray-500">No hook runs in the loaded window.</td></tr>
+              <tr><td colSpan={6} className="px-4 py-3 text-center text-gray-500 dark:text-gray-400">No hook runs in the loaded window.</td></tr>
             )}
             {statsSort.sortedData.map((s) => (
               <tr key={s.hookName} className="border-t border-gray-200/60 dark:border-gray-700/40">
@@ -135,7 +135,7 @@ export default function LifecycleHooksSettings() {
                   <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${TRANSITION_BADGE[t.state]}`}>{t.state}</span>
                   <span className="font-mono text-gray-700 dark:text-gray-200">{t.transitionKind}</span>
                   <span className="text-gray-500 dark:text-gray-400">tenant {t.tenantId.slice(0, 8)}…</span>
-                  {t.namespace && <span className="text-gray-400 dark:text-gray-500">ns {t.namespace}</span>}
+                  {t.namespace && <span className="text-gray-500 dark:text-gray-400">ns {t.namespace}</span>}
                   <span className="ml-auto text-gray-500 dark:text-gray-400">{new Date(t.startedAt).toLocaleString()}</span>
                   <span className="text-gray-500 dark:text-gray-400">{runs.length} hook{runs.length === 1 ? '' : 's'}</span>
                 </summary>
@@ -154,9 +154,9 @@ export default function LifecycleHooksSettings() {
                     <tbody>
                       {runs.sort((a, b) => a.hookOrder - b.hookOrder).map((r) => (
                         <tr key={r.id} className="border-t border-gray-200/60 dark:border-gray-700/40">
-                          <td className="py-1 tabular-nums text-gray-500">{r.hookOrder}</td>
+                          <td className="py-1 tabular-nums text-gray-500 dark:text-gray-400">{r.hookOrder}</td>
                           <td className="py-1 font-mono">{r.hookName}</td>
-                          <td className="py-1 text-gray-500">{r.blocking}</td>
+                          <td className="py-1 text-gray-500 dark:text-gray-400">{r.blocking}</td>
                           <td className="py-1 text-right tabular-nums">{r.attempts}/{r.maxAttempts}</td>
                           <td className="py-1">
                             <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${STATE_BADGE[r.state]}`}>{r.state}</span>

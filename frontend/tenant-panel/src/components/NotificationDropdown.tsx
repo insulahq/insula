@@ -106,17 +106,17 @@ export default function NotificationDropdown() {
 
           <div className="max-h-72 overflow-y-auto">
             {isLoading && (
-              <div className="px-4 py-6 text-center text-sm text-gray-400">Loading...</div>
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">Loading...</div>
             )}
             {!isLoading && notifications.length === 0 && (
-              <div className="px-4 py-6 text-center text-sm text-gray-400 dark:text-gray-500">
+              <div className="px-4 py-6 text-center text-sm text-gray-500 dark:text-gray-400">
                 No new notifications
               </div>
             )}
             {!isLoading
               && notifications.map((item) => {
                 const Icon = typeIcons[item.type] ?? Info;
-                const color = typeColors[item.type] ?? 'text-gray-400';
+                const color = typeColors[item.type] ?? 'text-gray-500 dark:text-gray-400';
                 return (
                   <button
                     key={item.id}
@@ -131,7 +131,7 @@ export default function NotificationDropdown() {
                     <div className="min-w-0 flex-1">
                       <p className="text-sm font-medium text-gray-800 dark:text-gray-200">{item.title}</p>
                       <p className="whitespace-pre-line text-xs text-gray-500 dark:text-gray-400">{item.message}</p>
-                      <p className="mt-0.5 text-xs text-gray-400">{formatRelativeTime(item.createdAt)}</p>
+                      <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{formatRelativeTime(item.createdAt)}</p>
                     </div>
                   </button>
                 );

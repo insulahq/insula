@@ -72,7 +72,7 @@ const NO_SOURCE_ACCESSORS: SortAccessors<DmarcSourceSummary> = {};
  */
 function PassRate({ rate, total }: { rate: number | null; total: number }) {
   if (rate === null || total === 0) {
-    return <span className="text-gray-400 dark:text-gray-500">no data</span>;
+    return <span className="text-gray-500 dark:text-gray-400">no data</span>;
   }
   const pct = rate * 100;
   const tone = pct >= 99 ? 'text-emerald-600 dark:text-emerald-400'
@@ -87,7 +87,7 @@ function PassRate({ rate, total }: { rate: number | null; total: number }) {
 }
 
 function PolicyBadge({ policy }: { policy: string | null }) {
-  if (!policy) return <span className="text-gray-400 dark:text-gray-500">not published</span>;
+  if (!policy) return <span className="text-gray-500 dark:text-gray-400">not published</span>;
   const cls = policy === 'reject' ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-200'
     : policy === 'quarantine' ? 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-200'
       : 'bg-gray-100 text-gray-700 dark:bg-gray-700 dark:text-gray-200';
@@ -249,7 +249,7 @@ function DomainsTable({ domains }: { readonly domains: readonly DmarcDomainSumma
                   <td className={TD}>
                     {d.failingSources > 0
                       ? <span className="text-red-600 dark:text-red-400">{d.failingSources}</span>
-                      : <span className="text-gray-400 dark:text-gray-500">none</span>}
+                      : <span className="text-gray-500 dark:text-gray-400">none</span>}
                     {d.relayCopies.sources > 0 && (
                       <span
                         className="ml-1 text-xs text-gray-500 dark:text-gray-400"

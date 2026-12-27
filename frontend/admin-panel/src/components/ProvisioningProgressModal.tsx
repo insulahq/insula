@@ -93,7 +93,7 @@ export default function ProvisioningProgressModal({
           </div>
           <button
             onClick={onClose}
-            className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+            className="rounded-lg p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
             data-testid="provisioning-modal-close"
           >
             <X size={18} />
@@ -141,7 +141,7 @@ export default function ProvisioningProgressModal({
                       step.status === 'completed' ? 'text-gray-900 dark:text-gray-100' :
                       step.status === 'running' ? 'text-brand-700 dark:text-brand-300' :
                       step.status === 'failed' ? 'text-red-700 dark:text-red-400' :
-                      'text-gray-400 dark:text-gray-500'
+                      'text-gray-500 dark:text-gray-400'
                     }`}>
                       {step.name}
                     </p>

@@ -163,7 +163,7 @@ export default function UpgradeRunSection({ run }: { readonly run: UpgradeRun })
                         host changes {n.hostChanges.done}/{n.hostChanges.total}
                       </span>
                     )}
-                    {n.cliVersion && <span className="font-mono text-gray-400 dark:text-gray-500">CLI {n.cliVersion}</span>}
+                    {n.cliVersion && <span className="font-mono text-gray-500 dark:text-gray-400">CLI {n.cliVersion}</span>}
                   </span>
                 </div>
                 <p className="mt-0.5 text-xs text-gray-500 dark:text-gray-400">{n.detail}</p>

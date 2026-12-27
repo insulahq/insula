@@ -149,7 +149,7 @@ export default function ApplyHaProgressModal({ runId, onClose }: Props) {
           </div>
           <button
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
             aria-label="Close"
           >
             <X size={20} />
@@ -218,7 +218,7 @@ export default function ApplyHaProgressModal({ runId, onClose }: Props) {
                         <span>—</span>
                         <span>{r.observed}/{r.desired}</span>
                         {r.reason && (
-                          <span className="text-gray-400 dark:text-gray-500">({r.reason})</span>
+                          <span className="text-gray-500 dark:text-gray-400">({r.reason})</span>
                         )}
                       </li>
                     ))}
@@ -309,7 +309,7 @@ function PatchSummary({ outcome }: { outcome: PatchOutcome | null }) {
                     ) : (
                       <span className="size-3 rounded-full bg-gray-300 dark:bg-gray-600" />
                     )}
-                    <span className={it.notInstalled ? 'font-mono text-gray-400 dark:text-gray-500' : 'font-mono text-gray-700 dark:text-gray-300'}>
+                    <span className={it.notInstalled ? 'font-mono text-gray-500 dark:text-gray-400' : 'font-mono text-gray-700 dark:text-gray-300'}>
                       {ns}/{id}
                     </span>
                     {it.notInstalled && (

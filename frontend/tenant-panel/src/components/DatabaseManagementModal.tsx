@@ -181,7 +181,7 @@ function DatabasesSection({
                     <button
                       type="button"
                       onClick={() => setDeleteConfirm(db.name)}
-                      className="rounded p-1 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                      className="rounded p-1 text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
                       data-testid={`db-delete-${db.name}`}
                     >
                       <Trash2 size={14} />
@@ -200,7 +200,7 @@ function DatabasesSection({
               onChange={(e) => setNewDbName(e.target.value)}
               onKeyDown={(e) => { if (e.key === 'Enter') handleCreate(); }}
               placeholder="new_database_name"
-              className="flex-1 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-mono text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+              className="flex-1 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-mono text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
               data-testid="create-db-input"
             />
             <button
@@ -372,7 +372,7 @@ function UsersSection({
                           {user.username}
                         </span>
                       </div>
-                      <span className="text-xs text-gray-400 dark:text-gray-500">
+                      <span className="text-xs text-gray-500 dark:text-gray-400">
                         {user.databases && user.databases.length > 0
                           ? user.databases.map((d) => `@${d}`).join(', ')
                           : '@ALL'}
@@ -383,7 +383,7 @@ function UsersSection({
                         type="button"
                         onClick={() => handleRegeneratePassword(user.username)}
                         disabled={setPassword.isPending}
-                        className="rounded p-1 text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 transition-colors"
+                        className="rounded p-1 text-gray-500 dark:text-gray-400 hover:text-blue-500 dark:hover:text-blue-400 transition-colors"
                         title="Regenerate password"
                         data-testid={`user-set-password-${user.username}`}
                       >
@@ -417,7 +417,7 @@ function UsersSection({
                         <button
                           type="button"
                           onClick={() => setDeleteConfirm(user.username)}
-                          className="rounded p-1 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
+                          className="rounded p-1 text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-colors"
                           data-testid={`user-delete-${user.username}`}
                         >
                           <Trash2 size={14} />
@@ -451,7 +451,7 @@ function UsersSection({
                 <button
                   type="button"
                   onClick={() => setRegeneratedPassword(null)}
-                  className="shrink-0 rounded p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="shrink-0 rounded p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                   data-testid="dismiss-regenerated-password"
                 >
                   <X size={14} />
@@ -480,7 +480,7 @@ function UsersSection({
                     value={newUsername}
                     onChange={(e) => setNewUsername(e.target.value)}
                     placeholder="username"
-                    className="flex-1 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-mono text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
+                    className="flex-1 rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-900 px-3 py-1.5 text-sm font-mono text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/50"
                     data-testid="create-user-username"
                   />
                 </div>
@@ -564,7 +564,7 @@ function UsersSection({
                 <button
                   type="button"
                   onClick={() => setCreatedPassword(null)}
-                  className="shrink-0 rounded p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                  className="shrink-0 rounded p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                   data-testid="dismiss-created-password"
                 >
                   <X size={14} />
@@ -696,7 +696,7 @@ export default function DatabaseManagementModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
             data-testid="db-modal-close-button"
           >
             <X size={20} />
@@ -826,7 +826,7 @@ export default function DatabaseManagementModal({
                               <button
                                 type="button"
                                 onClick={() => toggleCredentialVisibility(key)}
-                                className="shrink-0 rounded p-1 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+                                className="shrink-0 rounded p-1 text-gray-500 hover:text-gray-600 dark:text-gray-400 dark:hover:text-gray-300"
                                 data-testid={`toggle-credential-${key}`}
                               >
                                 {isRevealed ? <EyeOff size={14} /> : <Eye size={14} />}

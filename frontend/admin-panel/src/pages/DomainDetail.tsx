@@ -26,7 +26,7 @@ import RouteOperationStatus, { type RouteOperation, type RouteRemovalResult } fr
 import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-400 dark:placeholder:text-gray-500 dark:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-500 dark:placeholder:text-gray-400 dark:text-gray-300 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 type Tab = 'routing' | 'dns' | 'ssl';
 
@@ -67,13 +67,13 @@ export default function DomainDetail() {
       <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
         <Link
           to="/tenants/domains"
-          className="inline-flex items-center gap-1 text-sm text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+          className="inline-flex items-center gap-1 text-sm text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
           data-testid="back-to-domains"
         >
           <ArrowLeft size={16} />
           Domains
         </Link>
-        <span className="text-gray-300">/</span>
+        <span className="text-gray-500 dark:text-gray-400">/</span>
         <h1 className="min-w-0 break-all text-xl font-bold text-gray-900 dark:text-gray-100" data-testid="domain-name-heading">
           <HostnameLink host={domain.domainName} />
         </h1>
@@ -102,7 +102,7 @@ export default function DomainDetail() {
               <button
                 type="button"
                 onClick={() => { setShowVerifyModal(false); verifyDomain.reset(); }}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
                 data-testid="verify-modal-close"
               >
                 <X size={18} />
@@ -207,7 +207,7 @@ export default function DomainDetail() {
               'inline-flex items-center gap-1.5 border-b-2 px-4 py-2.5 text-sm font-medium transition-colors',
               activeTab === tab.key
                 ? 'border-brand-500 text-brand-600 dark:text-brand-400'
-                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300',
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300',
             )}
             data-testid={`tab-${tab.key}`}
           >
@@ -402,7 +402,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
       {isLoading ? (
         <div className="flex items-center gap-2 py-4">
           <Loader2 size={16} className="animate-spin text-brand-500" />
-          <span className="text-sm text-gray-500">Loading routes...</span>
+          <span className="text-sm text-gray-500 dark:text-gray-400">Loading routes...</span>
         </div>
       ) : routes.length === 0 ? (
         <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-5 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
@@ -542,7 +542,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
                             <button
                               type="button"
                               onClick={() => handleAssignFolder(route.id, null)}
-                              className="text-[11px] text-gray-400 hover:text-red-500"
+                              className="text-[11px] text-gray-500 dark:text-gray-400 hover:text-red-500"
                               data-testid={`site-folder-clear-${route.id}`}
                               title="Serve the deployment's document root instead"
                             >
@@ -558,7 +558,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
                       'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
                       route.tlsMode === 'auto' ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300' :
                       route.tlsMode === 'custom' ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' :
-                      'bg-gray-100 dark:bg-gray-700 text-gray-500',
+                      'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
                     )}>
                       {route.tlsMode}
                     </span>
@@ -596,7 +596,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
                         type="button"
                         onClick={() => setConfirmDeleteId(route.id)}
                         disabled={deleteRoute.isPending}
-                        className="rounded-md p-1 text-gray-400 hover:text-red-500 disabled:opacity-40 dark:hover:text-red-400"
+                        className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:text-red-500 disabled:opacity-40 dark:hover:text-red-400"
                         title="Delete route"
                         aria-label={`Delete route ${route.hostname}`}
                         data-testid={`route-delete-${route.id}`}
@@ -642,7 +642,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
               exists. The Deployment column dropdown in the routes table
               below assigns / re-assigns the target post-create. */}
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Deployment <span className="text-xs font-normal text-gray-400">(optional — assign later)</span>
+            Deployment <span className="text-xs font-normal text-gray-500 dark:text-gray-400">(optional — assign later)</span>
           </label>
           <select
             value={newDeploymentId}
@@ -976,7 +976,7 @@ function DnsRecordsTab({ tenantId, domainId }: { readonly tenantId: string; read
 // ─── SSL/TLS Tab ──────────────────────────────────────────────────────────────
 
 const TEXTAREA_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm font-mono text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm font-mono text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 function SslTlsTab({ tenantId, domainId, sslAutoRenew, domainName }: {
   readonly tenantId: string;
@@ -1040,7 +1040,7 @@ function SslTlsTab({ tenantId, domainId, sslAutoRenew, domainName }: {
               'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium',
               tlsMode === 'auto' && 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300',
               tlsMode === 'custom' && 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300',
-              tlsMode === 'none' && 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400',
+              tlsMode === 'none' && 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
             )} data-testid="tls-mode-badge">
               <ShieldCheck size={14} />
               {tlsMode === 'auto' && 'Automatic (Let\'s Encrypt)'}
@@ -1217,7 +1217,7 @@ function SslTlsTab({ tenantId, domainId, sslAutoRenew, domainName }: {
             </div>
             <div>
               <label htmlFor="ssl-ca-bundle" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                CA Bundle <span className="text-gray-400 dark:text-gray-500">(optional)</span>
+                CA Bundle <span className="text-gray-500 dark:text-gray-400">(optional)</span>
               </label>
               <textarea
                 id="ssl-ca-bundle"

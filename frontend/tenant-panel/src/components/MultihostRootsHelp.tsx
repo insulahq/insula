@@ -40,7 +40,7 @@ function PathRow({ label, pvcPath, internalPath }: {
             In File Manager
           </dt>
           <dd className="break-all font-mono text-xs text-gray-900 dark:text-gray-100">
-            {pvcPath ? `/${pvcPath}` : <span className="text-gray-400 dark:text-gray-500">not set</span>}
+            {pvcPath ? `/${pvcPath}` : <span className="text-gray-500 dark:text-gray-400">not set</span>}
           </dd>
         </div>
         <div>
@@ -48,7 +48,7 @@ function PathRow({ label, pvcPath, internalPath }: {
             Inside the container
           </dt>
           <dd className="break-all font-mono text-xs text-gray-900 dark:text-gray-100">
-            {internalPath ?? <span className="text-gray-400 dark:text-gray-500">not set</span>}
+            {internalPath ?? <span className="text-gray-500 dark:text-gray-400">not set</span>}
           </dd>
         </div>
       </dl>
@@ -90,7 +90,7 @@ export function MultihostRootsHelpModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
             aria-label="Close"
             data-testid="multihost-roots-help-close"
           >
@@ -227,7 +227,7 @@ export function ClearDocumentRootConfirm({
             {isPending ? 'Clearing…' : 'Clear'}
           </button>
         </div>
-        <p className="mt-2 text-right text-[11px] text-gray-400 dark:text-gray-500">
+        <p className="mt-2 text-right text-[11px] text-gray-500 dark:text-gray-400">
           Press <kbd className="rounded border border-gray-300 dark:border-gray-600 px-1">Enter</kbd> to confirm
         </p>
       </div>

@@ -59,7 +59,7 @@ export default function DatabaseDataModal({
             {mode === 'detach' ? `Detach the data of ${deploymentName}` : `Attach data to ${deploymentName}`}
           </h2>
           <button type="button" onClick={onClose} disabled={pending} aria-label="Close"
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50 dark:hover:bg-gray-700 dark:hover:text-gray-200">
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-50 dark:hover:bg-gray-700 dark:hover:text-gray-200">
             <X size={18} />
           </button>
         </div>

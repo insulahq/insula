@@ -44,7 +44,7 @@ function stateBadge(state: CertificateDetail['state']) {
       return {
         label: 'Unknown',
         Icon: ShieldOff,
-        className: 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400',
+        className: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
       };
   }
 }

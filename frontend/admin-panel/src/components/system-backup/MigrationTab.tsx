@@ -498,12 +498,12 @@ function TenantTable({
                 </td>
                 <td className="px-3 py-2 text-gray-900 dark:text-gray-100">
                   <div className="max-w-60 font-medium break-words">{t.tenantName}</div>
-                  <div className="font-mono text-[10px] text-gray-400 dark:text-gray-500">{t.tenantId.slice(0, 8)}…</div>
+                  <div className="font-mono text-[10px] text-gray-500 dark:text-gray-400">{t.tenantId.slice(0, 8)}…</div>
                 </td>
                 <td className="px-3 py-2 text-gray-600 dark:text-gray-300">
                   {t.primaryEmail
                     ? <div className="max-w-60 break-words">{t.primaryEmail}</div>
-                    : <span className="text-gray-400 dark:text-gray-500">—</span>}
+                    : <span className="text-gray-500 dark:text-gray-400">—</span>}
                 </td>
                 <td className="px-3 py-2">
                   <div className="font-mono text-xs text-gray-500 dark:text-gray-400">{t.latestBundleId.slice(0, 12)}…</div>
@@ -514,7 +514,7 @@ function TenantTable({
                 <td className="px-3 py-2">
                   <div className="flex flex-wrap gap-1">
                     {t.components.length === 0
-                      ? <span className="text-gray-400 dark:text-gray-500">—</span>
+                      ? <span className="text-gray-500 dark:text-gray-400">—</span>
                       : t.components.map((c) => (
                         <span
                           key={c}
@@ -552,7 +552,7 @@ function ResourceCell({ resources }: { resources: MigrationTenant['effectiveReso
   if (!resources) {
     return (
       <span
-        className="text-xs text-gray-400 dark:text-gray-500"
+        className="text-xs text-gray-500 dark:text-gray-400"
         title="No effective resources captured (legacy bundle) — the destination plan's defaults apply on import."
       >
         — plan defaults
@@ -576,7 +576,7 @@ function ResourceCell({ resources }: { resources: MigrationTenant['effectiveReso
           title={c.title}
           className="inline-flex items-center gap-1 rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-medium text-gray-600 dark:bg-gray-700 dark:text-gray-300"
         >
-          <span className="text-gray-400 dark:text-gray-500">{c.label}</span>
+          <span className="text-gray-500 dark:text-gray-400">{c.label}</span>
           <span>{c.value}</span>
         </span>
       ))}
@@ -630,7 +630,7 @@ function ResultTable({ rows, dryRun = false, keyByTenant }: {
               </td>
               <td className="px-3 py-2 text-xs text-gray-500 dark:text-gray-400">
                 {r.residualGaps.length === 0
-                  ? <span className="text-gray-400 dark:text-gray-500">none</span>
+                  ? <span className="text-gray-500 dark:text-gray-400">none</span>
                   : (
                     <div className="flex flex-wrap gap-1">
                       {r.residualGaps.map((g) => (

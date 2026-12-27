@@ -31,7 +31,7 @@ export function CopyFieldButton({ field, value, copiedField, onCopy, label }: Co
     <button
       type="button"
       onClick={() => onCopy(field, value)}
-      className="shrink-0 rounded p-1 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition-colors"
+      className="shrink-0 rounded p-1 text-gray-500 hover:text-gray-600 dark:text-gray-400 dark:hover:text-gray-300 transition-colors"
       title={label ?? 'Copy'}
       aria-label={label ?? 'Copy'}
       data-testid={`copy-${field}`}

@@ -37,7 +37,7 @@ function ClusterIssuerField({
       {isLoading ? (
         <div className="flex items-center gap-2 py-2">
           <Loader2 size={14} className="animate-spin text-brand-500" />
-          <span className="text-sm text-gray-500">Loading issuers…</span>
+          <span className="text-sm text-gray-500 dark:text-gray-400">Loading issuers…</span>
         </div>
       ) : hasList ? (
         <select
@@ -116,7 +116,7 @@ export default function TlsSettings() {
       {isLoading && (
         <div className="flex items-center gap-2 py-8">
           <Loader2 size={20} className="animate-spin text-brand-500" />
-          <span className="text-sm text-gray-500">Loading TLS settings...</span>
+          <span className="text-sm text-gray-500 dark:text-gray-400">Loading TLS settings...</span>
         </div>
       )}
 
@@ -240,7 +240,7 @@ function IngressSettingsCard() {
     return (
       <div className="flex items-center gap-2 py-4">
         <Loader2 size={16} className="animate-spin text-brand-500" />
-        <span className="text-sm text-gray-500">Loading ingress settings...</span>
+        <span className="text-sm text-gray-500 dark:text-gray-400">Loading ingress settings...</span>
       </div>
     );
   }
@@ -295,7 +295,7 @@ function IngressSettingsCard() {
         </div>
         <div>
           <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-            Default IPv6 <span className="text-gray-400">(optional)</span>
+            Default IPv6 <span className="text-gray-500 dark:text-gray-400">(optional)</span>
           </label>
           <input
             type="text"

@@ -28,8 +28,8 @@ const statusStyles: Record<BadgeStatus, string> = {
   verified: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
   unverified: 'bg-yellow-100 text-yellow-700 dark:bg-yellow-900/30 dark:text-yellow-300',
   suspended: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  stopped: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
-  cancelled: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
+  stopped: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
+  cancelled: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
   deleted: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
   error: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
   failed: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
@@ -47,7 +47,7 @@ const statusStyles: Record<BadgeStatus, string> = {
   // Archived tenants read like "parked" — neutral slate.
   archived: 'bg-slate-200 text-slate-700 dark:bg-slate-700 dark:text-slate-200',
   // Storage lifecycle transient states.
-  idle: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
+  idle: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
   snapshotting: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
   quiescing: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
   resizing: 'bg-indigo-100 text-indigo-800 dark:bg-indigo-900/40 dark:text-indigo-300',
@@ -57,7 +57,7 @@ const statusStyles: Record<BadgeStatus, string> = {
   archiving: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
   // Tenant Backup
   partial: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  draft: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
+  draft: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
   executing: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
   paused: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
   done: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',

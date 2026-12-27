@@ -286,7 +286,7 @@ function NotificationRow({
 }) {
   const [confirmingDelete, setConfirmingDelete] = useState(false);
   const Icon = typeIcons[notification.type] ?? Info;
-  const color = typeColors[notification.type] ?? 'text-gray-400';
+  const color = typeColors[notification.type] ?? 'text-gray-500 dark:text-gray-400';
   const isUnread = notification.isRead === 0;
 
   return (
@@ -310,10 +310,10 @@ function NotificationRow({
           )}
         </div>
         <p className="mt-0.5 whitespace-pre-line text-sm text-gray-600 dark:text-gray-400">{notification.message}</p>
-        <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
           {formatRelativeTime(notification.createdAt)}
           {notification.resourceType && (
-            <span className="ml-2 inline-flex items-center rounded bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 text-[10px] font-mono">
+            <span className="ml-2 inline-flex items-center rounded bg-gray-100 dark:bg-gray-700 px-1.5 py-0.5 text-[10px] font-mono text-gray-600 dark:text-gray-300">
               {notification.resourceType}
             </span>
           )}
@@ -325,7 +325,7 @@ function NotificationRow({
             type="button"
             onClick={onMarkRead}
             disabled={markReadPending}
-            className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-brand-500 disabled:opacity-50"
+            className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-brand-500 disabled:opacity-50"
             aria-label="Mark as read"
             title="Mark as read"
             data-testid={`mark-read-${notification.id}`}
@@ -362,7 +362,7 @@ function NotificationRow({
             type="button"
             onClick={() => setConfirmingDelete(true)}
             disabled={deletePending}
-            className="rounded-md p-1.5 text-gray-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 disabled:opacity-50"
+            className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-500 disabled:opacity-50"
             aria-label="Delete notification"
             title="Delete notification"
             data-testid={`delete-notification-${notification.id}`}

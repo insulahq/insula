@@ -278,7 +278,7 @@ function MemoryChart({ data }: { readonly data: MailServerMemoryResponse }) {
           )}
         </svg>
         {!hasHistory && (
-          <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-gray-400 dark:text-gray-500">
+          <span className="pointer-events-none absolute inset-0 flex items-center justify-center text-xs text-gray-500 dark:text-gray-400">
             The graph fills in hour by hour.
           </span>
         )}
@@ -291,7 +291,7 @@ function MemoryChart({ data }: { readonly data: MailServerMemoryResponse }) {
           </span>
         )}
       </div>
-      <div className="mt-0.5 flex justify-between text-[10px] text-gray-400 dark:text-gray-500">
+      <div className="mt-0.5 flex justify-between text-[10px] text-gray-500 dark:text-gray-400">
         <span>7 days ago</span>
         <span>now</span>
       </div>

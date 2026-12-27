@@ -49,7 +49,7 @@ export function stepLabel(seconds: number): string {
 
 /** One size and style for both pills — the steps pill used to be a smaller, fainter one. */
 const PILL = 'inline-flex items-center gap-1.5 whitespace-nowrap rounded-full border border-gray-200 '
-  + 'bg-gray-50 px-2.5 py-[3px] text-[11.5px] tabular-nums text-gray-500 '
+  + 'bg-gray-50 px-2.5 py-[3px] text-[11.5px] tabular-nums text-gray-500 dark:text-gray-400 '
   + 'dark:border-gray-700 dark:bg-gray-900/60 dark:text-gray-400';
 
 export default function TrafficChart({

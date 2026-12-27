@@ -36,9 +36,9 @@ const STATUS_BADGE: Record<NotificationDeliveryStatus, string> = {
   sent: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
   failed: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
   dlq: 'bg-purple-100 text-purple-800 dark:bg-purple-900/40 dark:text-purple-300',
-  skipped: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400',
+  skipped: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
   rate_limited: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300',
-  muted: 'bg-gray-100 text-gray-500 dark:bg-gray-800 dark:text-gray-400',
+  muted: 'bg-gray-100 text-gray-600 dark:bg-gray-800 dark:text-gray-400',
 };
 
 const SINCE_OPTIONS: ReadonlyArray<{ readonly label: string; readonly value: number | undefined }> = [
@@ -215,14 +215,14 @@ export default function DeliveryLogTable() {
             <tbody>
               {list.isLoading && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-6 text-center text-gray-500">
+                  <td colSpan={8} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">
                     <Loader2 size={16} className="mx-auto animate-spin" />
                   </td>
                 </tr>
               )}
               {!list.isLoading && (list.data?.data.length ?? 0) === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-3 text-center text-gray-500">
+                  <td colSpan={8} className="px-4 py-3 text-center text-gray-500 dark:text-gray-400">
                     No deliveries match the current filters.
                   </td>
                 </tr>

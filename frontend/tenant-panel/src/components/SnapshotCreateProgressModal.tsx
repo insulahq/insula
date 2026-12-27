@@ -45,7 +45,7 @@ export default function SnapshotCreateProgressModal({ onClose, snapshotId }: Pro
           <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
             <Camera size={18} className="text-indigo-500" /> Taking snapshot
           </h2>
-          <button type="button" onClick={onClose} className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700" aria-label="Close">
+          <button type="button" onClick={onClose} className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700" aria-label="Close">
             <X size={18} />
           </button>
         </div>
@@ -60,7 +60,7 @@ export default function SnapshotCreateProgressModal({ onClose, snapshotId }: Pro
               <div className="h-2 w-full overflow-hidden rounded-full bg-gray-200 dark:bg-gray-700">
                 <div className="h-full animate-pulse rounded-full bg-indigo-500" style={{ width: `${task?.progressPct ?? 40}%` }} />
               </div>
-              <p className="text-xs text-gray-400 dark:text-gray-500">
+              <p className="text-xs text-gray-500 dark:text-gray-400">
                 An on-server recovery point of your files — usually ready in a few seconds. It's safe to close this; progress stays in the task center.
               </p>
             </>

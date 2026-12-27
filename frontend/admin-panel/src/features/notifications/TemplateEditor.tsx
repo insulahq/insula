@@ -184,7 +184,7 @@ export default function TemplateEditor({ templateId, onClose }: TemplateEditorPr
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+            className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
             aria-label="Close"
           >
             <X size={16} />
@@ -312,13 +312,13 @@ export default function TemplateEditor({ templateId, onClose }: TemplateEditorPr
                   <ul className="space-y-1 text-[11px] text-gray-700 dark:text-gray-200">
                     {template.variablesSchema.map((v) => (
                       <li key={v.name} className="font-mono">
-                        {v.name}: <span className="text-gray-500">{v.type}</span>
+                        {v.name}: <span className="text-gray-500 dark:text-gray-400">{v.type}</span>
                         {v.required && <span className="ml-1 text-red-600 dark:text-red-400">*</span>}
                       </li>
                     ))}
                   </ul>
                 ) : (
-                  <p className="text-[11px] text-gray-500">No variables declared.</p>
+                  <p className="text-[11px] text-gray-500 dark:text-gray-400">No variables declared.</p>
                 )}
               </section>
 
@@ -367,12 +367,12 @@ export default function TemplateEditor({ templateId, onClose }: TemplateEditorPr
                   <div className="space-y-2" data-testid="preview-output">
                     {renderedSubject !== null && (
                       <div>
-                        <p className="text-[10px] uppercase text-gray-500">Subject</p>
+                        <p className="text-[10px] uppercase text-gray-500 dark:text-gray-400">Subject</p>
                         <p className="font-mono text-xs text-gray-900 dark:text-gray-100">{renderedSubject}</p>
                       </div>
                     )}
                     <div>
-                      <p className="text-[10px] uppercase text-gray-500">Body ({renderedFormat})</p>
+                      <p className="text-[10px] uppercase text-gray-500 dark:text-gray-400">Body ({renderedFormat})</p>
                       {(renderedFormat === 'mjml' || renderedFormat === 'html') ? (
                         <iframe
                           // Sandboxed: no scripts, no plugins, no top navigation,

@@ -404,7 +404,7 @@ export function TriadBar({ triad, label, to, vocab = 'committed', extraRows = []
       <div className="mb-2 flex items-baseline gap-2">
         <span className="min-w-0 truncate">
           <span className="font-mono text-2xl font-semibold tabular-nums tracking-tight text-gray-900 dark:text-gray-100">
-            {usageUnknown ? '—' : fmt(inUse, unit, dec)}<span className="text-gray-400 dark:text-gray-500">/</span>{fmt(total, unit, dec)}
+            {usageUnknown ? '—' : fmt(inUse, unit, dec)}<span className="text-gray-500 dark:text-gray-400">/</span>{fmt(total, unit, dec)}
           </span>
           <span className="ml-1.5 font-mono text-xs text-gray-500 dark:text-gray-400">
             {usageUnknown ? `${unit} · usage unavailable` : `${unit} in use`}

@@ -115,7 +115,7 @@ export default function UpgradeReviewModal({ targetVersion, onApprove, onClose }
           <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
             Review upgrade{resolvedTarget ? <> → <span className="font-mono">{formatVersion(resolvedTarget)}</span></> : null}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"><X size={18} /></button>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"><X size={18} /></button>
         </div>
 
         <div className="overflow-y-auto px-5 py-4 space-y-4">
@@ -164,7 +164,7 @@ export default function UpgradeReviewModal({ targetVersion, onApprove, onClose }
                   <ul className="space-y-1">
                     {preview.interruption.services.map((s) => (
                       <li key={s.name} className="flex items-start gap-1.5">
-                        <Server className="h-3.5 w-3.5 mt-0.5 text-gray-400 flex-shrink-0" />
+                        <Server className="h-3.5 w-3.5 mt-0.5 text-gray-500 dark:text-gray-400 flex-shrink-0" />
                         <span><span className="font-medium text-gray-800 dark:text-gray-200">{s.label}</span> <span className="text-gray-500 dark:text-gray-400">— {s.impact}</span></span>
                       </li>
                     ))}
@@ -172,7 +172,7 @@ export default function UpgradeReviewModal({ targetVersion, onApprove, onClose }
                         database… — as its signed manifest lists it for the installed version. */}
                     {workloads?.known && workloads.items.map((w) => (
                       <li key={`${w.kind}/${w.namespace}/${w.name}`} className="flex items-start gap-1.5" data-testid={`upgrade-workload-${w.namespace}-${w.name}`}>
-                        <Server className="h-3.5 w-3.5 mt-0.5 text-gray-400 flex-shrink-0" />
+                        <Server className="h-3.5 w-3.5 mt-0.5 text-gray-500 dark:text-gray-400 flex-shrink-0" />
                         <span><span className="font-medium text-gray-800 dark:text-gray-200">{w.label}</span> <span className="text-gray-500 dark:text-gray-400">— {w.impact}</span></span>
                       </li>
                     ))}
@@ -225,7 +225,7 @@ export default function UpgradeReviewModal({ targetVersion, onApprove, onClose }
               <div>
                 <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-1">Pre-flight checks</h3>
                 {preflight.isLoading ? (
-                  <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+                  <Loader2 className="h-4 w-4 animate-spin text-gray-500 dark:text-gray-400" />
                 ) : pf ? (
                   <>
                     {pf.gates.map((g) => <Gate key={g.id} gate={g} />)}

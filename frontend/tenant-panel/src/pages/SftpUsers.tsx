@@ -19,7 +19,7 @@ import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import ReadOnlyNotice from '@/components/ReadOnlyNotice';
 
-const INPUT_CLASS = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+const INPUT_CLASS = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 function CopyButton({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
@@ -43,7 +43,7 @@ function CopyButton({ value }: { value: string }) {
     }
   };
   return (
-    <button type="button" onClick={onClick} className="ml-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" title="Copy">
+    <button type="button" onClick={onClick} className="ml-2 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" title="Copy">
       {copied ? <Check size={14} className="text-green-500" /> : <Copy size={14} />}
     </button>
   );
@@ -493,7 +493,7 @@ export default function SftpUsers() {
                       />
                       <KeyRound size={12} className="text-gray-400 shrink-0" />
                       <span className="truncate">{key.name}</span>
-                      <span className="text-xs text-gray-400 ml-auto shrink-0">{key.keyAlgorithm ?? ''}</span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400 ml-auto shrink-0">{key.keyAlgorithm ?? ''}</span>
                     </label>
                   ))}
                 </div>
@@ -581,7 +581,7 @@ export default function SftpUsers() {
                                 <button
                                   type="button"
                                   onClick={(e) => { e.stopPropagation(); handleRegenPassword(user.id); }}
-                                  className="rounded p-0.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-300"
+                                  className="rounded p-0.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-300"
                                   title="Regenerate password"
                                 >
                                   <RefreshCw size={12} />
@@ -592,7 +592,7 @@ export default function SftpUsers() {
                               <div className="mt-1 flex items-center gap-1" onClick={(e) => e.stopPropagation()}>
                                 <code className="rounded bg-amber-100 dark:bg-amber-800/40 px-2 py-0.5 text-xs text-amber-900 dark:text-amber-200">{regenPassword.password}</code>
                                 <CopyButton value={regenPassword.password} />
-                                <button type="button" onClick={() => setRegenPassword(null)} className="text-gray-400 hover:text-gray-600"><X size={12} /></button>
+                                <button type="button" onClick={() => setRegenPassword(null)} className="text-gray-500 dark:text-gray-400 hover:text-gray-600"><X size={12} /></button>
                               </div>
                             )}
                           </div>
@@ -620,13 +620,13 @@ export default function SftpUsers() {
                           {deleteConfirmId === user.id ? (
                             <div className="flex items-center gap-1">
                               <button type="button" onClick={() => handleDelete(user.id)} className="rounded bg-red-500 px-2 py-1 text-xs text-white hover:bg-red-600">Delete</button>
-                              <button type="button" onClick={() => setDeleteConfirmId(null)} className="rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">Cancel</button>
+                              <button type="button" onClick={() => setDeleteConfirmId(null)} className="rounded px-2 py-1 text-xs text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">Cancel</button>
                             </div>
                           ) : (
                             <button
                               type="button"
                               onClick={() => setDeleteConfirmId(user.id)}
-                              className="rounded p-1 text-gray-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400"
+                              className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-red-50 dark:hover:bg-red-900/20 hover:text-red-600 dark:hover:text-red-400"
                               title="Delete"
                             >
                               <Trash2 size={14} />
@@ -652,7 +652,7 @@ export default function SftpUsers() {
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-lg w-full mx-4 p-6 space-y-4" onClick={e => e.stopPropagation()}>
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Edit SFTP User</h2>
-              <button type="button" onClick={() => setEditUser(null)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={18} /></button>
+              <button type="button" onClick={() => setEditUser(null)} className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={18} /></button>
             </div>
 
             {/* Username (read-only) */}
@@ -748,7 +748,7 @@ export default function SftpUsers() {
                         />
                         <KeyRound size={12} className="text-gray-400 shrink-0" />
                         <span className="truncate">{key.name}</span>
-                        <span className="text-xs text-gray-400 ml-auto shrink-0">{key.keyAlgorithm ?? ''}</span>
+                        <span className="text-xs text-gray-500 dark:text-gray-400 ml-auto shrink-0">{key.keyAlgorithm ?? ''}</span>
                       </label>
                     ))}
                   </div>

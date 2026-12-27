@@ -81,7 +81,7 @@ export default function BulkProgressModal({ state, onClose }: BulkProgressModalP
             {phase === 'running' && progress?.current && (
               // `dir="rtl"` keeps the END of a long path visible — the filename
               // is what identifies it, not the leading directories.
-              <p className="mt-1 truncate text-left text-xs text-gray-500 dark:text-gray-500" dir="rtl">
+              <p className="mt-1 truncate text-left text-xs text-gray-500 dark:text-gray-400" dir="rtl">
                 {progress.current}
               </p>
             )}

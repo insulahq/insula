@@ -153,7 +153,7 @@ export default function TaskCenterChip() {
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+                className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
                 aria-label="Close"
               >
                 <X size={14} />
@@ -175,7 +175,7 @@ export default function TaskCenterChip() {
             )}
           </div>
 
-          <div className="border-t border-gray-100 px-4 py-2 text-[10px] text-gray-400 dark:border-gray-700 dark:text-gray-500">
+          <div className="border-t border-gray-100 px-4 py-2 text-[10px] text-gray-500 dark:border-gray-700 dark:text-gray-400">
             Updates every {runningCount > 0 ? '3' : '30'} seconds. Completed tasks auto-expire after 5 minutes.
           </div>
         </div>

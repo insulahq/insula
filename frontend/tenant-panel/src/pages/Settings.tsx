@@ -62,7 +62,7 @@ export default function Settings() {
               <dd className="mt-1 text-sm text-gray-900 dark:text-gray-100" data-testid="subscription-plan-name">
                 {plan?.name ?? '—'}
                 {plan?.code && (
-                  <span className="ml-2 text-xs font-mono text-gray-400">({plan.code})</span>
+                  <span className="ml-2 text-xs font-mono text-gray-500 dark:text-gray-400">({plan.code})</span>
                 )}
               </dd>
             </div>
@@ -142,7 +142,7 @@ export default function Settings() {
           </p>
         )}
 
-        <p className="mt-4 text-xs text-gray-400 dark:text-gray-500">
+        <p className="mt-4 text-xs text-gray-500 dark:text-gray-400">
           Contact support to change your subscription plan.
         </p>
       </div>

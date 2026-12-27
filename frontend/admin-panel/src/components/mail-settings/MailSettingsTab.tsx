@@ -15,7 +15,7 @@ import MailSpamFilterSection, {
 } from './MailSpamFilterSection';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 const FQDN_RE = /^[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?(\.[a-z0-9]([a-z0-9-]{0,62}[a-z0-9])?)+$/i;
 
@@ -384,7 +384,7 @@ export default function MailSettingsTab() {
           {stalwartUrl?.default && (
             <>
               {' '}
-              <span className="text-gray-400">
+              <span className="text-gray-500 dark:text-gray-400">
                 Default: <code className="font-mono">{stalwartUrl.default}</code>
               </span>
               {stalwartUrl.source === 'default' && (

@@ -14,6 +14,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Changed
 
+- **Muted grey text is readable in both panels, in light and dark.** Dates, hints, labels, empty values
+  and placeholders had a contrast of 2.5:1 to 4.4:1; they now reach the recommended 4.5:1. A CI check
+  keeps it that way.
 - **yq 4.54.3 → 4.55.1** on new servers, a maintenance release. It is the tool `bootstrap.sh` uses to
   write the secrets bundle and to protect existing objects. Installed servers keep the yq they have.
 

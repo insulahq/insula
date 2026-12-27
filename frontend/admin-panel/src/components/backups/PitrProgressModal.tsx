@@ -219,7 +219,7 @@ export default function PitrProgressModal({ jobName, onClose, taskStatus, taskDe
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+            className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
           >
             <X size={16} />
           </button>
@@ -299,7 +299,7 @@ export default function PitrProgressModal({ jobName, onClose, taskStatus, taskDe
                     {!ok && !errored && !isInFlight && <Circle size={12} className="text-gray-300 dark:text-gray-600" />}
                   </span>
                   <span className="flex-1">
-                    <span className={ok ? 'text-gray-900 dark:text-gray-100' : errored ? 'text-rose-700 dark:text-rose-300' : isInFlight ? 'text-brand-700 dark:text-brand-300 font-medium' : 'text-gray-400 dark:text-gray-500'}>
+                    <span className={ok ? 'text-gray-900 dark:text-gray-100' : errored ? 'text-rose-700 dark:text-rose-300' : isInFlight ? 'text-brand-700 dark:text-brand-300 font-medium' : 'text-gray-500 dark:text-gray-400'}>
                       {meta.label}
                     </span>
                     {record?.detail && (
@@ -312,7 +312,7 @@ export default function PitrProgressModal({ jobName, onClose, taskStatus, taskDe
                       <>
                         <Clock size={9} className="-mt-0.5 mr-0.5 inline" />
                         {fmtElapsedFromIso(inFlight.startedAt, now)}
-                        {meta.estSec && <span className="text-gray-400"> / ~{meta.estSec}s</span>}
+                        {meta.estSec && <span className="text-gray-500 dark:text-gray-400"> / ~{meta.estSec}s</span>}
                       </>
                     )}
                   </span>

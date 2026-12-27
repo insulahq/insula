@@ -32,9 +32,9 @@ function StatusBadge({ status }: { readonly status: string }) {
     pending: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700',
     partial: 'bg-amber-50 text-amber-700 border-amber-200 dark:bg-amber-900/40 dark:text-amber-300 dark:border-amber-700',
     failed: 'bg-red-50 text-red-700 border-red-200 dark:bg-red-900/40 dark:text-red-300 dark:border-red-700',
-    expired: 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600',
+    expired: 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600',
   };
-  const colors = colorMap[status.toLowerCase()] ?? 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-400 dark:border-gray-600';
+  const colors = colorMap[status.toLowerCase()] ?? 'bg-gray-50 text-gray-600 border-gray-200 dark:bg-gray-700 dark:text-gray-300 dark:border-gray-600';
   return <span className={`inline-flex items-center rounded-full border px-2.5 py-0.5 text-xs font-medium ${colors}`}>{status}</span>;
 }
 
@@ -176,7 +176,7 @@ export default function Backups() {
                     title={c.status === 'executing'
                       ? 'A running restore cannot be deleted — wait for it to finish'
                       : 'Delete this restore cart'}
-                    className="rounded p-1 text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-red-900/30 dark:hover:text-red-400"
+                    className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-600 disabled:cursor-not-allowed disabled:opacity-40 dark:hover:bg-red-900/30 dark:hover:text-red-400"
                     data-testid={`cart-delete-${c.id}`}
                   >
                     <Trash2 className="h-3.5 w-3.5" />
@@ -256,7 +256,7 @@ export default function Backups() {
                       {b.resticAddedBytes == null
                         // Bundles captured before this was recorded have no
                         // figure. "0 B" would claim it stored nothing.
-                        ? <span className="text-gray-400" title="Captured before this was recorded">—</span>
+                        ? <span className="text-gray-500 dark:text-gray-400" title="Captured before this was recorded">—</span>
                         : formatBytes(b.resticAddedBytes)}
                     </td>
                     <td className="hidden px-6 py-3 text-gray-500 dark:text-gray-400 lg:table-cell"><TimeCell iso={b.createdAt} /></td>

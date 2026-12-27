@@ -33,7 +33,7 @@ export default function UpgradeHistoryCard({ className = '' }: { readonly classN
         <History size={15} className="text-gray-500 dark:text-gray-400" /> Upgrade history
       </h2>
       {q.isLoading ? (
-        <Loader2 className="h-4 w-4 animate-spin text-gray-400" />
+        <Loader2 className="h-4 w-4 animate-spin text-gray-500 dark:text-gray-400" />
       ) : (
         <ul className="divide-y divide-gray-100 dark:divide-gray-700">
           {runs.map((r) => {

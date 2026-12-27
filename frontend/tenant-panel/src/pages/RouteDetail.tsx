@@ -57,7 +57,7 @@ import {
 } from '@/hooks/use-route-settings';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
 
 type Tab = 'redirects' | 'security' | 'access-control' | 'advanced';
 
@@ -115,7 +115,7 @@ export default function RouteDetail() {
         >
           Domains
         </Link>
-        <span className="text-gray-300 dark:text-gray-600">/</span>
+        <span className="text-gray-500 dark:text-gray-400">/</span>
         <Link
           to={`/domains/${domainId}`}
           className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
@@ -123,9 +123,9 @@ export default function RouteDetail() {
         >
           {route.hostname.split('/')[0]}
         </Link>
-        <span className="text-gray-300 dark:text-gray-600">/</span>
+        <span className="text-gray-500 dark:text-gray-400">/</span>
         <span className="text-gray-500 dark:text-gray-400">Routes</span>
-        <span className="text-gray-300 dark:text-gray-600">/</span>
+        <span className="text-gray-500 dark:text-gray-400">/</span>
         <span className="min-w-0 break-all font-medium text-gray-900 dark:text-gray-100">
           {route.hostname}{route.path && route.path !== '/' ? route.path : ''}
         </span>
@@ -1035,7 +1035,7 @@ function ProtectedDirsSection({ tenantId, routeId }: {
                     'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
                     dir.enabled
                       ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                      : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400',
+                      : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
                   )}>
                     {dir.enabled ? 'enabled' : 'disabled'}
                   </span>
@@ -1046,7 +1046,7 @@ function ProtectedDirsSection({ tenantId, routeId }: {
                     tabIndex={0}
                     onClick={(e) => { e.stopPropagation(); deleteDir.mutate(dir.id); }}
                     onKeyDown={(e) => { if (e.key === 'Enter' || e.key === ' ') { e.stopPropagation(); deleteDir.mutate(dir.id); } }}
-                    className="rounded-md p-1 text-gray-400 hover:text-red-500 dark:hover:text-red-400"
+                    className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400"
                     data-testid={`delete-protected-dir-${dir.id}`}
                   >
                     <Trash2 size={14} />
@@ -1254,7 +1254,7 @@ function ProtectedDirDetail({ tenantId, routeId, dir }: {
                     'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
                     user.enabled
                       ? 'bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-300'
-                      : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400',
+                      : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
                   )}>
                     {user.enabled ? 'enabled' : 'disabled'}
                   </span>
@@ -1271,7 +1271,7 @@ function ProtectedDirDetail({ tenantId, routeId, dir }: {
                   <button
                     type="button"
                     onClick={() => deleteUser.mutate(user.id)}
-                    className="rounded-md p-1 text-gray-400 hover:text-red-500 dark:hover:text-red-400"
+                    className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400"
                     data-testid={`delete-dir-user-${user.id}`}
                   >
                     <Trash2 size={14} />
@@ -1292,7 +1292,7 @@ function ProtectedDirDetail({ tenantId, routeId, dir }: {
 const WAF_MODES: readonly WafMode[] = ['off', 'detection', 'enforced'];
 const WAF_MODE_LABEL: Record<WafMode, string> = { off: 'Off', detection: 'Detection only', enforced: 'Enforced' };
 const WAF_MODE_BADGE: Record<WafMode, string> = {
-  off: 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400',
+  off: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
   detection: 'bg-sky-100 text-sky-700 dark:bg-sky-900/30 dark:text-sky-300',
   enforced: 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300',
 };
@@ -1414,7 +1414,7 @@ function WafExclusionsSection({ tenantId, routeId, hostname }: {
           {exclusions.length > 0 && (
             <div className="overflow-hidden rounded-md border border-gray-200 dark:border-gray-700">
               <table className="min-w-full text-xs">
-                <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-500 uppercase">
+                <thead className="bg-gray-50 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 uppercase">
                   <tr>
                     <SortableHeader label="Rule ID" sortKey="ruleId" {...th} />
                     <SortableHeader label="Path" sortKey="pathRegex" {...th} />
@@ -1631,7 +1631,7 @@ function AddWafExclusionModal({ tenantId, routeId, hostname, prefill, onClose }:
               className={INPUT_CLASS + ' font-mono'}
               data-testid="add-waf-exclusion-rule-id"
             />
-            <span className="text-[10px] text-gray-500">
+            <span className="text-[10px] text-gray-500 dark:text-gray-400">
               The 6-digit CRS rule number — find it in the WAF Log column for the
               false-positive event you want to suppress.
             </span>
@@ -1654,7 +1654,7 @@ function AddWafExclusionModal({ tenantId, routeId, hostname, prefill, onClose }:
                 {pathError}
               </span>
             ) : (
-              <span className="text-[10px] text-gray-500">
+              <span className="text-[10px] text-gray-500 dark:text-gray-400">
                 A regular expression for the request path (without the query string), e.g.{' '}
                 <code>^/mod/forum/post\.php$</code> for one page. End with $ to match one path exactly.
               </span>
@@ -1684,7 +1684,7 @@ function AddWafExclusionModal({ tenantId, routeId, hostname, prefill, onClose }:
               </span>
             )}
             {scope === 'text_plain_as_json' && (
-              <span className="text-[10px] text-gray-500" data-testid="add-waf-exclusion-text-plain-help">
+              <span className="text-[10px] text-gray-500 dark:text-gray-400" data-testid="add-waf-exclusion-text-plain-help">
                 Accepts a text/plain body (browser beacons, e.g. Moodle H5P progress saves) and has
                 the WAF parse it as JSON, so it is still inspected. Other body types stay refused.
               </span>
@@ -2186,7 +2186,7 @@ function AdvancedTab({ tenantId, routeId, route }: {
                 <button
                   type="button"
                   onClick={() => handleRemoveHeader(idx)}
-                  className="rounded-md p-2 text-gray-400 hover:text-red-500 dark:hover:text-red-400"
+                  className="rounded-md p-2 text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400"
                   data-testid={`remove-header-${idx}`}
                 >
                   <X size={14} />

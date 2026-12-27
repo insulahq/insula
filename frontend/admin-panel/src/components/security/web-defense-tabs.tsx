@@ -520,7 +520,7 @@ export function WafEventsTab() {
                 className="border-b border-gray-200 px-4 py-2 dark:border-gray-700"
               />
               {payload.events.length === 0 ? (
-                <div className="px-4 py-8 text-center text-sm text-gray-500">
+                <div className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
                   <WafEmptyState
                     scraperStatus={payload.scraperStatus}
                     lastInsertAt={payload.stats.mostRecentAt}
@@ -564,7 +564,7 @@ export function WafEventsTab() {
                 ))}
                 {payload.events.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-8 text-center text-gray-500 text-sm">
+                    <td colSpan={7} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400 text-sm">
                       <WafEmptyState
                         scraperStatus={payload.scraperStatus}
                         lastInsertAt={payload.stats.mostRecentAt}
@@ -782,7 +782,7 @@ function WafStatsPanel({ stats }: { stats: WafEventsResponse['stats'] }) {
           <ShieldAlert size={14} /> Top rules ({hours}h)
         </div>
         <ul className="mt-2 space-y-1 text-xs" data-testid="waf-top-rules">
-          {stats.topRules.length === 0 && <li className="text-gray-500">No events in window</li>}
+          {stats.topRules.length === 0 && <li className="text-gray-500 dark:text-gray-400">No events in window</li>}
           {stats.topRules.slice(0, 5).map((r) => (
             <li key={r.ruleId} className="flex items-baseline justify-between gap-2">
               <span className="font-mono text-gray-700 dark:text-gray-200 shrink-0">{r.ruleId}</span>
@@ -798,11 +798,11 @@ function WafStatsPanel({ stats }: { stats: WafEventsResponse['stats'] }) {
           <Globe size={14} /> Top hosts ({hours}h)
         </div>
         <ul className="mt-2 space-y-1 text-xs" data-testid="waf-top-hosts">
-          {stats.topHosts.length === 0 && <li className="text-gray-500">No events in window</li>}
+          {stats.topHosts.length === 0 && <li className="text-gray-500 dark:text-gray-400">No events in window</li>}
           {stats.topHosts.slice(0, 5).map((h) => (
             <li key={`${h.hostname}-${h.scope}`} className="flex items-baseline justify-between gap-2">
               <span className="font-mono text-gray-700 dark:text-gray-200 truncate" title={h.hostname}>{h.hostname || '(empty)'}</span>
-              <span className="text-[10px] uppercase text-gray-500 shrink-0">{h.scope === 'admin-host' ? 'admin' : 'tenant'}</span>
+              <span className="text-[10px] uppercase text-gray-500 dark:text-gray-400 shrink-0">{h.scope === 'admin-host' ? 'admin' : 'tenant'}</span>
               <span className="font-medium text-gray-900 dark:text-gray-100 shrink-0">{h.count}</span>
             </li>
           ))}
@@ -997,7 +997,7 @@ function FilterField({ label, hint, children }: { label: string; hint?: string; 
     <label className="flex flex-col gap-1 text-xs text-gray-600 dark:text-gray-400">
       <span>
         {label}
-        {hint && <span className="ml-1 text-[10px] text-gray-400">({hint})</span>}
+        {hint && <span className="ml-1 text-[10px] text-gray-500 dark:text-gray-400">({hint})</span>}
       </span>
       {children}
     </label>
@@ -1227,7 +1227,7 @@ export function BannedIpsTab() {
                 ))}
                 {payload.decisions.length === 0 && (
                   <tr>
-                    <td colSpan={6} className="px-4 py-8 text-center text-gray-500 text-sm">
+                    <td colSpan={6} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400 text-sm">
                       {payload.totalActive > 0
                         ? 'No platform bans match the current filters. Clear filters to see all.'
                         : 'No active bans. Add a manual ban above, or wait for the auto-ban engines to act.'}
@@ -1779,14 +1779,14 @@ function AllowlistCard() {
             Remove failed: {removeMut.error?.message ?? 'unknown'}
           </div>
         )}
-        {list.isLoading && <div className="text-xs text-gray-500">Loading allowlist…</div>}
+        {list.isLoading && <div className="text-xs text-gray-500 dark:text-gray-400">Loading allowlist…</div>}
         {list.isError && <div className="text-xs text-red-600">Failed to load allowlist</div>}
         {!list.isLoading && entries.length === 0 && (
-          <div className="text-xs text-gray-500 italic">Allowlist is empty. Add at least your office / operator IP before enabling L4 enforcement.</div>
+          <div className="text-xs text-gray-500 dark:text-gray-400 italic">Allowlist is empty. Add at least your office / operator IP before enabling L4 enforcement.</div>
         )}
         {entries.length > 0 && (
           <table className="min-w-full text-xs" data-testid="allowlist-table">
-            <thead className="text-gray-500 uppercase text-[10px]">
+            <thead className="text-gray-500 dark:text-gray-400 uppercase text-[10px]">
               <tr>
                 <SortableHeader label="Value" sortKey="value" currentKey={sortKey} direction={sortDirection} onSort={onSort} />
                 <SortableHeader label="Scope" sortKey="scope" currentKey={sortKey} direction={sortDirection} onSort={onSort} />
@@ -1800,7 +1800,7 @@ function AllowlistCard() {
                 <tr key={e.value}>
                   <td className="px-2 py-1 font-mono">{e.value}</td>
                   <td className="px-2 py-1">{e.scope}</td>
-                  <td className="px-2 py-1">{e.comment || <span className="text-gray-400">—</span>}</td>
+                  <td className="px-2 py-1">{e.comment || <span className="text-gray-500 dark:text-gray-400">—</span>}</td>
                   <td className="px-2 py-1 text-[11px]"><UserLabel userId={e.addedBy} /></td>
                   <td className="px-2 py-1 text-right">
                     <button
@@ -1949,7 +1949,7 @@ function WhitelistRuleModal({ prefill, onClose }: { prefill: WhitelistPrefill; o
               className="rounded-md border border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-2 py-1 text-sm font-mono"
               data-testid="whitelist-modal-host-regex"
             />
-            <span className="text-[10px] text-gray-500">Anchor with ^…$ to avoid over-broad matches. No double-quotes.</span>
+            <span className="text-[10px] text-gray-500 dark:text-gray-400">Anchor with ^…$ to avoid over-broad matches. No double-quotes.</span>
           </label>
           <label className="flex flex-col gap-1">
             <span className="text-gray-700 dark:text-gray-200">
@@ -1968,7 +1968,7 @@ function WhitelistRuleModal({ prefill, onClose }: { prefill: WhitelistPrefill; o
                 {pathError}
               </span>
             ) : (
-              <span className="text-[10px] text-gray-500">
+              <span className="text-[10px] text-gray-500 dark:text-gray-400">
                 Matches the request path without the query string. End with $ to match one path exactly.
               </span>
             )}
@@ -2143,7 +2143,7 @@ export function WafExclusionsTab() {
             onChange={(e) => setQ(e.target.value)}
             placeholder="Search rule, host, scope, owner or reason…"
             aria-label="Search rule exclusions"
-            className="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 py-1.5 pl-8 pr-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
+            className="w-full rounded-md border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 py-1.5 pl-8 pr-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400"
             data-testid="exclusions-search"
           />
         </div>
@@ -2266,7 +2266,7 @@ export function WafExclusionsTab() {
               ))}
               {exclusions.length === 0 && (
                 <tr>
-                  <td colSpan={8} className="px-4 py-8 text-center text-sm text-gray-500">
+                  <td colSpan={8} className="px-4 py-8 text-center text-sm text-gray-500 dark:text-gray-400">
                     No exclusions configured. Use <strong>Add exclusion</strong> above for
                     a manual entry, or the <strong>Whitelist</strong> button on rows in the
                     <em> WAF Events</em> tab to add a surgical exclusion pre-filled from an
@@ -2667,7 +2667,7 @@ function CrowdsecAutobanCard() {
             className="rounded-md border border-gray-300 dark:border-gray-600 dark:bg-gray-900 px-2 py-1 font-mono"
             data-testid="autoban-excluded"
           />
-          <span className="text-[10px] text-gray-500">Meta-score rules (949110, 913100) are excluded by default — they accumulate scores and lead to mass false-positive bans if included.</span>
+          <span className="text-[10px] text-gray-500 dark:text-gray-400">Meta-score rules (949110, 913100) are excluded by default — they accumulate scores and lead to mass false-positive bans if included.</span>
         </label>
         <label className="flex items-center gap-2 col-span-1 sm:col-span-2">
           <input
@@ -2677,7 +2677,7 @@ function CrowdsecAutobanCard() {
             data-testid="autoban-tenant-routes"
           />
           <span className="text-gray-700 dark:text-gray-200">
-            Include tenant routes <span className="text-gray-500">(default off — a tenant&apos;s own customer base shouldn&apos;t be auto-banned for tripping WAF on the tenant&apos;s site)</span>
+            Include tenant routes <span className="text-gray-500 dark:text-gray-400">(default off — a tenant&apos;s own customer base shouldn&apos;t be auto-banned for tripping WAF on the tenant&apos;s site)</span>
           </span>
         </label>
       </div>
@@ -2853,7 +2853,7 @@ function AutobanRunRow({ r }: { r: CrowdsecAutobanRun }) {
           {r.outcome.replace('skipped_', '')}
         </span>
         {r.outcome === 'banned' && r.banDuration && (
-          <span className="ml-1 text-[10px] text-gray-500">{r.banDuration}</span>
+          <span className="ml-1 text-[10px] text-gray-500 dark:text-gray-400">{r.banDuration}</span>
         )}
       </td>
       <td className="px-3 py-1 text-gray-500 dark:text-gray-400 text-[10px] truncate max-w-[200px]">{r.outcomeDetail ?? ''}</td>

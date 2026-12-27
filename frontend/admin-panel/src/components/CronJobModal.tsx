@@ -130,7 +130,7 @@ export default function CronJobModal({ open, onClose, tenantId, job }: CronJobMo
           </h2>
           <button
             onClick={handleClose}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-400"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-200"
             aria-label="Close"
           >
             <X size={20} />

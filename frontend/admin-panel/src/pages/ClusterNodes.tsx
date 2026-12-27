@@ -415,7 +415,7 @@ function NodeCard({ node, usage, subsystem, health, cli }: {
             aria-expanded={expanded}
             aria-controls={`node-body-${node.name}`}
             aria-label={expanded ? `Collapse ${headerName}` : `Expand ${headerName}`}
-            className="rounded p-0.5 text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
+            className="rounded p-0.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 focus:outline-none focus-visible:ring-2 focus-visible:ring-brand-500"
             data-testid={`node-card-toggle-${node.name}`}
           >
             {expanded
@@ -575,7 +575,7 @@ function NodeCard({ node, usage, subsystem, health, cli }: {
         <div className="hidden md:flex items-center gap-3 text-xs text-gray-600 dark:text-gray-300 shrink-0" data-testid={`node-summary-${node.name}`}>
           {ready === 'Ready' ? (
             <>
-              <span className="text-gray-400 dark:text-gray-500">committed</span>
+              <span className="text-gray-500 dark:text-gray-400">committed</span>
               <SummaryDot label="CPU" pct={committedPct(triads.cpu)} />
               <SummaryDot label="Mem" pct={committedPct(triads.memory)} />
               <SummaryDot label="Disk" pct={committedPct(triads.disk)} />
@@ -585,7 +585,7 @@ function NodeCard({ node, usage, subsystem, health, cli }: {
             </>
           ) : (
             <span
-              className="italic text-gray-400 dark:text-gray-500"
+              className="italic text-gray-500 dark:text-gray-400"
               data-testid={`node-metrics-stale-${node.name}`}
               title="The kubelet on this node has stopped reporting, so CPU, memory and pod counts are frozen at their last known values."
             >
@@ -860,7 +860,7 @@ function TriadRow({ label, icon, figures, format, testId }: {
   if (!figures) {
     return (
       <div className="flex items-center gap-2" data-testid={testId}>
-        <span className="text-gray-400">{icon}</span>
+        <span className="text-gray-500 dark:text-gray-400">{icon}</span>
         <div className="flex-1 text-xs text-gray-500 dark:text-gray-400">{label}: not measured</div>
       </div>
     );
@@ -870,7 +870,7 @@ function TriadRow({ label, icon, figures, format, testId }: {
   const tone = BAR_TONE(Math.max(figures.inUsePct, figures.committedShare));
   return (
     <div className="flex items-center gap-2" data-testid={testId}>
-      <span className="text-gray-400">{icon}</span>
+      <span className="text-gray-500 dark:text-gray-400">{icon}</span>
       <div className="flex-1 min-w-0">
         <div className="flex flex-wrap items-baseline justify-between gap-x-3 text-xs text-gray-500 dark:text-gray-400">
           <span className="font-medium text-gray-700 dark:text-gray-200">{label}</span>

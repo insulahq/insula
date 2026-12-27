@@ -350,7 +350,7 @@ function BackupSizeTotal({
     return (
       <>
         <span className="text-gray-500 dark:text-gray-400">Base copies:</span>{' '}
-        <span className="italic text-gray-400">no object store</span>
+        <span className="italic text-gray-500 dark:text-gray-400">no object store</span>
       </>
     );
   }
@@ -358,7 +358,7 @@ function BackupSizeTotal({
     return (
       <>
         <span className="text-gray-500 dark:text-gray-400">Base copies:</span>{' '}
-        <span className="italic text-gray-400">computing…</span>
+        <span className="italic text-gray-500 dark:text-gray-400">computing…</span>
       </>
     );
   }
@@ -367,7 +367,7 @@ function BackupSizeTotal({
     return (
       <>
         <span className="text-gray-500 dark:text-gray-400">Base copies:</span>{' '}
-        <span className="italic text-gray-400" title={cat?.unavailableReason ?? ''}>unavailable</span>
+        <span className="italic text-gray-500 dark:text-gray-400" title={cat?.unavailableReason ?? ''}>unavailable</span>
       </>
     );
   }

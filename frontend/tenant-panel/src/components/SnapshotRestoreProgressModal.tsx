@@ -43,11 +43,11 @@ function StepIcon({ state }: { readonly state: SnapshotRestoreStep['state'] }) {
 }
 
 const STATE_TEXT: Record<SnapshotRestoreStep['state'], string> = {
-  pending: 'text-gray-400 dark:text-gray-500',
+  pending: 'text-gray-500 dark:text-gray-400',
   running: 'font-medium text-indigo-700 dark:text-indigo-300',
   succeeded: 'text-gray-900 dark:text-gray-100',
   failed: 'font-medium text-red-700 dark:text-red-300',
-  skipped: 'text-gray-400 line-through dark:text-gray-500',
+  skipped: 'text-gray-500 line-through dark:text-gray-400',
 };
 
 function StepTimeline({ steps, now }: { readonly steps: ReadonlyArray<SnapshotRestoreStep>; readonly now: number }) {
@@ -127,7 +127,7 @@ export default function SnapshotRestoreProgressModal({ operationId, onClose }: P
             type="button"
             onClick={running ? undefined : onClose}
             disabled={running}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-40 dark:text-gray-500 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+            className="rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 disabled:opacity-40 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
             aria-label="Close"
           >
             <X size={18} />
@@ -196,7 +196,7 @@ export default function SnapshotRestoreProgressModal({ operationId, onClose }: P
             </button>
           </div>
           {running && (
-            <p className="text-xs text-gray-400 dark:text-gray-500">
+            <p className="text-xs text-gray-500 dark:text-gray-400">
               Your site is offline while the restore runs. It is safe to leave this page — the restore continues on the server.
             </p>
           )}

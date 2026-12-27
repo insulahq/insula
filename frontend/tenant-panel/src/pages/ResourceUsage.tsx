@@ -163,7 +163,7 @@ export default function ResourceUsage({ embedded = false }: ResourceUsageProps =
       )}
 
       {metrics && (
-        <p className="text-xs text-gray-400 dark:text-gray-500 text-right">
+        <p className="text-xs text-gray-500 dark:text-gray-400 text-right">
           Last updated: {new Date(metrics.lastUpdatedAt).toLocaleString()}
         </p>
       )}
@@ -311,7 +311,7 @@ function MailProgressBar({
           style={{ width: `${pct}%` }}
         />
       </div>
-      <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">
+      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
         {source === 'tenant_override' ? 'Limit set by per-tenant override' : 'Limit from hosting plan'}
       </p>
     </>
@@ -339,7 +339,7 @@ function BandwidthCard({ usage }: { readonly usage: TenantBandwidthUsage }) {
       <div className="mb-3 flex items-center gap-2">
         <ArrowUpDown size={18} className="text-cyan-500 dark:text-cyan-400" />
         <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Bandwidth</h2>
-        <span className="ml-auto text-xs text-gray-400 dark:text-gray-500">this month</span>
+        <span className="ml-auto text-xs text-gray-500 dark:text-gray-400">this month</span>
       </div>
 
       <div className="mb-3 flex items-baseline gap-2">
@@ -359,7 +359,7 @@ function BandwidthCard({ usage }: { readonly usage: TenantBandwidthUsage }) {
         />
       </div>
 
-      <p className="mt-2 text-xs text-gray-400 dark:text-gray-500">
+      <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">
         {usage.source === 'override'
           ? 'Limit set by per-tenant override'
           : usage.source === 'plan'
@@ -372,7 +372,7 @@ function BandwidthCard({ usage }: { readonly usage: TenantBandwidthUsage }) {
           is measured like any other egress. It is subtracted before metering —
           say so, because the figure above is otherwise unexplainable against a
           nightly spike the tenant can see elsewhere in the panel. */}
-      <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
         Backups scheduled by the platform are not counted. A backup you start yourself is.
       </p>
 

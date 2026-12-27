@@ -117,7 +117,7 @@ export function RestoreCartProgressModal(p: RestoreCartProgressModalProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
             aria-label="Close"
             data-testid="restore-cart-progress-close"
           >
@@ -244,7 +244,7 @@ function SnapshotStep({ state, snapshotId }: { readonly state: StepState; readon
       ? <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-blue-600 dark:text-blue-400" aria-label="Running" />
       : state === 'failed'
         ? <AlertCircle className="h-4 w-4 flex-shrink-0 text-red-600 dark:text-red-400" aria-label="Failed" />
-        : <Circle className="h-4 w-4 flex-shrink-0 text-gray-300 dark:text-gray-600" aria-label="Waiting" />;
+        : <Circle className="h-4 w-4 flex-shrink-0 text-gray-500 dark:text-gray-400" aria-label="Waiting" />;
   return (
     <li className="rounded-md border border-gray-200 px-3 py-2 dark:border-gray-700" data-testid="restore-cart-progress-snapshot">
       <div className="flex items-center gap-2">

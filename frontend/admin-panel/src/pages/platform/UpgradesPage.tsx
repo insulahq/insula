@@ -98,7 +98,7 @@ export default function UpgradesPage() {
         </div>
 
         {versionLoading ? (
-          <div className="flex items-center gap-2 py-2"><Loader2 className="h-4 w-4 animate-spin text-gray-400" /><span className="text-sm text-gray-500 dark:text-gray-400">Loading…</span></div>
+          <div className="flex items-center gap-2 py-2"><Loader2 className="h-4 w-4 animate-spin text-gray-500 dark:text-gray-400" /><span className="text-sm text-gray-500 dark:text-gray-400">Loading…</span></div>
         ) : v ? (
           <>
             <dl className="grid grid-cols-2 gap-4 sm:grid-cols-4">

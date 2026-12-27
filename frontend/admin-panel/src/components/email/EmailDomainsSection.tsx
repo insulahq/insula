@@ -33,7 +33,7 @@ import ErrorPanel from '@insula/ui-shared/components/ErrorPanel';
 import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-error';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-400 dark:placeholder:text-gray-500 dark:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-500 dark:placeholder:text-gray-400 dark:text-gray-300 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 type DomainsTab = 'domains' | 'relays';
 
@@ -64,7 +64,7 @@ export default function EmailDomainsSection() {
             className={`border-b-2 px-4 py-2.5 text-sm font-medium ${
               tab === t.key
                 ? 'border-brand-500 text-brand-600 dark:text-brand-400'
-                : 'border-transparent text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                : 'border-transparent text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
             }`}
             data-testid={`tab-${t.key}`}
           >
@@ -169,7 +169,7 @@ function EmailDomainRowView({
                 className={`inline-flex items-center gap-0.5 rounded px-1.5 py-0.5 text-xs font-medium ${
                   provisioned
                     ? 'bg-green-100 dark:bg-green-900/20 text-green-700 dark:text-green-400'
-                    : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400'
+                    : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300'
                 }`}
               >
                 {provisioned ? <CheckCircle size={10} /> : <XCircle size={10} />} {rec}
@@ -240,7 +240,7 @@ function DkimStatusModal({
           </h2>
           <button
             onClick={onClose}
-            className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+            className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
             data-testid="dkim-modal-close"
           >
             <X size={18} />
@@ -331,7 +331,7 @@ function DkimSelectorCard({ selector: sel }: { readonly selector: DkimSelectorIn
         <button
           type="button"
           onClick={copyTxt}
-          className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
+          className="shrink-0 rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
           title="Copy TXT value"
         >
           {copied ? <CheckCircle size={12} className="text-green-500" /> : <Copy size={12} />}
@@ -545,7 +545,7 @@ function SmtpRelaysSection() {
               <div>
                 <div className="flex items-center gap-2">
                   <h3 className="font-semibold text-gray-900 dark:text-gray-100">{r.name}</h3>
-                  <span className="rounded bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-400">
+                  <span className="rounded bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-300">
                     {r.providerType}
                   </span>
                   {r.isDefault ? (

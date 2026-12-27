@@ -212,7 +212,7 @@ export default function NodeHealthPanel() {
                     <td className="px-3 py-2">{n.ready ? '✓' : <span className="text-red-600 dark:text-red-400">✗</span>}</td>
                     <td className="px-3 py-2 text-xs">
                       {n.pressures.length === 0 ? (
-                        <span className="text-gray-400">—</span>
+                        <span className="text-gray-500 dark:text-gray-400">—</span>
                       ) : (
                         n.pressures.map((p) => (
                           <span
@@ -236,14 +236,14 @@ export default function NodeHealthPanel() {
                       {n.evictionsLastHour > 0 ? (
                         <span className="text-amber-600 dark:text-amber-400">{n.evictionsLastHour}</span>
                       ) : (
-                        <span className="text-gray-400">0</span>
+                        <span className="text-gray-500 dark:text-gray-400">0</span>
                       )}
                     </td>
                     <td className="px-3 py-2 text-xs">
                       {n.outboundMail ? (
                         <OutboundMailPorts ports={n.outboundMail.ports} stale={n.outboundMail.stale} testId={`node-outbound-${n.name}`} />
                       ) : (
-                        <span className="text-gray-400" title="This node's security-probe has not reported an outbound mail check yet." data-testid={`node-outbound-${n.name}-unchecked`}>
+                        <span className="text-gray-500 dark:text-gray-400" title="This node's security-probe has not reported an outbound mail check yet." data-testid={`node-outbound-${n.name}-unchecked`}>
                           not checked
                         </span>
                       )}
@@ -262,7 +262,7 @@ export default function NodeHealthPanel() {
                           <Wrench size={11} /> Recover…
                         </button>
                       ) : (
-                        <span className="text-gray-400">—</span>
+                        <span className="text-gray-500 dark:text-gray-400">—</span>
                       )}
                     </td>
                   </tr>
@@ -346,10 +346,10 @@ function MemoryEventsCard() {
                     {e.podName ? (
                       <>
                         {e.podName}
-                        {e.namespace && <span className="text-gray-400 dark:text-gray-500">@{e.namespace}</span>}
+                        {e.namespace && <span className="text-gray-500 dark:text-gray-400">@{e.namespace}</span>}
                       </>
                     ) : (
-                      <span className="text-gray-400">node</span>
+                      <span className="text-gray-500 dark:text-gray-400">node</span>
                     )}
                   </td>
                   <td className="max-w-md truncate px-3 py-2 text-xs text-gray-600 dark:text-gray-300" title={e.message}>

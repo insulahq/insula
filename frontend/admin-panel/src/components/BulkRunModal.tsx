@@ -28,7 +28,7 @@ const STATUS_STYLE: Record<BulkItemStatus, { label: string; cls: string; Icon: t
   succeeded: { label: 'Succeeded', cls: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300', Icon: CheckCircle2 },
   skipped: { label: 'Skipped', cls: 'bg-amber-100 text-amber-800 dark:bg-amber-900/40 dark:text-amber-300', Icon: MinusCircle },
   failed: { label: 'Failed', cls: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300', Icon: XCircle },
-  cancelled: { label: 'Not run', cls: 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400', Icon: Ban },
+  cancelled: { label: 'Not run', cls: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300', Icon: Ban },
 };
 
 interface BulkRunModalProps {
@@ -122,7 +122,7 @@ export default function BulkRunModal({ controller }: BulkRunModalProps) {
             disabled={!finished}
             aria-label="Close"
             title={finished ? 'Close' : 'Available once the run finishes or is cancelled'}
-            className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-500 dark:hover:bg-gray-700"
+            className="rounded-md p-1.5 text-gray-500 hover:bg-gray-100 disabled:cursor-not-allowed disabled:opacity-40 dark:text-gray-400 dark:hover:bg-gray-700"
           >
             <X size={16} />
           </button>

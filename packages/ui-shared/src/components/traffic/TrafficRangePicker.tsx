@@ -294,7 +294,7 @@ export default function TrafficRangePicker({ value, onChange }: TrafficRangePick
                                   : 'hover:bg-brand-50 hover:text-brand-500 dark:hover:bg-brand-950 dark:hover:text-brand-300',
                               isStart && isEnd ? 'rounded-md'
                                 : isStart ? 'rounded-l-md' : isEnd ? 'rounded-r-md' : 'rounded-none',
-                              !inMonth && 'text-gray-400 opacity-55 dark:text-gray-500',
+                              !inMonth && 'text-gray-500 opacity-55 dark:text-gray-400',
                               !inMonth && !isStart && !isEnd && 'hover:opacity-100',
                               future && 'cursor-not-allowed opacity-30',
                               !isStart && !isEnd && inMonth && 'text-gray-900 dark:text-gray-100',
@@ -336,7 +336,7 @@ export default function TrafficRangePicker({ value, onChange }: TrafficRangePick
                       dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
                   />
                 </label>
-                <span className="pb-1.5 text-[11px] text-gray-400">{utcOffsetLabel()}</span>
+                <span className="pb-1.5 text-[11px] text-gray-500 dark:text-gray-400">{utcOffsetLabel()}</span>
               </div>
 
               <div className="mt-2.5 flex flex-wrap items-center justify-between gap-3.5 border-t border-gray-200

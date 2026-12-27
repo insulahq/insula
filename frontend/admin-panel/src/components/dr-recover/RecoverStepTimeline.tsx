@@ -24,11 +24,11 @@ function StepIcon({ state }: { readonly state: DrRecoverStepState }) {
 }
 
 const LABEL_CLASS: Record<DrRecoverStepState, string> = {
-  pending: 'text-gray-400 dark:text-gray-500',
+  pending: 'text-gray-500 dark:text-gray-400',
   running: 'font-medium text-brand-700 dark:text-brand-300',
   done: 'text-gray-900 dark:text-gray-100',
   failed: 'font-medium text-red-700 dark:text-red-300',
-  skipped: 'text-gray-400 dark:text-gray-500',
+  skipped: 'text-gray-500 dark:text-gray-400',
 };
 
 function elapsed(step: DrRecoverStep, now: number): string | null {

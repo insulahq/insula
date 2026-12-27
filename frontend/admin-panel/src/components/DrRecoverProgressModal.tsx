@@ -106,7 +106,7 @@ export default function DrRecoverProgressModal({ taskId, onClose, taskStatus, ta
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-500 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+            className="rounded-md p-1 text-gray-500 hover:bg-gray-100 hover:text-gray-600 dark:text-gray-400 dark:hover:bg-gray-700 dark:hover:text-gray-300"
             aria-label="Close"
           >
             <X size={18} />
@@ -192,7 +192,7 @@ export default function DrRecoverProgressModal({ taskId, onClose, taskStatus, ta
           </button>
         </div>
         {running && (
-          <p className="px-5 pb-3 text-xs text-gray-400 dark:text-gray-500">
+          <p className="px-5 pb-3 text-xs text-gray-500 dark:text-gray-400">
             The recovery continues on the server if you close this — the task center reopens it.
           </p>
         )}

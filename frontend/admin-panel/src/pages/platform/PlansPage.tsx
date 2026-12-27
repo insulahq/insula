@@ -32,7 +32,7 @@ function asCpuTier(v: string): CpuTier | null {
   return v === 'normal' || v === 'high' || v === 'highest' ? v : null;
 }
 
-const INPUT_CLASS = 'mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-400 dark:placeholder:text-gray-500 dark:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+const INPUT_CLASS = 'mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-500 dark:placeholder:text-gray-400 dark:text-gray-300 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 interface PlanRow {
   readonly id: string;
@@ -282,7 +282,7 @@ function PlanForm({ onClose, initial }: { readonly onClose: () => void; readonly
             onChange={(e) => setForm({ ...form, max_mailbox_size_mb: e.target.value })}
             data-testid="plan-max-mailbox-size-input"
           />
-          <p className="text-[10px] text-gray-400 mt-0.5">Per-mailbox cap; defaults new mailboxes</p>
+          <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">Per-mailbox cap; defaults new mailboxes</p>
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Email Sends / Hour</label>
@@ -295,7 +295,7 @@ function PlanForm({ onClose, initial }: { readonly onClose: () => void; readonly
             onChange={(e) => setForm({ ...form, email_hourly_send_limit: e.target.value })}
             data-testid="plan-email-hourly-input"
           />
-          <p className="text-[10px] text-gray-400 mt-0.5">0 blocks sending; per-tenant overrides win</p>
+          <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">0 blocks sending; per-tenant overrides win</p>
         </div>
         <div>
           <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Email Sends / Day</label>
@@ -319,7 +319,7 @@ function PlanForm({ onClose, initial }: { readonly onClose: () => void; readonly
         />
         <span>
           <span className="block text-xs font-medium text-gray-700 dark:text-gray-300">Allow Custom Containers</span>
-          <span className="block text-[10px] text-gray-400">Lets tenants on this plan deploy bring-your-own container images (ADR-036) and create private workers. Off by default; can be overridden per tenant.</span>
+          <span className="block text-[10px] text-gray-500 dark:text-gray-400">Lets tenants on this plan deploy bring-your-own container images (ADR-036) and create private workers. Off by default; can be overridden per tenant.</span>
         </span>
       </label>
       <div><label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Description</label><input type="text" className={INPUT_CLASS} placeholder="Optional description" value={form.description} onChange={(e) => setForm({ ...form, description: e.target.value })} /></div>
@@ -352,7 +352,7 @@ function PlanRowComp({ plan }: { readonly plan: PlanRow }) {
         <div className="flex items-center gap-3">
           <div>
             <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{plan.name}</span>
-            <span className="ml-2 rounded bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-mono text-gray-600 dark:text-gray-400">{plan.code}</span>
+            <span className="ml-2 rounded bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-mono text-gray-600 dark:text-gray-300">{plan.code}</span>
             {isDeprecated && <span className="ml-2 rounded bg-red-100 dark:bg-red-900/20 px-2 py-0.5 text-xs text-red-600 dark:text-red-400">deprecated</span>}
           </div>
         </div>

@@ -184,7 +184,7 @@ export default function NotificationPreferences() {
           <tbody>
             {categoryIds.length === 0 && (
               <tr>
-                <td colSpan={USER_PREF_CHANNELS.length + 1} className="px-5 py-4 text-center text-gray-500">
+                <td colSpan={USER_PREF_CHANNELS.length + 1} className="px-5 py-4 text-center text-gray-500 dark:text-gray-400">
                   No notification categories available.
                 </td>
               </tr>

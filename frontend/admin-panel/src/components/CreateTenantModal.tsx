@@ -230,7 +230,7 @@ export default function CreateTenantModal({ open, onClose }: CreateTenantModalPr
           <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Create Tenant</h2>
           <button
             onClick={handleClose}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-400"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-200"
             aria-label="Close"
           >
             <X size={20} />
@@ -251,8 +251,8 @@ export default function CreateTenantModal({ open, onClose }: CreateTenantModalPr
               </div>
               <p className="text-xs text-amber-700 dark:text-amber-400 mb-3">Save these credentials now. The password will not be shown again.</p>
               <div className="space-y-2 text-sm">
-                <div><span className="text-gray-500">Email:</span> <span className="font-mono font-medium text-gray-900 dark:text-gray-100">{credentials.email}</span></div>
-                <div><span className="text-gray-500">Password:</span> <span className="font-mono font-medium text-gray-900 dark:text-gray-100">{credentials.password}</span></div>
+                <div><span className="text-gray-500 dark:text-gray-400">Email:</span> <span className="font-mono font-medium text-gray-900 dark:text-gray-100">{credentials.email}</span></div>
+                <div><span className="text-gray-500 dark:text-gray-400">Password:</span> <span className="font-mono font-medium text-gray-900 dark:text-gray-100">{credentials.password}</span></div>
               </div>
               <button
                 type="button"

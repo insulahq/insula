@@ -356,7 +356,7 @@ function AuditLogRow({
         onClick={onToggle}
         data-testid={`audit-log-row-${row.id}`}
       >
-        <td className="px-2 py-3 text-gray-400">
+        <td className="px-2 py-3 text-gray-500 dark:text-gray-400">
           {expanded ? <ChevronDown size={14} /> : <ChevronRight size={14} />}
         </td>
         <td className="px-4 py-3 font-mono text-xs text-gray-600 dark:text-gray-400">
@@ -370,7 +370,7 @@ function AuditLogRow({
         <td className="px-4 py-3 text-gray-800 dark:text-gray-200">
           <span className="font-medium">{row.resourceType}</span>
           {row.resourceId && (
-            <span className="ml-1 font-mono text-xs text-gray-400 dark:text-gray-500">
+            <span className="ml-1 font-mono text-xs text-gray-500 dark:text-gray-400">
               {row.resourceId.slice(0, 8)}
             </span>
           )}

@@ -238,7 +238,7 @@ function MiniTriad({ label, inUse: measured, committed, total, unit, decimals = 
         <span className="whitespace-nowrap">
           <span className="text-gray-900 dark:text-gray-100">{measured === null ? '—' : inUse.toFixed(decimals)}</span> / {committed.toFixed(decimals)}
         </span>
-        <span className="min-w-0 truncate opacity-60">of {total.toFixed(decimals)} {unit}</span>
+        <span className="min-w-0 truncate">of {total.toFixed(decimals)} {unit}</span>
         {/* The percentage is committed/total — a promise, not utilisation.
             Unlabelled it reads as "the node is 96% busy", which is the single
             misreading this strip can produce: a node can sit at 96% committed
@@ -247,7 +247,7 @@ function MiniTriad({ label, inUse: measured, committed, total, unit, decimals = 
             of the disk less what Longhorn holds back — the storage warning's
             figure, so the two never disagree. */}
         <span className="ml-auto whitespace-nowrap" data-testid={`mini-${label.toLowerCase()}-committed`}>
-          {Math.round(f.committedShare)}%<span className="ml-1 opacity-60">committed</span>
+          {Math.round(f.committedShare)}%<span className="ml-1">committed</span>
         </span>
       </div>
       <div className="flex h-1.5 overflow-hidden rounded bg-gray-200 dark:bg-gray-700">

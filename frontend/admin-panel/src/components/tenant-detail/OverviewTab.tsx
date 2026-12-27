@@ -362,7 +362,7 @@ function RecentActivityCard({ tenantId }: { readonly tenantId: string }) {
   return (
     <Card title="Recent activity" actions={<GoLink to={`/tenants/${tenantId}/activity`}>Full activity log</GoLink>} bodyClassName="" testId="recent-activity">
       {isLoading ? (
-        <div className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" /> Loading…</div>
+        <div className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500 dark:text-gray-400"><Loader2 size={14} className="animate-spin" /> Loading…</div>
       ) : entries.length === 0 ? (
         <p className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400">No recorded activity yet.</p>
       ) : (

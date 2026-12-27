@@ -310,7 +310,7 @@ function TrustedRangeRow({ range, onDelete }: { range: TrustedRange; onDelete: (
             <button
               type="button"
               onClick={() => setConfirmDelete(false)}
-              className="rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+              className="rounded px-2 py-1 text-xs text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
             >
               Cancel
             </button>
@@ -319,7 +319,7 @@ function TrustedRangeRow({ range, onDelete }: { range: TrustedRange; onDelete: (
           <button
             type="button"
             onClick={() => setConfirmDelete(true)}
-            className="text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+            className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400"
             aria-label="Delete trusted range"
           >
             <Trash2 size={14} />
@@ -584,7 +584,7 @@ function PendingPeerRow({
               <button
                 type="button"
                 onClick={() => setConfirmDelete(false)}
-                className="rounded px-2 py-1 text-xs text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+                className="rounded px-2 py-1 text-xs text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
               >
                 Cancel
               </button>
@@ -593,7 +593,7 @@ function PendingPeerRow({
             <button
               type="button"
               onClick={() => setConfirmDelete(true)}
-              className="text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+              className="text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400"
               aria-label="Delete pending peer"
             >
               <Trash2 size={14} />
@@ -667,7 +667,7 @@ function Modal({ title, children, onClose }: { title: string; children: React.Re
           <button
             type="button"
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
+            className="text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
             aria-label="Close"
           >
             <X size={18} />
@@ -681,7 +681,7 @@ function Modal({ title, children, onClose }: { title: string; children: React.Re
 
 function FamilyBadge({ family }: { family: 'v4' | 'v6' | null }) {
   if (!family) {
-    return <span className="text-xs text-gray-400">—</span>;
+    return <span className="text-xs text-gray-500 dark:text-gray-400">—</span>;
   }
   return (
     <span
@@ -729,7 +729,7 @@ function ReadyBadge({
     );
   }
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs text-gray-600 dark:text-gray-400">
+    <span className="inline-flex items-center gap-1 rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs text-gray-600 dark:text-gray-300">
       <Clock size={12} />
       Pending
     </span>

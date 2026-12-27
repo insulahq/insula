@@ -205,7 +205,7 @@ export default function MailArchiveCard() {
               </div>
             </>
           ) : (
-            <span className="text-sm text-gray-400">Never</span>
+            <span className="text-sm text-gray-500 dark:text-gray-400">Never</span>
           )}
         </Stat>
         <Stat label="Last archive size">
@@ -469,7 +469,7 @@ function ScheduleEditor({ disabled }: { readonly disabled: boolean }) {
             next: {new Date(data.nextFireAt).toLocaleString()} (UTC: {data.nextFireAt.slice(11, 16)})
           </span>
         ) : (
-          <span className="text-xs text-gray-400">disabled</span>
+          <span className="text-xs text-gray-500 dark:text-gray-400">disabled</span>
         )}
       </div>
 
@@ -547,7 +547,7 @@ function ScheduleEditor({ disabled }: { readonly disabled: boolean }) {
             last scheduled run: {new Date(data.lastScheduledRunAt).toLocaleString()}
           </span>
         ) : (
-          <span className="text-xs text-gray-400">never fired by scheduler</span>
+          <span className="text-xs text-gray-500 dark:text-gray-400">never fired by scheduler</span>
         )}
       </div>
 
@@ -707,7 +707,7 @@ function RunProgressModal({
           <button
             onClick={onClose}
             disabled={!terminal}
-            className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30"
+            className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 disabled:opacity-30"
             data-testid="mail-archive-modal-close"
           >
             <X size={16} />
@@ -799,7 +799,7 @@ function ConfirmModal({
       <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-800 shadow-xl">
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-5 py-3">
           <h2 id={titleId} className="text-base font-semibold text-gray-900 dark:text-gray-100">{title}</h2>
-          <button onClick={onCancel} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <button onClick={onCancel} className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={16} />
           </button>
         </div>
@@ -850,7 +850,7 @@ function RestoreConfirmModal({
           <h2 className="flex items-center gap-2 text-base font-semibold text-red-700 dark:text-red-300">
             <AlertTriangle size={16} /> DESTRUCTIVE: Restore from archive
           </h2>
-          <button onClick={onCancel} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <button onClick={onCancel} className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={16} />
           </button>
         </div>

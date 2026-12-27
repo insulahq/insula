@@ -98,7 +98,7 @@ export default function SearchableTenantSelect({
                 e.stopPropagation();
                 handleClear();
               }}
-              className="ml-2 rounded-full p-0.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-400"
+              className="ml-2 rounded-full p-0.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-200"
               data-testid="tenant-search-clear"
               aria-label="Clear selection"
             >

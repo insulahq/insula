@@ -499,7 +499,7 @@ export default function InstalledAppDetailModal({
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
               data-testid="modal-close-button"
             >
               <X size={20} />
@@ -712,7 +712,7 @@ export default function InstalledAppDetailModal({
                       <p className="text-sm text-gray-900 dark:text-gray-100">
                         {tenantCpu?.cpuTier ? CPU_TIER_LABEL[tenantCpu.cpuTier] : 'Standard'}
                       </p>
-                      <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                      <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                         {tenantCpu?.cpuBurstCores != null
                           ? `Bursts to ${tenantCpu.cpuBurstCores} core${tenantCpu.cpuBurstCores === 1 ? '' : 's'}. Set by your plan.`
                           : 'Set by your plan.'}
@@ -728,7 +728,7 @@ export default function InstalledAppDetailModal({
                         data-testid="edit-cpu-input"
                       />
                       {avail && (
-                        <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                           Min: {avail.cpu.min} &middot; Max: {avail.cpu.max} cores
                         </p>
                       )}
@@ -762,7 +762,7 @@ export default function InstalledAppDetailModal({
                     </select>
                   </div>
                   {avail && (
-                    <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">
+                    <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
                       Min: {avail.memory.min} &middot; Max: {avail.memory.max}
                     </p>
                   )}
@@ -974,7 +974,7 @@ export default function InstalledAppDetailModal({
                             />
                           ) : (
                             <div className="flex items-center gap-2">
-                              <span className={`font-mono text-xs ${value === '' ? 'italic text-gray-400 dark:text-gray-500' : ''}`}>
+                              <span className={`font-mono text-xs ${value === '' ? 'italic text-gray-500 dark:text-gray-400' : ''}`}>
                                 {isSecret && !isRevealed
                                   ? '\u2022\u2022\u2022\u2022\u2022\u2022\u2022\u2022'
                                   : (value === '' ? 'not set' : value)}
@@ -983,7 +983,7 @@ export default function InstalledAppDetailModal({
                                 <button
                                   type="button"
                                   onClick={() => toggleSecret(key)}
-                                  className="rounded p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                                  className="rounded p-0.5 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                                   data-testid={`toggle-secret-${key}`}
                                 >
                                   {isRevealed ? <EyeOff size={14} /> : <Eye size={14} />}
@@ -1163,7 +1163,7 @@ export default function InstalledAppDetailModal({
               <button
                 type="button"
                 onClick={() => setShowLogs(false)}
-                className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
               >
                 Hide
               </button>
@@ -1185,7 +1185,7 @@ export default function InstalledAppDetailModal({
               <button
                 type="button"
                 onClick={() => setShowTerminal(false)}
-                className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-300"
+                className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300"
               >
                 Hide
               </button>
@@ -1402,14 +1402,14 @@ function DetailMetricCard({
         <p className="text-xs text-gray-500 dark:text-gray-400">{label}</p>
         <p className="text-lg font-semibold text-gray-900 dark:text-gray-100">
           {used != null ? `${(usedNum * 1000).toFixed(0)}m` : '—'}
-          <span className="text-sm font-normal text-gray-400 dark:text-gray-500"> / {formatCpuCeiling(ceilingCores)}</span>
+          <span className="text-sm font-normal text-gray-500 dark:text-gray-400"> / {formatCpuCeiling(ceilingCores)}</span>
         </p>
         {used != null && (
           <div className="mt-1.5 h-1.5 w-full rounded-full bg-gray-200 dark:bg-gray-600 overflow-hidden">
             <div className={clsx('h-full rounded-full transition-all', barColor)} style={{ width: `${pct}%` }} />
           </div>
         )}
-        <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">used / burst ceiling</p>
+        <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">used / burst ceiling</p>
       </div>
     );
   }
@@ -1438,7 +1438,7 @@ function DetailMetricCard({
           <div className="mt-1.5 h-1.5 w-full rounded-full bg-gray-200 dark:bg-gray-600 overflow-hidden">
             <div className={clsx('h-full rounded-full transition-all', barColor)} style={{ width: `${pct}%` }} />
           </div>
-          <p className="text-[10px] text-gray-400 dark:text-gray-500 mt-0.5">{usedLabel}</p>
+          <p className="text-[10px] text-gray-500 dark:text-gray-400 mt-0.5">{usedLabel}</p>
         </>
       )}
     </div>

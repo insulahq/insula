@@ -204,7 +204,7 @@ export function SimpleContainerWizard({ tenantId, existingNames, onClose, onCrea
               Single image, declared ports + named volumes. For multi-service stacks use the compose editor.
             </p>
           </div>
-          <button type="button" onClick={onClose} className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <button type="button" onClick={onClose} className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={18} />
           </button>
         </header>
@@ -266,7 +266,7 @@ export function SimpleContainerWizard({ tenantId, existingNames, onClose, onCrea
             </SectionHeader>
             {ports.length === 0 && <Empty>No ports declared.</Empty>}
             {ports.length > 0 && (
-              <div className="mb-1 grid grid-cols-12 gap-2 text-[10px] font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">
+              <div className="mb-1 grid grid-cols-12 gap-2 text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 <span className="col-span-2 flex items-center gap-0.5">
                   Port <Tooltip text="The port number your container listens on inside the pod (1–65535)." />
                 </span>
@@ -299,7 +299,7 @@ export function SimpleContainerWizard({ tenantId, existingNames, onClose, onCrea
                   <input type="checkbox" checked={p.ingressEligible} onChange={(e) => setPorts(rowsUpdate(ports, i, { ingressEligible: e.target.checked }))} />
                   Ingress
                 </label>
-                <button type="button" className="col-span-1 text-gray-400 hover:text-red-500" onClick={() => setPorts(ports.filter((_, j) => j !== i))}>
+                <button type="button" className="col-span-1 text-gray-500 dark:text-gray-400 hover:text-red-500" onClick={() => setPorts(ports.filter((_, j) => j !== i))}>
                   <Trash2 size={14} />
                 </button>
               </div>
@@ -340,7 +340,7 @@ export function SimpleContainerWizard({ tenantId, existingNames, onClose, onCrea
             </SectionHeader>
             {volumes.length === 0 && <Empty>No volumes declared.</Empty>}
             {volumes.length > 0 && (
-              <div className="mb-1 grid grid-cols-12 gap-2 text-[10px] font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">
+              <div className="mb-1 grid grid-cols-12 gap-2 text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 <span className="col-span-3 flex items-center gap-0.5">
                   Name <Tooltip text="Volume identifier (e.g. 'data'). Becomes a subdirectory under your tenant storage path — e.g. /storage/my-app/data." />
                 </span>
@@ -360,7 +360,7 @@ export function SimpleContainerWizard({ tenantId, existingNames, onClose, onCrea
                   <input type="checkbox" checked={v.readOnly} onChange={(e) => setVolumes(rowsUpdate(volumes, i, { readOnly: e.target.checked }))} />
                   Read-only
                 </label>
-                <button type="button" className="col-span-1 text-gray-400 hover:text-red-500" onClick={() => setVolumes(volumes.filter((_, j) => j !== i))}>
+                <button type="button" className="col-span-1 text-gray-500 dark:text-gray-400 hover:text-red-500" onClick={() => setVolumes(volumes.filter((_, j) => j !== i))}>
                   <Trash2 size={14} />
                 </button>
               </div>
@@ -379,7 +379,7 @@ export function SimpleContainerWizard({ tenantId, existingNames, onClose, onCrea
             </SectionHeader>
             {env.length === 0 && <Empty>No env vars declared.</Empty>}
             {env.length > 0 && (
-              <div className="mb-1 grid grid-cols-12 gap-2 text-[10px] font-medium uppercase tracking-wide text-gray-400 dark:text-gray-500">
+              <div className="mb-1 grid grid-cols-12 gap-2 text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 <span className="col-span-4 flex items-center gap-0.5">
                   Key <Tooltip text="Environment variable name (e.g. DATABASE_URL, REDIS_HOST). Must be a valid shell identifier — letters, digits, and underscores; conventionally uppercase." />
                 </span>
@@ -392,7 +392,7 @@ export function SimpleContainerWizard({ tenantId, existingNames, onClose, onCrea
               <div key={i} className="grid grid-cols-12 items-center gap-2 py-1">
                 <input type="text" className={clsx(inputCls(false), 'col-span-4')} value={row.name} onChange={(e) => setEnv(rowsUpdate(env, i, { name: e.target.value }))} placeholder="DB_HOST" />
                 <input type="text" className={clsx(inputCls(false), 'col-span-7')} value={row.value} onChange={(e) => setEnv(rowsUpdate(env, i, { value: e.target.value }))} placeholder="localhost" />
-                <button type="button" className="col-span-1 text-gray-400 hover:text-red-500" onClick={() => setEnv(env.filter((_, j) => j !== i))}>
+                <button type="button" className="col-span-1 text-gray-500 dark:text-gray-400 hover:text-red-500" onClick={() => setEnv(env.filter((_, j) => j !== i))}>
                   <Trash2 size={14} />
                 </button>
               </div>
@@ -408,7 +408,7 @@ export function SimpleContainerWizard({ tenantId, existingNames, onClose, onCrea
               title="Resources"
               tooltip="CPU and memory guaranteed to your container. The defaults suit a small service; give a real application more. Your plan's quota is the ceiling across all your deployments."
             >
-              <span className="text-[10px] text-gray-400 dark:text-gray-500">
+              <span className="text-[10px] text-gray-500 dark:text-gray-400">
                 default 100m CPU · 128Mi memory
               </span>
             </SectionHeader>
@@ -562,7 +562,7 @@ function SectionHeader({ title, tooltip, children }: { title: string; tooltip: s
 }
 
 function Empty({ children }: { children: React.ReactNode }) {
-  return <p className="text-xs italic text-gray-400 dark:text-gray-500">{children}</p>;
+  return <p className="text-xs italic text-gray-500 dark:text-gray-400">{children}</p>;
 }
 
 function rowsUpdate<T>(rows: readonly T[], i: number, patch: Partial<T>): T[] {

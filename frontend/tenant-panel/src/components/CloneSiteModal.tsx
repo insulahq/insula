@@ -132,7 +132,7 @@ export default function CloneSiteModal({ currentPath, onClose, onComplete }: Clo
               <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Clone Website</h2>
             </div>
             <button onClick={() => { if (cloning) abortRef.current?.abort(); else onClose(); }}
-              className="rounded p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
+              className="rounded p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
               <X size={18} />
             </button>
           </div>
@@ -149,12 +149,12 @@ export default function CloneSiteModal({ currentPath, onClose, onComplete }: Clo
             <>
               <div>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">Website URL</label>
-                <input className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
+                <input className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400"
                   value={url} onChange={(e) => setUrl(e.target.value)} placeholder="https://example.com" autoFocus />
               </div>
               <div>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">Destination folder (optional)</label>
-                <input className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400"
+                <input className="w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400"
                   value={destFolder} onChange={(e) => setDestFolder(e.target.value)} placeholder="Auto-detect from domain" />
               </div>
               <div className="grid grid-cols-2 gap-3">

@@ -15,7 +15,7 @@ import AiAgentsSection from '@/components/settings/AiAgentsSection';
 const ChangePasswordModal = lazy(() => import('@insula/ui-shared/components/ChangePasswordModal'));
 
 const INPUT_CLASS =
-  'mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+  'mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 export default function UserSettings() {
   const { user } = useAuth();
@@ -168,7 +168,7 @@ function PasskeySection() {
       )}
 
       {loading ? (
-        <div className="flex items-center gap-2 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" /> Loading…</div>
+        <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"><Loader2 size={14} className="animate-spin" /> Loading…</div>
       ) : (
         <>
           <div className="mb-6">
@@ -192,7 +192,7 @@ function PasskeySection() {
               />
             </div>
             {list.length === 0 && mode === null && (
-              <p className="mt-2 text-xs text-gray-500">Register a passkey below to turn on passkey sign-in.</p>
+              <p className="mt-2 text-xs text-gray-500 dark:text-gray-400">Register a passkey below to turn on passkey sign-in.</p>
             )}
           </div>
 

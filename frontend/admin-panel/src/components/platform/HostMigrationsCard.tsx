@@ -194,7 +194,7 @@ function NodeBlock({ node }: { readonly node: HostMigrationNodeStatus }) {
             </ul>
           )}
           {node.collectedAt && (
-            <p className="pt-1 text-[11px] text-gray-400 dark:text-gray-500">reported {node.collectedAt}</p>
+            <p className="pt-1 text-[11px] text-gray-500 dark:text-gray-400">reported {node.collectedAt}</p>
           )}
         </div>
       )}

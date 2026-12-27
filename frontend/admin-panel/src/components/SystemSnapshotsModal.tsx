@@ -191,7 +191,7 @@ export default function SystemSnapshotsModal({ volume, onClose }: SystemSnapshot
             <section>
               <h3 className="text-xs font-semibold uppercase text-gray-500 dark:text-gray-400 mb-2">Schedule</h3>
               {jobs.isLoading && (
-                <div className="text-xs text-gray-500"><Loader2 size={12} className="inline animate-spin mr-1" /> loading jobs…</div>
+                <div className="text-xs text-gray-500 dark:text-gray-400"><Loader2 size={12} className="inline animate-spin mr-1" /> loading jobs…</div>
               )}
               {!jobs.isLoading && myJobs.length === 0 && (
                 <p className="rounded-lg border border-amber-300 bg-amber-50 p-3 text-xs text-amber-800 dark:border-amber-700 dark:bg-amber-900/30 dark:text-amber-200">
@@ -216,7 +216,7 @@ export default function SystemSnapshotsModal({ volume, onClose }: SystemSnapshot
                       return (
                         <tr key={j.jobName} className="border-t border-gray-200/60 dark:border-gray-700/40">
                           <td className="py-1.5 pr-2 font-mono">{j.jobName}</td>
-                          <td className="py-1.5 pr-2 text-gray-500">{j.task}</td>
+                          <td className="py-1.5 pr-2 text-gray-500 dark:text-gray-400">{j.task}</td>
                           <td className="py-1.5 pr-2">
                             <input
                               type="text"
@@ -314,13 +314,13 @@ export default function SystemSnapshotsModal({ volume, onClose }: SystemSnapshot
                   type="button"
                   onClick={() => list.refetch()}
                   disabled={list.isFetching}
-                  className="rounded p-0.5 text-gray-500 hover:text-gray-700 disabled:opacity-50"
+                  className="rounded p-0.5 text-gray-500 dark:text-gray-400 hover:text-gray-700 disabled:opacity-50"
                   aria-label="Refresh"
                 >
                   {list.isFetching ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
                 </button>
               </div>
-              {list.isLoading && <div className="text-xs text-gray-500"><Loader2 size={12} className="inline animate-spin mr-1" /> loading…</div>}
+              {list.isLoading && <div className="text-xs text-gray-500 dark:text-gray-400"><Loader2 size={12} className="inline animate-spin mr-1" /> loading…</div>}
               {list.error && <ErrorPanel error={extractOperatorError(list.error)} severity="error" compact />}
               {!list.isLoading && snapshots.length === 0 && (
                 <p className="rounded-lg border border-gray-200 bg-gray-50 p-3 text-xs text-gray-500 dark:border-gray-700 dark:bg-gray-900/30 dark:text-gray-400">No snapshots yet.</p>
@@ -341,7 +341,7 @@ export default function SystemSnapshotsModal({ volume, onClose }: SystemSnapshot
                     {snapshotView.sortedData.map((s) => (
                       <tr key={s.snapshotName} className="border-t border-gray-200/60 dark:border-gray-700/40" data-testid={`snapshot-row-${s.snapshotName}`}>
                         <td className="py-1.5 pr-2 font-mono">{s.snapshotName}</td>
-                        <td className="py-1.5 pr-2 text-gray-500">{s.createdAt ? <LocalTime iso={s.createdAt} /> : '—'}</td>
+                        <td className="py-1.5 pr-2 text-gray-500 dark:text-gray-400">{s.createdAt ? <LocalTime iso={s.createdAt} /> : '—'}</td>
                         <td className="py-1.5 pr-2 text-right tabular-nums">{formatBytes(s.sizeBytes)}</td>
                         <td className="py-1.5 pr-2">
                           {s.markedForRemoval ? (
@@ -352,7 +352,7 @@ export default function SystemSnapshotsModal({ volume, onClose }: SystemSnapshot
                             <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] text-gray-700 dark:bg-gray-700 dark:text-gray-300">pending</span>
                           )}
                         </td>
-                        <td className="py-1.5 pr-2 max-w-[160px] truncate text-gray-600 dark:text-gray-300">{s.userLabel ?? <span className="text-gray-400 italic">none</span>}</td>
+                        <td className="py-1.5 pr-2 max-w-[160px] truncate text-gray-600 dark:text-gray-300">{s.userLabel ?? <span className="text-gray-500 dark:text-gray-400 italic">none</span>}</td>
                         <td className="py-1.5 text-right whitespace-nowrap">
                           {volume.cnpgCluster ? (
                             // Phase 1: CNPG snapshot Restore wires

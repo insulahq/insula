@@ -231,12 +231,12 @@ export default function CronJobsTab() {
                           {job.schedule}
                         </code>
                         {job.timeoutSeconds != null && (
-                          <span className="ml-2 text-xs text-gray-400 dark:text-gray-500">
+                          <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
                             timeout {job.timeoutSeconds}s
                           </span>
                         )}
                         {job.timezone && (
-                          <span className="ml-2 text-xs text-gray-400 dark:text-gray-500">
+                          <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">
                             {job.timezone}
                           </span>
                         )}
@@ -250,7 +250,7 @@ export default function CronJobsTab() {
                             'inline-flex items-center rounded-full px-2 py-0.5 text-xs font-medium',
                             job.enabled
                               ? 'bg-green-100 dark:bg-green-900/20 text-green-700 dark:text-green-400'
-                              : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400',
+                              : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
                           )}
                         >
                           {job.enabled ? 'Active' : 'Disabled'}
@@ -291,7 +291,7 @@ export default function CronJobsTab() {
                             ) : null}
                           </div>
                         ) : (
-                          <span className="text-sm text-gray-400">—</span>
+                          <span className="text-sm text-gray-500 dark:text-gray-400">—</span>
                         )}
                       </td>
                       <td className="px-5 py-3.5 text-right">

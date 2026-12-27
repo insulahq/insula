@@ -91,7 +91,7 @@ export default function PaginationBar({
             'rounded border px-3 py-1.5 text-sm font-medium transition-colors',
             hasPrevPage
               ? 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600'
-              : 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-600',
+              : 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400',
           )}
           data-testid={tid('pagination-prev')}
         >
@@ -105,7 +105,7 @@ export default function PaginationBar({
             'rounded border px-3 py-1.5 text-sm font-medium transition-colors',
             hasNextPage
               ? 'border-gray-300 bg-white text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-200 dark:hover:bg-gray-600'
-              : 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-400 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-600',
+              : 'cursor-not-allowed border-gray-200 bg-gray-50 text-gray-500 dark:border-gray-700 dark:bg-gray-800 dark:text-gray-400',
           )}
           data-testid={tid('pagination-next')}
         >

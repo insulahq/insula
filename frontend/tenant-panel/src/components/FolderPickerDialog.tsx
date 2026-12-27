@@ -96,7 +96,7 @@ export default function FolderPickerDialog({
           )}
           {listing.isLoading && <div className="flex items-center justify-center py-4"><Loader2 size={16} className="animate-spin text-gray-400" /></div>}
           {folders.length === 0 && !listing.isLoading && (
-            <div className="px-3 py-4 text-sm text-gray-400 text-center">No subfolders</div>
+            <div className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400 text-center">No subfolders</div>
           )}
           {folders.map(f => (
             <button key={f.name} onClick={() => setBrowsePath(joinPath(browsePath, f.name))}
@@ -116,7 +116,7 @@ export default function FolderPickerDialog({
             onChange={(e) => setNewFolder(e.target.value)}
             onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); void handleNewFolder(); } }}
             placeholder="New folder name…"
-            className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+            className="flex-1 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
           />
           <button onClick={() => void handleNewFolder()} disabled={!newFolder.trim() || createDir.isPending}
             className="inline-flex items-center gap-1 rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-1.5 text-sm text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700 disabled:opacity-50">

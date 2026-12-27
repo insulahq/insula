@@ -102,7 +102,7 @@ export default function TrustedProxiesCard() {
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-200"
+          className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
           title="Refresh"
         >
           <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
@@ -180,7 +180,7 @@ export default function TrustedProxiesCard() {
                         <Trash2 size={12} /> Delete
                       </button>
                     ) : (
-                      <span className="text-[11px] text-gray-400 dark:text-gray-500 italic">
+                      <span className="text-[11px] text-gray-500 dark:text-gray-400 italic">
                         auto-managed
                       </span>
                     )}

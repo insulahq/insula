@@ -119,7 +119,7 @@ export default function MailSslStatusModal({ onClose }: { readonly onClose: () =
             <button
               type="button"
               onClick={onClose}
-              className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+              className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
               data-testid="mail-ssl-status-close"
               aria-label="Close"
             >

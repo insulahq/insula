@@ -61,7 +61,7 @@ export function PrivateRegistryPanel({ tenantId, deploymentId, deploymentName, o
             <KeyRound size={18} className="text-gray-500" />
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Private registry</h2>
           </div>
-          <button type="button" onClick={onClose} className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <button type="button" onClick={onClose} className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={18} />
           </button>
         </header>
@@ -76,7 +76,7 @@ export function PrivateRegistryPanel({ tenantId, deploymentId, deploymentName, o
             <div className="text-xs uppercase tracking-wide text-gray-500 dark:text-gray-400">Current</div>
             <div className="font-mono text-gray-700 dark:text-gray-200">
               {existing.username}@{existing.registryHost}
-              <span className="ml-2 text-xs text-gray-400">…{existing.tokenLastFour}</span>
+              <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">…{existing.tokenLastFour}</span>
             </div>
             <div className="mt-2 flex justify-end">
               <button
@@ -132,7 +132,7 @@ export function PrivateRegistryPanel({ tenantId, deploymentId, deploymentName, o
             {attach.isPending ? 'Saving…' : existing ? 'Rotate' : 'Save'}
           </button>
         </div>
-        <p className="mt-3 text-[10px] text-gray-400 dark:text-gray-500">Deployment: <span className="font-mono">{deploymentName}</span></p>
+        <p className="mt-3 text-[10px] text-gray-500 dark:text-gray-400">Deployment: <span className="font-mono">{deploymentName}</span></p>
       </div>
     </div>
   );

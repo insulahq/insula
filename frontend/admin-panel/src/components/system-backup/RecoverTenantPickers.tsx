@@ -38,7 +38,7 @@ export function TenantFacts({ info, loading }: { readonly info: DrRecoveryInfo |
     );
   }
   if (!info) return null;
-  const dash = <span className="text-gray-400 dark:text-gray-500">—</span>;
+  const dash = <span className="text-gray-500 dark:text-gray-400">—</span>;
   return (
     <div className="rounded-lg border border-gray-200 bg-gray-50 p-4 dark:border-gray-700 dark:bg-gray-900/40" data-testid="dr-recover-facts">
       <dl className="grid grid-cols-2 gap-x-6 gap-y-3 sm:grid-cols-4">
@@ -158,7 +158,7 @@ export function BundleChooser({ bundles, value, onChange, disabled }: {
                 </td>
                 <td className="px-3 py-2 text-gray-700 dark:text-gray-300">{b.trigger}{b.label ? ` · ${b.label}` : ''}</td>
                 <td className="px-3 py-2 text-gray-700 dark:text-gray-300">
-                  {contentsText(b) ?? <span className="text-gray-400 dark:text-gray-500">—</span>}
+                  {contentsText(b) ?? <span className="text-gray-500 dark:text-gray-400">—</span>}
                 </td>
                 <td className="whitespace-nowrap px-3 py-2 text-right tabular-nums text-gray-900 dark:text-gray-100">{formatBytes(b.sizeBytes)}</td>
                 <td className="whitespace-nowrap px-3 py-2 text-gray-700 dark:text-gray-300">{b.expiresAt ? <LocalTime iso={b.expiresAt} dateOnly /> : 'no expiry'}</td>

@@ -400,7 +400,7 @@ function OverviewTab({ snapshot }: { snapshot: SecurityHardeningSnapshot }) {
             ))}
             {snapshot.nodes.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-gray-500">No probe reports yet — DaemonSet may still be rolling out.</td>
+                <td colSpan={5} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">No probe reports yet — DaemonSet may still be rolling out.</td>
               </tr>
             )}
           </tbody>
@@ -609,7 +609,7 @@ function SshTab({ snapshot }: { snapshot: SecurityHardeningSnapshot }) {
                 <td className="px-4 py-2 text-gray-700 dark:text-gray-200">{n.ssh.sshdFlags.port}</td>
                 <td className="px-4 py-2"><SshdFlagCell value={n.ssh.sshdFlags.permitRootLogin} good="no" /></td>
                 <td className="px-4 py-2"><SshdFlagCell value={n.ssh.sshdFlags.passwordAuthentication} good="no" /></td>
-                <td className="px-4 py-2 text-gray-700 dark:text-gray-200">{n.ssh.sshdFlags.allowUsers.join(', ') || <span className="text-gray-400">—</span>}</td>
+                <td className="px-4 py-2 text-gray-700 dark:text-gray-200">{n.ssh.sshdFlags.allowUsers.join(', ') || <span className="text-gray-500 dark:text-gray-400">—</span>}</td>
                 <td className="px-4 py-2"><Fail2banCell node={n} onOpen={() => setBannedNode(n)} /></td>
                 <td className="px-4 py-2">
                   {n.ssh.restrictionMode === 'public' && (
@@ -660,7 +660,7 @@ function MeshTab({ snapshot }: { snapshot: SecurityHardeningSnapshot }) {
             {sort.sortedData.map((n) => (
               <tr key={n.name}>
                 <td className="px-4 py-2 font-medium text-gray-900 dark:text-gray-100"><NodeName name={n.name} /></td>
-                <td className="px-4 py-2 text-gray-700 dark:text-gray-200">{n.mesh.provider === 'none' ? <span className="text-gray-400">none detected</span> : n.mesh.provider}</td>
+                <td className="px-4 py-2 text-gray-700 dark:text-gray-200">{n.mesh.provider === 'none' ? <span className="text-gray-500 dark:text-gray-400">none detected</span> : n.mesh.provider}</td>
                 <td className="px-4 py-2 text-gray-700 dark:text-gray-200">{n.mesh.interfaceName ?? '—'}</td>
                 <td className="px-4 py-2 font-mono text-xs text-gray-700 dark:text-gray-200">{n.mesh.interfaceIp ?? '—'}</td>
                 <td className="px-4 py-2 text-gray-700 dark:text-gray-200">{n.mesh.peerCount ?? '—'}</td>
@@ -832,7 +832,7 @@ function HardeningTab({ snapshot }: { snapshot: SecurityHardeningSnapshot }) {
         <details key={n.name} open className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800">
           <summary className="px-4 py-3 cursor-pointer text-sm font-medium text-gray-900 dark:text-gray-100">
             <NodeName name={n.name} />
-            <span className="ml-2 text-xs text-gray-500">{n.hardening.osPretty} · kernel {n.hardening.kernelVersion}</span>
+            <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">{n.hardening.osPretty} · kernel {n.hardening.kernelVersion}</span>
           </summary>
           <div className="px-4 pb-4 space-y-1">
             {n.hardening.cisFindings.filter((f) => !hideInfo || f.severity !== 'info').map((f) => (
@@ -903,14 +903,14 @@ function PssBadge({ level }: { level: 'privileged' | 'baseline' | 'restricted' |
   if (level === 'restricted') return <Badge tone="good" icon={CheckCircle2}>restricted</Badge>;
   if (level === 'baseline') return <Badge tone="warn" icon={Info}>baseline</Badge>;
   if (level === 'privileged') return <Badge tone="bad" icon={XCircle}>privileged</Badge>;
-  return <span className="text-xs text-gray-400">unset</span>;
+  return <span className="text-xs text-gray-500 dark:text-gray-400">unset</span>;
 }
 
 function PodListCard({ title, pods, testid }: { title: string; pods: ReadonlyArray<PodListRow>; testid: string }) {
   const sort = useSortable(pods, 'namespace', 'asc', POD_SORT);
   if (pods.length === 0) {
     return (
-      <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 text-sm text-gray-500">
+      <div className="rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-4 text-sm text-gray-500 dark:text-gray-400">
         <span className="font-medium text-gray-900 dark:text-gray-100">{title}</span> — none.
       </div>
     );
@@ -1088,7 +1088,7 @@ function NetpolApplyModal({ template, onClose }: { template: NetworkPolicyTempla
           <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
             <AlertTriangle size={18} className="text-amber-500" /> Apply “{template.title}”
           </h2>
-          <button onClick={onClose} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"><XCircle size={18} /></button>
+          <button onClick={onClose} className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"><XCircle size={18} /></button>
         </div>
         <div className="px-6 py-5 space-y-4 text-sm">
           {result ? (
@@ -1157,7 +1157,7 @@ function NetpolRemoveModal({ onClose }: { onClose: () => void }) {
       <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-800 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-6 py-4">
           <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100"><ShieldOff size={18} className="text-red-500" /> Remove NetworkPolicy hardening</h2>
-          <button onClick={onClose} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"><XCircle size={18} /></button>
+          <button onClick={onClose} className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"><XCircle size={18} /></button>
         </div>
         <div className="px-6 py-5 space-y-4 text-sm">
           {result ? (
@@ -1237,7 +1237,7 @@ function EventsTab({ snapshot }: { snapshot: SecurityHardeningSnapshot }) {
             ))}
             {snapshot.recentEvents.length === 0 && (
               <tr>
-                <td colSpan={5} className="px-4 py-8 text-center text-gray-500">No recent security events.</td>
+                <td colSpan={5} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">No recent security events.</td>
               </tr>
             )}
           </tbody>
@@ -1263,7 +1263,7 @@ function SshBadge({ mode }: { mode: NodeSecuritySnapshot['ssh']['restrictionMode
 }
 
 function SshdFlagCell({ value, good }: { value: string | null; good: string }) {
-  if (value === null) return <span className="text-gray-400">unset</span>;
+  if (value === null) return <span className="text-gray-500 dark:text-gray-400">unset</span>;
   const ok = value.toLowerCase() === good.toLowerCase();
   return (
     <span className={ok ? 'text-emerald-600 dark:text-emerald-400' : 'text-amber-600 dark:text-amber-400'}>
@@ -1277,7 +1277,7 @@ function StaleBadge() {
 }
 
 function FreshBadge({ ts }: { ts: string | null }) {
-  if (!ts) return <span className="text-gray-400">—</span>;
+  if (!ts) return <span className="text-gray-500 dark:text-gray-400">—</span>;
   const ageSec = Math.max(0, Math.floor((Date.now() - new Date(ts).getTime()) / 1000));
   return <span className="text-xs text-gray-600 dark:text-gray-400">{ageSec}s ago</span>;
 }
@@ -1378,10 +1378,10 @@ function FindingRow({ finding }: { finding: CisFinding }) {
     <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 last:border-0 py-2">
       <div className="flex items-center gap-2">
         <Icon size={14} className={finding.passing ? 'text-emerald-500' : tone.text} />
-        <code className="text-xs text-gray-500">{finding.id}</code>
+        <code className="text-xs text-gray-500 dark:text-gray-400">{finding.id}</code>
         <span className="text-sm text-gray-900 dark:text-gray-100">{finding.title}</span>
       </div>
-      <div className="text-xs text-gray-500">
+      <div className="text-xs text-gray-500 dark:text-gray-400">
         observed: <code>{finding.observed}</code> · expected: <code>{finding.expected}</code>
       </div>
     </div>
@@ -1399,7 +1399,7 @@ function severityTone(s: CisSeverity): { text: string } {
     case 'low':
       return { text: 'text-blue-500 dark:text-blue-300' };
     default:
-      return { text: 'text-gray-500' };
+      return { text: 'text-gray-500 dark:text-gray-400' };
   }
 }
 
@@ -1424,7 +1424,7 @@ function SshLockdownModal({ node, onClose }: { node: NodeSecuritySnapshot; onClo
       <div className="w-full max-w-2xl rounded-lg bg-white dark:bg-gray-900 shadow-xl">
         <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-5 py-3">
           <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Restrict SSH to mesh on <NodeName name={node.name} /></h2>
-          <button type="button" onClick={onClose} className="text-gray-500 hover:text-gray-700">✕</button>
+          <button type="button" onClick={onClose} className="text-gray-500 dark:text-gray-400 hover:text-gray-700">✕</button>
         </div>
         <div className="px-5 py-4 space-y-4 text-sm">
           {mesh === null ? (
@@ -1545,7 +1545,7 @@ function Fail2banCell({ node, onOpen }: { node: NodeSecuritySnapshot; onOpen: ()
   if (!f.dbPresent) {
     return (
       <span
-        className="text-xs text-gray-400"
+        className="text-xs text-gray-500 dark:text-gray-400"
         title={f.readError ?? 'fail2ban data unavailable'}
         data-testid={`fail2ban-na-${node.name}`}
       >
@@ -1554,7 +1554,7 @@ function Fail2banCell({ node, onOpen }: { node: NodeSecuritySnapshot; onOpen: ()
     );
   }
   if (f.bannedNowCount === 0) {
-    return <span className="text-xs text-gray-500" data-testid={`fail2ban-zero-${node.name}`}>0 now · {f.bansLast24h}/24h</span>;
+    return <span className="text-xs text-gray-500 dark:text-gray-400" data-testid={`fail2ban-zero-${node.name}`}>0 now · {f.bansLast24h}/24h</span>;
   }
   return (
     <button
@@ -1582,15 +1582,15 @@ function Fail2banModal({ node, onClose }: { node: NodeSecuritySnapshot; onClose:
         <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-5 py-3">
           <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
             fail2ban bans on <NodeName name={node.name} />
-            <span className="ml-2 text-xs font-normal text-gray-500">
+            <span className="ml-2 text-xs font-normal text-gray-500 dark:text-gray-400">
               {f.bannedNowCount} active · {f.bansLast24h} in 24h · {f.bansTotal} all-time
             </span>
           </h2>
-          <button type="button" onClick={onClose} className="text-gray-500 hover:text-gray-700">✕</button>
+          <button type="button" onClick={onClose} className="text-gray-500 dark:text-gray-400 hover:text-gray-700">✕</button>
         </div>
         <div className="max-h-[60vh] overflow-y-auto px-5 py-4">
           {f.currentlyBanned.length === 0 ? (
-            <p className="text-sm text-gray-500">No IPs are currently banned.</p>
+            <p className="text-sm text-gray-500 dark:text-gray-400">No IPs are currently banned.</p>
           ) : (
             <table className="min-w-full text-sm" data-testid="fail2ban-banned-table">
               <thead className="text-gray-500 dark:text-gray-400 text-xs uppercase">
@@ -1626,7 +1626,7 @@ function Fail2banModal({ node, onClose }: { node: NodeSecuritySnapshot; onClose:
             </table>
           )}
         </div>
-        <div className="border-t border-gray-200 dark:border-gray-700 px-5 py-3 text-xs text-gray-500">
+        <div className="border-t border-gray-200 dark:border-gray-700 px-5 py-3 text-xs text-gray-500 dark:text-gray-400">
           fail2ban auto-expires these bans (default 1h). To block an IP or range permanently at the host
           firewall, use <strong>Network Trust → Blacklist</strong>.
         </div>

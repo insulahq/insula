@@ -128,7 +128,7 @@ export default function MarkBackupTargetWritableModal({
           </h2>
           <button
             onClick={handleClose}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-400"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-200"
             aria-label="Close"
             data-testid="mark-writable-close"
           >
@@ -231,7 +231,7 @@ export default function MarkBackupTargetWritableModal({
                         {c.namespace}/{c.clusterName}
                       </code>
                       {c.wasAlreadyAttached && (
-                        <span className="ml-1 text-xs text-gray-500">(already attached)</span>
+                        <span className="ml-1 text-xs text-gray-500 dark:text-gray-400">(already attached)</span>
                       )}
                     </li>
                   ))}

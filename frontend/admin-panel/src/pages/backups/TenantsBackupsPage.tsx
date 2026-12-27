@@ -250,7 +250,7 @@ function FilterBar({ search, setSearch, rowCount }: FilterBarProps) {
           onChange={(e) => setSearch(e.target.value)}
           placeholder="Search by label / target / status…"
           data-testid="tenants-backups-filter"
-          className="w-full rounded-md border border-gray-300 bg-white py-1.5 pl-9 pr-3 text-sm placeholder:text-gray-400 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+          className="w-full rounded-md border border-gray-300 bg-white py-1.5 pl-9 pr-3 text-sm placeholder:text-gray-500 dark:placeholder:text-gray-400 dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
         />
       </div>
       {/* The tenant dropdown is gone: the search field beside it already
@@ -335,7 +335,7 @@ function SnapshotsTab(p: SnapshotsTabProps) {
       </div>
 
       {p.isLoading && filtered.length === 0 ? (
-        <div className="flex items-center gap-2 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" /> Loading…</div>
+        <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"><Loader2 size={14} className="animate-spin" /> Loading…</div>
       ) : filtered.length === 0 ? (
         <div className="rounded border border-dashed border-gray-300 bg-gray-50 px-3 py-6 text-center text-sm text-gray-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-400">
           {p.rows.length === 0
@@ -365,16 +365,16 @@ function SnapshotsTab(p: SnapshotsTabProps) {
                 return (
                   <tr key={r.id} className="hover:bg-gray-50 dark:hover:bg-gray-800">
                     <td className="px-4 py-2 font-mono text-xs">{r.tenantName ?? '(missing)'}</td>
-                    <td className="px-4 py-2 text-xs">{r.label ?? <span className="text-gray-400">unlabeled</span>}</td>
+                    <td className="px-4 py-2 text-xs">{r.label ?? <span className="text-gray-500 dark:text-gray-400">unlabeled</span>}</td>
                     <td className="px-4 py-2 text-xs"><code>{r.subsystem}</code></td>
                     <td className="px-4 py-2"><StatusPill status={r.status} /></td>
                     <td className="px-4 py-2 text-right tabular-nums text-xs">{formatVolumeSize(r.sizeBytes)}</td>
                     <td className="px-4 py-2 text-right tabular-nums text-xs">
                       <SnapshotDataSize bytes={r.dataSizeBytes} testId={`tenant-snap-data-size-${r.id}`} />
                     </td>
-                    <td className="px-4 py-2 text-right text-xs text-gray-500"><TimeCell iso={r.createdAt} /></td>
-                    <td className="px-4 py-2 text-right text-xs text-gray-500"><TimeCell iso={r.expiresAt} mode="until" /></td>
-                    <td className="px-4 py-2 text-xs">{r.targetName ?? <span className="text-gray-400">none</span>}</td>
+                    <td className="px-4 py-2 text-right text-xs text-gray-500 dark:text-gray-400"><TimeCell iso={r.createdAt} /></td>
+                    <td className="px-4 py-2 text-right text-xs text-gray-500 dark:text-gray-400"><TimeCell iso={r.expiresAt} mode="until" /></td>
+                    <td className="px-4 py-2 text-xs">{r.targetName ?? <span className="text-gray-500 dark:text-gray-400">none</span>}</td>
                     <td className="px-4 py-2 text-right">
                       <div className="inline-flex items-center gap-1">
                         <button
@@ -625,7 +625,7 @@ function TenantBundleTable({
             return (
             <tr key={r.id} className="hover:bg-gray-50 dark:hover:bg-gray-800">
               <td className="px-2 py-1 text-xs">
-                {r.label ?? <span className="text-gray-400">unlabeled</span>}
+                {r.label ?? <span className="text-gray-500 dark:text-gray-400">unlabeled</span>}
                 {unbound && (
                   <span
                     className="ml-1.5 rounded bg-amber-100 px-1 py-px text-[10px] font-medium text-amber-800 dark:bg-amber-900/40 dark:text-amber-200"
@@ -644,10 +644,10 @@ function TenantBundleTable({
                   // figure, and an unchanged tenant legitimately adds
                   // nothing. Rendering "0 B" for both would make the
                   // first look like the second.
-                  ? <span className="text-gray-400" title="Captured before this was recorded">—</span>
+                  ? <span className="text-gray-500 dark:text-gray-400" title="Captured before this was recorded">—</span>
                   : formatBytes(r.resticAddedBytes)}
               </td>
-              <td className="px-2 py-1 text-right text-xs text-gray-500"><TimeCell iso={r.createdAt} /></td>
+              <td className="px-2 py-1 text-right text-xs text-gray-500 dark:text-gray-400"><TimeCell iso={r.createdAt} /></td>
               <td className="px-2 py-1 text-xs"><code>{r.initiator}</code></td>
               <td className="px-2 py-1 text-right">
                 <button
@@ -893,7 +893,7 @@ function BackupsTab(p: BackupsTabProps) {
                   );
                 })}
               </ul>
-              <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-500">
+              <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
                 “Inherit plan” follows the plan's <code>include_in_scheduled_bundles</code> default; the explicit
                 options override it for this tenant only. Changes take effect at the next scheduled run.
               </p>
@@ -920,7 +920,7 @@ function BackupsTab(p: BackupsTabProps) {
       })()}
 
       {p.isLoading && groups.length === 0 ? (
-        <div className="flex items-center gap-2 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" /> Loading…</div>
+        <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"><Loader2 size={14} className="animate-spin" /> Loading…</div>
       ) : groups.length === 0 ? (
         <div className="rounded border border-dashed border-gray-300 bg-gray-50 px-3 py-6 text-center text-sm text-gray-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-400">
           {p.rollupRows.length === 0

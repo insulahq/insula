@@ -253,7 +253,7 @@ function TargetTable({ rows }: { rows: readonly DrRecoverAllTarget[] }) {
               <td className="px-3 py-2 font-mono text-xs text-gray-500 dark:text-gray-400">{t.bundleId.slice(0, 16)}…</td>
               <td className="px-3 py-2">
                 {t.bundleAgeDays === null
-                  ? <span className="text-gray-400 dark:text-gray-500">unknown</span>
+                  ? <span className="text-gray-500 dark:text-gray-400">unknown</span>
                   : (
                     <span className={t.bundleAgeDays > 7 ? 'text-amber-700 dark:text-amber-300' : 'text-gray-600 dark:text-gray-300'}>
                       {t.bundleAgeDays === 0 ? 'today' : `${t.bundleAgeDays}d old`}

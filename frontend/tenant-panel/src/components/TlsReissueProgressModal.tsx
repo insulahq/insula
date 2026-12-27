@@ -71,7 +71,7 @@ export default function TlsReissueProgressModal({ taskId, onClose }: Props) {
           <button
             type="button"
             onClick={handleClose}
-            className="rounded-lg p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+            className="rounded-lg p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
             aria-label="Close"
           >
             <X size={16} />
@@ -84,7 +84,7 @@ export default function TlsReissueProgressModal({ taskId, onClose }: Props) {
               <li key={step.name} className="flex items-start gap-2 text-sm">
                 <span className="mt-0.5"><StepIcon state={step.state} /></span>
                 <span className="flex-1">
-                  <span className={step.state === 'pending' ? 'text-gray-400 dark:text-gray-500' : 'text-gray-900 dark:text-gray-100'}>
+                  <span className={step.state === 'pending' ? 'text-gray-500 dark:text-gray-400' : 'text-gray-900 dark:text-gray-100'}>
                     {step.name}
                   </span>
                   {step.note && (

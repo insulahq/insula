@@ -102,7 +102,7 @@ export default function SpeedtestProgressModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
             aria-label="Close"
           >
             <X size={16} />
@@ -137,7 +137,7 @@ export default function SpeedtestProgressModal({
                     : current
                       ? <Loader2 size={14} className="animate-spin text-purple-500 flex-none" />
                       : <StageIcon size={14} className="text-gray-300 dark:text-gray-600 flex-none" />}
-                  <span className={reached ? 'text-gray-900 dark:text-gray-100' : current ? 'font-medium' : 'text-gray-400 dark:text-gray-500'}>
+                  <span className={reached ? 'text-gray-900 dark:text-gray-100' : current ? 'font-medium' : 'text-gray-500 dark:text-gray-400'}>
                     {stage.label}
                   </span>
                 </li>

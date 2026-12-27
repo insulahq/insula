@@ -74,7 +74,7 @@ export function CommunityBlocklistCard() {
           />
           <span>
             Enable community blocklist
-            {setEnabled.isPending && <span className="ml-1 font-normal text-gray-400 dark:text-gray-500">saving…</span>}
+            {setEnabled.isPending && <span className="ml-1 font-normal text-gray-500 dark:text-gray-400">saving…</span>}
           </span>
         </label>
         <button

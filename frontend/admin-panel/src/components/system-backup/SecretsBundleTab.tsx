@@ -160,7 +160,7 @@ function ManifestPanel({ loading, error, items, recipient }: ManifestPanelProps)
                 key={`${it.namespace}/${it.name}`}
                 className="flex items-center justify-between font-mono text-xs px-2 py-1 rounded hover:bg-gray-50 dark:hover:bg-gray-900/30"
               >
-                <span className={it.present ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-600 line-through'}>
+                <span className={it.present ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400 line-through'}>
                   {it.namespace}/{it.name}
                 </span>
                 <span className="text-xs text-gray-500 dark:text-gray-400 ml-2">
@@ -351,7 +351,7 @@ function DownloadModal({ run, onClose }: DownloadModalProps) {
           <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
             <Download size={18} /> Secrets Bundle Export
           </h2>
-          <button onClick={onClose} aria-label="Close" className="text-gray-500 hover:text-gray-700">×</button>
+          <button onClick={onClose} aria-label="Close" className="text-gray-500 dark:text-gray-400 hover:text-gray-700">×</button>
         </div>
 
         <div className="px-5 py-4 space-y-3">

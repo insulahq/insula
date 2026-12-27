@@ -102,7 +102,7 @@ export default function ApplicationsList({ tenantId, deployments }: {
                   {d.source === 'custom' && <span className="ml-1.5 rounded-full bg-purple-100 px-1.5 py-0.5 text-[10px] font-medium text-purple-700 dark:bg-purple-900/30 dark:text-purple-300">custom</span>}
                 </td>
                 <td className="px-5 py-3 font-mono text-xs text-gray-700 dark:text-gray-300">
-                  {d.currentNodeName ? <NodeName name={d.currentNodeName} /> : <span className="text-gray-400">—</span>}
+                  {d.currentNodeName ? <NodeName name={d.currentNodeName} /> : <span className="text-gray-500 dark:text-gray-400">—</span>}
                 </td>
                 <td className="px-5 py-3"><StatusBadge status={d.status as Parameters<typeof StatusBadge>[0]['status']} /></td>
                 <td className="px-5 py-3">

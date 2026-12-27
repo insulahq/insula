@@ -110,7 +110,7 @@ export default function AutoUpdateSettings({ v, canEdit }: { readonly v: Platfor
       {status && (
         <p className="flex items-center gap-1.5 text-xs text-gray-600 dark:text-gray-300" data-testid="auto-update-status">
           {STATUS_ICON[status.state]} {status.detail}
-          <span className="text-gray-400 dark:text-gray-500">· checked {new Date(status.checkedAt).toLocaleTimeString()}</span>
+          <span className="text-gray-500 dark:text-gray-400">· checked {new Date(status.checkedAt).toLocaleTimeString()}</span>
         </p>
       )}
     </div>

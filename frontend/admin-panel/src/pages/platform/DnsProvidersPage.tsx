@@ -12,7 +12,7 @@ import DnsApexDriftBanner from '@/components/DnsApexDriftBanner';
 import DnsResolverCard from '@/components/DnsResolverCard';
 import DnsDriftFlow from '@/components/DnsDriftFlow';
 
-const INPUT_CLASS = 'mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-400 dark:placeholder:text-gray-500 dark:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+const INPUT_CLASS = 'mt-1 w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2.5 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-500 dark:placeholder:text-gray-400 dark:text-gray-300 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 const PROVIDERS = [
   { value: 'powerdns', label: 'PowerDNS (API v4/v5)' },
@@ -251,7 +251,7 @@ function ProviderGroupForm({ onClose, initial }: ProviderGroupFormProps) {
                   <button
                     type="button"
                     onClick={() => removeNsHostname(index)}
-                    className="shrink-0 rounded-md border border-gray-200 dark:border-gray-700 p-2 text-gray-400 hover:text-red-500 hover:border-red-300 dark:hover:border-red-700 dark:hover:text-red-400"
+                    className="shrink-0 rounded-md border border-gray-200 dark:border-gray-700 p-2 text-gray-500 dark:text-gray-400 hover:text-red-500 hover:border-red-300 dark:hover:border-red-700 dark:hover:text-red-400"
                     data-testid={`remove-ns-hostname-${index}`}
                   >
                     <X size={14} />
@@ -323,7 +323,7 @@ function ProviderGroupRow({ group, servers }: {
               <Star size={10} /> default
             </span>
           )}
-          <span className="rounded bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs text-gray-600 dark:text-gray-400">
+          <span className="rounded bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs text-gray-600 dark:text-gray-300">
             {primaryCount} primary, {secondaryCount} secondary
           </span>
           {(group.domainCount ?? 0) > 0 && (
@@ -362,7 +362,7 @@ function ProviderGroupRow({ group, servers }: {
           {servers.map((s) => (
             <span key={s.id} className={clsx(
               'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs',
-              s.enabled ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400',
+              s.enabled ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400' : 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
             )}>
               <span className={clsx('h-1.5 w-1.5 rounded-full', s.enabled ? 'bg-green-500' : 'bg-gray-400')} />
               {s.displayName}
@@ -623,7 +623,7 @@ function ServerRow({ server, groups }: { readonly server: DnsServer; readonly gr
         <div className="flex items-center gap-3 flex-wrap">
           <div className={clsx('h-2.5 w-2.5 rounded-full', healthColor)} />
           <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{server.displayName}</span>
-          <span className="rounded bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-400">{server.providerType}</span>
+          <span className="rounded bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-medium text-gray-600 dark:text-gray-300">{server.providerType}</span>
           <span className={clsx(
             'rounded px-2 py-0.5 text-xs',
             server.role === 'primary' ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-400' : 'bg-purple-50 dark:bg-purple-900/20 text-purple-700 dark:text-purple-400',

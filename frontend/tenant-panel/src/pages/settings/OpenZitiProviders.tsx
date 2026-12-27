@@ -12,7 +12,7 @@ import ProvidersTable, { type ProviderRow } from '@/components/settings/Provider
 import type { ZitiProviderInput, ZitiProviderResponse } from '@insula/api-contracts';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
 
 const LABEL_CLASS = 'block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1';
 
@@ -41,7 +41,7 @@ export default function OpenZitiProviders() {
   return (
     <div className="space-y-6">
       <div className="flex items-center gap-3">
-        <Link to="/settings" className="rounded p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
+        <Link to="/settings" className="rounded p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
           <ArrowLeft size={18} />
         </Link>
         <Network size={24} className="text-gray-700 dark:text-gray-300" />
@@ -158,7 +158,7 @@ function ProviderModal({ mode, provider, tenantId, onClose }: ModalProps) {
           <div>
             <label className={LABEL_CLASS}>
               Enrollment JWT
-              {mode === 'edit' && <span className="ml-2 text-gray-400">(leave empty to keep current)</span>}
+              {mode === 'edit' && <span className="ml-2 text-gray-500 dark:text-gray-400">(leave empty to keep current)</span>}
             </label>
             <textarea
               className={`${INPUT_CLASS} font-mono text-xs`}

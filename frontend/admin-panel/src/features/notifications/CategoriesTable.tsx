@@ -92,7 +92,7 @@ function ChannelBulkSelect({ label, testId, onPick }: ChannelBulkSelectProps) {
 
 function ChannelBadges({ channels }: { readonly channels: ReadonlyArray<NotificationChannelId> }) {
   if (channels.length === 0) {
-    return <span className="text-xs text-gray-400">none</span>;
+    return <span className="text-xs text-gray-500 dark:text-gray-400">none</span>;
   }
   return (
     <div className="flex flex-wrap gap-1">
@@ -225,7 +225,7 @@ export default function CategoriesTable() {
               placeholder="Search sources…"
               aria-label="Search notification sources"
               data-testid="category-search"
-              className="w-56 rounded border border-gray-300 bg-white py-1 pl-7 pr-2 text-xs text-gray-900 placeholder-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 dark:placeholder-gray-500"
+              className="w-56 rounded border border-gray-300 bg-white py-1 pl-7 pr-2 text-xs text-gray-900 placeholder-gray-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500 dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100 dark:placeholder-gray-400"
             />
           </div>
         </div>
@@ -272,14 +272,14 @@ export default function CategoriesTable() {
             <tbody>
               {list.isLoading && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-6 text-center text-gray-500">
+                  <td colSpan={9} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">
                     <Loader2 size={16} className="mx-auto animate-spin" />
                   </td>
                 </tr>
               )}
               {!list.isLoading && !list.isError && sortedData.length === 0 && (
                 <tr>
-                  <td colSpan={9} className="px-4 py-3 text-center text-gray-500">
+                  <td colSpan={9} className="px-4 py-3 text-center text-gray-500 dark:text-gray-400">
                     {debouncedQuery.trim()
                       ? `No sources match "${debouncedQuery.trim()}".`
                       : 'No notification sources defined.'}
@@ -484,7 +484,7 @@ function CategoryEditDrawer({ category, onClose }: CategoryEditDrawerProps) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700"
+            className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
             aria-label="Close"
           >
             <X size={16} />

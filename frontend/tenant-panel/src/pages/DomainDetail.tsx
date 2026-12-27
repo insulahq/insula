@@ -52,7 +52,7 @@ function sortByName<T extends { readonly name: string }>(items: readonly T[]): T
 
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
 
 type Tab = 'routing' | 'dns' | 'ssl';
 
@@ -123,7 +123,7 @@ export default function DomainDetail() {
           <ArrowLeft size={16} />
           Domains
         </Link>
-        <span className="text-gray-300 dark:text-gray-600">/</span>
+        <span className="text-gray-500 dark:text-gray-400">/</span>
         <h1 className="min-w-0 break-all text-xl font-bold text-gray-900 dark:text-gray-100" data-testid="domain-name-heading">
           <HostnameLink host={domain.domainName} />
         </h1>
@@ -145,7 +145,7 @@ export default function DomainDetail() {
             'inline-flex rounded-full px-2.5 py-0.5 text-xs font-medium',
             domain.dnsMode === 'primary' ? 'bg-green-100 dark:bg-green-900/30 text-green-700 dark:text-green-300' :
             domain.dnsMode === 'cname' ? 'bg-blue-100 dark:bg-blue-900/30 text-blue-700 dark:text-blue-300' :
-            'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400',
+            'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
           )}
           data-testid="domain-dns-mode-badge"
         >
@@ -222,7 +222,7 @@ export default function DomainDetail() {
               <button
                 type="button"
                 onClick={() => { setShowVerifyModal(false); verifyDomain.reset(); }}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
                 data-testid="verify-modal-close"
               >
                 <X size={18} />
@@ -702,7 +702,7 @@ function ManagedWebmailRow({ tenantId, domainId }: ManagedWebmailRowProps) {
       default:
         return {
           label: 'Provisioning…',
-          cls: 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400',
+          cls: 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
           icon: <Loader2 size={12} className="animate-spin" />,
         };
     }
@@ -1123,7 +1123,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
       {isLoading ? (
         <div className="flex items-center gap-2 py-4">
           <Loader2 size={16} className="animate-spin text-blue-600" />
-          <span className="text-sm text-gray-500">Loading routes...</span>
+          <span className="text-sm text-gray-500 dark:text-gray-400">Loading routes...</span>
         </div>
       ) : routes.length === 0 ? (
         <div className="space-y-3">
@@ -1158,7 +1158,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
                   onChange={(e) => setRouteQuery(e.target.value)}
                   placeholder="Search hostname, path or deployment…"
                   aria-label="Search ingress routes"
-                  className="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 pl-9 pr-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-400 focus:border-blue-500 focus:outline-none"
+                  className="w-full rounded-lg border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 pl-9 pr-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-500 dark:placeholder-gray-400 focus:border-blue-500 focus:outline-none"
                   data-testid="routes-search"
                 />
               </div>
@@ -1333,7 +1333,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
                                   type="button"
                                   onClick={() => setClearDocRootRoute({ id: route.id, hostname: route.hostname })}
                                   disabled={assigningRouteId !== null}
-                                  className="inline-flex items-center rounded p-0.5 text-gray-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-900/30"
+                                  className="inline-flex items-center rounded p-0.5 text-gray-500 dark:text-gray-400 hover:bg-red-50 hover:text-red-500 disabled:opacity-50 dark:hover:bg-red-900/30"
                                   data-testid={`site-folder-clear-${route.id}`}
                                   aria-label={`Clear the document root for ${route.hostname}`}
                                   title="Clear the document root — serve the application root instead"
@@ -1351,7 +1351,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
                                   siteFolder: folder,
                                   sitesRoot,
                                 })}
-                                className="inline-flex items-center rounded p-0.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+                                className="inline-flex items-center rounded p-0.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
                                 data-testid={`roots-help-${route.id}`}
                                 aria-label={`How document root and application root work for ${route.hostname}`}
                                 title="How these paths work"
@@ -1368,7 +1368,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
                             'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium',
                             route.tlsMode === 'auto' ? 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300' :
                             route.tlsMode === 'custom' ? 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300' :
-                            'bg-gray-100 dark:bg-gray-700 text-gray-500',
+                            'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
                           )}
                           data-testid={`route-tls-badge-${route.id}`}
                         >
@@ -1416,7 +1416,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
                             type="button"
                             onClick={() => setDeleteRouteConfirmId(route.id)}
                             disabled={deleteRoute.isPending}
-                            className="rounded-md p-1 text-gray-400 hover:text-red-500 disabled:opacity-40 dark:hover:text-red-400"
+                            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:text-red-500 disabled:opacity-40 dark:hover:text-red-400"
                             data-testid={`route-delete-${route.id}`}
                             aria-label="Delete route"
                           >
@@ -1453,7 +1453,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
               <button
                 type="button"
                 onClick={() => { setShowAddRoute(false); setSubdomain(''); setSubdomainError(null); createRoute.reset(); }}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+                className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               >
                 <X size={18} />
               </button>
@@ -1470,7 +1470,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
                     className={clsx(INPUT_CLASS, 'flex-1', subdomainError && 'border-red-400 dark:border-red-600 focus:border-red-500 focus:ring-red-500')}
                     data-testid="new-subdomain-input"
                   />
-                  <span className="text-sm font-mono text-gray-400 dark:text-gray-500 shrink-0">.{domainName}</span>
+                  <span className="text-sm font-mono text-gray-500 dark:text-gray-400 shrink-0">.{domainName}</span>
                 </div>
                 {subdomainError && (
                   <p className="mt-1 text-xs text-red-600 dark:text-red-400" data-testid="subdomain-error">{subdomainError}</p>
@@ -1850,7 +1850,7 @@ function DnsTab({ tenantId, domainId }: { readonly tenantId: string; readonly do
               </tr>
             ))}
             {records.length === 0 && (
-              <tr><td colSpan={5} className="px-5 py-8 text-center text-sm text-gray-500">No DNS records configured.</td></tr>
+              <tr><td colSpan={5} className="px-5 py-8 text-center text-sm text-gray-500 dark:text-gray-400">No DNS records configured.</td></tr>
             )}
           </tbody>
         </table>
@@ -2082,7 +2082,7 @@ function SyncRecordsModal({ tenantId, domainId, onClose }: {
             <button
               type="button"
               onClick={onClose}
-              className="rounded-lg p-1.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+              className="rounded-lg p-1.5 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
               data-testid="sync-modal-close"
             >
               <X size={18} />
@@ -2151,16 +2151,16 @@ function SyncRecordsModal({ tenantId, domainId, onClose }: {
                         <td className="px-3 py-2.5 font-mono text-xs text-gray-900 dark:text-gray-100">{entry.name}</td>
                         <td className="px-3 py-2.5 font-mono text-xs text-gray-600 dark:text-gray-400 max-w-[200px] truncate">
                           {entry.local ? (
-                            <span title={entry.local.value}>{entry.local.value}<span className="ml-1 text-gray-400 dark:text-gray-500">(TTL:{entry.local.ttl})</span></span>
+                            <span title={entry.local.value}>{entry.local.value}<span className="ml-1 text-gray-500 dark:text-gray-400">(TTL:{entry.local.ttl})</span></span>
                           ) : (
-                            <span className="italic text-gray-400 dark:text-gray-500">--</span>
+                            <span className="italic text-gray-500 dark:text-gray-400">--</span>
                           )}
                         </td>
                         <td className="px-3 py-2.5 font-mono text-xs text-gray-600 dark:text-gray-400 max-w-[200px] truncate">
                           {entry.remote ? (
-                            <span title={entry.remote.value}>{entry.remote.value}<span className="ml-1 text-gray-400 dark:text-gray-500">(TTL:{entry.remote.ttl})</span></span>
+                            <span title={entry.remote.value}>{entry.remote.value}<span className="ml-1 text-gray-500 dark:text-gray-400">(TTL:{entry.remote.ttl})</span></span>
                           ) : (
-                            <span className="italic text-gray-400 dark:text-gray-500">--</span>
+                            <span className="italic text-gray-500 dark:text-gray-400">--</span>
                           )}
                         </td>
                         <td className="px-3 py-2.5 text-right">
@@ -2233,7 +2233,7 @@ function SyncRecordsModal({ tenantId, domainId, onClose }: {
 // ─── SSL/TLS Tab ──────────────────────────────────────────────────────────────
 
 const SSL_TEXTAREA_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm font-mono text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm font-mono text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
 
 function SslTlsTab({ tenantId, domainId, sslAutoRenew, domainName }: {
   readonly tenantId: string;
@@ -2308,7 +2308,7 @@ function SslTlsTab({ tenantId, domainId, sslAutoRenew, domainName }: {
               'inline-flex items-center gap-1.5 rounded-full px-3 py-1 text-sm font-medium',
               tlsMode === 'auto' && 'bg-green-50 dark:bg-green-900/20 text-green-700 dark:text-green-300',
               tlsMode === 'custom' && 'bg-blue-50 dark:bg-blue-900/20 text-blue-700 dark:text-blue-300',
-              tlsMode === 'none' && 'bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-400',
+              tlsMode === 'none' && 'bg-gray-100 dark:bg-gray-700 text-gray-600 dark:text-gray-300',
             )} data-testid="tls-mode-badge">
               <ShieldCheck size={14} />
               {tlsMode === 'auto' && (isLocalCa ? 'Automatic (Local Dev CA)' : 'Automatic (Let\'s Encrypt)')}
@@ -2485,7 +2485,7 @@ function SslTlsTab({ tenantId, domainId, sslAutoRenew, domainName }: {
             </div>
             <div>
               <label htmlFor="ssl-ca-bundle" className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1">
-                CA Bundle <span className="text-gray-400 dark:text-gray-500">(optional)</span>
+                CA Bundle <span className="text-gray-500 dark:text-gray-400">(optional)</span>
               </label>
               <textarea
                 id="ssl-ca-bundle"

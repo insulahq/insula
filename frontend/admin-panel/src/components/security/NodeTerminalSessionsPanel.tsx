@@ -79,7 +79,7 @@ export default function NodeTerminalSessionsPanel() {
           type="button"
           onClick={() => refetch()}
           disabled={isFetching}
-          className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-200"
+          className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
           title="Refresh"
         >
           <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />

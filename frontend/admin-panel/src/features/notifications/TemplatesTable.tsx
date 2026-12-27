@@ -118,14 +118,14 @@ export default function TemplatesTable() {
             <tbody>
               {list.isLoading && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-6 text-center text-gray-500">
+                  <td colSpan={7} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">
                     <Loader2 size={16} className="mx-auto animate-spin" />
                   </td>
                 </tr>
               )}
               {!list.isLoading && (list.data?.data.length ?? 0) === 0 && (
                 <tr>
-                  <td colSpan={7} className="px-4 py-3 text-center text-gray-500">
+                  <td colSpan={7} className="px-4 py-3 text-center text-gray-500 dark:text-gray-400">
                     No templates match the current filters.
                   </td>
                 </tr>

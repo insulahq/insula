@@ -110,13 +110,13 @@ function AddSourceForm({ onClose }: { readonly onClose: () => void }) {
         <div>
           <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">SSH private key (PEM)</label>
           <textarea className={`${INPUT} font-mono text-xs`} rows={5} placeholder="-----BEGIN OPENSSH PRIVATE KEY-----" value={form.ssh_private_key} onChange={(e) => setForm({ ...form, ssh_private_key: e.target.value })} required data-testid="source-key-input" />
-          <p className="mt-0.5 text-[10px] text-gray-400">Stored encrypted at rest; never displayed again.</p>
+          <p className="mt-0.5 text-[10px] text-gray-500 dark:text-gray-400">Stored encrypted at rest; never displayed again.</p>
         </div>
       ) : (
         <div>
           <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">SSH password</label>
           <input type="password" className={INPUT} autoComplete="new-password" value={form.ssh_password} onChange={(e) => setForm({ ...form, ssh_password: e.target.value })} required data-testid="source-password-input" />
-          <p className="mt-0.5 text-[10px] text-gray-400">Stored encrypted at rest; never displayed again.</p>
+          <p className="mt-0.5 text-[10px] text-gray-500 dark:text-gray-400">Stored encrypted at rest; never displayed again.</p>
         </div>
       )}
       {create.error && (
@@ -152,7 +152,7 @@ function SourceRow({ source }: { readonly source: PleskSourceResponse }) {
         <div>
           <div className="flex items-center gap-2">
             <span className="text-sm font-medium text-gray-900 dark:text-gray-100">{source.name}</span>
-            <span className="rounded bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-mono text-gray-600 dark:text-gray-400">{source.sshUser}@{source.hostname}:{source.sshPort}</span>
+            <span className="rounded bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-xs font-mono text-gray-600 dark:text-gray-300">{source.sshUser}@{source.hostname}:{source.sshPort}</span>
             {source.pleskVersion && <span className="text-xs text-gray-500 dark:text-gray-400">Plesk {source.pleskVersion}</span>}
             {pwBadge && <span className={`inline-flex items-center gap-1 text-xs ${pwBadge.cls}`}><pwBadge.icon size={12} />{pwBadge.text}</span>}
           </div>
@@ -301,10 +301,10 @@ function SubscriptionRow({ sub, sourceId, migration, td }: {
 const STATUS_META: Record<string, { icon: typeof CheckCircle2; cls: string }> = {
   completed: { icon: CheckCircle2, cls: 'text-emerald-600 dark:text-emerald-400' },
   running: { icon: Loader2, cls: 'text-brand-500' },
-  pending: { icon: CircleDashed, cls: 'text-gray-400' },
+  pending: { icon: CircleDashed, cls: 'text-gray-500 dark:text-gray-400' },
   partial: { icon: CircleAlert, cls: 'text-amber-600 dark:text-amber-400' },
   failed: { icon: CircleAlert, cls: 'text-red-600 dark:text-red-400' },
-  skipped: { icon: MinusCircle, cls: 'text-gray-400' },
+  skipped: { icon: MinusCircle, cls: 'text-gray-500 dark:text-gray-400' },
 };
 
 function StatusBadge({ status, spin }: { readonly status: string; readonly spin?: boolean }) {
@@ -342,7 +342,7 @@ function MigrationLegs({ migration }: { readonly migration: PleskMigrationRespon
               {leg.items && leg.items.length > 0 && (
                 <span className="ml-1">
                   {leg.items.map((it) => (
-                    <span key={it.name} className={`ml-1 ${it.status === 'failed' ? 'text-red-600 dark:text-red-400' : it.status === 'skipped' ? 'text-gray-400' : 'text-emerald-600 dark:text-emerald-400'}`} title={it.message ?? ''}>
+                    <span key={it.name} className={`ml-1 ${it.status === 'failed' ? 'text-red-600 dark:text-red-400' : it.status === 'skipped' ? 'text-gray-500 dark:text-gray-400' : 'text-emerald-600 dark:text-emerald-400'}`} title={it.message ?? ''}>
                       {it.name}{it.status === 'failed' ? ' ✗' : it.status === 'skipped' ? ' ⃝' : ' ✓'}
                     </span>
                   ))}
@@ -391,7 +391,7 @@ function MigrateDialog({ sub, sourceId, onClose }: {
     <form onSubmit={submit} className="border-y border-brand-200 dark:border-brand-800 bg-brand-50/40 dark:bg-brand-900/10 p-4 space-y-3" data-testid={`migrate-form-${sub.name}`}>
       <div className="flex items-center justify-between">
         <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Migrate <span className="font-mono">{sub.name}</span></h4>
-        <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><X size={14} /></button>
+        <button type="button" onClick={onClose} className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"><X size={14} /></button>
       </div>
       <p className="text-xs text-gray-500 dark:text-gray-400">
         Maps this subscription onto an <strong>existing tenant</strong> you create and size first (plan, storage, mailbox limits). The migration validates capacity, then provisions {sub.domains.length} domain{sub.domains.length === 1 ? '' : 's'} and email for the domains hosting its {sub.mailboxes.length} mailbox{sub.mailboxes.length === 1 ? '' : 'es'} ({fmtBytes(sub.mailBytes)} mail), imports its {sub.databases.length} database{sub.databases.length === 1 ? '' : 's'} into a MariaDB deployment, and syncs each website's files into an Apache/PHP deployment. Mailbox data and any custom vhost config are handled separately.
@@ -404,7 +404,7 @@ function MigrateDialog({ sub, sourceId, onClose }: {
             <option key={t.id} value={t.id}>{t.name} ({t.status})</option>
           ))}
         </select>
-        <p className="mt-1 text-[11px] text-gray-400">
+        <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
           Need a new tenant? Create and size it under <span className="font-medium">Tenants</span> first, then return here. The migration's preflight fails clearly if the tenant's plan can't fit {sub.mailboxes.length} mailboxes or the data.
         </p>
         {truncated && (

@@ -67,7 +67,7 @@ export default function SftpUsersTab() {
             placeholder="Search username, path, description or tenant…"
             aria-label="Search SFTP users"
             data-testid="sftp-users-search"
-            className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
+            className="w-full rounded-lg border border-gray-300 bg-white py-2 pl-9 pr-3 text-sm text-gray-900 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none dark:border-gray-600 dark:bg-gray-800 dark:text-gray-100"
           />
         </div>
       </div>
@@ -111,7 +111,7 @@ export default function SftpUsersTab() {
                     >
                       <td className="px-5 py-3 font-mono text-sm text-gray-900 dark:text-gray-100">{u.username}</td>
                       <td className="px-5 py-3 text-sm text-gray-700 dark:text-gray-300">
-                        {u.tenantName ?? <span className="text-gray-400">unknown</span>}
+                        {u.tenantName ?? <span className="text-gray-500 dark:text-gray-400">unknown</span>}
                       </td>
                       <td className="hidden px-5 py-3 font-mono text-xs text-gray-500 md:table-cell dark:text-gray-400">
                         {u.homePath}

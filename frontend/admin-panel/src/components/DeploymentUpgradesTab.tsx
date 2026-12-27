@@ -309,7 +309,7 @@ function DeploymentRow({ dep, lockMode }: { readonly dep: AdminUpgradesDeploymen
   return (
     <>
       <tr className="hover:bg-gray-50 dark:hover:bg-gray-800/50" data-testid={`deployment-row-${dep.id}`}>
-        <td className="px-4 py-2 text-gray-900 dark:text-gray-100">{dep.tenantCompanyName ?? <span className="text-gray-400">—</span>}</td>
+        <td className="px-4 py-2 text-gray-900 dark:text-gray-100">{dep.tenantCompanyName ?? <span className="text-gray-500 dark:text-gray-400">—</span>}</td>
         <td className="px-4 py-2">
           <div className="flex items-center gap-2">
             <span className="font-mono text-xs text-gray-700 dark:text-gray-300">{dep.name}</span>
@@ -331,7 +331,7 @@ function DeploymentRow({ dep, lockMode }: { readonly dep: AdminUpgradesDeploymen
           <StatusBadge status={dep.status as Parameters<typeof StatusBadge>[0]['status']} />
         </td>
         <td className="px-4 py-2 font-mono text-xs text-gray-700 dark:text-gray-300">
-          {dep.installedVersion ? `v${dep.installedVersion}` : <span className="text-gray-400">—</span>}
+          {dep.installedVersion ? `v${dep.installedVersion}` : <span className="text-gray-500 dark:text-gray-400">—</span>}
         </td>
         <td className="px-4 py-2">
           {dep.availableUpgradeCount > 0 ? (
@@ -340,11 +340,11 @@ function DeploymentRow({ dep, lockMode }: { readonly dep: AdminUpgradesDeploymen
               {dep.latestReachable ? `v${dep.latestReachable}` : `${dep.availableUpgradeCount} available`}
             </span>
           ) : (
-            <span className="text-xs text-gray-400">up to date</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400">up to date</span>
           )}
         </td>
         <td className="px-4 py-2 text-xs text-gray-500 dark:text-gray-400">
-          {dep.lastUpgradedAt ? new Date(dep.lastUpgradedAt).toLocaleDateString() : <span className="text-gray-400">never</span>}
+          {dep.lastUpgradedAt ? new Date(dep.lastUpgradedAt).toLocaleDateString() : <span className="text-gray-500 dark:text-gray-400">never</span>}
         </td>
         <td className="px-4 py-2">
           {canAutoToggle ? (
@@ -360,7 +360,7 @@ function DeploymentRow({ dep, lockMode }: { readonly dep: AdminUpgradesDeploymen
               />
             </label>
           ) : (
-            <span className="text-xs text-gray-400" title="Strict-mode apps require manual upgrade">—</span>
+            <span className="text-xs text-gray-500 dark:text-gray-400" title="Strict-mode apps require manual upgrade">—</span>
           )}
         </td>
         <td className="px-4 py-2">

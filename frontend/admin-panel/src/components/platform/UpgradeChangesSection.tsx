@@ -22,7 +22,7 @@ export default function UpgradeChangesSection({ changes, target }: { readonly ch
     <div className="space-y-2 rounded border border-gray-200 p-3 text-xs dark:border-gray-700" data-testid="upgrade-changes">
       <div className="font-medium text-gray-900 dark:text-gray-100">What changes</div>
       <div className="flex items-center gap-1.5 text-gray-700 dark:text-gray-300">
-        <Boxes className="h-3.5 w-3.5 text-gray-400" />
+        <Boxes className="h-3.5 w-3.5 text-gray-500 dark:text-gray-400" />
         Services {changes.fromVersion ? formatVersion(changes.fromVersion) : '—'} → {changes.toVersion ? formatVersion(changes.toVersion) : '—'}
       </div>
       {!changes.known ? (
@@ -32,13 +32,13 @@ export default function UpgradeChangesSection({ changes, target }: { readonly ch
       ) : (
         <>
           <div className="flex items-center gap-1.5 text-gray-700 dark:text-gray-300" data-testid="upgrade-changes-migrations">
-            <Database className="h-3.5 w-3.5 text-gray-400" />
+            <Database className="h-3.5 w-3.5 text-gray-500 dark:text-gray-400" />
             {changes.databaseMigrations === 0 && changes.platformMigrations === 0
               ? 'No database or platform migrations'
               : `${changes.databaseMigrations} database migration(s), ${changes.platformMigrations} platform migration(s) — they run as the new services start`}
           </div>
           <div className="flex items-start gap-1.5 text-gray-700 dark:text-gray-300">
-            <Server className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-gray-400" />
+            <Server className="mt-0.5 h-3.5 w-3.5 flex-shrink-0 text-gray-500 dark:text-gray-400" />
             {changes.hostChanges.length === 0 ? (
               <span data-testid="upgrade-changes-hosts">No host changes</span>
             ) : (

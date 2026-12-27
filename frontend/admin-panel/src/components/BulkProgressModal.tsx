@@ -131,7 +131,7 @@ export default function BulkProgressModal({ bulkOpId, action, tenantCount, onClo
                   <span className={`rounded px-1.5 py-0.5 text-[10px] font-medium ${badge.cls}`}>{badge.label}</span>
                   <span className="font-mono text-gray-700 dark:text-gray-200">{t.transitionKind}</span>
                   <span className="text-gray-500 dark:text-gray-400">tenant {t.tenantId.slice(0, 8)}…</span>
-                  {t.namespace && <span className="text-gray-400 dark:text-gray-500">ns {t.namespace}</span>}
+                  {t.namespace && <span className="text-gray-500 dark:text-gray-400">ns {t.namespace}</span>}
                   <span className="ml-auto text-gray-500 dark:text-gray-400">
                     {ok} ok{failed > 0 && <>, <span className="text-red-700 dark:text-red-300">{failed} failed</span></>}{pending > 0 && <>, <span className="text-blue-700 dark:text-blue-300">{pending} pending</span></>}
                   </span>

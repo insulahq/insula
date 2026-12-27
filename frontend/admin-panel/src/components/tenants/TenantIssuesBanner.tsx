@@ -55,7 +55,7 @@ export default function TenantIssuesBanner({
             >
               <span className="font-medium">{issue.objectLabel}</span>
               <span className="text-gray-600 dark:text-gray-400">{issue.detail}</span>
-              {since && <span className="text-xs text-gray-500 dark:text-gray-500">· {since}</span>}
+              {since && <span className="text-xs text-gray-500 dark:text-gray-400">· {since}</span>}
               {onNavigate && (
                 <button
                   type="button"

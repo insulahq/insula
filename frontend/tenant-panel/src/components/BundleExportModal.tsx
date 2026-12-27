@@ -150,7 +150,7 @@ export function BundleExportModal({ bundleId, format = 'tar', onClose }: BundleE
             type="button"
             onClick={onClose}
             aria-label="Close"
-            className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
+            className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-200"
           >
             <X className="h-5 w-5" />
           </button>
@@ -167,7 +167,7 @@ export function BundleExportModal({ bundleId, format = 'tar', onClose }: BundleE
                   {st === 'todo' && <span className="h-4 w-4 shrink-0 rounded-full border border-gray-300 dark:border-gray-600" />}
                   <span className={
                     st === 'todo'
-                      ? 'text-gray-400 dark:text-gray-500'
+                      ? 'text-gray-500 dark:text-gray-400'
                       : 'text-gray-800 dark:text-gray-200'
                   }>{s.label}</span>
                 </li>
@@ -184,7 +184,7 @@ export function BundleExportModal({ bundleId, format = 'tar', onClose }: BundleE
               <ul className="max-h-48 divide-y divide-gray-100 overflow-y-auto dark:divide-gray-700">
                 {pre.components.map((c) => (
                   <li key={`${c.component}/${c.artifactName}`} className="flex items-center gap-2 px-3 py-1.5 text-sm">
-                    <span className="text-gray-400 dark:text-gray-500">{componentIcon(c.component)}</span>
+                    <span className="text-gray-500 dark:text-gray-400">{componentIcon(c.component)}</span>
                     <span className="min-w-0 flex-1 truncate text-gray-700 dark:text-gray-300">{c.artifactName}</span>
                     <span className="shrink-0 tabular-nums text-xs text-gray-500 dark:text-gray-400">
                       {formatBytes(c.sizeBytes)}

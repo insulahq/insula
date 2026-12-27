@@ -150,7 +150,7 @@ export default function TrashPanel({ onRestored }: { readonly onRestored?: () =>
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Filter by name or original location…"
-            className="min-w-[220px] flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-900 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
+            className="min-w-[220px] flex-1 rounded-lg border border-gray-300 px-3 py-1.5 text-sm text-gray-900 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500 dark:border-gray-600 dark:bg-gray-700 dark:text-gray-100"
             data-testid="trash-filter"
           />
           {selectedIds.length > 0 && (

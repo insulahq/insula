@@ -337,7 +337,7 @@ function StalwartIframeModal({ url, onClose }: StalwartIframeModalProps) {
             type="button"
             onClick={onClose}
             data-testid="stalwart-iframe-close"
-            className="rounded-md p-1 text-gray-500 hover:bg-gray-200 dark:hover:bg-gray-700"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
           >
             <X size={18} />
           </button>

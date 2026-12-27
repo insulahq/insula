@@ -220,7 +220,7 @@ export default function BarmanRestoreWizard({ onClose, initialSourceName, initia
               Side-by-side restore from a barman-cloud archive. <span className="font-semibold">Source cluster is NEVER touched.</span>
             </p>
           </div>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={16} />
           </button>
         </header>
@@ -413,7 +413,7 @@ function Step1Pick({
         <div className="mb-1 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
           Available backups in the object store
         </div>
-        {isLoading && <div className="text-xs text-gray-500">Loading from shim…</div>}
+        {isLoading && <div className="text-xs text-gray-500 dark:text-gray-400">Loading from shim…</div>}
         {error != null && (
           <div className="text-xs text-rose-700">Catalogue read failed: {error instanceof Error ? error.message : String(error)}</div>
         )}
@@ -702,7 +702,7 @@ function InFlight({
         <div className="font-semibold text-gray-700 dark:text-gray-300">
           Restoring → {namespace}/{newClusterName}
         </div>
-        {!s && <div className="mt-1 text-gray-500">Connecting to status feed…</div>}
+        {!s && <div className="mt-1 text-gray-500 dark:text-gray-400">Connecting to status feed…</div>}
         {s && (
           <ul className="mt-1 space-y-0.5 text-gray-700 dark:text-gray-300">
             <li>Phase: <code className="font-mono">{s.phase ?? 'unknown'}</code></li>

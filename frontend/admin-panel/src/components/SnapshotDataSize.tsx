@@ -14,7 +14,7 @@ export default function SnapshotDataSize({ bytes, testId }: Props) {
   if (bytes === null) {
     return (
       <span
-        className="cursor-help text-gray-400 underline decoration-dotted underline-offset-2 dark:text-gray-500"
+        className="cursor-help text-gray-500 underline decoration-dotted underline-offset-2 dark:text-gray-400"
         title={DATA_SIZE_UNKNOWN_HELP}
         aria-label="Data size not measured"
         data-testid={testId}

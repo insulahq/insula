@@ -245,7 +245,7 @@ export default function TenantDetail() {
           <div className="flex min-w-0 items-start gap-3">
             <Link
               to="/tenants"
-              className="mt-0.5 rounded-md p-1.5 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+              className="mt-0.5 rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
               aria-label="Back to tenants"
             >
               <ArrowLeft size={20} />
@@ -290,7 +290,7 @@ export default function TenantDetail() {
                 {tenant.kubernetesNamespace && (
                   <span className="inline-flex items-center gap-1 font-mono text-xs">
                     {tenant.kubernetesNamespace}
-                    <button type="button" onClick={copyNamespace} className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200" aria-label="Copy namespace">
+                    <button type="button" onClick={copyNamespace} className="rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-700 dark:hover:bg-gray-700 dark:hover:text-gray-200" aria-label="Copy namespace">
                       {copied ? <Check size={12} aria-hidden="true" /> : <Copy size={12} aria-hidden="true" />}
                     </button>
                   </span>

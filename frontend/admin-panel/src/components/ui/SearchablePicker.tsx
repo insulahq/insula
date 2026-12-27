@@ -101,7 +101,7 @@ export default function SearchablePicker({
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
                 placeholder={placeholder}
-                className="w-full bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-400
+                className="w-full bg-transparent text-sm text-gray-900 outline-none placeholder:text-gray-500 dark:placeholder:text-gray-400
                   dark:text-gray-100"
               />
             </div>

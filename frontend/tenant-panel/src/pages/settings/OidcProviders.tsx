@@ -14,7 +14,7 @@ import { extractOperatorError } from '@insula/ui-shared/lib/extract-operator-err
 import type { OidcProviderInput, OidcProviderUpdateInput, OidcProviderResponse } from '@insula/api-contracts';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-700 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
 const LABEL_CLASS = 'block text-xs font-medium text-gray-700 dark:text-gray-300 mb-1';
 
 interface ProviderRowDisplay extends ProviderRow {
@@ -182,7 +182,7 @@ function ProviderModal({ mode, provider, tenantId, onClose }: ModalProps) {
           </div>
           <div>
             <label className={LABEL_CLASS}>
-              Client secret {mode === 'edit' && <span className="text-gray-400 dark:text-gray-500">(leave empty to keep it)</span>}
+              Client secret {mode === 'edit' && <span className="text-gray-500 dark:text-gray-400">(leave empty to keep it)</span>}
             </label>
             <input className={INPUT_CLASS} type="password" autoComplete="new-password" value={oauthClientSecret} onChange={(e) => setOauthClientSecret(e.target.value)}
               required={mode === 'create'} placeholder={mode === 'edit' && provider?.secretSet ? '••••••••' : ''} data-testid="oidc-provider-client-secret" />

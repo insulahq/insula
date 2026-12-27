@@ -62,7 +62,7 @@ export default function EmailDriftPage() {
         )}
 
         {isLoading && (
-          <div className="flex items-center gap-2 px-3 py-4 text-sm text-gray-500">
+          <div className="flex items-center gap-2 px-3 py-4 text-sm text-gray-500 dark:text-gray-400">
             <Loader2 size={14} className="animate-spin" /> Loading drift list...
           </div>
         )}
@@ -235,7 +235,7 @@ function DriftRow({ item }: { readonly item: MailDriftItem }) {
                 type="button"
                 disabled
                 title="Stalwart snapshot-restore wizard is not built yet. To preserve DKIM + mailbox messages, restore Stalwart from a snapshot manually using scripts/mail-stack-consolidate.sh."
-                className="inline-flex items-center gap-1 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-2.5 py-1 text-xs font-medium text-gray-400 cursor-not-allowed"
+                className="inline-flex items-center gap-1 rounded-md border border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-900 px-2.5 py-1 text-xs font-medium text-gray-500 dark:text-gray-400 cursor-not-allowed"
                 data-testid={`drift-restore-snapshot-${item.id}`}
               >
                 <RotateCcw size={12} /> Restore from snapshot
@@ -317,7 +317,7 @@ function DeleteOrphanModal({ item, onClose }: {
             <AlertTriangle size={18} className="text-red-500" />
             {item.kind === 'orphan-list' ? 'Delete orphaned mailing list' : 'Delete orphaned Stalwart Domain'}
           </h2>
-          <button onClick={onClose} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <button onClick={onClose} className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={18} />
           </button>
         </div>
@@ -447,7 +447,7 @@ function RecreateEmptyModal({ item, onClose }: {
             <AlertTriangle size={18} className="text-red-500" />
             Recreate {item.kind === 'domain' ? 'Stalwart Domain' : 'Stalwart mailbox'} empty
           </h2>
-          <button onClick={onClose} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <button onClick={onClose} className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={18} />
           </button>
         </div>

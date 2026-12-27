@@ -76,7 +76,7 @@ const AbuseTab = lazy(() => import('@/components/email/AbuseTab'));
 const TlsTab = lazy(() => import('@/components/email/TlsTab'));
 const StatisticsTab = lazy(() => import('@/components/email/StatisticsTab'));
 
-const INPUT_CLASS = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+const INPUT_CLASS = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 type Tab = TabOf<'/email'>;
 
@@ -575,7 +575,7 @@ function DisableEmailCard({
                       <ul className="ml-4 mt-1 list-disc text-xs text-gray-600 dark:text-gray-400">
                         {previewData.dnsRecords.slice(0, 15).map((r) => (
                           <li key={r.id}>
-                            {r.type} {r.name ?? '(apex)'} {r.purpose && <span className="text-gray-400">[{r.purpose}]</span>}
+                            {r.type} {r.name ?? '(apex)'} {r.purpose && <span className="text-gray-500 dark:text-gray-400">[{r.purpose}]</span>}
                           </li>
                         ))}
                       </ul>
@@ -730,7 +730,7 @@ function MailboxUsageBar({ tenantId }: { readonly tenantId: string }) {
         </p>
       )}
       {usage.source === 'tenant_override' && (
-        <p className="mt-1 text-[10px] text-gray-400 dark:text-gray-500">
+        <p className="mt-1 text-[10px] text-gray-500 dark:text-gray-400">
           Limit set by per-tenant override.
         </p>
       )}
@@ -940,7 +940,7 @@ function MailboxesTab({
                   </td>
                   <td className="px-5 py-3.5 text-sm text-gray-600 dark:text-gray-400">
                     {mb.mailboxType === 'send_only' ? (
-                      <span className="text-xs text-gray-400 dark:text-gray-500">— no storage</span>
+                      <span className="text-xs text-gray-500 dark:text-gray-400">— no storage</span>
                     ) : (
                       <div className="flex items-center gap-2">
                         <div className="h-1.5 w-16 rounded-full bg-gray-200 dark:bg-gray-700">
@@ -993,7 +993,7 @@ function MailboxesTab({
                 </tr>
               ))}
               {mailboxes.length === 0 && (
-                <tr><td colSpan={4} className="px-5 py-10 text-center text-sm text-gray-500">No mailboxes yet. Create your first mailbox to get started.</td></tr>
+                <tr><td colSpan={4} className="px-5 py-10 text-center text-sm text-gray-500 dark:text-gray-400">No mailboxes yet. Create your first mailbox to get started.</td></tr>
               )}
             </tbody>
           </table>
@@ -1129,7 +1129,7 @@ function EditMailboxModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+            className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
             data-testid="edit-mailbox-close"
           >
             <X size={16} />
@@ -1334,7 +1334,7 @@ function MailboxAliasesSection({
       <div className="flex gap-2">
         <div className="flex flex-1">
           <input
-            className="flex-1 rounded-l-lg border border-r-0 border-gray-300 dark:border-gray-600 px-3 py-2 text-sm dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500"
+            className="flex-1 rounded-l-lg border border-r-0 border-gray-300 dark:border-gray-600 px-3 py-2 text-sm dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400"
             value={newLocalPart}
             onChange={(e) => setNewLocalPart(e.target.value)}
             placeholder="info"
@@ -1368,11 +1368,11 @@ function MailboxAliasesSection({
           {aliases.map((a) => (
             <div key={a.id} className="flex items-center justify-between px-3 py-2" data-testid={`mailbox-alias-row-${a.id}`}>
               <div className="flex items-center gap-2 min-w-0">
-                <span className={clsx('truncate text-sm', a.enabled === 1 ? 'text-gray-900 dark:text-gray-100' : 'text-gray-400 dark:text-gray-500 line-through')}>
+                <span className={clsx('truncate text-sm', a.enabled === 1 ? 'text-gray-900 dark:text-gray-100' : 'text-gray-500 dark:text-gray-400 line-through')}>
                   {a.fullAddress}
                 </span>
                 {a.enabled !== 1 && (
-                  <span className="inline-flex items-center rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400">
+                  <span className="inline-flex items-center rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-600 dark:text-gray-300">
                     Disabled
                   </span>
                 )}
@@ -1512,7 +1512,7 @@ function AliasesTab({
               <div className="flex items-center gap-2 min-w-0">
                 <span className="font-medium text-gray-900 dark:text-gray-100 text-sm">{a.sourceAddress}</span>
                 {a.enabled !== 1 && (
-                  <span className="inline-flex items-center rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-500 dark:text-gray-400" data-testid={`alias-disabled-badge-${a.id}`}>
+                  <span className="inline-flex items-center rounded-full bg-gray-100 dark:bg-gray-700 px-2 py-0.5 text-[10px] font-medium uppercase tracking-wide text-gray-600 dark:text-gray-300" data-testid={`alias-disabled-badge-${a.id}`}>
                     Disabled
                   </span>
                 )}
@@ -1592,7 +1592,7 @@ function EditAliasModal({
             <Edit2 size={16} className="text-brand-500" />
             Edit {alias.sourceAddress}
           </h2>
-          <button type="button" onClick={onClose} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" data-testid="edit-alias-close">
+          <button type="button" onClick={onClose} className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" data-testid="edit-alias-close">
             <X size={16} />
           </button>
         </div>
@@ -1991,7 +1991,7 @@ function DnsRecordRow({ record, checked = false, status = null }: {
           <button
             type="button"
             onClick={handleCopy}
-            className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
+            className="shrink-0 rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-700"
             title="Copy value"
           >
             {copied ? <CheckCircle size={12} className="text-green-500" /> : <Copy size={12} />}
@@ -2185,7 +2185,7 @@ function ImapSyncPanel({
         <div className="flex items-center gap-2">
           <Download size={16} className="text-brand-500" />
           <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Migrate from external IMAP</h3>
-          <span className="text-xs text-gray-400 dark:text-gray-500">
+          <span className="text-xs text-gray-500 dark:text-gray-400">
             {jobs.length}/10 jobs · {activeCount}/3 active
           </span>
         </div>
@@ -2346,7 +2346,7 @@ function ImapSyncJobRow({
               way to tell which local mailbox was about to be written to. */}
           <code className="min-w-0 break-all font-mono text-gray-900 dark:text-gray-100">
             {job.sourceUsername}@{job.sourceHost}
-            <span className="mx-1.5 text-gray-400 dark:text-gray-500" aria-label="into">&rarr;</span>
+            <span className="mx-1.5 text-gray-500 dark:text-gray-400" aria-label="into">&rarr;</span>
             <span className="text-brand-600 dark:text-brand-400">
               {job.mailboxAddress ?? '(mailbox removed)'}
             </span>
@@ -2545,7 +2545,7 @@ function ImapSyncJobRow({
                 <span>
                   {job.messagesTransferred} / {job.messagesTotal} messages
                   {job.currentFolder && (
-                    <span className="ml-2 text-gray-400 dark:text-gray-500">· {job.currentFolder}</span>
+                    <span className="ml-2 text-gray-500 dark:text-gray-400">· {job.currentFolder}</span>
                   )}
                 </span>
                 <span className="font-medium">{progressPct.toFixed(0)}%</span>

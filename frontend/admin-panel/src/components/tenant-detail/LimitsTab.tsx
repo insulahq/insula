@@ -323,7 +323,7 @@ export default function LimitsTab({ tenant, tenantId, onPlanSwitchOperation }: {
                 <li key={c.id} className="border-b border-gray-100 px-5 py-3.5 dark:border-gray-700" data-testid={`limits-review-${c.id}`}>
                   <div className="flex flex-wrap justify-between gap-x-4 gap-y-1 text-sm">
                     <span className="font-semibold text-gray-900 dark:text-gray-100">{c.label}</span>
-                    <span className="tabular-nums text-gray-700 dark:text-gray-300">{c.from} <span className="text-gray-400">→</span> <strong className="text-gray-900 dark:text-gray-100">{c.to}</strong></span>
+                    <span className="tabular-nums text-gray-700 dark:text-gray-300">{c.from} <span className="text-gray-500 dark:text-gray-400">→</span> <strong className="text-gray-900 dark:text-gray-100">{c.to}</strong></span>
                   </div>
                   <p className={clsx('mt-1 flex items-start gap-1.5 text-[13px]', c.tone === 'ok' ? 'text-green-700 dark:text-green-400' : c.tone === 'warn' ? 'text-amber-700 dark:text-amber-400' : 'text-red-700 dark:text-red-400')}>
                     {c.tone !== 'ok' && <AlertTriangle size={14} className="mt-0.5 shrink-0" aria-hidden="true" />}
@@ -416,7 +416,7 @@ function LimitRowView({ row, usage, editing, draft, change, invalid, onDraft, st
             {pct !== null && <div className="flex items-center gap-2.5"><div className="min-w-[70px] flex-1"><Meter pct={pct} /></div><span className="w-9 text-right text-xs tabular-nums text-gray-700 dark:text-gray-300">{Math.round(pct)}%</span></div>}
             <div className={clsx('text-xs text-gray-600 dark:text-gray-400', pct !== null && 'mt-1')}>{usage.text}</div>
           </>
-        ) : <span className="text-gray-400">—</span>}
+        ) : <span className="text-gray-500 dark:text-gray-400">—</span>}
       </div>
       <div className="min-w-0">
         <PhoneLabel>This tenant gets</PhoneLabel>
@@ -506,7 +506,7 @@ function LimitStatus({ row, tenantId, cpuTiered, cpuPending, live }: {
     return <span data-testid={`limit-status-${row.id}`}><Chip tone="ok">✓ Applied</Chip></span>;
   }
   if (row.id === 'sendsHour' || row.id === 'sendsDay') {
-    if (!live) return <span className="text-gray-400">—</span>;
+    if (!live) return <span className="text-gray-500 dark:text-gray-400">—</span>;
     if (!live.reachable) return <span className="text-xs text-amber-700 dark:text-amber-400" data-testid={`limit-status-${row.id}`}>Mail server not reachable</span>;
     if (live.domains.length === 0) return <span className="text-xs text-gray-500 dark:text-gray-400" data-testid={`limit-status-${row.id}`}>No mail domain to limit</span>;
     const off = live.domains.filter((d) => !d.inEffect);
@@ -514,7 +514,7 @@ function LimitStatus({ row, tenantId, cpuTiered, cpuPending, live }: {
       ? <span data-testid={`limit-status-${row.id}`}><Chip tone="ok">✓ On the mail server</Chip></span>
       : <Link to={`/tenants/${tenantId}/email`} data-testid={`limit-status-${row.id}`}><Chip tone="warn">Mail server differs: {off.map((d) => d.domain).join(', ')}</Chip></Link>;
   }
-  return <span className="text-gray-400">—</span>;
+  return <span className="text-gray-500 dark:text-gray-400">—</span>;
 }
 
 export function PlanCompare({ tenant, tenantId, plans, current, usage, currency, onStorageOperation }: {

@@ -124,7 +124,7 @@ export default function DmarcReportSenderSelect({
               value={query}
               onChange={(e) => setQuery(e.target.value)}
               placeholder="Search by tenant or domain…"
-              className="w-full rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 py-1.5 pl-7 pr-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
+              className="w-full rounded-md border border-gray-200 dark:border-gray-600 bg-white dark:bg-gray-700 py-1.5 pl-7 pr-2 text-sm text-gray-900 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500"
               data-testid="dmarc-sender-search"
             />
           </div>

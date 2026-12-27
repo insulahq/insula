@@ -277,7 +277,7 @@ export default function Login() {
               </button>
             ))}
             {providers.length > 0 && showLocalAuth && (
-              <div className="my-4 flex items-center gap-3"><div className="flex-1 border-t border-gray-200 dark:border-gray-700" /><span className="text-xs text-gray-400">or</span><div className="flex-1 border-t border-gray-200 dark:border-gray-700" /></div>
+              <div className="my-4 flex items-center gap-3"><div className="flex-1 border-t border-gray-200 dark:border-gray-700" /><span className="text-xs text-gray-500 dark:text-gray-400">or</span><div className="flex-1 border-t border-gray-200 dark:border-gray-700" /></div>
             )}
             {showLocalAuth && totpChallenge && (
               <TotpStep
@@ -293,7 +293,7 @@ export default function Login() {
                 <button type="submit" disabled={submitting} className="flex w-full items-center justify-center gap-2 rounded-lg bg-brand-500 px-4 py-2.5 text-sm font-medium text-white hover:bg-brand-600 disabled:opacity-50" data-testid="login-button">{submitting && <Loader2 size={16} className="animate-spin" />} Sign In</button>
                 {passkey.supported && (
                   <>
-                    <div className="my-3 flex items-center gap-3"><div className="flex-1 border-t border-gray-200 dark:border-gray-700" /><span className="text-xs text-gray-400">or</span><div className="flex-1 border-t border-gray-200 dark:border-gray-700" /></div>
+                    <div className="my-3 flex items-center gap-3"><div className="flex-1 border-t border-gray-200 dark:border-gray-700" /><span className="text-xs text-gray-500 dark:text-gray-400">or</span><div className="flex-1 border-t border-gray-200 dark:border-gray-700" /></div>
                     <button type="button" onClick={handlePasskeyLogin} disabled={submitting} className="flex w-full items-center justify-center gap-2 rounded-lg border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 px-4 py-2.5 text-sm font-medium text-gray-700 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-gray-700/50 disabled:opacity-50" data-testid="passkey-login-button">
                       <Fingerprint size={16} /> Sign in with passkey
                     </button>

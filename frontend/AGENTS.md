@@ -7,7 +7,10 @@ library**: components are hand-written Tailwind + `clsx`. Alias `@` → `./src`.
 
 ## Rules
 - Every UI element needs a `dark:` variant — raw Tailwind grays in pairs
-  (`text-gray-900 dark:text-gray-100`); there are no semantic color tokens.
+  (`text-gray-900 dark:text-gray-100`); there are no semantic color tokens. The muted pair is
+  `text-gray-500 dark:text-gray-400`, one step stronger on a grey badge
+  (`text-gray-600 dark:text-gray-300`): anything lighter is below 4.5:1, and
+  `node scripts/audit-muted-text.cjs --check` (in CI) refuses it; `--fix` corrects it.
 - Every operator-facing failure renders an `OperatorError` via `<ErrorPanel>`
   (`S/components/ErrorPanel.tsx`, fed by `S/lib/extract-operator-error.ts`).
 - Env-var edit UX must match the resource-edit pattern (spinner, modal close, pending state).

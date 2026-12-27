@@ -194,7 +194,7 @@ export default function PlatformStoragePolicyCard() {
                   <td className="px-3 py-2 text-right text-gray-900 dark:text-gray-100">{v.desiredReplicas}</td>
                   <td className="px-3 py-2 text-xs text-gray-700 dark:text-gray-300" data-testid={`replica-nodes-${v.volumeName}`}>
                     {v.replicaNodes.length === 0 ? (
-                      <span className="text-gray-400">—</span>
+                      <span className="text-gray-500 dark:text-gray-400">—</span>
                     ) : (
                       <span className="font-mono"><NodeList names={v.replicaNodes} /></span>
                     )}

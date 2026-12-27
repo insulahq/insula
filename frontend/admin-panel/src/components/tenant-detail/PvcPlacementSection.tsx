@@ -168,7 +168,7 @@ export function PvcPlacementSection({ tenantId, pinnedNode = null, activeNodes =
                 <td className="px-3 py-2" data-testid={`pvc-attached-${p.pvcName}`}>
                   {p.state === 'attached' && activeNodes.length > 0
                     ? <span className="flex flex-wrap gap-1">{activeNodes.map((n) => <NodeBadge key={n} name={n} kind="active" />)}</span>
-                    : <span className="text-gray-400">—</span>}
+                    : <span className="text-gray-500 dark:text-gray-400">—</span>}
                 </td>
                 <td className="px-3 py-2">
                   <span className={replicasOk
@@ -180,7 +180,7 @@ export function PvcPlacementSection({ tenantId, pinnedNode = null, activeNodes =
                 </td>
                 <td className="px-3 py-2 font-mono">
                   {p.replicaNodes.length === 0
-                    ? <span className="text-gray-400">—</span>
+                    ? <span className="text-gray-500 dark:text-gray-400">—</span>
                     : <span className="flex flex-wrap gap-1">{p.replicaNodes.map((n) => <NodeBadge key={n} name={n} kind={n === pinnedNode ? 'pinned' : 'plain'} />)}</span>}
                 </td>
                 <td className="px-3 py-2">
@@ -227,7 +227,7 @@ export function PvcPlacementSection({ tenantId, pinnedNode = null, activeNodes =
         </tbody>
       </table>
       {search.query && search.filteredData.length === 0 && (
-        <p className="mt-2 text-xs text-gray-500 italic">No PVCs match &quot;{search.query}&quot;.</p>
+        <p className="mt-2 text-xs text-gray-500 dark:text-gray-400 italic">No PVCs match &quot;{search.query}&quot;.</p>
       )}
       <p className="mt-2 text-[10px] text-gray-500 dark:text-gray-400 italic">
         Used = filesystem-level user-file bytes from kubelet stats. Parenthetical = Longhorn block-level allocation including filesystem metadata + sparse blocks (~230 MiB on an empty 10 GiB ext4 volume; ~40 MiB on XFS).
@@ -337,7 +337,7 @@ function FsckReportModal({
           <button
             type="button"
             onClick={onClose}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
+            className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-200"
           >
             ✕
           </button>
@@ -366,7 +366,7 @@ function FsckReportModal({
             </pre>
           </div>
         ) : (
-          <p className="mt-3 text-xs text-gray-500">Waiting for output…</p>
+          <p className="mt-3 text-xs text-gray-500 dark:text-gray-400">Waiting for output…</p>
         )}
         <div className="mt-4 flex justify-end">
           <button

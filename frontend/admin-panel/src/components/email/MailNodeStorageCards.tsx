@@ -89,7 +89,7 @@ function NodeStorageCard({ node }: { readonly node: MailNodeStorage }) {
   //   else  red (act)
   const headroomCls =
     headroomPct == null
-      ? 'text-gray-500'
+      ? 'text-gray-500 dark:text-gray-400'
       : headroomPct >= 20
       ? 'text-emerald-700 dark:text-emerald-300'
       : headroomPct >= 10

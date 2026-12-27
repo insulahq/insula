@@ -293,15 +293,15 @@ export default function OrphanedVolumesModal({ onClose }: OrphanedVolumesModalPr
                           {o.reason === 'namespace_orphaned' && o.namespace ? (
                             <div>
                               <div>{o.namespace}</div>
-                              <div className="text-[10px] text-gray-400">namespace · no PV</div>
+                              <div className="text-[10px] text-gray-500 dark:text-gray-400">namespace · no PV</div>
                             </div>
                           ) : o.namespace && o.pvcName ? (
                             <div>
                               <div>{o.namespace}/{o.pvcName}</div>
-                              <div className="text-[10px] text-gray-400">{lhName ?? o.pvName ?? key}</div>
+                              <div className="text-[10px] text-gray-500 dark:text-gray-400">{lhName ?? o.pvName ?? key}</div>
                             </div>
                           ) : (
-                            <span className="text-gray-500">{lhName ?? o.pvName ?? key}</span>
+                            <span className="text-gray-500 dark:text-gray-400">{lhName ?? o.pvName ?? key}</span>
                           )}
                         </td>
                         <td className="py-2 pr-2 text-right tabular-nums">{formatBytes(o.sizeBytes)}</td>

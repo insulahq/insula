@@ -126,7 +126,7 @@ export default function PrivateWorkerTokenModal({
           <button
             type="button"
             onClick={handleClose}
-            className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+            className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
             aria-label="Close"
             data-testid="pw-token-close"
           >

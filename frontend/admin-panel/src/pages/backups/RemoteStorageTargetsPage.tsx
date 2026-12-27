@@ -40,7 +40,7 @@ import { useShimAssignments } from '@/hooks/use-backup-rclone-shim';
 import { Link } from 'react-router-dom';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-400 dark:placeholder:text-gray-500 dark:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:text-gray-100 bg-white dark:bg-gray-700 placeholder:text-gray-500 dark:placeholder:text-gray-400 dark:text-gray-300 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 type StorageType = 'ssh' | 's3' | 'cifs';
 
@@ -388,7 +388,7 @@ export default function RemoteStorageTargetsPage() {
               <button
                 type="button"
                 onClick={resetForm}
-                className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-400"
+                className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-200"
                 aria-label="Close"
                 data-testid="backup-config-modal-close"
               >
@@ -519,7 +519,7 @@ export default function RemoteStorageTargetsPage() {
                 <input id="bc-s3-region" className={INPUT_CLASS + ' mt-1'} value={form.s3_region} onChange={(e) => setForm({ ...form, s3_region: e.target.value })} required data-testid="bc-s3-region" />
               </div>
               <div>
-                <label htmlFor="bc-s3-prefix" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Prefix <span className="text-xs text-gray-400">(optional)</span></label>
+                <label htmlFor="bc-s3-prefix" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Prefix <span className="text-xs text-gray-500 dark:text-gray-400">(optional)</span></label>
                 <input id="bc-s3-prefix" className={INPUT_CLASS + ' mt-1'} value={form.s3_prefix} onChange={(e) => setForm({ ...form, s3_prefix: e.target.value })} data-testid="bc-s3-prefix" />
               </div>
               <div className="flex items-start gap-2">
@@ -607,7 +607,7 @@ export default function RemoteStorageTargetsPage() {
                 <input id="bc-cifs-share" className={INPUT_CLASS + ' mt-1'} placeholder="backups" value={form.cifs_share} onChange={(e) => setForm({ ...form, cifs_share: e.target.value })} required data-testid="bc-cifs-share" />
               </div>
               <div>
-                <label htmlFor="bc-cifs-domain" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Domain <span className="text-xs text-gray-400">(optional, AD)</span></label>
+                <label htmlFor="bc-cifs-domain" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Domain <span className="text-xs text-gray-500 dark:text-gray-400">(optional, AD)</span></label>
                 <input id="bc-cifs-domain" className={INPUT_CLASS + ' mt-1'} value={form.cifs_domain} onChange={(e) => setForm({ ...form, cifs_domain: e.target.value })} data-testid="bc-cifs-domain" />
               </div>
               <div>
@@ -634,7 +634,7 @@ export default function RemoteStorageTargetsPage() {
                 />
               </div>
               <div className="sm:col-span-2">
-                <label htmlFor="bc-cifs-path" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Sub-path <span className="text-xs text-gray-400">(optional, within share)</span></label>
+                <label htmlFor="bc-cifs-path" className="block text-sm font-medium text-gray-700 dark:text-gray-300">Sub-path <span className="text-xs text-gray-500 dark:text-gray-400">(optional, within share)</span></label>
                 <input id="bc-cifs-path" className={INPUT_CLASS + ' mt-1'} placeholder="/cluster1/backups" value={form.cifs_path} onChange={(e) => setForm({ ...form, cifs_path: e.target.value })} data-testid="bc-cifs-path" />
               </div>
               {editingId && (
@@ -774,7 +774,7 @@ export default function RemoteStorageTargetsPage() {
                 const usedBy = targetSummaries.get(config.id) ?? [];
                 if (usedBy.length === 0) {
                   return (
-                    <div className="mt-2 text-[11px] text-gray-400 dark:text-gray-500">
+                    <div className="mt-2 text-[11px] text-gray-500 dark:text-gray-400">
                       <span className="rounded bg-gray-100 dark:bg-gray-900/40 px-2 py-0.5">
                         Not assigned to any snapshot class
                       </span>

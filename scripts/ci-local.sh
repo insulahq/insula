@@ -168,6 +168,13 @@ if touches '^(backend/|packages/|frontend/|scripts/audit-response-drift)'; then
   say
 fi
 
+# ── both panels ─────────────────────────────────────────────────────────
+if touches '^(packages/ui-|frontend/|scripts/audit-muted-text)'; then
+  section "grey text"
+  run "readable in both themes" node scripts/audit-muted-text.cjs --check
+  say
+fi
+
 # ── guards that Backend CI runs ─────────────────────────────────────────
 section "backend CI guards"
 for g in ci-route-body-validation-check ci-mail-sdk-shape ci-no-longhorn-in-mail \

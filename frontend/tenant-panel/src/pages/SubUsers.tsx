@@ -291,7 +291,7 @@ export default function SubUsers() {
                         {ROLE_LABELS[u.roleName as SubUserRole] ?? u.roleName}
                       </span>
                     </td>
-                    <td className="px-6 py-4"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${u.status === 'active' ? 'bg-green-50 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-50 text-gray-600 dark:bg-gray-700 dark:text-gray-400'}`}>{u.status}</span></td>
+                    <td className="px-6 py-4"><span className={`rounded-full px-2 py-0.5 text-xs font-medium ${u.status === 'active' ? 'bg-green-50 text-green-700 dark:bg-green-900/40 dark:text-green-300' : 'bg-gray-50 text-gray-600 dark:bg-gray-700 dark:text-gray-300'}`}>{u.status}</span></td>
                     <td className="hidden px-6 py-4 text-gray-500 dark:text-gray-400 sm:table-cell">{u.lastLoginAt ? new Date(u.lastLoginAt).toLocaleDateString() : 'Never'}</td>
                     {canManage && (
                       <td className="px-6 py-4" onClick={(e) => e.stopPropagation()}>
@@ -461,7 +461,7 @@ function EditUserModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-200"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-200"
             aria-label="Close"
           >
             <X size={18} />
@@ -478,7 +478,7 @@ function EditUserModal({
               className={INPUT_CLASS + ' mt-1 opacity-60 cursor-not-allowed'}
               data-testid="edit-user-email-input"
             />
-            <p className="mt-1 text-[11px] text-gray-400 dark:text-gray-500">Email cannot be changed.</p>
+            <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">Email cannot be changed.</p>
           </div>
           <div>
             <label htmlFor="edit-full-name" className="block text-xs font-medium text-gray-700 dark:text-gray-300">Full Name</label>
@@ -593,7 +593,7 @@ function ResetPasswordModal({
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-200"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-200"
             aria-label="Close"
           >
             <X size={18} />

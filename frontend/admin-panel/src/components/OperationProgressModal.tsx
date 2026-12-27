@@ -110,7 +110,7 @@ export default function OperationProgressModal({ operationId, title, onClose, on
             <button
               type="button"
               onClick={() => { setDismissed(true); onClose(); }}
-              className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+              className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
               data-testid="operation-progress-close"
               aria-label="Close"
             >

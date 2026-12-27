@@ -165,7 +165,7 @@ function RestoreRetainedModal({
             <AlertTriangle size={18} className="text-amber-500" />
             Restore from a retained volume
           </h2>
-          <button onClick={onClose} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
+          <button onClick={onClose} className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={18} />
           </button>
         </div>

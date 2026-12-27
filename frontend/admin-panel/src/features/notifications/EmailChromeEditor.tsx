@@ -82,7 +82,7 @@ export default function EmailChromeEditor({
         <div className="flex items-center gap-2 text-xs text-gray-600 dark:text-gray-300">
           <span>Preview</span>
           {sample.data?.data.subject && (
-            <span className="truncate text-gray-400 dark:text-gray-500" title="Sample notification subject">
+            <span className="truncate text-gray-500 dark:text-gray-400" title="Sample notification subject">
               — {sample.data.data.subject}
             </span>
           )}
@@ -124,7 +124,7 @@ function ChromeField({ label, testId, value, onChange, placeholder }: ChromeFiel
     <label className="block">
       <span className="flex items-baseline justify-between text-xs text-gray-600 dark:text-gray-300">
         {label}
-        <span data-testid={`${testId}-size`} className="text-[10px] text-gray-400 dark:text-gray-500">
+        <span data-testid={`${testId}-size`} className="text-[10px] text-gray-500 dark:text-gray-400">
           {kb} KB / {EMAIL_CHROME_MAX_BYTES / 1024} KB
         </span>
       </span>

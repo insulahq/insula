@@ -126,7 +126,7 @@ export default function CurrencySelect({
                   value={search}
                   onChange={(e) => setSearch(e.target.value)}
                   placeholder="Search by code or name..."
-                  className="flex-1 bg-transparent text-sm text-gray-900 dark:text-gray-100 outline-none placeholder:text-gray-400"
+                  className="flex-1 bg-transparent text-sm text-gray-900 dark:text-gray-100 outline-none placeholder:text-gray-500 dark:placeholder:text-gray-400"
                   autoFocus
                   data-testid="currency-select-search"
                 />
@@ -156,7 +156,7 @@ export default function CurrencySelect({
                 </div>
               ))}
               {Object.keys(filteredGroups).length === 0 && (
-                <p className="px-3 py-4 text-sm text-gray-400 text-center">No currencies match &quot;{search}&quot;</p>
+                <p className="px-3 py-4 text-sm text-gray-500 dark:text-gray-400 text-center">No currencies match &quot;{search}&quot;</p>
               )}
             </div>
           </div>

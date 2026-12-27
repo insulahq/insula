@@ -24,7 +24,7 @@ const ITEM_STATUS_BADGE: Record<RestoreItemStatus, string> = {
   applying: 'bg-blue-100 text-blue-800 dark:bg-blue-900/40 dark:text-blue-300',
   done: 'bg-green-100 text-green-800 dark:bg-green-900/40 dark:text-green-300',
   failed: 'bg-red-100 text-red-800 dark:bg-red-900/40 dark:text-red-300',
-  skipped: 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400',
+  skipped: 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
 };
 
 export const CART_STATUS_BADGE: Record<RestoreJobStatus, string> = {

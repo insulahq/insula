@@ -359,7 +359,7 @@ export default function NodeDrainDeleteModal({ node, onClose }: NodeDrainDeleteM
                                 </span>
                               </td>
                               <td className="py-1.5 pr-2 font-mono text-gray-600 dark:text-gray-400">
-                                {c.currentNodeName ? <NodeName name={c.currentNodeName} /> : <span className="italic text-gray-400">—</span>}
+                                {c.currentNodeName ? <NodeName name={c.currentNodeName} /> : <span className="italic text-gray-500 dark:text-gray-400">—</span>}
                               </td>
                               <td className="py-1.5 pr-2 text-right tabular-nums">{c.workloads.length}</td>
                               <td className="py-1.5 pr-2 text-right tabular-nums">
@@ -398,7 +398,7 @@ export default function NodeDrainDeleteModal({ node, onClose }: NodeDrainDeleteM
                                           {c.workloads.map((w) => (
                                             <li key={`${w.kind}/${w.name}`}>
                                               {w.kind}/{w.name}
-                                              <span className="ml-2 text-gray-500">replicas={w.replicas} · pin={w.pinKind}</span>
+                                              <span className="ml-2 text-gray-500 dark:text-gray-400">replicas={w.replicas} · pin={w.pinKind}</span>
                                             </li>
                                           ))}
                                         </ul>
@@ -414,7 +414,7 @@ export default function NodeDrainDeleteModal({ node, onClose }: NodeDrainDeleteM
                                               <li key={p.volumeName} className="flex items-center gap-1">
                                                 <DatabaseIcon size={10} className="text-gray-400" />
                                                 {p.pvcName || p.volumeName}
-                                                <span className="ml-2 text-gray-500">{sizeGiB} GiB · replicas={p.replicaCount}</span>
+                                                <span className="ml-2 text-gray-500 dark:text-gray-400">{sizeGiB} GiB · replicas={p.replicaCount}</span>
                                                 {p.isLastReplica && (
                                                   <span className="ml-1 rounded bg-red-100 px-1 py-0.5 text-[10px] text-red-800 dark:bg-red-900/40 dark:text-red-300">LAST</span>
                                                 )}
@@ -469,11 +469,11 @@ export default function NodeDrainDeleteModal({ node, onClose }: NodeDrainDeleteM
                                 <ExternalLink size={10} />
                               </Link>
                             ) : (
-                              <span className="text-gray-400 italic">{p.namespace}</span>
+                              <span className="text-gray-500 dark:text-gray-400 italic">{p.namespace}</span>
                             )}
                           </td>
                           <td className="py-1.5 pr-2 font-mono">{p.name}</td>
-                          <td className="py-1.5 pr-2 text-gray-500">
+                          <td className="py-1.5 pr-2 text-gray-500 dark:text-gray-400">
                             {p.workloadKind && p.workloadName ? `${p.workloadKind}/${p.workloadName}` : '—'}
                           </td>
                           <td className="py-1.5">
@@ -535,7 +535,7 @@ export default function NodeDrainDeleteModal({ node, onClose }: NodeDrainDeleteM
                 <ul className="space-y-1 px-3 py-2 text-xs">
                   {impact.systemPods.map((p) => (
                     <li key={`${p.namespace}/${p.name}`} className="font-mono text-gray-700 dark:text-gray-300">
-                      {p.namespace}/{p.name} <span className="text-gray-400">— {p.reason}</span>
+                      {p.namespace}/{p.name} <span className="text-gray-500 dark:text-gray-400">— {p.reason}</span>
                     </li>
                   ))}
                 </ul>

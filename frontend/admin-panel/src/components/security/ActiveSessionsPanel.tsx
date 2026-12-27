@@ -104,7 +104,7 @@ export default function ActiveSessionsPanel({
             type="button"
             onClick={() => refetch()}
             disabled={isFetching}
-            className="text-xs text-gray-500 hover:text-gray-700 dark:hover:text-gray-200"
+            className="text-xs text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
             title="Refresh"
           >
             <RefreshCw size={14} className={isFetching ? 'animate-spin' : ''} />
@@ -192,7 +192,7 @@ export default function ActiveSessionsPanel({
                           <Trash2 size={10} /> Revoke
                         </button>
                       ) : (
-                        <span className="text-[10px] text-gray-400 dark:text-gray-500 italic" title="Requires super_admin role">
+                        <span className="text-[10px] text-gray-500 dark:text-gray-400 italic" title="Requires super_admin role">
                           read-only
                         </span>
                       )}

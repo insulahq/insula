@@ -79,7 +79,7 @@ function SnapshotsCard({ tenantId }: { readonly tenantId: string }) {
       testId="tenant-snapshots"
     >
       {isLoading ? (
-        <div className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" /> Loading…</div>
+        <div className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500 dark:text-gray-400"><Loader2 size={14} className="animate-spin" /> Loading…</div>
       ) : snapshots.length === 0 ? (
         <p className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400">No snapshots.</p>
       ) : (
@@ -97,9 +97,9 @@ function SnapshotsCard({ tenantId }: { readonly tenantId: string }) {
             {snapshots.map((s) => (
               <tr key={s.id} className="border-b border-gray-100 last:border-0 dark:border-gray-700">
                 <td className="px-5 py-3 font-medium text-gray-900 dark:text-gray-100">{new Date(s.createdAt).toLocaleString()}</td>
-                <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{s.label ?? <span className="text-gray-400">—</span>}</td>
+                <td className="px-5 py-3 text-gray-700 dark:text-gray-300">{s.label ?? <span className="text-gray-500 dark:text-gray-400">—</span>}</td>
                 <td className="px-5 py-3"><Chip tone={s.status === 'ready' ? 'ok' : s.status === 'error' ? 'bad' : 'info'}>{s.status}</Chip></td>
-                <td className="px-5 py-3 text-right tabular-nums">{s.dataSizeBytes == null ? <span className="text-gray-400" title="Not measured">—</span> : formatGb(s.dataSizeBytes / 1e9)}</td>
+                <td className="px-5 py-3 text-right tabular-nums">{s.dataSizeBytes == null ? <span className="text-gray-500 dark:text-gray-400" title="Not measured">—</span> : formatGb(s.dataSizeBytes / 1e9)}</td>
                 <td className="px-5 py-3 text-gray-600 dark:text-gray-400">{new Date(s.expiresAt).toLocaleString()}</td>
               </tr>
             ))}

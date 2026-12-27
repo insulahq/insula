@@ -117,7 +117,7 @@ export default function UploadProgressModal({ uploads, onClose }: { readonly upl
           <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
             {allDone ? 'Upload Complete' : 'Uploading Files'}
           </h2>
-          {allDone && <button onClick={onClose} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={16} /></button>}
+          {allDone && <button onClick={onClose} className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={16} /></button>}
         </div>
 
         {allDone && (
@@ -128,7 +128,7 @@ export default function UploadProgressModal({ uploads, onClose }: { readonly upl
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
               {completedFiles} of {totalFiles} file{totalFiles > 1 ? 's' : ''} uploaded
               {failedFiles > 0 && <span className="text-red-500"> ({failedFiles} failed)</span>}
-              {cancelledFiles > 0 && <span className="text-gray-400"> ({cancelledFiles} cancelled)</span>}
+              {cancelledFiles > 0 && <span className="text-gray-500 dark:text-gray-400"> ({cancelledFiles} cancelled)</span>}
             </p>
             {summary && summary.doneCount > 0 && (
               <p className="mt-1 text-xs tabular-nums text-gray-500 dark:text-gray-400" data-testid="upload-overall">
@@ -150,7 +150,7 @@ export default function UploadProgressModal({ uploads, onClose }: { readonly upl
                 <div className="flex items-center justify-between gap-3 text-sm">
                   <span
                     title={u.filename}
-                    className={`min-w-0 flex-1 truncate ${u.status === 'cancelled' ? 'text-gray-400 dark:text-gray-500 line-through' : 'text-gray-700 dark:text-gray-300'}`}
+                    className={`min-w-0 flex-1 truncate ${u.status === 'cancelled' ? 'text-gray-500 dark:text-gray-400 line-through' : 'text-gray-700 dark:text-gray-300'}`}
                   >
                     {u.filename}
                   </span>
@@ -160,14 +160,14 @@ export default function UploadProgressModal({ uploads, onClose }: { readonly upl
                     )}
                     {u.status === 'done' && <span className="font-semibold text-green-600 dark:text-green-400">Done</span>}
                     {u.status === 'error' && <span className="text-red-500">{u.error}</span>}
-                    {u.status === 'cancelled' && <span className="text-gray-400">Cancelled</span>}
+                    {u.status === 'cancelled' && <span className="text-gray-500 dark:text-gray-400">Cancelled</span>}
                     {u.status === 'uploading' && (
                       <>
                         <span className="font-semibold text-green-600 dark:text-green-400">{u.percent}%</span>
                         {u.abort && (
                           <button
                             onClick={() => u.abort?.()}
-                            className="rounded p-1 text-gray-400 hover:text-red-500 transition-colors"
+                            className="rounded p-1 text-gray-500 dark:text-gray-400 hover:text-red-500 transition-colors"
                             title="Cancel upload"
                           >
                             <X size={14} />

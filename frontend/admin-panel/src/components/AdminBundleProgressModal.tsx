@@ -108,7 +108,7 @@ export function AdminBundleProgressModal({ bundleId, onClose }: Props) {
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
             aria-label="Close"
             data-testid="admin-bundle-progress-close"
           >
@@ -193,7 +193,7 @@ export function AdminBundleProgressModal({ bundleId, onClose }: Props) {
                 {bundle.databaseDumps.deployments.map((d) => (
                   <li key={`${d.deploymentId}-${d.deploymentName}`} className="text-xs">
                     <span className="font-medium text-gray-700 dark:text-gray-300">{d.deploymentName}</span>
-                    {d.engine && <span className="text-gray-400 dark:text-gray-500"> ({d.engine})</span>}
+                    {d.engine && <span className="text-gray-500 dark:text-gray-400"> ({d.engine})</span>}
                     <div className="mt-0.5 flex flex-wrap gap-1">
                       {d.databases.map((db) => (
                         <span
@@ -219,7 +219,7 @@ export function AdminBundleProgressModal({ bundleId, onClose }: Props) {
                   {bundle.databaseDumps.remediation}
                 </p>
               )}
-              <p className="mt-1 text-[11px] text-gray-400 dark:text-gray-500">
+              <p className="mt-1 text-[11px] text-gray-500 dark:text-gray-400">
                 Raw database files are always captured in the files snapshot — a degraded logical dump does not affect restorability.
               </p>
             </div>

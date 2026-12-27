@@ -8,7 +8,7 @@ import { useSortable } from '@insula/ui-shared/hooks/use-sortable';
 import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import ReadOnlyNotice from '@/components/ReadOnlyNotice';
 
-const INPUT_CLASS = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+const INPUT_CLASS = 'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 function CopyButton({ value }: { value: string }) {
   const [copied, setCopied] = useState(false);
@@ -31,7 +31,7 @@ function CopyButton({ value }: { value: string }) {
     }
   };
   return (
-    <button type="button" onClick={onClick} className="ml-2 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" title="Copy">
+    <button type="button" onClick={onClick} className="ml-2 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300" title="Copy">
       {copied ? <Check size={14} className="text-green-500" /> : <Copy size={14} />}
     </button>
   );
@@ -257,7 +257,7 @@ export default function SshKeys() {
           <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-800 p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
             <div className="flex flex-wrap items-center justify-between mb-4 gap-2">
               <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Edit SSH Key</h2>
-              <button type="button" onClick={() => setEditKeyId(null)} className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={18} /></button>
+              <button type="button" onClick={() => setEditKeyId(null)} className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"><X size={18} /></button>
             </div>
             <form onSubmit={handleEditSave} className="space-y-4">
               <div>

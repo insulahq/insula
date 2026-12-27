@@ -353,7 +353,7 @@ export default function Monitoring() {
                 className={
                   activeTab === tab.key
                     ? 'border-b-2 border-brand-500 px-5 py-3 text-sm font-medium text-brand-600 dark:text-brand-400'
-                    : 'border-b-2 border-transparent px-5 py-3 text-sm font-medium text-gray-500 hover:text-gray-700 dark:hover:text-gray-300'
+                    : 'border-b-2 border-transparent px-5 py-3 text-sm font-medium text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-300'
                 }
                 data-testid={`tab-${tab.key}`}
               >
@@ -454,7 +454,7 @@ function MonitoringAlertTable({
               <td className="px-4 py-2 text-sm text-gray-700 dark:text-gray-300" data-testid={`alert-subject-${a.ruleId}`}>
                 {a.subject
                   ? <span className="font-mono text-xs">{a.subject}</span>
-                  : <span className="text-gray-400 dark:text-gray-500">platform-wide</span>}
+                  : <span className="text-gray-500 dark:text-gray-400">platform-wide</span>}
               </td>
               <td className="px-4 py-2">
                 <span
@@ -487,10 +487,10 @@ const CLASSIFICATION_BADGES: Record<string, { label: string; classes: string }> 
   running: { label: 'Running', classes: 'bg-green-50 text-green-700 dark:bg-green-900/40 dark:text-green-300' },
   not_ready: { label: 'Not Ready', classes: 'bg-amber-50 text-amber-700 dark:bg-amber-900/40 dark:text-amber-300' },
   pending: { label: 'Pending', classes: 'bg-blue-50 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300' },
-  completed: { label: 'Completed', classes: 'bg-gray-50 text-gray-600 dark:bg-gray-700 dark:text-gray-400' },
+  completed: { label: 'Completed', classes: 'bg-gray-50 text-gray-600 dark:bg-gray-700 dark:text-gray-300' },
   failed: { label: 'Failed', classes: 'bg-red-50 text-red-700 dark:bg-red-900/40 dark:text-red-300' },
   orphaned: { label: 'Orphaned', classes: 'bg-purple-50 text-purple-700 dark:bg-purple-900/40 dark:text-purple-300' },
-  unknown: { label: 'Unknown', classes: 'bg-gray-50 text-gray-600 dark:bg-gray-700 dark:text-gray-400' },
+  unknown: { label: 'Unknown', classes: 'bg-gray-50 text-gray-600 dark:bg-gray-700 dark:text-gray-300' },
 };
 
 const POD_FILTERS = ['all', 'running', 'pending', 'failed', 'orphaned', 'completed'] as const;
@@ -563,7 +563,7 @@ function PodsTab({
             className={`rounded-full px-3 py-1 text-xs font-medium transition-colors ${
               filter === f
                 ? 'bg-brand-500 text-white'
-                : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400 hover:bg-gray-200 dark:hover:bg-gray-600'
+                : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300 hover:bg-gray-200 dark:hover:bg-gray-600'
             }`}
             data-testid={`pod-filter-${f}`}
           >
@@ -644,7 +644,7 @@ function PodsTab({
         </table>
       </div>
 
-      <p className="text-xs text-gray-400 dark:text-gray-500" data-testid="pods-count">
+      <p className="text-xs text-gray-500 dark:text-gray-400" data-testid="pods-count">
         {filtered.length} of {pods.length} pods shown
       </p>
     </div>

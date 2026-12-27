@@ -126,12 +126,12 @@ export default function ProvidersTable() {
           </thead>
           <tbody>
             {list.isLoading && (
-              <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-500">
+              <tr><td colSpan={7} className="px-4 py-6 text-center text-gray-500 dark:text-gray-400">
                 <Loader2 size={16} className="mx-auto animate-spin" />
               </td></tr>
             )}
             {!list.isLoading && rows.length === 0 && (
-              <tr><td colSpan={7} className="px-4 py-3 text-center text-gray-500">
+              <tr><td colSpan={7} className="px-4 py-3 text-center text-gray-500 dark:text-gray-400">
                 No providers configured yet. Click "Add provider" to set up your first SMTP endpoint.
               </td></tr>
             )}
@@ -145,7 +145,7 @@ export default function ProvidersTable() {
                   <button type="button" onClick={() => setEditing(p)} className="text-blue-700 hover:underline dark:text-blue-300">
                     {p.name}
                   </button>
-                  {!p.enabled && <span className="ml-2 rounded bg-gray-100 px-1 text-[10px] text-gray-500 dark:bg-gray-700">disabled</span>}
+                  {!p.enabled && <span className="ml-2 rounded bg-gray-100 px-1 text-[10px] text-gray-600 dark:text-gray-300 dark:bg-gray-700">disabled</span>}
                 </td>
                 <td className="px-4 py-2 text-gray-700 dark:text-gray-200">{PROVIDER_TYPE_LABEL[p.providerType]}</td>
                 <td className="px-4 py-2 font-mono text-[11px] text-gray-700 dark:text-gray-200">{p.fromAddress}</td>
@@ -165,7 +165,7 @@ export default function ProvidersTable() {
                     </span>
                   )}
                   {p.lastTestedAt && (
-                    <span className="ml-1 text-[10px] text-gray-500">{new Date(p.lastTestedAt).toLocaleString()}</span>
+                    <span className="ml-1 text-[10px] text-gray-500 dark:text-gray-400">{new Date(p.lastTestedAt).toLocaleString()}</span>
                   )}
                 </td>
                 <td className="px-4 py-2 text-right">
@@ -345,7 +345,7 @@ function ProviderEditDrawer({ provider, onClose }: DrawerProps) {
         <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
           {isNew ? 'Add provider' : `Edit provider — ${provider!.name}`}
         </h3>
-        <button type="button" onClick={onClose} className="text-gray-400 hover:text-gray-700"><X size={16} /></button>
+        <button type="button" onClick={onClose} className="text-gray-500 dark:text-gray-400 hover:text-gray-700"><X size={16} /></button>
       </div>
       <form onSubmit={onSave} className="space-y-3 text-sm">
         {isNew && (
@@ -385,7 +385,7 @@ function ProviderEditDrawer({ provider, onClose }: DrawerProps) {
                 placeholder="https://ntfy.sh"
                 className="mt-1 w-full rounded border border-gray-300 px-2 py-1.5 font-mono text-xs dark:border-gray-600 dark:bg-gray-900 dark:text-gray-100"
               />
-              <span className="mt-0.5 block text-[10px] text-gray-400 dark:text-gray-500">
+              <span className="mt-0.5 block text-[10px] text-gray-500 dark:text-gray-400">
                 Public ntfy.sh or your self-hosted server (any reachable URL, in-cluster included).
               </span>
             </label>
@@ -419,7 +419,7 @@ function ProviderEditDrawer({ provider, onClose }: DrawerProps) {
             {ntfyAuthMethod === 'token' && (
               <label className="block">
                 <span className="text-xs text-gray-600 dark:text-gray-300">
-                  Access token {!isNew && <span className="text-gray-400">(leave empty to keep)</span>}
+                  Access token {!isNew && <span className="text-gray-500 dark:text-gray-400">(leave empty to keep)</span>}
                 </span>
                 <input
                   type="password"
@@ -444,7 +444,7 @@ function ProviderEditDrawer({ provider, onClose }: DrawerProps) {
                 </label>
                 <label className="block">
                   <span className="text-xs text-gray-600 dark:text-gray-300">
-                    Password {!isNew && <span className="text-gray-400">(leave empty to keep)</span>}
+                    Password {!isNew && <span className="text-gray-500 dark:text-gray-400">(leave empty to keep)</span>}
                   </span>
                   <input
                     type="password"
@@ -520,7 +520,7 @@ function ProviderEditDrawer({ provider, onClose }: DrawerProps) {
             </label>
             <label className="block">
               <span className="text-xs text-gray-600 dark:text-gray-300">
-                Auth password {!isNew && <span className="text-gray-400">(leave empty to keep)</span>}
+                Auth password {!isNew && <span className="text-gray-500 dark:text-gray-400">(leave empty to keep)</span>}
               </span>
               <input
                 type="password"

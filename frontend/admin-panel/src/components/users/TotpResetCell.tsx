@@ -22,7 +22,7 @@ export default function TotpResetCell({ userId, enabled }: TotpResetCellProps) {
   const stop = (e: MouseEvent) => e.stopPropagation();
 
   if (!enabled) {
-    return <span className="text-xs text-gray-400 dark:text-gray-500" data-testid={`totp-off-${userId}`}>—</span>;
+    return <span className="text-xs text-gray-500 dark:text-gray-400" data-testid={`totp-off-${userId}`}>—</span>;
   }
   return (
     <div className="inline-flex flex-col items-start gap-1" onClick={stop}>

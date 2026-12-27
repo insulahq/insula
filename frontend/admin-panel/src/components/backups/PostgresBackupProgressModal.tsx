@@ -76,7 +76,7 @@ function StepIcon({ state }: { readonly state: StepState }) {
   if (state === 'done') return <CheckCircle2 className="h-4 w-4 flex-shrink-0 text-green-600 dark:text-green-400" role="img" aria-label="Done" />;
   if (state === 'running') return <Loader2 className="h-4 w-4 flex-shrink-0 animate-spin text-blue-600 dark:text-blue-400" role="img" aria-label="Running" />;
   if (state === 'failed') return <AlertCircle className="h-4 w-4 flex-shrink-0 text-red-600 dark:text-red-400" role="img" aria-label="Failed" />;
-  return <Circle className="h-4 w-4 flex-shrink-0 text-gray-300 dark:text-gray-600" role="img" aria-label="Waiting" />;
+  return <Circle className="h-4 w-4 flex-shrink-0 text-gray-500 dark:text-gray-400" role="img" aria-label="Waiting" />;
 }
 
 export default function PostgresBackupProgressModal({ namespace, backupName, onClose }: Props) {
@@ -141,7 +141,7 @@ export default function PostgresBackupProgressModal({ namespace, backupName, onC
           <button
             type="button"
             onClick={onClose}
-            className="rounded-md p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+            className="rounded-md p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
             aria-label="Close"
             data-testid="postgres-backup-progress-close"
           >

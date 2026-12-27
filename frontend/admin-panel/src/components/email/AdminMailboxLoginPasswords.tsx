@@ -13,7 +13,7 @@ import SortableHeader from '@insula/ui-shared/components/ui/SortableHeader';
 import { useSortable, type SortAccessors } from '@insula/ui-shared/hooks/use-sortable';
 
 const INPUT =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-brand-500 focus:outline-none focus:ring-1 focus:ring-brand-500';
 
 const NO_ROWS: readonly AdminLoginPassword[] = [];
 // "(no label)", "never" and "—" have no value: they sort after every real one.
@@ -105,7 +105,7 @@ export function AdminMailboxLoginPasswordsModal({
           <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
             <Key size={16} className="text-amber-500" /> Login passwords · {fullAddress}
           </h2>
-          <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" data-testid="admin-login-passwords-close"><X size={16} /></button>
+          <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" data-testid="admin-login-passwords-close"><X size={16} /></button>
         </div>
 
         <div className="space-y-4 p-6">
@@ -114,7 +114,7 @@ export function AdminMailboxLoginPasswordsModal({
               <p className="font-medium text-gray-900 dark:text-gray-100">Login password "{revealed.label}" created. Shown once — store it now.</p>
               <div className="mt-2 flex items-center gap-2">
                 <code className="flex-1 break-all rounded bg-white dark:bg-gray-900 px-2 py-1.5 font-mono text-gray-900 dark:text-gray-100" data-testid="admin-login-password-secret">{revealed.secret}</code>
-                <button type="button" onClick={copy} className="rounded-md border border-gray-200 dark:border-gray-700 p-1.5 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700" title="Copy">
+                <button type="button" onClick={copy} className="rounded-md border border-gray-200 dark:border-gray-700 p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" title="Copy">
                   {copied ? <CheckCircle size={14} className="text-green-600" /> : <Copy size={14} />}
                 </button>
               </div>
@@ -148,13 +148,13 @@ export function AdminMailboxLoginPasswordsModal({
                 <input className={INPUT + ' mt-1'} value={label} onChange={(e) => setLabel(e.target.value)} required maxLength={64} placeholder="iPhone Mail" data-testid="admin-login-password-label" />
               </div>
               <div>
-                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Expires <span className="text-gray-400 dark:text-gray-500">(optional; deleted when it expires)</span></label>
+                <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Expires <span className="text-gray-500 dark:text-gray-400">(optional; deleted when it expires)</span></label>
                 <input type="date" className={INPUT + ' mt-1'} value={expiresAt} min={firstExpiryDate()} onChange={(e) => setExpiresAt(e.target.value)} data-testid="admin-login-password-expires" />
               </div>
               <button type="button" onClick={() => setShowAdvanced((s) => !s)} className="text-xs text-brand-600 dark:text-brand-400 hover:underline">{showAdvanced ? '▾' : '▸'} Advanced</button>
               {showAdvanced && (
                 <div>
-                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Restrict to IPs <span className="text-gray-400">(comma-separated CIDRs)</span></label>
+                  <label className="block text-xs font-medium text-gray-700 dark:text-gray-300">Restrict to IPs <span className="text-gray-500 dark:text-gray-400">(comma-separated CIDRs)</span></label>
                   <input className={INPUT + ' mt-1'} value={allowedIps} onChange={(e) => setAllowedIps(e.target.value)} placeholder="203.0.113.4/32" />
                 </div>
               )}
@@ -187,7 +187,7 @@ export function AdminMailboxLoginPasswordsModal({
                 {sortedRows.map((r) => (
                   <tr key={r.id}>
                     <td className="py-2.5 font-medium text-gray-900 dark:text-gray-100">
-                      {r.label || <span className="italic text-gray-400 dark:text-gray-500">(no label)</span>}
+                      {r.label || <span className="italic text-gray-500 dark:text-gray-400">(no label)</span>}
                       {r.kind === 'webmail_session' && (
                         <span className="block text-xs font-normal text-gray-500 dark:text-gray-400">
                           Opened with “Open webmail” — ends by itself

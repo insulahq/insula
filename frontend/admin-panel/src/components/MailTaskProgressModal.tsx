@@ -63,7 +63,7 @@ export default function MailTaskProgressModal({ taskId, onClose }: Props) {
       type="button"
       onClick={handleClose}
       data-testid="mail-task-progress-close"
-      className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
+      className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"
       aria-label="Close"
     >
       <X size={16} />

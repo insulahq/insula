@@ -91,7 +91,7 @@ export default function StorageFolderPicker({
         </button>
         {segments.map((seg, i) => (
           <span key={`${seg}-${i}`} className="flex items-center gap-1">
-            <span className="text-gray-400 dark:text-gray-500">/</span>
+            <span className="text-gray-500 dark:text-gray-400">/</span>
             <button
               type="button"
               onClick={() => setBrowsePath(segments.slice(0, i + 1).join('/'))}
@@ -166,7 +166,7 @@ export default function StorageFolderPicker({
                   </span>
                 )}
                 {!folder.usedByDeployment && (
-                  <span className="shrink-0 text-[11px] text-gray-400 dark:text-gray-500">
+                  <span className="shrink-0 text-[11px] text-gray-500 dark:text-gray-400">
                     {folder.isEmpty ? 'empty' : 'has data'}
                   </span>
                 )}
@@ -175,7 +175,7 @@ export default function StorageFolderPicker({
                 <button
                   type="button"
                   onClick={() => { setBrowsePath(folder.path); setNewFolderName(''); }}
-                  className="flex items-center px-3 text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-gray-600 dark:hover:text-gray-200"
+                  className="flex items-center px-3 text-gray-500 dark:text-gray-400 hover:bg-gray-50 dark:hover:bg-gray-700/50 hover:text-gray-600 dark:hover:text-gray-200"
                   aria-label={`Open ${folder.name}`}
                   title={`Open ${folder.name}`}
                   data-testid={`${testIdPrefix}-open-${folder.name}`}
@@ -224,7 +224,7 @@ export default function StorageFolderPicker({
           Or create a new folder here
         </label>
         <div className="flex items-center gap-1.5">
-          <span className="shrink-0 font-mono text-xs text-gray-400 dark:text-gray-500">
+          <span className="shrink-0 font-mono text-xs text-gray-500 dark:text-gray-400">
             {browsePath === '' ? '' : `${browsePath}/`}
           </span>
           <input

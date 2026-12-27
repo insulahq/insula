@@ -137,7 +137,7 @@ function StatCard({
     ok:   'text-emerald-600 dark:text-emerald-300',
     warn: 'text-amber-600 dark:text-amber-300',
     fail: 'text-red-600 dark:text-red-300',
-    idle: 'text-gray-400 dark:text-gray-500',
+    idle: 'text-gray-500 dark:text-gray-400',
   }[tone];
   return (
     <Link

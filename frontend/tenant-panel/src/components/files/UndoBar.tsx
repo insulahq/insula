@@ -62,7 +62,7 @@ export default function UndoBar({
       <button
         onClick={onDismiss}
         aria-label="Dismiss"
-        className="shrink-0 rounded p-1 text-gray-400 hover:bg-gray-200 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
+        className="shrink-0 rounded p-1 text-gray-500 dark:text-gray-400 hover:bg-gray-200 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300"
       >
         <X size={14} />
       </button>

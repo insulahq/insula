@@ -11,7 +11,7 @@ import { useMtlsProviders } from '@/hooks/use-mtls-providers';
 import type { IngressMtlsConfigInput } from '@insula/api-contracts';
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 dark:placeholder:text-gray-500 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
 
 const LABEL_CLASS = 'block text-sm font-medium text-gray-700 dark:text-gray-300';
 
@@ -127,7 +127,7 @@ export default function MtlsSection({ tenantId, routeId }: Props) {
           'inline-flex rounded-full px-2 py-0.5 text-xs font-medium',
           enabled
             ? 'bg-green-100 text-green-700 dark:bg-green-900/30 dark:text-green-300'
-            : 'bg-gray-100 text-gray-500 dark:bg-gray-700 dark:text-gray-400',
+            : 'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
         )}>
           {enabled ? 'Enabled' : 'Disabled'}
         </span>
@@ -223,7 +223,7 @@ export default function MtlsSection({ tenantId, routeId }: Props) {
                 )}
                 <div>
                   <label className={LABEL_CLASS} htmlFor="mtls-ca-pem">
-                    CA Bundle (PEM){existing?.caCertSet && !existing.providerId && <span className="ml-2 text-xs text-gray-400">leave empty to keep current</span>}
+                    CA Bundle (PEM){existing?.caCertSet && !existing.providerId && <span className="ml-2 text-xs text-gray-500 dark:text-gray-400">leave empty to keep current</span>}
                   </label>
                   <textarea
                     id="mtls-ca-pem"

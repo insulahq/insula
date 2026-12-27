@@ -125,7 +125,7 @@ export default function DnsResolverCard() {
                 type="button"
                 onClick={() => removeAt(i)}
                 aria-label={`Remove server ${i + 1}`}
-                className="rounded p-1.5 text-gray-400 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-700"
+                className="rounded p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 hover:text-red-600 dark:hover:bg-gray-700"
               >
                 <X className="h-4 w-4" />
               </button>

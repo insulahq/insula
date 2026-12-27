@@ -1000,7 +1000,7 @@ export default function DatabaseManager() {
             Choose a database deployment to manage its tables, run queries, and browse data.
           </p>
           {databaseDeployments.length === 0 ? (
-            <p className="text-sm text-gray-400 dark:text-gray-500">
+            <p className="text-sm text-gray-500 dark:text-gray-400">
               No database deployments found. Deploy a database first from the Applications page.
             </p>
           ) : (
@@ -1328,7 +1328,7 @@ export default function DatabaseManager() {
             )}
 
             {!tablesLoading && !tablesError && tables.length === 0 && (
-              <p className="text-xs text-gray-400 dark:text-gray-500 py-2">
+              <p className="text-xs text-gray-500 dark:text-gray-400 py-2">
                 {engine === 'redis' ? 'No keys found.' : engine === 'mongodb' ? 'No collections found.' : 'No tables found.'}
               </p>
             )}
@@ -1416,7 +1416,7 @@ export default function DatabaseManager() {
                           <button
                             type="button"
                             onClick={() => handleRemoveNewColumn(i)}
-                            className="shrink-0 text-gray-400 hover:text-red-500"
+                            className="shrink-0 text-gray-500 dark:text-gray-400 hover:text-red-500"
                             title="Remove column"
                             data-testid={`col-remove-${i}`}
                           >
@@ -1474,7 +1474,7 @@ export default function DatabaseManager() {
                 <span className="flex items-center gap-1.5">
                   <Users size={12} />
                   Users
-                  {!usersLoading && <span className="text-gray-400 dark:text-gray-500 font-normal normal-case">({dbUsers.length})</span>}
+                  {!usersLoading && <span className="text-gray-500 dark:text-gray-400 font-normal normal-case">({dbUsers.length})</span>}
                 </span>
                 <ChevronDown
                   size={12}
@@ -1519,7 +1519,7 @@ export default function DatabaseManager() {
 
                   {/* "No users" is only true when the request actually succeeded. */}
                   {!usersLoading && !usersError && dbUsers.length === 0 && (
-                    <p className="text-xs text-gray-400 dark:text-gray-500 py-1">No users found.</p>
+                    <p className="text-xs text-gray-500 dark:text-gray-400 py-1">No users found.</p>
                   )}
 
                   {dbUsers.map((u) => (
@@ -1530,7 +1530,7 @@ export default function DatabaseManager() {
                     >
                       <div className="min-w-0">
                         <span className="font-mono text-gray-700 dark:text-gray-300 truncate block">{u.username}</span>
-                        <span className="text-xs text-gray-400 dark:text-gray-500">
+                        <span className="text-xs text-gray-500 dark:text-gray-400">
                           {u.databases?.length ? u.databases.map((d) => `@${d}`).join(', ') : '@ALL'}
                         </span>
                       </div>
@@ -1539,7 +1539,7 @@ export default function DatabaseManager() {
                           type="button"
                           onClick={() => handleRegeneratePassword(u.username)}
                           title="Regenerate password"
-                          className="rounded p-0.5 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400"
+                          className="rounded p-0.5 text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400"
                           data-testid={`set-password-${u.username}`}
                         >
                           <RefreshCw size={12} />
@@ -1548,7 +1548,7 @@ export default function DatabaseManager() {
                           type="button"
                           onClick={() => setConfirmDeleteUser(u.username)}
                           title="Delete user"
-                          className="rounded p-0.5 text-gray-400 hover:text-red-600 dark:hover:text-red-400"
+                          className="rounded p-0.5 text-gray-500 dark:text-gray-400 hover:text-red-600 dark:hover:text-red-400"
                           data-testid={`delete-user-${u.username}`}
                         >
                           <Trash2 size={12} />
@@ -1606,7 +1606,7 @@ export default function DatabaseManager() {
                         <button
                           type="button"
                           onClick={() => setRegeneratedPassword(null)}
-                          className="shrink-0 rounded p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                          className="shrink-0 rounded p-0.5 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                         >
                           <X size={12} />
                         </button>
@@ -1635,7 +1635,7 @@ export default function DatabaseManager() {
                         <button
                           type="button"
                           onClick={() => setCreatedUserPassword(null)}
-                          className="shrink-0 rounded p-0.5 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                          className="shrink-0 rounded p-0.5 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                         >
                           <X size={12} />
                         </button>
@@ -1739,7 +1739,7 @@ export default function DatabaseManager() {
                   {engine === 'redis' ? 'Command' : engine === 'mongodb' ? 'Query (JS)' : 'SQL Query'}
                 </span>
               </div>
-              <span className="text-xs text-gray-400">
+              <span className="text-xs text-gray-500 dark:text-gray-400">
                 Ctrl+Enter to run
               </span>
             </div>
@@ -2007,7 +2007,7 @@ export default function DatabaseManager() {
               <button
                 type="button"
                 onClick={() => setPvcPickerOpen(false)}
-                className="text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+                className="text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
                 data-testid="pvc-picker-close"
               >
                 <X size={20} />
@@ -2043,11 +2043,11 @@ export default function DatabaseManager() {
             {/* File list */}
             <div className="flex-1 overflow-y-auto px-2 py-2 min-h-[200px]">
               {pvcFilesLoading ? (
-                <div className="flex items-center justify-center h-32 text-gray-400">
+                <div className="flex items-center justify-center h-32 text-gray-500 dark:text-gray-400">
                   <Loader2 size={24} className="animate-spin" />
                 </div>
               ) : pvcEntries.length === 0 ? (
-                <div className="flex items-center justify-center h-32 text-gray-400 dark:text-gray-500 text-sm">
+                <div className="flex items-center justify-center h-32 text-gray-500 dark:text-gray-400 text-sm">
                   No files in this directory
                 </div>
               ) : (
@@ -2087,7 +2087,7 @@ export default function DatabaseManager() {
                                 ? 'hover:bg-gray-50 dark:hover:bg-gray-700/50 text-gray-700 dark:text-gray-300'
                                 : isSqlFile
                                   ? 'hover:bg-gray-50 dark:hover:bg-gray-700/50 text-gray-700 dark:text-gray-300'
-                                  : 'text-gray-400 dark:text-gray-500 cursor-not-allowed opacity-50',
+                                  : 'text-gray-500 dark:text-gray-400 cursor-not-allowed opacity-50',
                           )}
                           data-testid={`pvc-entry-${entry.name}`}
                         >
@@ -2098,7 +2098,7 @@ export default function DatabaseManager() {
                           )}
                           <span className="truncate flex-1 font-mono">{entry.name}</span>
                           {entry.type === 'file' && (
-                            <span className="text-xs text-gray-400 dark:text-gray-500 shrink-0">
+                            <span className="text-xs text-gray-500 dark:text-gray-400 shrink-0">
                               {entry.size < 1024
                                 ? `${entry.size} B`
                                 : entry.size < 1_048_576
@@ -2116,7 +2116,7 @@ export default function DatabaseManager() {
 
             {/* Footer */}
             <div className="px-5 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center justify-between gap-3">
-              <div className="text-xs text-gray-400 dark:text-gray-500 truncate flex-1">
+              <div className="text-xs text-gray-500 dark:text-gray-400 truncate flex-1">
                 {selectedPvcFile ? (
                   <span className="font-mono">{selectedPvcFile}</span>
                 ) : (
@@ -2205,7 +2205,7 @@ function DeploymentStatsBar({ deployment }: { readonly deployment: { id: string;
   const metrics = data?.data;
 
   const statusColor = deployment.status === 'running' ? 'text-green-600 dark:text-green-400 bg-green-50 dark:bg-green-900/20'
-    : deployment.status === 'stopped' ? 'text-gray-600 dark:text-gray-400 bg-gray-100 dark:bg-gray-700'
+    : deployment.status === 'stopped' ? 'text-gray-600 dark:text-gray-300 bg-gray-100 dark:bg-gray-700'
     : deployment.status === 'failed' ? 'text-red-600 dark:text-red-400 bg-red-50 dark:bg-red-900/20'
     : 'text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-900/20';
 
@@ -2328,7 +2328,7 @@ function TableRow({
         {name}
       </button>
       {sizeBytes != null && sizeBytes > 0 && (
-        <span className="shrink-0 text-xs text-gray-400 dark:text-gray-500 font-normal">
+        <span className="shrink-0 text-xs text-gray-500 dark:text-gray-400 font-normal">
           {formatTableSize(sizeBytes)}
         </span>
       )}
@@ -2453,7 +2453,7 @@ function QueryResultsPanel({
 
   if (!result) {
     return (
-      <div className="flex flex-col items-center justify-center py-12 text-gray-400 dark:text-gray-500">
+      <div className="flex flex-col items-center justify-center py-12 text-gray-500 dark:text-gray-400">
         <Terminal size={32} className="mb-2" />
         <p className="text-sm">Run a query to see results</p>
       </div>
@@ -2603,7 +2603,7 @@ function BrowsePanel({
 
   if (!tableName) {
     return (
-      <div className="flex items-center justify-center py-12 text-gray-400 dark:text-gray-500">
+      <div className="flex items-center justify-center py-12 text-gray-500 dark:text-gray-400">
         <p className="text-sm">Select a table to browse its rows</p>
       </div>
     );
@@ -2611,7 +2611,7 @@ function BrowsePanel({
 
   if (!result) {
     return (
-      <div className="flex items-center justify-center py-12 text-gray-400 dark:text-gray-500">
+      <div className="flex items-center justify-center py-12 text-gray-500 dark:text-gray-400">
         <p className="text-sm">No data</p>
       </div>
     );
@@ -2807,7 +2807,7 @@ function BrowsePanel({
           <tbody>
             {result.rows.length === 0 ? (
               <tr>
-                <td colSpan={result.columns.length + (pkColumn ? 1 : 0)} className="px-4 py-8 text-center text-gray-400 dark:text-gray-500">
+                <td colSpan={result.columns.length + (pkColumn ? 1 : 0)} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
                   No rows returned
                 </td>
               </tr>
@@ -2839,7 +2839,7 @@ function BrowsePanel({
                           <button
                             type="button"
                             onClick={() => onEditRow({ ...rowMap }, { ...rowMap })}
-                            className="rounded p-0.5 text-gray-400 hover:text-blue-600 dark:hover:text-blue-400"
+                            className="rounded p-0.5 text-gray-500 dark:text-gray-400 hover:text-blue-600 dark:hover:text-blue-400"
                             title="Edit row (or double-click the row)"
                             data-testid={`edit-row-${rowIdx}`}
                           >
@@ -2848,7 +2848,7 @@ function BrowsePanel({
                           <button
                             type="button"
                             onClick={() => onDeleteRow(rowMap)}
-                            className="rounded p-0.5 text-gray-400 hover:text-red-500 dark:hover:text-red-400"
+                            className="rounded p-0.5 text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400"
                             title="Delete row"
                             data-testid={`delete-row-${rowIdx}`}
                           >
@@ -2864,7 +2864,7 @@ function BrowsePanel({
                         title={cell}
                       >
                         {cell === null || cell === 'NULL' ? (
-                          <span className="text-gray-400 italic">NULL</span>
+                          <span className="text-gray-500 dark:text-gray-400 italic">NULL</span>
                         ) : (
                           cell
                         )}
@@ -2972,7 +2972,7 @@ function StructurePanel({
 
   if (!tableName) {
     return (
-      <div className="flex items-center justify-center py-12 text-gray-400 dark:text-gray-500">
+      <div className="flex items-center justify-center py-12 text-gray-500 dark:text-gray-400">
         <p className="text-sm">Select a table to view its structure</p>
       </div>
     );
@@ -2980,7 +2980,7 @@ function StructurePanel({
 
   if (columns.length === 0) {
     return (
-      <div className="flex items-center justify-center py-12 text-gray-400 dark:text-gray-500">
+      <div className="flex items-center justify-center py-12 text-gray-500 dark:text-gray-400">
         <p className="text-sm">No structure data for {tableName}</p>
       </div>
     );
@@ -3097,7 +3097,7 @@ function StructurePanel({
                 <td className="px-4 py-2 font-mono text-gray-900 dark:text-gray-100">{col.name}</td>
                 <td className="px-4 py-2 font-mono text-blue-600 dark:text-blue-400">{col.type}</td>
                 <td className="px-4 py-2">
-                  <span className={clsx('text-xs font-medium', col.nullable ? 'text-yellow-600 dark:text-yellow-400' : 'text-gray-400')}>
+                  <span className={clsx('text-xs font-medium', col.nullable ? 'text-yellow-600 dark:text-yellow-400' : 'text-gray-500 dark:text-gray-400')}>
                     {col.nullable ? 'YES' : 'NO'}
                   </span>
                 </td>
@@ -3108,7 +3108,7 @@ function StructurePanel({
                       'inline-block rounded px-1.5 py-0.5 text-xs font-medium',
                       col.key === 'PRI' ? 'bg-amber-100 text-amber-700 dark:bg-amber-900/30 dark:text-amber-400' :
                       col.key === 'UNI' ? 'bg-purple-100 text-purple-700 dark:bg-purple-900/30 dark:text-purple-400' :
-                      'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-400',
+                      'bg-gray-100 text-gray-600 dark:bg-gray-700 dark:text-gray-300',
                     )}>
                       {col.key}
                     </span>
@@ -3119,7 +3119,7 @@ function StructurePanel({
                     <button
                       type="button"
                       onClick={() => onConfirmDropColumn(col.name)}
-                      className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-opacity"
+                      className="opacity-0 group-hover:opacity-100 rounded p-0.5 text-gray-500 dark:text-gray-400 hover:text-red-500 dark:hover:text-red-400 transition-opacity"
                       title="Drop column"
                       data-testid={`drop-column-${col.name}`}
                     >
@@ -3151,7 +3151,7 @@ function DataGrid({
 }) {
   if (columns.length === 0) {
     return (
-      <div className="flex items-center justify-center py-12 text-gray-400">
+      <div className="flex items-center justify-center py-12 text-gray-500 dark:text-gray-400">
         <p className="text-sm">No columns</p>
       </div>
     );
@@ -3187,7 +3187,7 @@ function DataGrid({
         <tbody>
           {rows.length === 0 ? (
             <tr>
-              <td colSpan={columns.length} className="px-4 py-8 text-center text-gray-400 dark:text-gray-500">
+              <td colSpan={columns.length} className="px-4 py-8 text-center text-gray-500 dark:text-gray-400">
                 No rows returned
               </td>
             </tr>
@@ -3207,7 +3207,7 @@ function DataGrid({
                     title={cell}
                   >
                     {cell === null || cell === 'NULL' ? (
-                      <span className="text-gray-400 italic">NULL</span>
+                      <span className="text-gray-500 dark:text-gray-400 italic">NULL</span>
                     ) : (
                       cell
                     )}

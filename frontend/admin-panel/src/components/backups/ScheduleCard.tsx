@@ -147,7 +147,7 @@ export default function ScheduleCard({
   if (isLoading) {
     return (
       <div className="rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-5 shadow-sm">
-        <div className="flex items-center gap-2 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" /> Loading schedule…</div>
+        <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400"><Loader2 size={14} className="animate-spin" /> Loading schedule…</div>
       </div>
     );
   }
@@ -250,7 +250,7 @@ export default function ScheduleCard({
               {cronError}
             </p>
           ) : (
-            <p className="mt-1 text-xs text-gray-500">
+            <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">
               5 fields: min hour day-of-month month day-of-week
               {scheduleZone ? ` — wall-clock time in ${scheduleZone}` : ''}
             </p>

@@ -173,7 +173,7 @@ export default function DatabaseAdminAccountCard({
               <button
                 type="button"
                 onClick={() => setRevealed((r) => !r)}
-                className="shrink-0 rounded p-1 text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300"
+                className="shrink-0 rounded p-1 text-gray-500 hover:text-gray-600 dark:text-gray-400 dark:hover:text-gray-300"
                 title={revealed ? 'Hide password' : 'Show password'}
                 aria-label={revealed ? 'Hide password' : 'Show password'}
                 aria-pressed={revealed}

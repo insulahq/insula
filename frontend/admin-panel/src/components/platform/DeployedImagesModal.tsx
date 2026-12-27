@@ -37,7 +37,7 @@ export default function DeployedImagesModal({ onClose }: { readonly onClose: () 
             <Container size={20} className="text-gray-600 dark:text-gray-400" />
             <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Deployed Images</h2>
           </div>
-          <button onClick={onClose} className="rounded-lg p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-200 transition-colors" aria-label="Close">
+          <button onClick={onClose} className="rounded-lg p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-200 transition-colors" aria-label="Close">
             <X size={18} />
           </button>
         </div>

@@ -115,7 +115,7 @@ function OutboundCard({ tenant, tenantId }: { readonly tenant: Tenant; readonly 
           )}
           <p className="mt-1 text-[13px]" data-testid="send-limits-live">
             {liveLoading ? (
-              <span className="inline-flex items-center gap-1.5 text-gray-500"><Loader2 size={12} className="animate-spin" /> Asking the mail server…</span>
+              <span className="inline-flex items-center gap-1.5 text-gray-500 dark:text-gray-400"><Loader2 size={12} className="animate-spin" /> Asking the mail server…</span>
             ) : !live ? null : !live.reachable ? (
               <span className="text-amber-700 dark:text-amber-400">The mail server could not be asked at {checked}; what it enforces is unknown.</span>
             ) : allInEffect ? (
@@ -351,7 +351,7 @@ function DomainsCard({ tenantId }: { readonly tenantId: string }) {
                 <td className="px-5 py-3">{d.enabled ? <Chip tone="ok" dot>Enabled</Chip> : <Chip>Disabled</Chip>}</td>
                 <td className="px-5 py-3">{dnsChips(d)}</td>
                 <td className="px-5 py-3">
-                  {!l ? <span className="text-gray-400">—</span>
+                  {!l ? <span className="text-gray-500 dark:text-gray-400">—</span>
                     : l.inEffect
                       ? <Chip tone="ok">{sendLimitText(l)}</Chip>
                       : <Chip tone="warn" title={`Wanted ${l.desired.hourly}/h · ${l.desired.daily}/day${l.live.duplicates ? ` · ${l.live.duplicates} duplicate objects` : ''}`}>
@@ -413,7 +413,7 @@ function MailboxesCard({ tenantId }: { readonly tenantId: string }) {
       testId="mailboxes-card"
     >
       {isLoading ? (
-        <div className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" /> Loading…</div>
+        <div className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500 dark:text-gray-400"><Loader2 size={14} className="animate-spin" /> Loading…</div>
       ) : mailboxes.length === 0 ? (
         <p className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400">No mailboxes yet.</p>
       ) : (
@@ -496,7 +496,7 @@ function MailingListsCard({ tenantId }: { readonly tenantId: string }) {
       testId="mailing-lists-card"
     >
       {isLoading ? (
-        <div className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" /> Loading…</div>
+        <div className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500 dark:text-gray-400"><Loader2 size={14} className="animate-spin" /> Loading…</div>
       ) : lists.length === 0 ? (
         <p className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400">No mailing lists.</p>
       ) : (
@@ -555,7 +555,7 @@ function MigrationsCard({ tenantId }: { readonly tenantId: string }) {
       testId="migrations-card"
     >
       {isLoading ? (
-        <div className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500"><Loader2 size={14} className="animate-spin" /> Loading…</div>
+        <div className="flex items-center gap-2 px-5 py-4 text-sm text-gray-500 dark:text-gray-400"><Loader2 size={14} className="animate-spin" /> Loading…</div>
       ) : jobs.length === 0 ? (
         <p className="px-5 py-4 text-sm text-gray-600 dark:text-gray-400">No migrations.</p>
       ) : (
@@ -573,7 +573,7 @@ function MigrationsCard({ tenantId }: { readonly tenantId: string }) {
                   <div className="flex min-w-0 flex-wrap items-center gap-2.5">
                     <span className="font-mono text-[13px] text-gray-900 dark:text-gray-100">
                       {j.sourceUsername}@{j.sourceHost}
-                      <span className="mx-1.5 text-gray-400" aria-label="into">→</span>
+                      <span className="mx-1.5 text-gray-500 dark:text-gray-400" aria-label="into">→</span>
                       {j.mailboxAddress ?? '(mailbox removed)'}
                     </span>
                     <Chip tone={JOB_TONE[j.status]} dot>{JOB_LABEL[j.status]}</Chip>

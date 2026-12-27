@@ -181,7 +181,7 @@ function ResourceSection({
           <span className="text-gray-500 dark:text-gray-400">In Use</span>
           <span className="font-medium text-gray-700 dark:text-gray-300">
             {formatValue(inUse)}
-            <span className="ml-1 text-gray-400 dark:text-gray-500">({inUseLabel})</span>
+            <span className="ml-1 text-gray-500 dark:text-gray-400">({inUseLabel})</span>
           </span>
         </div>
         {reserved !== null && (
@@ -189,7 +189,7 @@ function ResourceSection({
             <span className="text-gray-500 dark:text-gray-400">Reserved</span>
             <span className="font-medium text-gray-700 dark:text-gray-300">
               {formatValue(reserved)}
-              <span className="ml-1 text-gray-400 dark:text-gray-500">({reservedLabel})</span>
+              <span className="ml-1 text-gray-500 dark:text-gray-400">({reservedLabel})</span>
             </span>
           </div>
         )}
@@ -197,7 +197,7 @@ function ResourceSection({
           <span className="text-gray-500 dark:text-gray-400">Available</span>
           <span className="font-medium text-gray-700 dark:text-gray-300">
             {formatValue(available)}
-            <span className="ml-1 text-gray-400 dark:text-gray-500">({availableLabel})</span>
+            <span className="ml-1 text-gray-500 dark:text-gray-400">({availableLabel})</span>
           </span>
         </div>
       </div>
@@ -240,7 +240,7 @@ export default function ResourceMetricsModal({ open, onClose }: ResourceMetricsM
           </h2>
           <button
             onClick={onClose}
-            className="rounded-md p-1.5 text-gray-400 dark:text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-300"
+            className="rounded-md p-1.5 text-gray-500 dark:text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700 hover:text-gray-600 dark:hover:text-gray-300"
             aria-label="Close"
           >
             <X size={18} />
@@ -336,7 +336,7 @@ export default function ResourceMetricsModal({ open, onClose }: ResourceMetricsM
                       }}
                     />
                   </div>
-                  <p className="text-xs text-gray-400 dark:text-gray-500 pl-1">
+                  <p className="text-xs text-gray-500 dark:text-gray-400 pl-1">
                     {mailboxUsage.source === 'tenant_override'
                       ? 'Limit set by per-tenant override'
                       : 'Limit from hosting plan'}
@@ -354,7 +354,7 @@ export default function ResourceMetricsModal({ open, onClose }: ResourceMetricsM
             <div className="border-t border-gray-100 dark:border-gray-700" />
 
             <div className="flex items-center justify-between">
-              <span className="text-xs text-gray-400 dark:text-gray-500">
+              <span className="text-xs text-gray-500 dark:text-gray-400">
                 Last updated: {relativeTime(metrics.lastUpdatedAt)}
               </span>
               <button

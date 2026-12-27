@@ -55,7 +55,7 @@ export function ResourceBreakdown({ tenantId, deploymentId }: ResourceBreakdownP
   const th = { currentKey: sortKey, direction: sortDirection, onSort };
 
   if (isLoading) {
-    return <div className="text-xs text-gray-400 dark:text-gray-500">Loading breakdown…</div>;
+    return <div className="text-xs text-gray-500 dark:text-gray-400">Loading breakdown…</div>;
   }
 
   if (isError) {
@@ -80,7 +80,7 @@ export function ResourceBreakdown({ tenantId, deploymentId }: ResourceBreakdownP
           Per-component allocation
         </h4>
         <span
-          className="text-[10px] text-gray-400 dark:text-gray-500"
+          className="text-[10px] text-gray-500 dark:text-gray-400"
           title={tieredCpu
             ? 'CPU is a share of the machine under contention, split across components by weight; memory is guaranteed at the declared value.'
             : 'CPU bursts beyond the baseline when neighbours are idle; memory is guaranteed at the declared value.'}
@@ -148,7 +148,7 @@ export function ResourceBreakdown({ tenantId, deploymentId }: ResourceBreakdownP
         </div>
       )}
 
-      <p className="mt-2 flex items-start gap-1 text-[10px] text-gray-400 dark:text-gray-500">
+      <p className="mt-2 flex items-start gap-1 text-[10px] text-gray-500 dark:text-gray-400">
         <Info size={10} className="mt-0.5 shrink-0" />
         <span>
           Components share the deployment&apos;s CPU/memory budget by weight, with a per-component minimum floor.

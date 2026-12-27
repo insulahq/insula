@@ -18,7 +18,7 @@ interface ParameterFormProps {
 }
 
 const INPUT_CLASS =
-  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
+  'w-full rounded-lg border border-gray-300 dark:border-gray-600 px-3 py-2 text-sm text-gray-900 dark:bg-gray-700 dark:text-gray-100 placeholder:text-gray-500 dark:placeholder:text-gray-400 focus:border-blue-500 focus:outline-none focus:ring-1 focus:ring-blue-500';
 
 function SecretInput({
   value,
@@ -43,7 +43,7 @@ function SecretInput({
       <button
         type="button"
         onClick={() => setVisible((v) => !v)}
-        className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
+        className="absolute right-2 top-1/2 -translate-y-1/2 rounded p-1 text-gray-500 dark:text-gray-400 hover:text-gray-600 dark:hover:text-gray-300"
         aria-label={visible ? 'Hide value' : 'Show value'}
       >
         {visible ? <EyeOff size={16} /> : <Eye size={16} />}
@@ -140,7 +140,7 @@ function ParamField({
       )}
 
       {param.description && (
-        <p className="mt-1 text-xs text-gray-400 dark:text-gray-500">{param.description}</p>
+        <p className="mt-1 text-xs text-gray-500 dark:text-gray-400">{param.description}</p>
       )}
     </div>
   );
