@@ -205,11 +205,11 @@ patches:
 
 images:
   - name: ghcr.io/insulahq/insula/backend
-    newTag: "20261227115140-b2a98b1" # {"$imagepolicy": "flux-system:backend:tag"}
+    newTag: "20261227143557-21438b3" # {"$imagepolicy": "flux-system:backend:tag"}
   - name: ghcr.io/insulahq/insula/admin-panel
-    newTag: "20261227115144-b2a98b1" # {"$imagepolicy": "flux-system:admin-panel:tag"}
+    newTag: "20261227143558-21438b3" # {"$imagepolicy": "flux-system:admin-panel:tag"}
   - name: ghcr.io/insulahq/insula/tenant-panel
-    newTag: "20261227115142-b2a98b1" # {"$imagepolicy": "flux-system:tenant-panel:tag"}
+    newTag: "20261227143608-21438b3" # {"$imagepolicy": "flux-system:tenant-panel:tag"}
   # Internal DaemonSet/sidecar images — pinned to an immutable <timestamp>-<sha>
   # tag by each image's OWN build workflow (.github/workflows/ci-*.yml →
   # .github/scripts/pin-image-tag.sh) AFTER the push completes, so Flux only
