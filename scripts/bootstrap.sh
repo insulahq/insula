@@ -8932,6 +8932,15 @@ generate_operator_recipient() {
   log "platform-operator-recipient ConfigMap applied."
 }
 
+# stdin: the allowlist YAML. stdout: its entries as a JSON array ([] when there
+# are none). Fails when it cannot be read, so the caller can say so: an error
+# taken for "no entries" restores Secrets the operator chose to leave out.
+# Same expression as k8s/base/backup/secrets-backup-cronjob.yaml.
+skip_at_restore_to_json() {
+  yq -o=json '.entries // []' 2>/dev/null \
+    | jq -cse 'if length == 1 and (.[0] | type == "array" and all(type == "object" and (.namespace | type) == "string" and (.name | type) == "string")) then .[0] else error("not a list of Secrets") end' 2>/dev/null
+}
+
 # Tier-1 bootstrap secrets bundle. Tars all platform-namespace
 # Secrets that bootstrap created, age-encrypts to the operator
 # recipient, and writes to /var/lib/hosting-platform/. This is the
@@ -9017,22 +9026,17 @@ bundle_bootstrap_secrets() {
 
   # Optional: read skip-at-restore from the in-cluster ConfigMap so
   # operator decisions ride along in MANIFEST.json. Absent CM → [].
-  # Read the audit-allowlist ConfigMap, then convert with yq ONLY if both
-  # the CM has content AND yq is present. Piping kubectl→yq directly is
-  # unsafe: when yq is absent the `|| echo '[]'` consumer exits before
-  # draining stdin, SIGPIPE'ing kubectl — which under `set -o pipefail`
-  # surfaces as rc=141 and aborts the whole bootstrap before the bundle is
-  # ever written. install_yq normally prevents this;
-  # this structure is defense-in-depth if the download fell back.
+  # kubectl is never piped into yq: without yq (its download can fall back)
+  # the SIGPIPE would end the bootstrap under `pipefail`, before the bundle.
   local skip_at_restore_json='[]'
   local _allowlist_yaml
-  _allowlist_yaml=$(kctl get configmap -n platform-system secrets-audit-allowlist \
-      -o jsonpath='{.data.allowlist\.yaml}' 2>/dev/null || true)
-  if [[ -n "$_allowlist_yaml" ]] && command -v yq >/dev/null 2>&1; then
-    skip_at_restore_json=$(printf '%s' "$_allowlist_yaml" \
-      | yq -o=json '. // {entries:[]} | .entries // []' 2>/dev/null || echo '[]')
+  if ! _allowlist_yaml=$(kctl get configmap -n platform-system secrets-audit-allowlist \
+         --ignore-not-found -o jsonpath='{.data.allowlist\.yaml}' 2>/dev/null) \
+     || { [[ -n "$_allowlist_yaml" ]] \
+          && ! skip_at_restore_json=$(printf '%s\n' "$_allowlist_yaml" | skip_at_restore_to_json); }; then
+    warn "Could not read ConfigMap platform-system/secrets-audit-allowlist: this bundle has no skip-at-restore list, so a restore applies those Secrets too."
+    skip_at_restore_json='[]'
   fi
-  [[ -z "$skip_at_restore_json" ]] && skip_at_restore_json='[]'
 
   local count=0
   local manifest_json="${stage}/MANIFEST.json"

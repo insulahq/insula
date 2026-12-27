@@ -26,6 +26,11 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
   title was level 3 and level 2 was missing. It is level 2 now, with the sections below it at level 3. The
   app preview, the Stalwart web admin and the Longhorn dashboard had no heading at all and have one now.
   They look the same.
+- **"Skip at restore" works in the daily secrets backup and in the bundle `bootstrap.sh` writes.** Both
+  left the list empty without saying so, so a restore from them also applied the Secrets you had marked
+  to be left out. Bundles made before this fix still have no list. Bundles exported in the admin panel
+  were right. If the list cannot be read, the backup now says so in its log. The daily backup also
+  labels tenant Secrets as tenant Secrets again.
 
 ## [2026.12.11] - 2026-12-26
 
