@@ -153,7 +153,7 @@ export function WafTrustedIpsSection({ tenantId, routeId, hostname, prefill, onP
       {pendingDelete && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true" aria-labelledby="waf-trusted-ip-delete-title">
           <div className="w-full max-w-md rounded-lg bg-white dark:bg-gray-800 p-5 shadow-xl" data-testid="confirm-delete-waf-trusted-ip-modal">
-            <h3 id="waf-trusted-ip-delete-title" className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Stop trusting {pendingDelete.value}?</h3>
+            <h2 id="waf-trusted-ip-delete-title" className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Stop trusting {pendingDelete.value}?</h2>
             <p className="text-sm text-gray-700 dark:text-gray-300">
               Its requests to <strong className="font-mono">{hostname}</strong> are enforced again once the WAF has
               reloaded (a few seconds to a minute), and requests that match rules will be blocked.
@@ -211,7 +211,7 @@ function AddTrustedIpModal({ tenantId, routeId, hostname, initialValue, onClose 
           create.mutate(parsed.data, { onSuccess: onClose });
         }}
       >
-        <h3 id="add-waf-trusted-ip-title" className="text-lg font-semibold text-gray-900 dark:text-white mb-1">Trust an address on {hostname}</h3>
+        <h2 id="add-waf-trusted-ip-title" className="text-lg font-semibold text-gray-900 dark:text-white mb-1">Trust an address on {hostname}</h2>
         <p className="text-xs text-gray-600 dark:text-gray-400 mb-4">
           Checked and logged, never blocked — on this hostname only.
         </p>

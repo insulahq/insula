@@ -58,7 +58,7 @@ export default function BulkProgressModal({ state, onClose }: BulkProgressModalP
           {(phase === 'failed' || failed.length > 0) && (
             <AlertTriangle size={18} className="text-red-600 dark:text-red-400" />
           )}
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{label}</h3>
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">{label}</h2>
         </div>
 
         {phase !== 'failed' && (

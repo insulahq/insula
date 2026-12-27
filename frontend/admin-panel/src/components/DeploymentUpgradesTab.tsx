@@ -654,7 +654,7 @@ function ModalShell({
         aria-modal="true"
         data-testid="upgrade-modal"
       >
-        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">{title}</h2>
         {children}
       </div>
     </div>

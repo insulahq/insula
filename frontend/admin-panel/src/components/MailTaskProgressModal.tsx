@@ -84,12 +84,12 @@ export default function MailTaskProgressModal({ taskId, onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-5 py-3">
-          <h3
+          <h2
             id="mail-task-progress-title"
             className="text-base font-semibold text-gray-900 dark:text-gray-100"
           >
             {task?.label ?? 'Mail operation'}
-          </h3>
+          </h2>
           {close}
         </div>
 

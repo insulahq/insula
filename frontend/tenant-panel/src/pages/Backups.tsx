@@ -339,9 +339,9 @@ export default function Backups() {
           data-testid="cart-delete-confirm"
         >
           <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-gray-800">
-            <h3 id="delete-cart-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">
+            <h2 id="delete-cart-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">
               Delete this restore cart?
-            </h3>
+            </h2>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
               The cart and everything selected in it are discarded. Your backups are
               not affected — only this restore selection. This cannot be undone.

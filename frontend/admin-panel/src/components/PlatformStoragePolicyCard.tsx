@@ -290,9 +290,9 @@ export default function PlatformStoragePolicyCard() {
       {confirming && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setConfirming(null)}>
           <div className="bg-white dark:bg-gray-800 rounded-xl p-6 max-w-lg shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">
               Confirm: switch platform storage to {TIER_LABEL[confirming]}?
-            </h3>
+            </h2>
             <ul className="text-sm text-gray-700 dark:text-gray-300 space-y-1 mb-4 list-disc pl-5">
               <li><strong>Longhorn volumes:</strong> {confirming === 'ha' ? '1 → 3 replicas (Longhorn rebuilds in background)' : '3 → 1 replica (extra copies deleted permanently)'}</li>
               <li><strong>Postgres (CNPG):</strong> {confirming === 'ha' ? '1 → 3 instances (streaming replication, primary stays primary)' : '3 → 1 instance (replicas removed; primary keeps data)'}</li>

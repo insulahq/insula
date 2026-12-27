@@ -59,7 +59,7 @@ export function PrivateRegistryPanel({ tenantId, deploymentId, deploymentName, o
         <header className="mb-4 flex items-center justify-between">
           <div className="flex items-center gap-2">
             <KeyRound size={18} className="text-gray-500" />
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Private registry</h3>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Private registry</h2>
           </div>
           <button type="button" onClick={onClose} className="rounded p-1 text-gray-500 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={18} />

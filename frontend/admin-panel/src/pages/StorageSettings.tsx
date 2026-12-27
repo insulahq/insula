@@ -171,6 +171,7 @@ function LonghornIframeModal({ url, onClose }: { url: string; onClose: () => voi
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="longhorn-iframe-title"
       data-testid="longhorn-iframe-modal"
       onClick={onClose}
     >
@@ -185,7 +186,7 @@ function LonghornIframeModal({ url, onClose }: { url: string; onClose: () => voi
         <div className="flex items-center justify-between gap-3 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800 px-4 py-2">
           <div className="flex items-center gap-2">
             <Database size={18} className="text-gray-700 dark:text-gray-300" />
-            <span className="text-sm font-semibold text-gray-900 dark:text-gray-100">Longhorn Dashboard</span>
+            <h2 id="longhorn-iframe-title" className="text-sm font-semibold text-gray-900 dark:text-gray-100">Longhorn Dashboard</h2>
             <a
               href={url}
               target="_blank"

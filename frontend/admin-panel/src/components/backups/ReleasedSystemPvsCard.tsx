@@ -136,10 +136,10 @@ function ReclaimModal({ pv, onClose }: { readonly pv: SupersededSystemPv; readon
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-6 py-4">
-          <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
             <AlertTriangle size={18} className="text-red-500" />
             Reclaim superseded database volume
-          </h3>
+          </h2>
           <button onClick={onClose} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={18} />
           </button>

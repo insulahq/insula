@@ -216,9 +216,9 @@ export default function DomainDetail() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" data-testid="verify-dns-modal">
           <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-800 p-6 shadow-xl">
             <div className="flex items-start justify-between">
-              <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
                 DNS Verification
-              </h3>
+              </h2>
               <button
                 type="button"
                 onClick={() => { setShowVerifyModal(false); verifyDomain.reset(); }}
@@ -345,7 +345,7 @@ export default function DomainDetail() {
       {showDeleteModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" data-testid="delete-domain-modal">
           <div className="w-full max-w-xl rounded-xl bg-white dark:bg-gray-800 p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold text-red-600 dark:text-red-400">Delete Domain</h3>
+            <h2 className="text-lg font-semibold text-red-600 dark:text-red-400">Delete Domain</h2>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
               This will permanently delete the following resources. This action cannot be undone.
             </p>
@@ -604,7 +604,7 @@ function MigrateDnsModal({ domainId, currentGroupId, groups, migrateDns, onClose
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" data-testid="migrate-dns-modal">
       <div className="mx-4 w-full max-w-md rounded-xl bg-white dark:bg-gray-800 p-6 shadow-xl">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Migrate DNS</h3>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Migrate DNS</h2>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
           Move this domain from <span className="font-medium text-gray-900 dark:text-gray-100">{currentGroup?.name ?? 'Default Group'}</span> to a different DNS provider group. All DNS records will be synced to the new group.
         </p>
@@ -1449,7 +1449,7 @@ function RoutingTab({ tenantId, domainId, domainName, dnsMode }: {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" data-testid="add-route-modal">
           <div className="w-full max-w-xl rounded-xl bg-white dark:bg-gray-800 p-6 shadow-xl">
             <div className="flex items-center justify-between mb-4">
-              <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Add Ingress Route</h3>
+              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Add Ingress Route</h2>
               <button
                 type="button"
                 onClick={() => { setShowAddRoute(false); setSubdomain(''); setSubdomainError(null); createRoute.reset(); }}
@@ -2062,7 +2062,7 @@ function SyncRecordsModal({ tenantId, domainId, onClose }: {
       <div className="mx-4 w-full max-w-5xl max-h-[80vh] flex flex-col rounded-xl bg-white dark:bg-gray-800 shadow-xl">
         <div className="flex items-start justify-between gap-4 border-b border-gray-200 dark:border-gray-700 px-6 py-4">
           <div>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Sync Records</h3>
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Sync Records</h2>
             <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
               Compares this domain&apos;s records here (local) with the DNS server (remote). Nothing changes until you
               pick an action: Push and Pull copy one side to the other, Remove deletes from one side only.

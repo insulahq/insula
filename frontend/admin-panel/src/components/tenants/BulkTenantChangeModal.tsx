@@ -59,9 +59,9 @@ export default function BulkTenantChangeModal({ kind, count, onCancel, onConfirm
         onClick={(e) => e.stopPropagation()}
         data-testid={`bulk-change-${kind}-modal`}
       >
-        <h3 id="bulk-change-title" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+        <h2 id="bulk-change-title" className="text-lg font-semibold text-gray-900 dark:text-gray-100">
           {copy.title} {plural(count, 'tenant')}?
-        </h3>
+        </h2>
         <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">{copy.body}</p>
 
         <label htmlFor="bulk-change-target" className="mt-4 block text-sm font-medium text-gray-700 dark:text-gray-300">

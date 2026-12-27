@@ -162,9 +162,9 @@ export default function TemplateEditor({ templateId, onClose }: TemplateEditorPr
       <div className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-lg bg-white shadow-xl dark:bg-gray-800">
         <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
           <div className="flex items-center gap-3">
-            <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+            <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
               Edit Template
-            </h3>
+            </h2>
             {template && (
               <>
                 <span className="rounded bg-gray-100 px-1.5 py-0.5 text-[10px] font-mono dark:bg-gray-700 dark:text-gray-200">
@@ -305,9 +305,9 @@ export default function TemplateEditor({ templateId, onClose }: TemplateEditorPr
             {/* Side column: variables + preview */}
             <div className="flex flex-col gap-3 overflow-y-auto">
               <section className="rounded border border-gray-200 p-3 dark:border-gray-700">
-                <h4 className="mb-2 text-xs font-semibold text-gray-700 dark:text-gray-200">
+                <h3 className="mb-2 text-xs font-semibold text-gray-700 dark:text-gray-200">
                   Variables
-                </h4>
+                </h3>
                 {template.variablesSchema && template.variablesSchema.length > 0 ? (
                   <ul className="space-y-1 text-[11px] text-gray-700 dark:text-gray-200">
                     {template.variablesSchema.map((v) => (
@@ -326,7 +326,7 @@ export default function TemplateEditor({ templateId, onClose }: TemplateEditorPr
                 onSubmit={onPreview}
                 className="flex flex-col gap-2 rounded border border-gray-200 p-3 dark:border-gray-700"
               >
-                <h4 className="text-xs font-semibold text-gray-700 dark:text-gray-200">Preview</h4>
+                <h3 className="text-xs font-semibold text-gray-700 dark:text-gray-200">Preview</h3>
                 <label className="text-[11px] text-gray-600 dark:text-gray-300">
                   Sample variables (JSON)
                   <textarea

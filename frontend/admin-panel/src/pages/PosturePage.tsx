@@ -1085,9 +1085,9 @@ function NetpolApplyModal({ template, onClose }: { template: NetworkPolicyTempla
     <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4" onClick={onClose} data-testid="netpol-apply-modal">
       <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-800 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-6 py-4">
-          <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
             <AlertTriangle size={18} className="text-amber-500" /> Apply “{template.title}”
-          </h3>
+          </h2>
           <button onClick={onClose} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"><XCircle size={18} /></button>
         </div>
         <div className="px-6 py-5 space-y-4 text-sm">
@@ -1156,7 +1156,7 @@ function NetpolRemoveModal({ onClose }: { onClose: () => void }) {
     <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4" onClick={onClose} data-testid="netpol-remove-modal">
       <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-800 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-6 py-4">
-          <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100"><ShieldOff size={18} className="text-red-500" /> Remove NetworkPolicy hardening</h3>
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100"><ShieldOff size={18} className="text-red-500" /> Remove NetworkPolicy hardening</h2>
           <button onClick={onClose} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700"><XCircle size={18} /></button>
         </div>
         <div className="px-6 py-5 space-y-4 text-sm">
@@ -1423,7 +1423,7 @@ function SshLockdownModal({ node, onClose }: { node: NodeSecuritySnapshot; onClo
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-2xl rounded-lg bg-white dark:bg-gray-900 shadow-xl">
         <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-5 py-3">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Restrict SSH to mesh on <NodeName name={node.name} /></h3>
+          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Restrict SSH to mesh on <NodeName name={node.name} /></h2>
           <button type="button" onClick={onClose} className="text-gray-500 hover:text-gray-700">✕</button>
         </div>
         <div className="px-5 py-4 space-y-4 text-sm">
@@ -1580,12 +1580,12 @@ function Fail2banModal({ node, onClose }: { node: NodeSecuritySnapshot; onClose:
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40 p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-2xl rounded-lg bg-white dark:bg-gray-900 shadow-xl" data-testid="fail2ban-modal">
         <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-5 py-3">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
             fail2ban bans on <NodeName name={node.name} />
             <span className="ml-2 text-xs font-normal text-gray-500">
               {f.bannedNowCount} active · {f.bansLast24h} in 24h · {f.bansTotal} all-time
             </span>
-          </h3>
+          </h2>
           <button type="button" onClick={onClose} className="text-gray-500 hover:text-gray-700">✕</button>
         </div>
         <div className="max-h-[60vh] overflow-y-auto px-5 py-4">

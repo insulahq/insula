@@ -91,9 +91,9 @@ export default function MailMigrationProgressModal({ runId, onClose }: Props) {
           ) : (
             <XCircle size={20} className="text-red-600" />
           )}
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
             Mail Storage Migration
-          </h3>
+          </h2>
         </div>
 
         {isLoading && (

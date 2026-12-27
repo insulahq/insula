@@ -248,9 +248,9 @@ export default function AdminUsers({ onSelectUser }: AdminUsersProps = {}) {
       {confirmBulkDelete && (
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50" onClick={() => setConfirmBulkDelete(false)}>
           <div className="w-full max-w-sm rounded-xl bg-white dark:bg-gray-800 p-6 shadow-xl" onClick={(e) => e.stopPropagation()}>
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
               Delete {selection.selectedCount} admin user{selection.selectedCount !== 1 ? 's' : ''}?
-            </h3>
+            </h2>
             <p className="mt-2 text-sm text-gray-500 dark:text-gray-400">
               This will permanently delete the selected admin users. This action cannot be undone.
             </p>

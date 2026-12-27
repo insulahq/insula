@@ -117,12 +117,12 @@ export default function PrivateWorkerTokenModal({
     >
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-2xl w-full p-6 space-y-4 max-h-[90vh] overflow-y-auto">
         <div className="flex items-start justify-between">
-          <h3
+          <h2
             id="pw-token-title"
             className="text-lg font-semibold text-gray-900 dark:text-gray-100"
           >
             Private worker token
-          </h3>
+          </h2>
           <button
             type="button"
             onClick={handleClose}

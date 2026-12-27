@@ -277,9 +277,9 @@ function ResizeConfirmModal({
             <HardDrive size={20} className="text-blue-600" />
           </div>
           <div className="flex-1">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
               Resize system-db-1 storage to {newGiB} GiB?
-            </h3>
+            </h2>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
               Online expansion via Longhorn — platform-api and PG stay running throughout.
               The new size lands as <code>requests.storage</code> on the PVC; Longhorn

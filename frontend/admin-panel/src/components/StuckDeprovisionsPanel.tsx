@@ -184,9 +184,9 @@ function ConfirmForceClearModal({ row, onClose }: { row: StuckDeprovision; onClo
         data-testid="confirm-force-clear-modal"
       >
         <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-5 py-3">
-          <h3 className="text-lg font-semibold text-red-700 dark:text-red-400 flex items-center gap-2">
+          <h2 className="text-lg font-semibold text-red-700 dark:text-red-400 flex items-center gap-2">
             <AlertOctagon size={18} /> Force-clear namespace
-          </h3>
+          </h2>
           <button onClick={onClose} aria-label="Close"><X size={18} /></button>
         </div>
 

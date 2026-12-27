@@ -350,7 +350,7 @@ export default function LimitsTab({ tenant, tenantId, onPlanSwitchOperation }: {
         <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4" data-testid="shrink-confirm-modal" onClick={(e) => { if (e.target === e.currentTarget && !updateTenant.isPending) setShrink(null); }}>
           <div role="dialog" aria-modal="true" aria-labelledby="shrink-title" className="w-full max-w-lg rounded-xl bg-white shadow-xl dark:bg-gray-800">
             <div className="border-b border-red-200 bg-red-50 px-5 py-3 dark:border-red-700/40 dark:bg-red-900/20">
-              <h3 id="shrink-title" className="flex items-center gap-2 text-base font-semibold text-red-800 dark:text-red-200"><AlertCircle size={18} aria-hidden="true" /> Destructive storage shrink</h3>
+              <h2 id="shrink-title" className="flex items-center gap-2 text-base font-semibold text-red-800 dark:text-red-200"><AlertCircle size={18} aria-hidden="true" /> Destructive storage shrink</h2>
             </div>
             <div className="space-y-3 p-5 text-sm text-gray-700 dark:text-gray-300">
               <p>You are shrinking storage from <strong>{shrink.currentGi} GiB</strong> to <strong>{shrink.targetGi} GiB</strong>.</p>

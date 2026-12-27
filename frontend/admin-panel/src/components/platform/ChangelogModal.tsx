@@ -42,10 +42,10 @@ export default function ChangelogModal({ version, onApprove, onClose, canApprove
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50 p-4">
       <div className="flex max-h-[85vh] w-full max-w-2xl flex-col rounded-lg bg-white shadow-xl dark:bg-gray-800">
         <div className="flex items-center justify-between border-b border-gray-200 px-5 py-3 dark:border-gray-700">
-          <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
             <FileText className="h-4 w-4" />
             Changelog{version ? <span className="font-mono text-gray-500 dark:text-gray-400">v{version}</span> : null}
-          </h3>
+          </h2>
           <button
             type="button"
             onClick={onClose}

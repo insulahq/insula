@@ -63,14 +63,14 @@ export default function AppPreviewModal({ tenantId, deploymentId, deploymentName
   }, [onClose]);
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" data-testid="app-preview-modal">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 p-4" role="dialog" aria-modal="true" aria-labelledby="app-preview-title" data-testid="app-preview-modal">
       <div className="flex h-[90vh] w-full max-w-6xl flex-col overflow-hidden rounded-xl bg-white shadow-2xl dark:bg-gray-900">
         <div className="flex items-center gap-3 border-b border-gray-200 px-4 py-2.5 dark:border-gray-700">
           <Eye size={18} className="text-gray-600 dark:text-gray-300" />
           <div className="min-w-0">
-            <div className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">
+            <h2 id="app-preview-title" className="truncate text-sm font-semibold text-gray-900 dark:text-gray-100">
               Preview — {deploymentName}
-            </div>
+            </h2>
             <div className="text-[11px] text-gray-500 dark:text-gray-400">
               Direct view of the running app — no route needed. Link expires after ~15 minutes.
             </div>

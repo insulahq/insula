@@ -2003,7 +2003,7 @@ export default function DatabaseManager() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/40" data-testid="pvc-file-picker-overlay">
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 w-full max-w-lg mx-4 flex flex-col max-h-[70vh]">
             <div className="flex items-center justify-between px-5 py-4 border-b border-gray-200 dark:border-gray-700">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Import SQL from File Manager</h3>
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Import SQL from File Manager</h2>
               <button
                 type="button"
                 onClick={() => setPvcPickerOpen(false)}
@@ -2150,7 +2150,7 @@ export default function DatabaseManager() {
       {confirmDropTable && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setConfirmDropTable(null)}>
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 max-w-sm w-full mx-4" onClick={(e) => e.stopPropagation()} data-testid="confirm-drop-table">
-            <h3 className="text-lg font-semibold text-red-600 dark:text-red-400 mb-2">Drop Table</h3>
+            <h2 className="text-lg font-semibold text-red-600 dark:text-red-400 mb-2">Drop Table</h2>
             <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
               Are you sure you want to drop <span className="font-mono font-semibold">{confirmDropTable}</span>? This will permanently delete the table and all its data.
             </p>
@@ -2168,7 +2168,7 @@ export default function DatabaseManager() {
       {confirmTruncateTable && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={() => setConfirmTruncateTable(null)}>
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-2xl p-6 max-w-sm w-full mx-4" onClick={(e) => e.stopPropagation()} data-testid="confirm-truncate-table">
-            <h3 className="text-lg font-semibold text-amber-600 dark:text-amber-400 mb-2">Truncate Table</h3>
+            <h2 className="text-lg font-semibold text-amber-600 dark:text-amber-400 mb-2">Truncate Table</h2>
             <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">
               Are you sure you want to truncate <span className="font-mono font-semibold">{confirmTruncateTable}</span>? This will delete all rows but keep the table structure.
             </p>

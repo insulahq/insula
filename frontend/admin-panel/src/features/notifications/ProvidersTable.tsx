@@ -626,9 +626,9 @@ function ProviderTestDialog({ provider, onClose }: TestDialogProps) {
         className="w-full max-w-md space-y-3 rounded-lg bg-white p-5 shadow-xl dark:bg-gray-800"
         data-testid="provider-test-dialog"
       >
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
           Test provider — {provider.name}
-        </h3>
+        </h2>
         <p className="text-xs text-gray-500 dark:text-gray-400">
           {isNtfy
             ? `Publishes a test message to the configured topic${provider.ntfyTopic ? ` "${provider.ntfyTopic}"` : ''} — open the topic in your ntfy app to verify server, topic and credentials.`

@@ -698,12 +698,12 @@ function RunProgressModal({
     >
       <div className="w-full max-w-xl rounded-xl bg-white dark:bg-gray-800 shadow-xl">
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-5 py-3">
-          <h3
+          <h2
             id="mail-archive-run-modal-title"
             className="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-gray-100"
           >
             <Archive size={16} /> {run.triggeredBy === 'restore' ? 'Restore run' : 'Archive run'}
-          </h3>
+          </h2>
           <button
             onClick={onClose}
             disabled={!terminal}
@@ -798,7 +798,7 @@ function ConfirmModal({
     >
       <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-800 shadow-xl">
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-5 py-3">
-          <h3 id={titleId} className="text-base font-semibold text-gray-900 dark:text-gray-100">{title}</h3>
+          <h2 id={titleId} className="text-base font-semibold text-gray-900 dark:text-gray-100">{title}</h2>
           <button onClick={onCancel} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={16} />
           </button>
@@ -847,9 +847,9 @@ function RestoreConfirmModal({
     <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4">
       <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-800 shadow-xl">
         <div className="flex items-center justify-between border-b border-red-200 dark:border-red-800 bg-red-50 dark:bg-red-900/20 px-5 py-3">
-          <h3 className="flex items-center gap-2 text-base font-semibold text-red-700 dark:text-red-300">
+          <h2 className="flex items-center gap-2 text-base font-semibold text-red-700 dark:text-red-300">
             <AlertTriangle size={16} /> DESTRUCTIVE: Restore from archive
-          </h3>
+          </h2>
           <button onClick={onCancel} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <X size={16} />
           </button>

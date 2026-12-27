@@ -1477,7 +1477,7 @@ function ConfirmDeleteWafExclusionModal({ ex, hostname, isDeleting, error, onCan
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-md rounded-lg bg-white dark:bg-gray-800 p-5 shadow-xl" data-testid="confirm-delete-waf-exclusion-modal">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Delete WAF exclusion?</h3>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-2">Delete WAF exclusion?</h2>
         <p className="text-sm text-gray-700 dark:text-gray-300">
           {ex.scope === 'all_rules'
             ? <>The WAF will check every rule again</>
@@ -1611,7 +1611,7 @@ function AddWafExclusionModal({ tenantId, routeId, hostname, prefill, onClose }:
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" role="dialog" aria-modal="true">
       <div className="w-full max-w-lg rounded-lg bg-white dark:bg-gray-800 p-5 shadow-xl" data-testid="add-waf-exclusion-modal">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">Add WAF exclusion</h3>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-white mb-1">Add WAF exclusion</h2>
         <p className="text-xs text-gray-600 dark:text-gray-400 mb-4">
           Scoped to <strong className="font-mono">{hostname}</strong> — your other
           routes (and other tenants) are unaffected.

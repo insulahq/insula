@@ -802,7 +802,7 @@ export default function Files() {
       {showUrlDownload && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={(e) => { if (e.target === e.currentTarget && !downloading) setShowUrlDownload(false); }}>
           <div className="w-full max-w-md rounded-xl bg-white dark:bg-gray-800 p-5 shadow-xl">
-            <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-3">Download from URL</h3>
+            <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-3">Download from URL</h2>
             <div className="space-y-3">
               <div>
                 <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">URL</label>
@@ -1060,7 +1060,7 @@ export default function Files() {
         <div className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-black/50 p-4" onClick={(e) => { if (e.target === e.currentTarget) setShowTrash(false); }}>
           <div className="mt-10 w-full max-w-4xl rounded-xl bg-white p-5 shadow-xl dark:bg-gray-800">
             <div className="mb-4 flex items-center justify-between">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Recycle Bin</h3>
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Recycle Bin</h2>
               <button onClick={() => setShowTrash(false)} aria-label="Close recycle bin" className="rounded p-1 text-gray-400 hover:bg-gray-100 hover:text-gray-600 dark:hover:bg-gray-700 dark:hover:text-gray-300">
                 <X size={16} />
               </button>
@@ -1123,7 +1123,7 @@ export default function Files() {
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="fixed inset-0 bg-black/50" onClick={() => setChmodTarget(null)} />
           <div className="relative w-full max-w-sm rounded-2xl bg-white dark:bg-gray-800 p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">Change Permissions</h3>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">Change Permissions</h2>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-3 font-mono truncate">{chmodTarget.path}</p>
             {selected.size > 1 && (
               <p className="text-xs text-brand-600 dark:text-brand-400 mb-3">Applying to {selected.size} selected items</p>
@@ -1230,7 +1230,7 @@ export default function Files() {
         <div className="fixed inset-0 z-50 flex items-center justify-center">
           <div className="fixed inset-0 bg-black/50" onClick={() => { setChownTarget(null); setChownOwnerName(''); setChownGroupName(''); }} />
           <div className="relative w-full max-w-sm rounded-2xl bg-white dark:bg-gray-800 p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">Change Ownership</h3>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-4">Change Ownership</h2>
             <p className="text-xs text-gray-500 dark:text-gray-400 mb-3 font-mono truncate">{chownTarget.path}</p>
             {selected.size > 1 && (
               <p className="text-xs text-brand-600 dark:text-brand-400 mb-3">Applying to {selected.size} selected items</p>
@@ -1761,9 +1761,9 @@ function ExtractDialog({
     // is now capped to the screen and the list scrolls inside it.
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" onClick={(e) => { if (e.target === e.currentTarget && status !== 'extracting') onClose(); }}>
       <div className="flex max-h-full w-full max-w-md flex-col overflow-y-auto rounded-xl bg-white p-5 shadow-xl dark:bg-gray-800" data-testid="extract-dialog">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3 shrink-0">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3 shrink-0">
           Extract Archive
-        </h3>
+        </h2>
 
         {status === 'done' ? (
           <div className="text-center py-4">
@@ -1929,7 +1929,7 @@ function FileEditor({ path, onClose }: { readonly path: string; readonly onClose
       {showUnsavedDialog && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={(e) => { if (e.target === e.currentTarget) setShowUnsavedDialog(false); }}>
           <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-gray-800">
-            <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-2">Unsaved Changes</h3>
+            <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100 mb-2">Unsaved Changes</h2>
             <p className="text-sm text-gray-500 dark:text-gray-400 mb-4">
               You have unsaved changes to <span className="font-medium text-gray-700 dark:text-gray-300">{filename}</span>. What would you like to do?
             </p>
@@ -2004,7 +2004,7 @@ function SimpleDialog({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="w-full max-w-sm rounded-xl bg-white p-5 shadow-xl dark:bg-gray-800">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">{title}</h3>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-3">{title}</h2>
         {children}
         <div className="mt-4 flex justify-end gap-2">
           <button onClick={onClose} className="rounded-lg border border-gray-300 px-4 py-2 text-sm text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-300 dark:hover:bg-gray-700">Cancel</button>

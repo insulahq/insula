@@ -102,9 +102,9 @@ export function AdminMailboxLoginPasswordsModal({
     <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
       <div className="w-full max-w-2xl rounded-xl bg-white dark:bg-gray-800 shadow-xl" onClick={(e) => e.stopPropagation()} role="dialog" aria-modal="true" aria-label={`Login passwords for ${fullAddress}`} data-testid="admin-login-passwords-modal">
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-6 py-4">
-          <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
             <Key size={16} className="text-amber-500" /> Login passwords · {fullAddress}
-          </h3>
+          </h2>
           <button type="button" onClick={onClose} aria-label="Close" className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" data-testid="admin-login-passwords-close"><X size={16} /></button>
         </div>
 

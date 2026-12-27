@@ -282,9 +282,9 @@ function FsckRepairConfirmModal({
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div className="w-full max-w-md rounded-lg bg-white dark:bg-gray-900 p-5 shadow-xl">
-        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+        <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
           Repair filesystem on {pvcName}?
-        </h3>
+        </h2>
         <p className="mt-2 text-sm text-gray-600 dark:text-gray-300">
           This will:
         </p>
@@ -331,9 +331,9 @@ function FsckReportModal({
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50">
       <div className="w-full max-w-3xl rounded-lg bg-white dark:bg-gray-900 p-5 shadow-xl">
         <div className="flex items-start justify-between">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
             Filesystem check report
-          </h3>
+          </h2>
           <button
             type="button"
             onClick={onClose}

@@ -109,9 +109,9 @@ export default function BulkRunModal({ controller }: BulkRunModalProps) {
       >
         <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-3 dark:border-gray-700">
           <div className="min-w-0">
-            <h3 id="bulk-run-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">
+            <h2 id="bulk-run-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">
               {state.title} — {plural(counts.total, state.noun)}
-            </h3>
+            </h2>
             <p className="mt-0.5 truncate text-xs text-gray-500 dark:text-gray-400" aria-live="polite" data-testid="bulk-run-phase">
               {phaseText}
             </p>

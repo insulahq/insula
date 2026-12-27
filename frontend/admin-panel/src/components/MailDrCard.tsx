@@ -718,9 +718,9 @@ export default function MailDrCard() {
             <div className="flex items-start gap-3">
               <ArrowRight size={20} className="text-brand-600 dark:text-brand-400 shrink-0 mt-0.5" />
               <div className="flex-1">
-                <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+                <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                   Change primary mail node?
-                </h3>
+                </h2>
                 <div className="mt-2 space-y-2 text-sm text-gray-700 dark:text-gray-300">
                   <p>
                     Mail is currently running on{' '}
@@ -1004,10 +1004,10 @@ function RecoverModal({ defaultTarget, brokenNode, candidates, onClose, onStarte
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-6 py-4">
-          <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
             <AlertTriangle size={18} className="text-red-500" />
             Recover mail to a working node
-          </h3>
+          </h2>
           <button onClick={onClose} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700">
             <span aria-hidden="true">×</span>
           </button>

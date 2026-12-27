@@ -608,10 +608,10 @@ function TenantCatalogCard({
 
 function SectionHeading({ icon: Icon, title }: { readonly icon: React.ElementType; readonly title: string }) {
   return (
-    <h4 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
+    <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
       <Icon size={16} className="text-blue-600 dark:text-blue-400" />
       {title}
-    </h4>
+    </h3>
   );
 }
 
@@ -676,7 +676,7 @@ function AppDetailPanel({
               <div className="flex items-center gap-4">
                 <AppIcon entryId={entry.id} size={48} />
                 <div>
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">{entry.name}</h3>
+                  <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">{entry.name}</h2>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="text-sm text-gray-500 dark:text-gray-400">v{entry.version}</span>
                     {entry.url && (
@@ -1855,7 +1855,7 @@ function InstalledTab({ atLimit }: { readonly atLimit: boolean }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="soft-delete-modal">
           <div className="fixed inset-0 bg-black/50" onClick={() => setSoftDeleteConfirm(null)} />
           <div className="relative w-full max-w-md rounded-2xl bg-white dark:bg-gray-800 p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-2">Delete Deployment</h3>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-2">Delete Deployment</h2>
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-3">
               Are you sure you want to delete <span className="font-semibold text-gray-900 dark:text-gray-100">{softDeleteConfirm.name}</span>?
             </p>
@@ -1918,7 +1918,7 @@ function InstalledTab({ atLimit }: { readonly atLimit: boolean }) {
         <div className="fixed inset-0 z-50 flex items-center justify-center" data-testid="permanent-delete-modal">
           <div className="fixed inset-0 bg-black/50" onClick={() => setPermanentDeleteConfirm(null)} />
           <div className="relative w-full max-w-md rounded-2xl bg-white dark:bg-gray-800 p-6 shadow-xl">
-            <h3 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-2">Permanently Delete</h3>
+            <h2 className="text-lg font-bold text-gray-900 dark:text-gray-100 mb-2">Permanently Delete</h2>
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">
               Are you sure you want to permanently delete <span className="font-semibold text-gray-900 dark:text-gray-100">{permanentDeleteConfirm.name}</span>? This action cannot be undone.
             </p>

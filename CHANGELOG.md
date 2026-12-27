@@ -17,6 +17,13 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 - **yq 4.54.3 → 4.55.1** on new servers, a maintenance release. It is the tool `bootstrap.sh` uses to
   write the secrets bundle and to protect existing objects. Installed servers keep the yq they have.
 
+### Fixed
+
+- **Screen readers get the right heading order in every dialog.** In about 95 dialogs of both panels the
+  title was level 3 and level 2 was missing. It is level 2 now, with the sections below it at level 3. The
+  app preview, the Stalwart web admin and the Longhorn dashboard had no heading at all and have one now.
+  They look the same.
+
 ## [2026.12.11] - 2026-12-26
 
 > **Measured on lab staging** (three servers, 2026.12.10 → 2026.12.11-rc.1, applied from the

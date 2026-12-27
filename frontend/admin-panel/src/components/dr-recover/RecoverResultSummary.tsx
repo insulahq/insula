@@ -68,7 +68,7 @@ export default function RecoverResultSummary({ result }: { readonly result: DrRe
           className="rounded-lg border border-gray-200 bg-gray-50 p-3 dark:border-gray-700 dark:bg-gray-900/40"
           data-testid="dr-recover-reconcile"
         >
-          <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Services re-established</h4>
+          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">Services re-established</h3>
           <ul className="mt-1.5 space-y-1 text-sm text-gray-700 dark:text-gray-300">
             <li className="flex items-center gap-2">
               <span className={badge(result.reconcile.ingress === 'reconciled' ? 'ok' : result.reconcile.ingress === 'failed' ? 'bad' : 'muted')}>
@@ -94,9 +94,9 @@ export default function RecoverResultSummary({ result }: { readonly result: DrRe
 
       {result.residualGaps.length > 0 && (
         <div data-testid="dr-recover-residual-gaps">
-          <h4 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100">
+          <h3 className="flex items-center gap-1.5 text-sm font-semibold text-gray-900 dark:text-gray-100">
             <ArrowRight size={14} /> Remaining manual steps
-          </h4>
+          </h3>
           <ul className="mt-1.5 list-disc space-y-1 pl-6 text-sm text-gray-700 dark:text-gray-300">
             {result.residualGaps.map((gap, i) => (
               <li key={i}>{gap}</li>

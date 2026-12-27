@@ -277,12 +277,12 @@ export default function MailPortExposureCard() {
           aria-labelledby="mail-port-exposure-confirm-title"
         >
           <div className="relative w-full max-w-md bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 p-6 space-y-4">
-            <h3
+            <h2
               id="mail-port-exposure-confirm-title"
               className="text-lg font-semibold text-gray-900 dark:text-gray-100"
             >
               Switch to {selectedOption.title}?
-            </h3>
+            </h2>
             <p className="text-sm text-gray-600 dark:text-gray-400">
               {selectedOption.switchWarning}
             </p>

@@ -49,9 +49,9 @@ export default function TenantFolderPicker({
       onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}
     >
       <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-gray-800">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">
           {title ?? 'Choose the folder this hostname serves'}
-        </h3>
+        </h2>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">
           {description ?? "Any folder on the tenant's storage. The hostname serves it as its document root."}
         </p>

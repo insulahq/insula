@@ -205,7 +205,7 @@ export default function StorageUsageTab() {
       {confirmOpen && purgeMutation.data?.data && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
           <div className="w-full max-w-lg rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 p-6 shadow-xl">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2 flex items-center gap-2">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-2 flex items-center gap-2">
               {purgeMutation.data.data.dryRun ? (
                 <>
                   <AlertTriangle size={20} className="text-amber-500" />
@@ -217,7 +217,7 @@ export default function StorageUsageTab() {
                   Purge Complete
                 </>
               )}
-            </h3>
+            </h2>
             {purgeMutation.data.data.dryRun ? (
               <>
                 <p className="text-sm text-gray-600 dark:text-gray-300 mb-4">

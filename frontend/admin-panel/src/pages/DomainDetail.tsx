@@ -98,7 +98,7 @@ export default function DomainDetail() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" data-testid="verify-dns-modal">
           <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-800 p-6 shadow-xl">
             <div className="flex items-start justify-between">
-              <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">DNS Verification</h3>
+              <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">DNS Verification</h2>
               <button
                 type="button"
                 onClick={() => { setShowVerifyModal(false); verifyDomain.reset(); }}

@@ -222,9 +222,9 @@ function BackupNowButton() {
         >
           <div className="w-full max-w-md rounded-xl border border-gray-200 bg-white shadow-xl dark:border-gray-700 dark:bg-gray-800">
             <header className="border-b border-gray-200 px-5 py-3 dark:border-gray-700">
-              <h3 id="backup-now-modal-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">
+              <h2 id="backup-now-modal-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">
                 Trigger on-demand backup
-              </h3>
+              </h2>
             </header>
             <div className="space-y-3 px-5 py-4 text-sm text-gray-700 dark:text-gray-300">
               <p>

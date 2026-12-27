@@ -160,9 +160,9 @@ function ConfirmModal({
       data-testid={testId}
     >
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-md w-full p-6 space-y-4">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
           {title}
-        </h3>
+        </h2>
         <p className="text-sm text-gray-600 dark:text-gray-300">{message}</p>
         <div className="flex justify-end gap-2 pt-2">
           <button

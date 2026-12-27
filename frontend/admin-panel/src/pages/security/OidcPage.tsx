@@ -261,7 +261,7 @@ function AuthenticationSection({ readOnly, settings, providers, hasAdminProvider
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="fixed inset-0 bg-black/50" onClick={() => setShowWarning(false)} />
           <div className="relative w-full max-w-md rounded-2xl bg-white dark:bg-gray-800 p-6 shadow-xl" data-testid="disable-admin-warning">
-            <div className="flex items-center gap-3 mb-4"><AlertTriangle size={24} className="text-amber-500 dark:text-amber-400" /><h3 className="text-lg font-semibold">Warning</h3></div>
+            <div className="flex items-center gap-3 mb-4"><AlertTriangle size={24} className="text-amber-500 dark:text-amber-400" /><h2 className="text-lg font-semibold">Warning</h2></div>
             <p className="text-sm text-gray-600 dark:text-gray-400 mb-4">Disabling local auth for admin panel means all admins must use SSO. If the OIDC provider becomes unavailable, use the break-glass URL above for emergency access.</p>
             <div className="space-y-3 mb-6">
               <label className="flex items-center gap-2 text-sm"><input type="checkbox" checked={warningChecks.tested} onChange={(e) => setWarningChecks({ ...warningChecks, tested: e.target.checked })} className="h-4 w-4 rounded border-gray-300 dark:border-gray-600" /> I have tested OIDC login and it works</label>

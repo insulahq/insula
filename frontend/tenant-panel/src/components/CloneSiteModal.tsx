@@ -129,7 +129,7 @@ export default function CloneSiteModal({ currentPath, onClose, onComplete }: Clo
           <div className="flex items-center justify-between">
             <div className="flex items-center gap-2">
               <Globe size={18} className="text-brand-500" />
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Clone Website</h3>
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Clone Website</h2>
             </div>
             <button onClick={() => { if (cloning) abortRef.current?.abort(); else onClose(); }}
               className="rounded p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">

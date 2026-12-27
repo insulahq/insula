@@ -100,12 +100,12 @@ function SettingRow({
 
 function StepHeading({ n, children }: { readonly n: number; readonly children: React.ReactNode }) {
   return (
-    <h4 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
+    <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100">
       <span className="inline-flex h-5 w-5 shrink-0 items-center justify-center rounded-full bg-brand-500 text-[11px] font-bold text-white">
         {n}
       </span>
       {children}
-    </h4>
+    </h3>
   );
 }
 

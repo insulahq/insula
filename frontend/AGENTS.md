@@ -64,6 +64,7 @@ light|dark|system; `DarkModeToggle` in the Header cycles it. Phone tables stack 
   `routes/TabRoute.tsx`; page actions in `ActionsMenu` (`A/pages/TenantDetail.tsx`).
 - **Form:** `useState` per field, `<form onSubmit>`, a mutation hook; modals are hand-rolled
   `fixed inset-0 z-50` overlays with `role="dialog"` (`A/components/CreateTenantModal.tsx`).
+  Their title is an `<h2>`, sections `<h3>` (lint: `insula/dialog-heading`).
 - **States:** loading = `Loader2` `animate-spin` (dashboards: skeletons); error = `ErrorPanel`;
   API down = `ApiUnavailable`; crash = `ErrorBoundary`; empty = inline text.
 

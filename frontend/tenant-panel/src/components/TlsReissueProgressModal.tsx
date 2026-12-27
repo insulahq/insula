@@ -65,9 +65,9 @@ export default function TlsReissueProgressModal({ taskId, onClose }: Props) {
     >
       <div className="w-full max-w-lg rounded-xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-xl">
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-5 py-4">
-          <h3 id="tls-reissue-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">
+          <h2 id="tls-reissue-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">
             Requesting a certificate{details?.domainName ? ` for ${details.domainName}` : ''}
-          </h3>
+          </h2>
           <button
             type="button"
             onClick={handleClose}

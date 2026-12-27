@@ -211,7 +211,7 @@ function UpgradeConfirmModal({
         aria-modal="true"
         data-testid="upgrade-confirm-modal"
       >
-        <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">Upgrade {deploymentName}</h3>
+        <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">Upgrade {deploymentName}</h2>
         <p className="text-sm text-gray-600 dark:text-gray-300">
           This will restart your app at version <span className="font-mono">v{toVersion}</span>
           {fromVersion && <> (currently <span className="font-mono">v{fromVersion}</span>)</>}. Database

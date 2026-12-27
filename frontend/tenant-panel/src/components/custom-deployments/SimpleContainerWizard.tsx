@@ -449,9 +449,9 @@ export function SimpleContainerWizard({ tenantId, existingNames, onClose, onCrea
           {/* Issues panel */}
           {(errorIssues.length > 0 || warningIssues.length > 0) && (
             <div className="rounded-lg border border-gray-200 p-3 dark:border-gray-700">
-              <h4 className="mb-2 flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
+              <h3 className="mb-2 flex items-center gap-1.5 text-sm font-medium text-gray-700 dark:text-gray-300">
                 <AlertTriangle size={14} /> Issues ({errorIssues.length} error, {warningIssues.length} warning)
-              </h4>
+              </h3>
               <ul className="space-y-1 text-xs">
                 {issues.map((iss, i) => (
                   <li key={i} className={clsx(
@@ -553,7 +553,7 @@ function SectionHeader({ title, tooltip, children }: { title: string; tooltip: s
   return (
     <div className="mb-2 flex items-end justify-between">
       <div className="flex items-center gap-1">
-        <h4 className="text-sm font-medium text-gray-700 dark:text-gray-300">{title}</h4>
+        <h3 className="text-sm font-medium text-gray-700 dark:text-gray-300">{title}</h3>
         <Tooltip text={tooltip} />
       </div>
       {children}

@@ -67,7 +67,7 @@ export default function FolderPickerDialog({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/50" onClick={(e) => { if (e.target === e.currentTarget) onClose(); }}>
       <div className="w-full max-w-md rounded-xl bg-white p-5 shadow-xl dark:bg-gray-800">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">{title}</h3>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 mb-1">{title}</h2>
         <p className="text-sm text-gray-500 dark:text-gray-400 mb-3">{description}</p>
 
         {/* Current path breadcrumb */}

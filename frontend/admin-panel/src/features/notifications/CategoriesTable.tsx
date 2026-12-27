@@ -478,9 +478,9 @@ function CategoryEditDrawer({ category, onClose }: CategoryEditDrawerProps) {
       <div className="flex-1 bg-black/40" onClick={onClose} />
       <div className="flex h-full w-full max-w-md flex-col overflow-y-auto bg-white dark:bg-gray-800">
         <div className="flex items-center justify-between border-b border-gray-200 px-4 py-3 dark:border-gray-700">
-          <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="text-sm font-semibold text-gray-900 dark:text-gray-100">
             Edit Source — {category.displayName}
-          </h3>
+          </h2>
           <button
             type="button"
             onClick={onClose}

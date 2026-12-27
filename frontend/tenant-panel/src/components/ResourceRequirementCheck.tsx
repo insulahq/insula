@@ -137,9 +137,9 @@ export default function ResourceRequirementCheck({
       className="rounded-lg border border-gray-200 dark:border-gray-700 p-4"
       data-testid="resource-requirement-check"
     >
-      <h4 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">
+      <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-3">
         Resource Requirements
-      </h4>
+      </h3>
 
       {isLoading && (
         <div className="flex items-center gap-2 text-sm text-gray-500 dark:text-gray-400">

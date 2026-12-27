@@ -79,12 +79,12 @@ export default function DnsApexDriftTaskModal({ taskId, onClose }: Props) {
         onClick={(e) => e.stopPropagation()}
       >
         <div className="flex items-center justify-between border-b border-gray-100 px-5 py-3 dark:border-gray-700">
-          <h3
+          <h2
             id="dns-apex-drift-task-title"
             className="text-base font-semibold text-gray-900 dark:text-gray-100"
           >
             {task?.label ?? 'Repair route DNS records'}
-          </h3>
+          </h2>
           <button
             type="button"
             onClick={handleClose}
@@ -151,7 +151,7 @@ export default function DnsApexDriftTaskModal({ taskId, onClose }: Props) {
 
               {results.some((r) => r.added.length + r.removed.length + r.failures.length > 0) && (
                 <section data-testid="dns-apex-drift-task-results">
-                  <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Changes</h4>
+                  <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Changes</h3>
                   <ul className="space-y-2">
                     {results.map((r) => (
                       <li key={r.domainId} className="rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700" data-testid={`dns-apex-drift-result-${r.domainName}`}>

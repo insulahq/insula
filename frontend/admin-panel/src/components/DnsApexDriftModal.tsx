@@ -63,9 +63,9 @@ export default function DnsApexDriftModal({ report, onClose, onFixStarted }: Pro
       <div className="flex max-h-[90vh] w-full max-w-3xl flex-col rounded-xl bg-white shadow-xl dark:bg-gray-800">
         <div className="flex items-start justify-between gap-3 border-b border-gray-100 px-5 py-3 dark:border-gray-700">
           <div>
-            <h3 id="dns-apex-drift-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">
+            <h2 id="dns-apex-drift-title" className="text-base font-semibold text-gray-900 dark:text-gray-100">
               Apex DNS drift
-            </h3>
+            </h2>
             <p className="text-xs text-gray-500 dark:text-gray-400" data-testid="dns-apex-drift-scanned">
               {report
                 ? `Scanned ${new Date(report.scannedAt).toLocaleString()} (${report.trigger}) · ingress addresses ${SOURCE_LABEL[report.ingressSource]}`
@@ -131,7 +131,7 @@ export default function DnsApexDriftModal({ report, onClose, onFixStarted }: Pro
 
           {report && report.servers.length > 0 && (
             <section>
-              <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Servers</h4>
+              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Servers</h3>
               <div className="overflow-x-auto rounded-lg border border-gray-200 dark:border-gray-700">
                 <table className="w-full text-sm" data-testid="dns-apex-drift-servers">
                   <tbody className="divide-y divide-gray-100 dark:divide-gray-700">
@@ -163,9 +163,9 @@ export default function DnsApexDriftModal({ report, onClose, onFixStarted }: Pro
 
           {drifting.length > 0 && (
             <section>
-              <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 Drifting domains ({drifting.length}) · {report?.missingCount ?? 0} to add · {report?.staleCount ?? 0} to remove
-              </h4>
+              </h3>
               <ul className="space-y-2">
                 {drifting.map((d) => (
                   <DomainRow key={d.domainId} domain={d} checked={selected.has(d.domainId)} onToggle={() => toggle(d.domainId)} />
@@ -176,9 +176,9 @@ export default function DnsApexDriftModal({ report, onClose, onFixStarted }: Pro
 
           {holding.length > 0 && (
             <section data-testid="dns-apex-drift-held-section">
-              <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
+              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">
                 Kept on purpose ({holding.reduce((n, d) => n + d.heldCount, 0)})
-              </h4>
+              </h3>
               <ul className="space-y-2">
                 {holding.map((d) => (
                   <li key={d.domainId} className="rounded-lg border border-gray-200 px-3 py-2 dark:border-gray-700" data-testid={`dns-apex-drift-holding-${d.domainName}`}>
@@ -192,7 +192,7 @@ export default function DnsApexDriftModal({ report, onClose, onFixStarted }: Pro
 
           {unreadable.length > 0 && (
             <section>
-              <h4 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Could not be checked ({unreadable.length})</h4>
+              <h3 className="mb-1.5 text-xs font-semibold uppercase tracking-wide text-gray-500 dark:text-gray-400">Could not be checked ({unreadable.length})</h3>
               <ul className="space-y-1">
                 {unreadable.map((d) => (
                   <li key={d.domainId} className="text-sm text-gray-700 dark:text-gray-300" data-testid={`dns-apex-drift-unreadable-${d.domainName}`}>

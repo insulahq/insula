@@ -53,7 +53,7 @@ export function UpgradeTagModal({
   return (
     <div className="fixed inset-0 z-[60] flex items-center justify-center bg-black/40 p-4">
       <div className="w-full max-w-md rounded-lg bg-white p-6 shadow-xl dark:bg-gray-900">
-        <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Upgrade tag</h3>
+        <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">Upgrade tag</h2>
         <p className="mt-1 text-sm text-gray-500 dark:text-gray-400">
           Replace the image for <span className="font-mono">{row.name}</span>. The Pod restarts immediately.
         </p>

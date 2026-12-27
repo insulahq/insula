@@ -325,13 +325,14 @@ function StalwartIframeModal({ url, onClose }: StalwartIframeModalProps) {
       className="fixed inset-0 z-50 flex items-center justify-center bg-black/60 backdrop-blur-sm p-4"
       role="dialog"
       aria-modal="true"
+      aria-labelledby="stalwart-iframe-title"
       data-testid="stalwart-iframe-modal"
     >
       <div className="relative w-full max-w-[1400px] h-[90vh] bg-white dark:bg-gray-900 rounded-xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden flex flex-col">
         <div className="flex items-center justify-between px-4 py-2 border-b border-gray-200 dark:border-gray-700 bg-gray-50 dark:bg-gray-800">
-          <div className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
+          <h2 id="stalwart-iframe-title" className="flex items-center gap-2 text-sm font-semibold text-gray-700 dark:text-gray-200">
             <Server size={14} /> Stalwart Web Admin
-          </div>
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -381,9 +382,9 @@ function RotateConfirmModal({ pending, error, onClose, onConfirm }: RotateConfir
             <AlertTriangle size={20} className="text-amber-600" />
           </div>
           <div className="flex-1">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
               Rotate Stalwart admin password?
-            </h3>
+            </h2>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
               This generates a new random password and updates it{' '}
               <strong>in-flight via JMAP</strong> — no Stalwart restart required.
@@ -455,9 +456,9 @@ function RotateWebmailMasterConfirmModal({
             <Mail size={20} className="text-amber-600" />
           </div>
           <div className="flex-1">
-            <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+            <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
               Rotate webmail master password?
-            </h3>
+            </h2>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
               The <strong>master credential</strong> the webmail uses to open
               tenant mailboxes for &ldquo;Open Webmail&rdquo; is rotated in three

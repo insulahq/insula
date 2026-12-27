@@ -502,7 +502,7 @@ function DisableEmailCard({
           data-testid="disable-email-modal"
         >
           <div className="w-full max-w-xl rounded-xl bg-white dark:bg-gray-800 p-6 shadow-xl max-h-[90vh] overflow-y-auto">
-            <h3 className="text-lg font-semibold text-red-600 dark:text-red-400">Disable Email for {domain.domainName}</h3>
+            <h2 className="text-lg font-semibold text-red-600 dark:text-red-400">Disable Email for {domain.domainName}</h2>
             <p className="mt-2 text-sm text-gray-600 dark:text-gray-400">
               The following resources will be permanently deleted. This action cannot be undone.
             </p>
@@ -1122,10 +1122,10 @@ function EditMailboxModal({
         data-testid="edit-mailbox-modal"
       >
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-6 py-4">
-          <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
             <Edit2 size={16} className="text-brand-500" />
             Edit {mailbox.fullAddress}
-          </h3>
+          </h2>
           <button
             type="button"
             onClick={onClose}
@@ -1588,10 +1588,10 @@ function EditAliasModal({
     <div className="fixed inset-0 z-60 flex items-center justify-center bg-black/50 p-4" onClick={onClose}>
       <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-800 shadow-xl" onClick={(e) => e.stopPropagation()} data-testid="edit-alias-modal">
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-6 py-4">
-          <h3 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="flex items-center gap-2 text-lg font-semibold text-gray-900 dark:text-gray-100">
             <Edit2 size={16} className="text-brand-500" />
             Edit {alias.sourceAddress}
-          </h3>
+          </h2>
           <button type="button" onClick={onClose} className="rounded-md p-1.5 text-gray-400 hover:bg-gray-100 dark:hover:bg-gray-700" data-testid="edit-alias-close">
             <X size={16} />
           </button>

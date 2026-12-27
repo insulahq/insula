@@ -92,9 +92,9 @@ export default function OperationProgressModal({ operationId, title, onClose, on
     >
       <div className="w-full max-w-lg rounded-xl bg-white dark:bg-gray-800 shadow-xl" onClick={(e) => e.stopPropagation()}>
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-5 py-3">
-          <h3 className="text-base font-semibold text-gray-900 dark:text-gray-100">
+          <h2 className="text-base font-semibold text-gray-900 dark:text-gray-100">
             {title ?? (op ? `${op.opType.replace(/_/g, ' ')} operation` : 'Operation in progress')}
-          </h3>
+          </h2>
           <div className="flex items-center gap-2">
             {/* "Run in Background" — the storage op continues server-side
                 regardless of whether this modal is open. The operator

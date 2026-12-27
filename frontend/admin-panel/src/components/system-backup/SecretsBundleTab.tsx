@@ -348,9 +348,9 @@ function DownloadModal({ run, onClose }: DownloadModalProps) {
         data-testid="download-modal"
       >
         <div className="border-b border-gray-200 dark:border-gray-700 px-5 py-3 flex items-center justify-between">
-          <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
+          <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100 flex items-center gap-2">
             <Download size={18} /> Secrets Bundle Export
-          </h3>
+          </h2>
           <button onClick={onClose} aria-label="Close" className="text-gray-500 hover:text-gray-700">×</button>
         </div>
 

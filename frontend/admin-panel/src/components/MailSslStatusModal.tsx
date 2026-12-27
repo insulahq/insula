@@ -99,12 +99,12 @@ export default function MailSslStatusModal({ onClose }: { readonly onClose: () =
       <div className="w-full max-w-4xl rounded-xl bg-white dark:bg-gray-800 shadow-xl max-h-[90vh] flex flex-col">
         {/* Header */}
         <div className="flex items-center justify-between border-b border-gray-100 dark:border-gray-700 px-5 py-3">
-          <h3
+          <h2
             id="mail-ssl-status-modal-title"
             className="flex items-center gap-2 text-base font-semibold text-gray-900 dark:text-gray-100"
           >
             <ShieldCheck size={16} /> Mail server SSL status
-          </h3>
+          </h2>
           <div className="flex items-center gap-2">
             <button
               type="button"

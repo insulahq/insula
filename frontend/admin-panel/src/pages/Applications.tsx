@@ -551,10 +551,10 @@ function AdminCatalogCard({
 
 function SectionHeading({ icon: Icon, title }: { readonly icon: React.ElementType; readonly title: string }) {
   return (
-    <h4 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
+    <h3 className="flex items-center gap-2 text-sm font-semibold text-gray-900 dark:text-gray-100 mb-2">
       <Icon size={16} className="text-brand-500" />
       {title}
-    </h4>
+    </h3>
   );
 }
 
@@ -645,7 +645,7 @@ function AppDetailPanel({
               <div className="flex items-center gap-4">
                 <AppIcon entryId={entry.id} size={48} />
                 <div>
-                  <h3 className="text-xl font-bold text-gray-900 dark:text-gray-100">{entry.name}</h3>
+                  <h2 className="text-xl font-bold text-gray-900 dark:text-gray-100">{entry.name}</h2>
                   <div className="mt-1 flex flex-wrap items-center gap-2">
                     <span className="text-sm text-gray-500 dark:text-gray-400">v{entry.version}</span>
                     {entry.url && (
@@ -1181,9 +1181,9 @@ function InstalledTab() {
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4" data-testid="bulk-confirm-modal">
           <div className="w-full max-w-md rounded-2xl border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 shadow-xl">
             <div className="flex items-center justify-between border-b border-gray-200 dark:border-gray-700 px-6 py-4">
-              <h3 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
+              <h2 className="text-lg font-semibold text-gray-900 dark:text-gray-100">
                 Confirm {bulkAction === 'delete' ? 'Remove' : bulkAction.charAt(0).toUpperCase() + bulkAction.slice(1)}
-              </h3>
+              </h2>
               <button type="button" onClick={() => setBulkAction(null)} className="rounded-md p-1 text-gray-400 hover:text-gray-600 dark:hover:text-gray-300">
                 <X size={20} />
               </button>

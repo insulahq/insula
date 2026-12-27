@@ -154,12 +154,12 @@ function CreateModal({ tenantId, onClose, onCreated }: CreateModalProps) {
       <div className="bg-white dark:bg-gray-800 rounded-xl shadow-xl max-w-md w-full p-6">
         <form onSubmit={handleSubmit} className="space-y-4">
           <div className="flex items-center justify-between">
-            <h3
+            <h2
               id="pw-create-title"
               className="text-lg font-semibold text-gray-900 dark:text-gray-100"
             >
               Create private worker
-            </h3>
+            </h2>
             <button
               type="button"
               onClick={onClose}
