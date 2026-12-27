@@ -12,6 +12,11 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ## [Unreleased]
 
+### Changed
+
+- **yq 4.54.3 → 4.55.1** on new servers, a maintenance release. It is the tool `bootstrap.sh` uses to
+  write the secrets bundle and to protect existing objects. Installed servers keep the yq they have.
+
 ## [2026.12.11] - 2026-12-26
 
 > **Measured on lab staging** (three servers, 2026.12.10 → 2026.12.11-rc.1, applied from the

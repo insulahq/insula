@@ -529,7 +529,7 @@ components:
     name: yq (mikefarah; host binary installed by bootstrap.sh)
     tier: "2"
     kind: binary
-    pinned: "v4.54.3"
+    pinned: "v4.55.1"
     pin_source: scripts/bootstrap.sh
     pin_check: true
     repos: [mikefarah/yq]
