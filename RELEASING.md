@@ -103,6 +103,13 @@ of `cosign.key` (including the `-----BEGIN/END-----` lines).
 > secret). Rotating only affects *future* releases — already-installed binaries
 > keep verifying against whatever `/etc/platform/cosign.pub` they were installed
 > with until the next upgrade.
+>
+> **Rotating the key also means updating its fingerprint in DNS.** The install docs
+> compare `cosign.pub` with a TXT record (its name is in
+> [the install guide](documentation/docs/getting-started/install.md#verify-the-download)).
+> Add a second record with the new value before the new key reaches `main`, and remove
+> the old one afterwards. The value is `sha256=` followed by the output of
+> `openssl pkey -pubin -in platform/cosign.pub -outform der | openssl dgst -sha256 -r | cut -d' ' -f1`.
 
 ### Production deployment — the admin-controlled pull model
 

@@ -166,9 +166,13 @@ clone; the installer travels inside the binary:
 # missing on minimal Debian: apt-get install -y curl ca-certificates).
 curl -fsSLO https://github.com/insulahq/insula/releases/latest/download/insula-linux-amd64
 
-# Verify the signature before running it — must print "Verified OK".
+# Verify it before running it — must print "Key OK" and "Verified OK". The first
+# compares the key with its fingerprint in DNS, which is kept outside GitHub.
 curl -fsSLO https://github.com/insulahq/insula/releases/latest/download/insula-linux-amd64.sig
 curl -fsSLO https://raw.githubusercontent.com/insulahq/insula/main/platform/cosign.pub
+fp=$(openssl pkey -pubin -in cosign.pub -outform der | openssl dgst -sha256 -r | cut -d' ' -f1)
+curl -fsS "https://dns.google/resolve?name=_insula-release-key.phoenix-tech.net&type=TXT" \
+  | grep -q "\"sha256=$fp\"" && echo "Key OK" || echo "WRONG KEY - stop"
 openssl dgst -sha256 -verify cosign.pub \
   -signature <(base64 -d insula-linux-amd64.sig) insula-linux-amd64
 

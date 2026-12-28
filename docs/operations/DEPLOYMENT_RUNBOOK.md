@@ -108,10 +108,14 @@ ssh root@<VPS_IP>
 # Download the signed installer binary (needs curl + openssl on the host):
 curl -fsSLO https://github.com/insulahq/insula/releases/latest/download/insula-linux-amd64
 
-# Verify it BEFORE running it — must print "Verified OK". See
+# Verify it BEFORE running it — must print "Key OK" (the key matches its
+# fingerprint in DNS, outside GitHub) and "Verified OK". See
 # PRODUCTION_PREFLIGHT_CHECKLIST.md §"Go / No-Go" for the cosign equivalent.
 curl -fsSLO https://github.com/insulahq/insula/releases/latest/download/insula-linux-amd64.sig
 curl -fsSLO https://raw.githubusercontent.com/insulahq/insula/main/platform/cosign.pub
+fp=$(openssl pkey -pubin -in cosign.pub -outform der | openssl dgst -sha256 -r | cut -d' ' -f1)
+curl -fsS "https://dns.google/resolve?name=_insula-release-key.phoenix-tech.net&type=TXT" \
+  | grep -q "\"sha256=$fp\"" && echo "Key OK" || echo "WRONG KEY - stop"
 openssl dgst -sha256 -verify cosign.pub -signature <(base64 -d insula-linux-amd64.sig) insula-linux-amd64
 
 chmod +x insula-linux-amd64 && sudo mv insula-linux-amd64 /usr/local/bin/insula

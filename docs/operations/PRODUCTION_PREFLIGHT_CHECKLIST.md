@@ -143,9 +143,13 @@ curl -fsSLO https://github.com/insulahq/insula/releases/latest/download/insula-l
 
 # Verify the signed binary BEFORE running it (production: do not skip).
 # openssl is already on the node and needs no flags-of-shame; it is the exact
-# check platform-ops makes on every self-upgrade. Must print "Verified OK".
+# check platform-ops makes on every self-upgrade. Must print "Key OK" (the key
+# matches its fingerprint in DNS, outside GitHub) and "Verified OK".
 curl -fsSLO https://github.com/insulahq/insula/releases/latest/download/insula-linux-amd64.sig
 curl -fsSLO https://raw.githubusercontent.com/insulahq/insula/main/platform/cosign.pub
+fp=$(openssl pkey -pubin -in cosign.pub -outform der | openssl dgst -sha256 -r | cut -d' ' -f1)
+curl -fsS "https://dns.google/resolve?name=_insula-release-key.phoenix-tech.net&type=TXT" \
+  | grep -q "\"sha256=$fp\"" && echo "Key OK" || echo "WRONG KEY - stop"
 openssl dgst -sha256 -verify cosign.pub \
   -signature <(base64 -d insula-linux-amd64.sig) insula-linux-amd64
 # With cosign instead: add --insecure-ignore-tlog=true (releases are signed with

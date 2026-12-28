@@ -14,6 +14,9 @@ Releases are cut ad-hoc with `scripts/cut-release.sh` (see [RELEASING.md](RELEAS
 
 ### Added
 
+- **The install guide checks the release key itself.** The key came from the same GitHub project as the
+  download, so whoever took over the project could have swapped both. The guide now compares it with a
+  fingerprint in DNS, outside GitHub. Installed servers are not affected: they keep the key they have.
 - **An alert when changed settings would not take effect.** Reloader restarts programs such as the mail
   server and the webmail after a change to their settings, passwords or certificates. The platform now
   alerts when it has not run for 15 minutes, and again when it is back.

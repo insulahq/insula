@@ -46,12 +46,20 @@ curl -fsSLO https://github.com/insulahq/insula/releases/latest/download/insula-l
 
 Never execute an unverified installer. Every release asset is signed with the
 project's offline release key; `cosign.pub`, kept in the repository, is the
-matching public trust anchor.
+matching public trust anchor. Its fingerprint is also published in DNS, outside
+GitHub: whoever got hold of the repository could swap the key and the download
+together, but not the DNS record.
 
 ```bash
 curl -fsSLO https://github.com/insulahq/insula/releases/latest/download/insula-linux-amd64.sig
 curl -fsSLO https://raw.githubusercontent.com/insulahq/insula/main/platform/cosign.pub
 
+# 1. Is this the real key? Compare it with the fingerprint in DNS.
+fp=$(openssl pkey -pubin -in cosign.pub -outform der | openssl dgst -sha256 -r | cut -d' ' -f1)
+curl -fsS "https://dns.google/resolve?name=_insula-release-key.phoenix-tech.net&type=TXT" \
+  | grep -q "\"sha256=$fp\"" && echo "Key OK" || echo "WRONG KEY - stop"
+
+# 2. Did this key sign the download?
 openssl dgst -sha256 -verify cosign.pub \
   -signature <(base64 -d insula-linux-amd64.sig) insula-linux-amd64
 ```
@@ -59,17 +67,23 @@ openssl dgst -sha256 -verify cosign.pub \
 It must print exactly:
 
 ```
+Key OK
 Verified OK
 ```
 
-Anything else — `Verification failure`, a base64 error, a non-zero exit — means
-the binary or the signature is not what we published: **delete the download and
+Anything else — `WRONG KEY`, `Verification failure`, a base64 error, a non-zero
+exit — means the key, the binary or the signature is not what we published, or
+that the DNS lookup failed: **delete the download and
 stop.** Do not run it.
 
 Nothing extra to install: a release signature is a base64-encoded
 ECDSA-P256-over-SHA-256 signature, so `openssl` checks it directly. This is the
 same check each node performs on every self-upgrade, which is why cosign is
 never installed on a server.
+
+!!! note "Installing from a fork"
+    A fork signs with its own key, so the first check does not apply to it. Ask
+    whoever runs the fork for the fingerprint of their key.
 
 !!! note "`<(…)` needs bash or zsh"
     In a plain POSIX `sh`, decode to a file first:

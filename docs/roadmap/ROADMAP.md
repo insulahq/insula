@@ -35,7 +35,7 @@
 | [R21](#r21--k3s-multi-minor-auto-step-adr-045--implementation-gap) | k3s multi-minor auto-step (ADR-045 ↔ code gap) | P3 | ✅ Shipped 2026-06-21 — `cluster upgrade` auto-steps multi-minor (auto-loop chosen) |
 | [R22](#r22--rc-validation-on-staging-via-flux-adr-045-mode-b) | RC validation on staging via Flux (Mode B) | P3 | ✅ Shipped 2026-06-21 — Flux re-pin now accepts `-rc.N` tags (gated by the prerelease flag) |
 | [R23](#r23--insula-single-binary-install--branding) | `insula` single-binary install + branding | — | ✅ **SHIPPED in v2026.7.4** (ADR-055) — bootstrap embedded in the signed `insula` binary, branded host paths, rebrand host-migration; this row said "Proposed" until 2026-10-07. Leftovers → [R23b](#r23b--adr-055-leftovers) |
-| [R23b](#r23b--adr-055-leftovers) | ADR-055 leftovers | P2 | Open — only the out-of-band key fingerprint (item 7) is left; the rest shipped in 2026.10.7 and 2026.12.11 |
+| [R23b](#r23b--adr-055-leftovers) | ADR-055 leftovers | P2 | ✅ Done — the last item, the key fingerprint outside GitHub (item 7), is in the install docs since 2026-12-28 |
 | [R24](#r24--proxy-protocol-support-for-cloud-load-balancers) | PROXY-protocol support for cloud (SNAT) load balancers | P2 | Proposed 2026-07-26 — real client IP is lost behind a SNAT-ing cloud LB (neither Traefik nor HAProxy accept inbound PROXY protocol); today needs a source-preserving L4-passthrough LB or DNS multi-A |
 | [R25](#r25--migration--dr-recover-completeness) | Migration / DR-recover completeness | P2 | ✅ Shipped — the encryption-key check gates recover-all and, by opening each tenant's repository, the cross-cluster migration import. Fleet migration importing an arbitrary, often older, bundle per tenant **fixed 2026-10-07** |
 | [R26](#r26--pin-the-k3s-installer-to-a-version-tag-not-master) | Pin the k3s installer to a version tag, not master | P2 | **SHIPPED 2026-09-28.** Operator decision recorded: KEEP — the new host was already a hard dependency (Calico, Helm, CSI snapshotter) and `k3s.io` is now contacted not at all |
@@ -1064,9 +1064,9 @@ Found 2026-10-07 while re-checking R23 against the code.
 6. ✅ **The VM tier installs through `insula bootstrap`** (2026.12.11):
    `vm-integration-tests/lib/insula-bootstrap.sh`, a binary built from the checkout
    on the branch tier, the signed download on the release tier.
-7. **First-binary trust:** the install docs fetch the binary and `cosign.pub`
-   from the same GitHub origin. Publish the key fingerprint out of band and add
-   a fingerprint check to the install docs.
+7. ✅ **First-binary trust** (2026-12-28): the install docs fetch the binary and
+   `cosign.pub` from GitHub, and now compare the key with its fingerprint in a DNS
+   record outside GitHub.
 
 **Keep, deliberately:** the four generic-root symlinks (code still reads the
 old paths, and a rollback to an older binary needs them), and the systemd unit

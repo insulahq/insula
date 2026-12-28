@@ -21,6 +21,8 @@ set -uo pipefail
 #      (phoenix-host / phoenix-tech / phoenix-platform / "Phoenix Tech|Hosting|
 #      Platform" / phoenixtechnam) and success.com.na. Zero tolerance, any file
 #      class. (The Phoenix/Elixir framework — "phoenix/…" — is NOT matched.)
+#      One exception, decided by the operator: the DNS record with the
+#      release key's fingerprint, by its full name, in the four install docs.
 #   2. PUBLIC IPv4 — (a) the operator's known node netblocks, flagged anywhere;
 #      (b) any non-reserved public IP under scripts/ (the SSH-host-default leak
 #      vector). Backend/frontend/docs use illustrative IPs legitimately, so the
@@ -47,7 +49,10 @@ mapfile -t ALL < <(git ls-files \
 # regex-escaped form (phoenix-host\.net); the spaced forms catch the brand.
 # "phoenix/…" (the Phoenix/Elixir framework) is deliberately NOT matched.
 DOMAIN_RE='phoenix-host|phoenix-tech|phoenix-platform|phoenixtech|phoenixnam|phoenix hosting|phoenix platform|success\\?\.com\\?\.na'
-dom_hits=$(printf '%s\0' "${ALL[@]}" | xargs -0 -r grep -ainE "$DOMAIN_RE" 2>/dev/null || true)
+KEY_RECORD_RE='_insula-release-key\.phoenix-tech\.net([^.A-Za-z0-9-]|$)'
+KEY_RECORD_FILES_RE='^(README\.md|docs/operations/(DEPLOYMENT_RUNBOOK|PRODUCTION_PREFLIGHT_CHECKLIST)\.md|documentation/docs/getting-started/install\.md):'
+dom_hits=$(printf '%s\0' "${ALL[@]}" | xargs -0 -r grep -HainE "$DOMAIN_RE" 2>/dev/null \
+  | sed -E "\\#$KEY_RECORD_FILES_RE#s#$KEY_RECORD_RE#\\1#g" | grep -aiE "$DOMAIN_RE" || true)
 if [[ -n "$dom_hits" ]]; then
   echo "── operator domain literal(s):"
   echo "$dom_hits" | sed 's|^|        |' | head -40
