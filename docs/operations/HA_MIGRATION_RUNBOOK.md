@@ -37,7 +37,7 @@ Three things are settled on the first install and cannot be changed by growing:
 
 - [ ] `insula cluster status` and `insula cluster doctor` on a server are clean.
 - [ ] Every node is `Ready`: `kubectl get nodes`.
-- [ ] No upgrade is running: `insula upgrade --status`.
+- [ ] No upgrade is running: admin panel → **Platform Settings → Updates**.
 - [ ] There is a fresh etcd snapshot. k3s takes one only every 12 hours, so take
       one now, on a server, as root:
 
@@ -58,7 +58,8 @@ The same three steps for every node, server or worker:
 
 1. **Pre-enroll its address.** Admin panel → **Security → Network Trust →
    Pending Peers → Pre-Enroll Node**. Without this the firewall of the existing
-   nodes refuses the join. Never open the firewall by hand: the reconciler
+   nodes refuses the join. (Only a cluster on its own private network or mesh lets
+   every address of that network in already.) Never open the firewall by hand: the reconciler
    removes such a rule within about 30 seconds.
 2. **Run the join.** Either click **Get bootstrap command** and run the line it
    shows on the new node as root, or run it from your workstation:
@@ -77,7 +78,12 @@ The same three steps for every node, server or worker:
    - Add `--dual-stack` only if the cluster was created with it.
    - Add `--cluster-network-cidr <cidr>` if the cluster uses a private network
      or a mesh.
-   - `--dry-run` shows what would be done.
+   - Compare the k3s version of the cluster (`kubectl get nodes`) with the one the
+     join prints at its start; `--dry-run` shows it without changing anything. The
+     join installs the version its *release* pins, which is newer when Kubernetes
+     was not upgraded together with the platform. Then
+     [upgrade Kubernetes](CLUSTER_MAINTENANCE_AND_UPGRADES.md#kubernetes-upgrade)
+     first.
 
 3. **Check it.** On an existing server:
 
@@ -154,7 +160,8 @@ kubectl -n platform get pods -l cnpg.io/cluster=system-db -L cnpg.io/instanceRol
 
 The panel must stay reachable, apart from a short pause while the primary moves.
 
-**Way back:** **Revert to Local** first, wait until it is done, then remove two
+**Way back:** **Revert to Local** first, wait until it is done, move mail to the
+server that stays ([MAIL_HA_FAILOVER.md](MAIL_HA_FAILOVER.md)), then remove two
 servers directly one after the other
 ([remove a node](MULTI_NODE_RUNBOOK.md#remove-a-node-permanently)). Do not stay
 at two.
@@ -199,6 +206,9 @@ the device path differ. No downtime.
    kubectl -n longhorn-system patch nodes.longhorn.io <node> --type=merge -p \
      '{"spec":{"disks":{"longhorn-01":{"path":"/mnt/longhorn-01","diskType":"filesystem","allowScheduling":true,"evictionRequested":false,"storageReserved":21474836480,"tags":[]}}}}'
    ```
+
+   If it answers *"are being syncing"*, as it does for the first minute after a
+   join, run it again.
 
    The Longhorn dashboard (admin panel → **Storage**) does the same under
    **Node → Edit node and disks → Add Disk**.

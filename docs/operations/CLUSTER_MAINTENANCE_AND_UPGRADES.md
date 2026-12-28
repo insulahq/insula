@@ -43,7 +43,7 @@ Rules that hold for all of it:
 ```bash
 insula cluster status                       # versions, nodes, Flux
 insula cluster doctor                       # no failed check
-insula upgrade --status                     # no upgrade is running
+kubectl -n system-upgrade get plans,jobs    # no upgrade job is running
 kubectl get nodes                           # all Ready, none cordoned by accident
 k3s etcd-snapshot save --name before-maintenance
 k3s etcd-snapshot list                      # the new one is there
@@ -58,10 +58,13 @@ Check in the admin panel under **Backups & DR** that the last backups succeeded.
 kubectl get nodes -o wide                   # all Ready, the version you expect
 insula etcd members                         # all servers, no learner
 insula cluster doctor
-kubectl get pods -A --field-selector=status.phase!=Running,status.phase!=Succeeded
+kubectl get deploy,daemonset,statefulset -A # READY is complete everywhere
 ```
 
-The last command should print nothing. Then open the panel, one tenant site and
+After a reboot, pods in state `Error` or `Completed` stay in the list of pods
+beside their running replacements. They are harmless, even when
+there are hundreds of `tigera-operator`; to clear them:
+`kubectl delete pods -A --field-selector=status.phase=Failed`. Then open the panel, one tenant site and
 webmail.
 
 ## Kubernetes upgrade
@@ -180,7 +183,7 @@ before, tell your tenants, `systemctl reboot`, do the checks after.
 4. When it is `Ready` again: `insula node uncordon <node>`. After a drain, set the
    node back to taking tenants on its page.
 5. Wait until Longhorn has caught up. This must print nothing before you go to the
-   next node:
+   next node. A minute or two is normal:
 
    ```bash
    kubectl -n longhorn-system get volumes.longhorn.io \
@@ -193,6 +196,12 @@ before, tell your tenants, `systemctl reboot`, do the checks after.
 ## Replace a node
 
 For broken hardware, a new OS release or a bigger machine.
+
+> **Mail lives on the disk of one server.** Uninstalling k3s there deletes it. If
+> the node you take away is the active mail server, move mail to another one first:
+> [MAIL_HA_FAILOVER.md](MAIL_HA_FAILOVER.md). For the same reason use **Drain
+> Tenants** and then **Delete** in the panel, which move tenants and database
+> instances off, and not `kubectl delete node`, as long as the node still runs.
 
 - **A worker:** [join](HA_MIGRATION_RUNBOOK.md#join-a-node) the new one, drain the
   old one's tenants, then
@@ -238,33 +247,39 @@ Try the nearest copy first, on **one** server, as root:
 
 ### With three servers
 
-**Restore on the server that was installed first.** This prints a line only there:
+Choose one server to restore on, best the one with the newest snapshot
+(`insula dr restore-component etcd --local --list` on each). Below it is
+`<restored-server-ip>`.
 
-```bash
-grep -- --cluster-init /etc/systemd/system/k3s.service
-```
+> **Never empty the database folder of another server and just start it again.**
+> The server that was installed first is set to *create* a cluster when it finds no
+> database: it would start a second, empty cluster beside the restored one. The
+> others look for that first server, even when it is gone. Step 3 corrects both.
 
-> **Never empty the database folder of that first server and start it again.**
-> Its service is set to *create* a cluster when it finds no database. It would
-> start a second, empty cluster beside the restored one.
-
-1. Stop k3s on the other two: `systemctl stop k3s`.
-2. Restore on the first server as above. It is now a cluster of one.
-3. Bring the others back, one at a time:
+1. Stop k3s on the other servers: `systemctl stop k3s`.
+2. Restore on the chosen server as above. It is now a cluster of one.
+3. Bring the others back, **one at a time**. On each:
 
    ```bash
+   sed -i -E "s#'--(cluster-init|server=[^']*)'#'--server=https://<restored-server-ip>:6443'#" \
+     /etc/systemd/system/k3s.service
+   grep -- --server= /etc/systemd/system/k3s.service     # must show the restored server
+   systemctl daemon-reload
    mv /var/lib/rancher/k3s/server/db /var/lib/rancher/k3s/server/db.before-restore
    systemctl start k3s
    ```
 
    Wait until `insula etcd members` lists it as a voter before you do the next.
-4. Delete the moved folders when the cluster is healthy.
-
-**If the first server is lost,** restore on another one. Then
-[remove](MULTI_NODE_RUNBOOK.md#remove-a-node-permanently) both other servers,
-with the uninstall, and [join](HA_MIGRATION_RUNBOOK.md#join-a-node) them as new
-ones to the restored server. Do not just start them again: their services still
-point at the lost server.
+   The volumes on the server are kept.
+4. Workers go on by themselves. If the server they joined through is gone for good,
+   put another one into `K3S_URL` in `/etc/systemd/system/k3s-agent.service.env` on
+   each worker, then `systemctl restart k3s-agent`.
+5. A server that is lost for good:
+   [remove](MULTI_NODE_RUNBOOK.md#remove-a-node-permanently) it and
+   [join](HA_MIGRATION_RUNBOOK.md#join-a-node) a new one. Volumes that had their
+   only copy on it, and mail if it ran there, come back from backup:
+   [DISASTER_RECOVERY.md](DISASTER_RECOVERY.md).
+6. Delete the moved folders when the cluster is healthy.
 
 ## Runbook 5: Node Reboot & Graceful Node Shutdown
 
@@ -449,7 +464,7 @@ k3s etcd-snapshot list
 
 k3s also saves one by itself every 12 hours and keeps five. The platform looks
 every hour for a new one and copies it to your backup target. A restore is this, on one
-server ([which one](#with-three-servers)):
+server:
 
 ```bash
 systemctl stop k3s
@@ -467,7 +482,7 @@ written since the snapshot is lost.
 1. Stop k3s on **every** server: `systemctl stop k3s`.
 2. Put the old k3s binary in place on every server, as
    [above](#a-kubernetes-upgrade), without the restart.
-3. On the **first** server ([which one](#with-three-servers)) restore the snapshot taken *before* the upgrade, and start it:
+3. On **one** server restore the snapshot taken *before* the upgrade, and start it:
    `insula dr restore-component etcd --local --name <snapshot>`.
 4. Bring the other servers back one at a time, as in
    [Restore etcd](#with-three-servers).

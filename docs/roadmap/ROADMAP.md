@@ -51,7 +51,7 @@
 | [R36](#r36--every-per-service-postgres-role-can-connect-to-the-platform-database) | Per-service roles can connect to the `platform` database | **P2** | ✅ **SHIPPED 2026-09-13** — `db-isolation` converger + bootstrap + Security→Hardening card; verified on DEV against a real role |
 | [R37](#r37--tenant-pods-can-fill-a-nodes-disk-and-nothing-charges-them-for-it) | Tenant pods can fill a node's disk | P2 | ✅ **Decided + built 2026-10-07** — bounded, not charged: a per-container `ephemeral-storage` limit on every tenant pod (2 GiB apps / 8 GiB databases, operator setting), size caps on every tenant emptyDir, tenant + admin eviction notices, node disk critical alert 90 → 80 %. Quotas, admission policy, node pool, `/tmp` on the tenant volume: rejected. Runbook `docs/operations/TENANT_DISK_LIMITS.md` |
 | [R38](#r38--mail-dns-is-written-once-and-never-reconciled-deliberate) | Mail DNS is written once, never reconciled | — | ✅ **DECIDED 2026-09-14** — dead `dns-sync` deleted; blind reconciliation would delete a tenant's own MX/SPF |
-| [R39](#r39--the-ha-and-upgrade-runbooks-install-k3s-by-hand-bypassing-bootstrapsh) | HA/upgrade runbooks bypass `bootstrap.sh` | P2 | **Rewritten on `development`** around `insula`, raw k3s steps as an appendix; one full run on lab VMs is open (see the entry) |
+| [R39](#r39--the-ha-and-upgrade-runbooks-install-k3s-by-hand-bypassing-bootstrapsh) | HA/upgrade runbooks bypass `bootstrap.sh` | P2 | ✅ **Done on `development`**: rewritten around `insula`, raw k3s steps as an appendix; proven on throw-away VMs |
 | [R40](#r40--cluster-traffic-shows-a-wire-total-it-does-not-explain) | Cluster traffic shows a wire total it does not explain | P2 | ✅ **Largely shipped in v2026.10.6** — per-node nft counters split the wire into internet and node-to-node (by class), with tenant-ingress and off-site-backup subsets; residual: the rest of internet traffic (mail, image pulls, platform HTTP) is not labelled |
 | [R41](#r41--failover-and-restore-guards-left-open-by-the-v2026103-cycle) | Failover and restore guards left open by the v2026.10.3 cycle | P3 | Not started — two known gaps, both rare operator paths |
 | [R42](#r42--retire-roundcube) | Retire Roundcube | P3 | Started 2026-10-04 — Bulwark is the default and recommended engine; Roundcube is labelled legacy, receives security updates only, and UI/bootstrap text is engine-neutral. Removal not started |
@@ -1939,16 +1939,16 @@ which is the shape of failure that takes days to attribute.
 upgrade). The raw k3s commands stay as an appendix that explains what happens
 underneath and is marked as not for installing.
 
-**What was proven.** On three k3s control planes in containers: joining 1 → 3,
-the hand-made version change, going back to the old version with the snapshot,
-and the rejoin of the other servers. That run found a trap that the restore
-script's own advice led into: emptying the database of the server installed with
-`--cluster-init` starts a second, empty cluster. The runbook and the script now
-warn of it.
+**What was proven**, on four throw-away VMs with the signed release binary: joining
+1 → 3 servers and a worker; `insula cluster upgrade --apply`; going back to the old
+version with the snapshot; restoring etcd on each of the three servers, with and
+without the first one; replacing a lost server; a reboot; adding, growing and
+removing a Longhorn disk (a loop device stood in for the provider volume). Apply HA
+has its own tests and was not part of it.
 
-**What is open.** One run of the texts as written on lab VMs: `insula bootstrap
---join-as` 1 → 3 plus a worker, `insula cluster upgrade --apply`, and
-`insula dr restore-component etcd --local`.
+The runs found a trap that the restore script's own advice led into: emptying the
+database of the server installed with `--cluster-init` starts a second, empty
+cluster. The runbook and the script now avoid it.
 
 ## R37 — Tenant pods can fill a node's disk, and nothing charges them for it
 
